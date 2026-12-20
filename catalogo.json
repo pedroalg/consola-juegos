@@ -1,0 +1,5 @@
+{
+  "juegos": [
+    { "nombre": "Bigotes", "archivo": "juegos/Bigotes.love" }
+  ]
+}
