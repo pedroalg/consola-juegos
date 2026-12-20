@@ -27,7 +27,7 @@ end
 
 ---------------------------------------------------------------- partida
 local function newPlayer(x, y)
-  return {x=x, y=y, w=10, h=22, vx=0, vy=0, face=1, ground=false, climb=false, crouch=false,
+  return {x=x, y=y, w=10, h=18, vx=0, vy=0, face=1, ground=false, climb=false, crouch=false,
     carry=nil, inv=60, anim=0, hp=4, drop=0, sq=0, idle=0}
 end
 local function spawnAll()
@@ -52,7 +52,7 @@ G.upCam = upCam
 function G.respawn()
   spawnAll(); G.parts = {}
   local cp = L.cps[G.cpi]
-  G.pl = newPlayer(cp.x*TS+4, (cp.y or GY)*TS-22); G.fell = false; upCam(true)
+  G.pl = newPlayer(cp.x*TS+4, (cp.y or GY)*TS-18); G.fell = false; upCam(true)
 end
 G.onLevel = function() end
 -- Carga el nivel n y deja a Bigotes en su primer punto de control
@@ -166,7 +166,7 @@ local function upPlayer()
   if not p.climb and not p.carry then
     if I.up and ladAt(cx, p.y+p.h-2) then p.climb = true
     elseif I.down and p.ground and ladAt(cx, p.y+p.h+2) then p.climb = true; p.y = p.y+2 end
-    if p.climb then setH(p, 22); p.crouch = false; p.x = floor(cx/TS)*TS+TS/2-p.w/2; p.vx, p.vy = 0, 0 end
+    if p.climb then setH(p, 18); p.crouch = false; p.x = floor(cx/TS)*TS+TS/2-p.w/2; p.vx, p.vy = 0, 0 end
   end
   if p.climb then
     if I.jumpP then
@@ -188,10 +188,10 @@ local function upPlayer()
   local dir = (I.right and 1 or 0)-(I.left and 1 or 0)
   if I.down and p.ground and not p.carry then p.crouch = true
   elseif p.crouch then
-    local ty = floor((p.y+p.h-23)/TS)
+    local ty = floor((p.y+p.h-19)/TS)
     if not isS(floor((p.x+1)/TS), ty) and not isS(floor((p.x+p.w-1)/TS), ty) then p.crouch = false end
   end
-  setH(p, p.crouch and 14 or 22)
+  setH(p, p.crouch and 12 or 18)
   local mx = p.crouch and .8 or p.carry and 1.5 or 1.9
   if dir ~= 0 then p.vx = p.vx+dir*(p.ground and .3 or .22); p.face = dir
   else p.vx = p.vx*(p.ground and .7 or .96) end
@@ -199,7 +199,7 @@ local function upPlayer()
   if abs(p.vx) < .05 then p.vx = 0 end
   local jp = I.jumpP or (I.upP and not ladAt(cx, p.y+p.h-2))
   if p.ground and I.down and I.jumpP then
-    if not p.carry and tile(floor(cx/TS), floor((p.y+p.h+1)/TS)) == P then p.drop = 10; p.crouch = false; setH(p, 22) end
+    if not p.carry and tile(floor(cx/TS), floor((p.y+p.h+1)/TS)) == P then p.drop = 10; p.crouch = false; setH(p, 18) end
   elseif jp and p.ground and not p.crouch then
     p.vy = p.carry and -4.7 or -5.4; p.sq = -.22; dust(cx, p.y+p.h, 4); sfx('jump')
   end
@@ -218,7 +218,7 @@ local function upPlayer()
       if k then p.carry = k; k.st = 'held'; k.fx, k.fy, k.ft = k.x, k.y, 1; sfx('pick') end
     end
   end
-  if p.carry then local k = p.carry; k.x = p.x+p.w/2-7; k.y = p.y-k.h+1 end
+  if p.carry then local k = p.carry; k.x = p.x+p.w/2-7; k.y = p.y-k.h+3 end
 end
 local function letGo(p) if p.carry then p.carry.st = 'rest'; p.carry = nil end end
 local function die() G.st = 'dead'; G.tmr = 100; G.pl.vy = -5; sfx('die'); letGo(G.pl) end
@@ -226,7 +226,7 @@ local function hurt(fromX)
   local pl = G.pl
   if pl.inv > 0 or G.st ~= 'play' then return end
   pl.hp = pl.hp-1; pl.inv = 100; pl.vx = (pl.x+pl.w/2 < fromX and -1 or 1)*2.4; pl.vy = -3
-  pl.climb, pl.crouch = false, false; setH(pl, 22); letGo(pl); G.shake = 10; sfx('hurt')
+  pl.climb, pl.crouch = false, false; setH(pl, 18); letGo(pl); G.shake = 10; sfx('hurt')
   if pl.hp <= 0 then die() end
 end
 

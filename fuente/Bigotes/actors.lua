@@ -31,14 +31,14 @@ local O1, O2, OD, CR = '#ffb054', '#d9662c', '#b04a24', '#fff0d8'
 -- pose: 'stand','walk','jump','fall','crouch','climb','sit'
 function A.cat(x, y, face, pose, anim, t, o)
   o = o or {}
-  g.push(); g.translate(x, y); g.scale(face, 1)
+  g.push(); g.translate(x, y); g.scale(face*1.15, 1.15)
   local sq = o.sq or 0
   g.scale(1+sq, 1-sq)
   local ph = anim*math.pi/2
   local moving = pose == 'walk'
-  local bob = moving and abs(cos(ph))*.9 or pose == 'stand' and sin(t*2.4)*.3 or 0
-  local low = pose == 'crouch' and 4.6 or 0
-  local lean = moving and .09 or pose == 'jump' and -.06 or pose == 'fall' and .1 or pose == 'crouch' and .2 or 0
+  local bob = moving and abs(cos(ph))*.8 or pose == 'stand' and sin(t*2.4)*.25 or 0
+  local low = pose == 'crouch' and 3 or 0
+  local lean = moving and .1 or pose == 'jump' and -.05 or pose == 'fall' and .1 or pose == 'crouch' and .22 or 0
   local JK1, JK2, JK3 = '#4a80e6', '#2a4ea8', '#1c3478'
   local TR1, TR2, TR3 = '#9a6a42', '#6a4428', '#4a2e1c'
   local SH1, SH2, SC1, SC2 = '#fff3dc', '#d8c4a4', '#f0545a', '#b02c3a'
@@ -63,71 +63,74 @@ function A.cat(x, y, face, pose, anim, t, o)
     g.circle('fill', x0, y0, w0, 16); g.circle('fill', x1, y1, w1, 16)
     if not out then grad() end
   end
-  -- caderas y hombros
-  local hipX, hipY = -.2, -9.4-bob+low
-  local shX, shY = .4+lean*9, -18.6-bob+low*1.5
-  local hx, hy = 1.6+lean*13, -24.2-bob+low*1.7
-  -- pies: {x, y, giro}
+  -- bajito y rechoncho: piernas cortas, tronco corto, cabeza grande
+  local hipX, hipY = -.2, -6.6-bob+low
+  local shX, shY = .5+lean*7, -12.6-bob+low*1.5
+  -- la cabeza va un poco retrasada respecto al cuerpo: da sensación de peso
+  local hbob = moving and abs(cos(ph-.5))*.8 or bob
+  local hx, hy = 1.3+lean*10, -17.5-hbob+low*1.7
   local function foot(p)
-    if pose == 'walk' then local s2, c2 = sin(ph+p), cos(ph+p); return s2*4.4, -max(0, c2)*2.6, c2 > 0 and .35*c2 or -.25*max(0, -s2) end
-    if pose == 'climb' then local c2 = cos(ph+p); return .6+(p == 0 and 1.4 or -1.4), -1.5-c2*2.2, .3 end
-    if pose == 'jump' then if p == 0 then return 3.6, -5.2, -.35 end return -3.6, -1.6, .7 end
-    if pose == 'fall' then if p == 0 then return 2.6, -1.2, .45 end return -2.6, -2.4, .6 end
-    if pose == 'crouch' then if p == 0 then return 3.4, 0, 0 end return -2.8, 0, 0 end
-    return p == 0 and 1.7 or -1.5, 0, 0
+    if pose == 'walk' then local s2, c2 = sin(ph+p), cos(ph+p); return s2*3.6, -max(0, c2)*2.2, c2 > 0 and .35*c2 or -.25*max(0, -s2) end
+    if pose == 'climb' then local c2 = cos(ph+p); return .6+(p == 0 and 1.4 or -1.4), -1.2-c2*1.8, .3 end
+    if pose == 'jump' then if p == 0 then return 3.4, -3.8, -.35 end return -3.4, -1.2, .7 end
+    if pose == 'fall' then if p == 0 then return 2.6, -1, .45 end return -2.6, -2, .6 end
+    if pose == 'crouch' then if p == 0 then return 3.2, 0, 0 end return -2.8, 0, 0 end
+    return p == 0 and 1.9 or -1.6, 0, 0
   end
   local function leg(p, far)
     local fx, fy, fr = foot(p)
     local ax, ay = fx-.6, fy-2
-    local kx, ky = ik(hipX+(far and .5 or -.3), hipY, ax, ay, 4.3, 4.3, -1)
-    taper(far and TR2 or TR1, far and TR3 or TR2, hipX+(far and .5 or -.3), hipY, kx, ky, 4.2, 3.4)
-    taper(far and TR2 or TR1, far and TR3 or TR2, kx, ky, ax, ay, 3.4, 2.7)
-    g.push(); g.translate(fx, fy); g.rotate(fr)
+    local kx, ky = ik(hipX+(far and .6 or -.4), hipY, ax, ay, 2.9, 2.9, -1)
+    taper(far and TR2 or TR1, far and TR3 or TR2, hipX+(far and .6 or -.4), hipY, kx, ky, 4.6, 3.8)
+    taper(far and TR2 or TR1, far and TR3 or TR2, kx, ky, ax, ay, 3.8, 3.1)
+    g.push(); g.translate(fx, fy); g.rotate(fr); g.scale(1.12)
     shape(far and SH2 or SH1, SH2, {-2.3,0, -2.5,-1.7, -1.2,-2.9, .8,-2.8, 2.6,-1.9, 4.3,-1.3, 4.7,-.3, 4.2,0}, 0, -3, 0, 0)
     if not out then r('#ffffff', -2.2, -.75, 6.6, .75, .3); col(far and SC2 or SC1); g.polygon('fill', .2,-2.7, 1.3,-2.6, .6,-.8, -.5,-.8) end
     g.pop()
   end
   local function hand(side)
-    if o.carry then return shX+side*2.4+.4, hy-10.2 end
-    if pose == 'climb' then return shX+1.2+side*1.2, shY-6.2-sin(ph+(side > 0 and 0 or math.pi))*2.6 end
-    if pose == 'jump' then if side > 0 then return shX+6.4, shY-1.6 end return shX-4.6, shY+3 end
-    if pose == 'fall' then return shX+side*6.6+.4, shY-3.4 end
-    if pose == 'crouch' then return shX+(side > 0 and 3.6 or .4), shY+6 end
+    if o.carry then return hx+side*3-.8, hy-7.6 end
+    if pose == 'climb' then return shX+1.2+side*1.2, shY-5-sin(ph+(side > 0 and 0 or math.pi))*2.2 end
+    if pose == 'jump' then if side > 0 then return shX+6, shY+.6 end return shX-4.4, shY+2.6 end
+    if pose == 'fall' then return shX+side*6+.4, shY-1.4 end
+    if pose == 'crouch' then return shX+(side > 0 and 3.4 or .2), shY+4.6 end
     local sw = moving and sin(ph+(side > 0 and math.pi or 0)) or 0
-    return shX+sw*4.2+(side > 0 and .9 or -.7), shY+7.4-abs(sw)*1.6
+    return shX+sw*3.6+(side > 0 and 1 or -.8), shY+5.6-abs(sw)*1.3
   end
   local function arm(side, far)
-    local ax, ay = shX+(far and .8 or -.4), shY+.6
+    local ax, ay = shX+(far and .9 or -.5), shY+.8
     local tx, ty = hand(side)
-    local up = ty < shY
-    local ex, ey, hx2, hy2 = ik(ax, ay, tx, ty, 4.1, 4.1, up and -1 or 1)
-    taper(far and JK2 or JK1, far and JK3 or JK2, ax, ay, ex, ey, 3.5, 3)
-    taper(far and JK2 or JK1, far and JK3 or JK2, ex, ey, hx2, hy2, 3, 2.5)
-    local dx, dy = hx2-ex, hy2-ey; local l = max(.01, math.sqrt(dx*dx+dy*dy)); dx, dy = dx/l, dy/l
-    if not out then col(JK3); g.setLineWidth(1.1); g.line(hx2-dx*.5-dy*1.3, hy2-dy*.5+dx*1.3, hx2-dx*.5+dy*1.3, hy2-dy*.5-dx*1.3) end
-    ell(far and O2 or O1, far and OD or O2, hx2+dx*1.3, hy2+dy*1.3, 1.65, 1.55)
-    if not out then col(hex(OD, .5)); g.setLineWidth(.3); g.line(hx2+dx*1.8-dy*.5, hy2+dy*1.8+dx*.5, hx2+dx*2.7-dy*.5, hy2+dy*2.7+dx*.5) end
+    local l = o.carry and 5 or 3.2
+    local ex, ey, hx2, hy2 = ik(ax, ay, tx, ty, l, l, ty < shY and -1 or 1)
+    taper(far and JK2 or JK1, far and JK3 or JK2, ax, ay, ex, ey, 3.1, 2.7)
+    taper(far and JK2 or JK1, far and JK3 or JK2, ex, ey, hx2, hy2, 2.7, 2.4)
+    local dx, dy = hx2-ex, hy2-ey; local ll = max(.01, math.sqrt(dx*dx+dy*dy)); dx, dy = dx/ll, dy/ll
+    if not out then col(JK3); g.setLineWidth(1.1); g.line(hx2-dx*.4-dy*1.4, hy2-dy*.4+dx*1.4, hx2-dx*.4+dy*1.4, hy2-dy*.4-dx*1.4) end
+    ell(far and O2 or O1, far and OD or O2, hx2+dx*1.3, hy2+dy*1.3, 1.7, 1.6)
+    if not out then col(hex(OD, .5)); g.setLineWidth(.3); for _, k2 in ipairs{-.5, .5} do g.line(hx2+dx*2.2-dy*k2, hy2+dy*2.2+dx*k2, hx2+dx*3.2-dy*k2, hy2+dy*3.2+dx*k2) end end
   end
   outlined(function()
     -- cola a rayas que se riza hacia arriba
     local n = 12
-    local px, py, a = hipX-2.6, hipY+.4, pose == 'fall' and 2.7 or pose == 'jump' and 3.7 or 3.45
+    local px, py, a = hipX-2.8, hipY+.2, pose == 'fall' and 2.7 or pose == 'jump' and 3.7 or 3.45
     for i = 0, n do
       local k = i/n
-      local w = 1.7-.5*k
+      local w = 1.8-.5*k
       if out then col(INK); g.circle('fill', px, py, w+.75, 12)
       else col(i%4 >= 2 and OD or mix(O2, O1, k)); if i > n-3 then col(CR) end g.circle('fill', px, py, w, 14) end
-      a = a-(pose == 'jump' and .12 or .25)+sin(t*2.6-k*3.4)*.07*(moving and 1.6 or 1)
-      px, py = px+cos(a)*1.15, py-sin(a)*1.15
+      a = a-(pose == 'jump' and .12 or .26)+sin(t*2.6-k*3.4)*.07*(moving and 1.6 or 1)
+      px, py = px+cos(a)*1.1, py-sin(a)*1.1
     end
   end)
   outlined(function() arm(-1, true) end)
   outlined(function() leg(math.pi, true) end)
   outlined(function() leg(0, false) end)
-  -- tronco: camiseta, cazadora abierta con cuello y puños, pañuelo al cuello
+  -- tronco: camiseta, cazadora abierta y cinturilla
   local wx, wy = hipX, hipY
-  local function tp(px, py) return wx+px+(shX-.4)*(-(py))/9.2, wy+py end -- inclina el tronco hacia los hombros
-  local function torso(a, b, pts) local q = {}; for k2 = 1, #pts, 2 do q[k2], q[k2+1] = tp(pts[k2], pts[k2+1]) end shape(a, b, q, wx-3, wy-10, wx+4, wy) end
+  local TH = shY-hipY -- alto del tronco (negativo)
+  local function tp(px, py) local k = py/-9.2; return wx+px*1.1+(shX-.4-wx)*k, wy+py/-9.2*(-TH)*-1*(-1) end
+  tp = function(px, py) local k = math.max(-.2, py/-9.2); return wx+px*1.1+(shX-.4-wx)*k, wy+k*TH*1.12 end
+  local function torso(a, b, pts) local q = {}; for k2 = 1, #pts, 2 do q[k2], q[k2+1] = tp(pts[k2], pts[k2+1]) end shape(a, b, q, wx-3, wy+TH, wx+4, wy) end
   outlined(function()
     torso(TR1, TR2, {-3.5,-2.2, 3.5,-2.2, 3.8,.2, 2,1.5, -2,1.5, -3.9,.2})
     torso(JK1, JK2, {-2.6,-10, -4,-7.2, -4.1,-3.6, -3.9,-1.3, 3.7,-1.3, 4.3,-4, 4,-7.4, 2.6,-10})
@@ -136,42 +139,71 @@ function A.cat(x, y, face, pose, anim, t, o)
   local x1, y1 = tp(.9, -9.6); local x2, y2 = tp(1.5, -1.5)
   col(JK3); g.setLineWidth(.55); g.line(x1, y1, x2, y2)
   torso(JK3, JK3, {-3.9,-2.3, 1.4,-2.3, 1.5,-1.2, -3.9,-1.2})
-  local px1, py1 = tp(-2.6, -5); local px2, py2 = tp(-.4, -5.2)
-  col(hex(JK3, .8)); g.setLineWidth(.45); g.line(px1, py1, px2, py2)
-  col(hex('#ffffff', .22)); local gx, gy = tp(-3.2, -8); g.setLineWidth(.8); g.line(gx, gy, gx-.2, gy+4.6)
-  local nx, ny = tp(.9, -8.9)
+  col(hex('#ffffff', .22)); local gx, gy = tp(-3.2, -8); local gx2, gy2 = tp(-3.4, -3.4); g.setLineWidth(.8); g.line(gx, gy, gx2, gy2)
+  -- cuello de pelo y pañuelo: unen el tronco con la cabeza
+  local cx, cy = tp(.5, -9.4)
+  outlined(function() taper(O1, O2, cx, cy+.6, hx-.8, hy+2, 4.2, 3.8) end)
   outlined(function()
-    shape(SC1, SC2, {nx-3.2,ny-.9, nx+2.8,ny-1.1, nx+3.2,ny+.6, nx+1.2,ny+1.5, nx-2.6,ny+1}, nx, ny-1, nx, ny+1.5)
-    shape(SC1, SC2, {nx+1.4,ny+.6, nx+3.4,ny+1.2, nx+3.9,ny+4+sin(t*3)*.3, nx+2.2,ny+3.4}, nx, ny, nx, ny+4)
+    shape(SC1, SC2, {cx-3.3,cy-1.5, cx+3.2,cy-1.9, cx+3.7,cy+.2, cx+1.2,cy+1.4, cx-3,cy+.7}, cx, cy-1.6, cx, cy+1.4)
+    shape(SC1, SC2, {cx+1.4,cy+.4, cx+3.4,cy+.8, cx+4+sin(t*3)*.4,cy+3.6, cx+2.2,cy+3.2}, cx, cy, cx, cy+4)
   end)
   local behind = o.carry or pose == 'climb'
   if behind then outlined(function() arm(1, false) end) end
-  -- cabeza
-  g.push(); g.translate(hx, hy); g.rotate(lean*.5+(pose == 'stand' and sin(t*.7)*.04 or 0)); g.scale(.93)
+
+  -- cabeza de tres cuartos, con morro, cejas y boca según lo que le pase
+  local mood = o.hurt and 'hurt' or pose == 'fall' and 'scared' or pose == 'jump' and 'wow' or (moving or pose == 'climb' or o.carry) and 'brave' or pose == 'crouch' and 'sly' or 'happy'
+  g.push(); g.translate(hx, hy)
+  g.rotate(lean*.4+(pose == 'stand' and sin(t*.9)*.05 or 0)+(moving and sin(ph*2)*.03 or 0)+(pose == 'fall' and -.12 or 0)+(pose == 'climb' and -.25 or 0))
+  g.scale(.8)
+  local earT = mood == 'scared' and .25 or mood == 'hurt' and .35 or sin(t*1.3)*.04
   outlined(function()
-    shape(O1, O2, {-4.6,-2, -4.4,-5.2, -3.9,-7.3, -2.4,-6.2, -.6,-4.2}, 0, -7, 0, -2)
-    shape(O1, O2, {1.2,-4.2, 2.8,-6.2, 4.1,-7.3, 4.7,-5, 4.8,-2}, 0, -7, 0, -2)
-    shape(O1, O2, {-5.4,0, -4.4,-3.4, 0,-4.7, 4.6,-3.4, 5.7,0, 4.4,3, .4,4, -4.2,3}, -1, -4.7, 1, 4)
+    -- oreja lejana
+    g.push(); g.translate(2.4, -4.2); g.rotate(earT*.6); shape(O2, OD, {-1.4,.6, .2,-4.4, 2.6,.2}, 0, -4.4, 0, .6); g.pop()
+    -- cráneo con mofletes de pelo
+    shape(O1, O2, {-5.5,-.4, -4.6,-3.6, -1.6,-5.4, 2.2,-5, 4.8,-3, 5.4,-.8, 6.9,.5, 7.1,1.9, 5.6,3.5, 2.6,4.5, -1.2,4.6, -3.4,4.9, -3.9,3.6, -6.3,3.9, -5.2,2}, -1, -5.4, 1, 4.8)
+    -- oreja cercana
+    g.push(); g.translate(-3, -3.6); g.rotate(-earT); shape(O1, O2, {-1.9,.9, -1.5,-5.6, 2.4,-.4}, 0, -5.6, 0, .9); g.pop()
   end)
-  col('#ff9fa8', .85); D.blob({-4,-3.3, -3.7,-6, -2.2,-4.6}, 4); D.blob({2.4,-4.5, 3.7,-6, 4.2,-3.4}, 4)
-  col(hex(OD, .85)); for _, s in ipairs{{-.9,-4.3,-.5,-2.6},{.4,-4.6,.5,-2.3},{1.7,-4.3,1.4,-2.6}} do g.setLineWidth(.75); g.line(s[1], s[2], s[3], s[4]) end
-  grad(CR, '#f4d4aa', 0, .4, 0, 4); D.blob{-1.8,1.8, .4,.5, 1.4,.9, 2.6,.5, 4.9,1.8, 4,3.2, 1.2,3.7, -1.2,3.2}; grad()
-  local blink = (t%3.4) < .11 or o.hurt
-  for _, ex in ipairs{-1.9, 3.5} do
-    if o.hurt then col(INK); g.setLineWidth(.6); g.line(ex-1,-1.4, ex+.8,-.4, ex-1,.6)
-    elseif blink then col(INK); g.setLineWidth(.6); g.line(ex-1.3,-.3, ex,.1, ex+1.3,-.3)
-    else
-      col(INK); g.ellipse('fill', ex, -.4, 1.75, 2.05, 24)
-      grad('#e9ff8a', '#52c05a', ex, -2.2, ex, 1.4); g.ellipse('fill', ex, -.4, 1.4, 1.7, 24); grad()
-      local pw = pose == 'jump' and .95 or .6
-      col('#1a1026'); g.ellipse('fill', ex+.35, -.3, pw, 1.25, 18)
-      col('#ffffff'); g.circle('fill', ex-.1, -1, .45, 10); g.circle('fill', ex+.7, .4, .2, 8)
-    end
+  g.push(); g.translate(-3, -3.6); g.rotate(-earT); col('#ff9fa8', .9); D.blob({-1.1,.1, -1,-3.9, 1.2,-.4}, 4); g.pop()
+  col(hex(OD, .85)); g.setLineWidth(.8); for _, sx in ipairs{-2.2, -1, .2} do g.line(sx, -5.2, sx+.1, -4.5) end
+  for _, yy in ipairs{.6, 1.9} do g.line(-5.2, yy, -3.7, yy+.2) end
+  -- morro claro que sobresale
+  grad(CR, '#f0d0a8', 0, 0, 0, 4.4); D.blob{1.6,1.2, 3.6,-.2, 5.6,.1, 7,1, 7,2.2, 5.6,3.5, 2.8,4.4, .4,3.6}; grad()
+  -- ojos grandes (el lejano, más estrecho)
+  local function eye(ex, ey, rx, ry)
+    if mood == 'hurt' then col(INK); g.setLineWidth(.7); g.line(ex-1.1,ey-1, ex+.8,ey, ex-1.1,ey+1) return end
+    if (t%3.4) < .11 and mood ~= 'scared' then col(INK); g.setLineWidth(.6); g.line(ex-rx,ey, ex,ey+.5, ex+rx,ey) return end
+    local op = mood == 'scared' and 1.15 or mood == 'wow' and 1.1 or mood == 'sly' and .72 or 1
+    col(INK); g.ellipse('fill', ex, ey, rx+.4, ry*op+.4, 24)
+    col('#ffffff'); g.ellipse('fill', ex, ey, rx, ry*op, 24)
+    grad('#d8ff7a', '#3fae50', ex, ey-ry, ex, ey+ry); g.ellipse('fill', ex+rx*.22, ey+.1, rx*.74, ry*op*.82, 24); grad()
+    col('#1a1026'); g.ellipse('fill', ex+rx*.36, ey+.15, rx*(mood == 'scared' and .28 or .42), ry*op*(mood == 'scared' and .4 or .6), 18)
+    col('#ffffff'); g.circle('fill', ex+rx*.05, ey-ry*.4, rx*.26, 10)
+    if mood == 'sly' or mood == 'brave' then col(O1); g.polygon('fill', ex-rx-.6, ey-ry*op-.6, ex+rx+.6, ey-ry*op-.6, ex+rx+.6, ey-ry*op*(mood == 'sly' and .3 or .55), ex-rx-.6, ey-ry*op*(mood == 'sly' and .5 or .9)) end
   end
-  col('#f0708a'); D.blob({.6,.75, 2.2,.75, 1.4,1.75}, 4)
-  col(INK); g.setLineWidth(.4); g.line(1.4,1.7, 1.4,2.2); g.line(.2,2.3, .8,2.7, 1.4,2.2, 2,2.7, 2.6,2.3)
-  col(hex('#fff8ea', .9)); g.setLineWidth(.32)
-  for _, w in ipairs{-.6, .3, 1.2} do g.line(-1.2,1.9+w*.4, -6.6,1.2+w*1.4+sin(t*3)*.15); g.line(4,1.9+w*.4, 8.8,1.2+w*1.4-sin(t*3)*.15) end
+  eye(4.1, -1.3, 1.15, 2); eye(.7, -1, 1.8, 2.35)
+  -- cejas
+  col(INK); g.setLineWidth(.55)
+  if mood == 'brave' or mood == 'sly' then g.line(-1,-4, 2.4,-3.2); g.line(3.5,-3.2, 5.1,-3.7)
+  elseif mood == 'scared' or mood == 'hurt' then g.line(-1.2,-3.6, 1.8,-4.7); g.line(3.4,-4.6, 5.2,-3.9)
+  elseif mood == 'wow' then g.line(-1,-4.4, .7,-5, 2.2,-4.5); g.line(3.5,-4.5, 4.3,-4.9, 5.2,-4.4)
+  else g.line(-.9,-4, .7,-4.5, 2.2,-4.1); g.line(3.5,-4.1, 4.3,-4.4, 5.1,-4) end
+  -- nariz y boca
+  col('#f0708a'); D.blob({6.1,.5, 7.3,.7, 6.8,1.7}, 4)
+  col(INK); g.setLineWidth(.45); g.line(6.7,1.6, 6.5,2.3)
+  if mood == 'wow' or mood == 'scared' then
+    col(INK); D.blob({3.6,2.5, 6.4,2.3, 6,4.3+(mood == 'wow' and .5 or 0), 4,4.2}, 4)
+    col('#e0606a'); D.blob({4.2,3.4, 5.8,3.3, 5.6,4.1, 4.4,4}, 4)
+    if mood == 'wow' then col('#ffffff'); g.polygon('fill', 5.5,2.45, 6.2,2.4, 5.9,3.1) end
+  elseif mood == 'hurt' then g.setLineWidth(.5); g.line(3.4,3.2, 4.2,2.7, 5,3.2, 5.8,2.7, 6.5,3.1)
+  else
+    g.setLineWidth(.5); g.line(6.5,2.3, 5.2,3, 3.6,2.8, 2.7,2.1)
+    if mood == 'brave' then col('#ffffff'); g.polygon('fill', 5.3,2.9, 5.9,2.7, 5.7,3.5) end
+  end
+  col(hex(INK, .5)); for _, d2 in ipairs{{4.1,1.9},{4.9,2.3},{4.3,2.7}} do g.circle('fill', d2[1], d2[2], .16, 6) end
+  -- bigotes
+  col(hex('#fff8ea', .95)); g.setLineWidth(.32)
+  for _, w in ipairs{-.5, .3, 1.1} do g.line(4.2,2.1+w*.4, .2,1.9+w*1.5+sin(t*3)*.15, -1.6,2.2+w*1.8); g.line(6.2,2.2+w*.3, 9.6,1.4+w*1.3-sin(t*3)*.15) end
   g.pop()
   if not behind then outlined(function() arm(1, false) end) end
   g.pop()

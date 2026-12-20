@@ -197,7 +197,7 @@ local function world()
   if pl.ground then D.shadow(pl.x+5, pl.y+pl.h+.2, 14, 2.6, .75) end
   D.glow('#b8c4ff', pl.x+5, pl.y+8, 38, .16)
   if G.st ~= 'title' and not (pl.inv > 0 and G.st == 'play' and math.floor(G.frame/5)%2 == 1) then
-    if G.st == 'dead' then g.push(); g.translate(pl.x+5, pl.y+9); g.rotate((100-G.tmr)*.07*pl.face); A.cat(0, 13, pl.face, 'fall', 0, t, {hurt=true}); g.pop()
+    if G.st == 'dead' then g.push(); g.translate(pl.x+5, pl.y+8); g.rotate((100-G.tmr)*.07*pl.face); A.cat(0, 10, pl.face, 'fall', 0, t, {hurt=true}); g.pop()
     else local p, a = catPose(pl); A.cat(pl.x+5, pl.y+pl.h, pl.face, p, a, t, {sq=pl.sq, carry=pl.carry, hurt=pl.inv > 70 and pl.hp < 4 and G.st == 'play'}) end
   end
   if pl.carry then local k = pl.carry; local f = math.max(0, k.ft or 0); A.crate(k.x+((k.fx or k.x)-k.x)*f, k.y-k.lift+((k.fy or k.y)-k.y)*f, 0) end
