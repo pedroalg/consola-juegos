@@ -10,7 +10,7 @@ local function check(name, ...)
 end
 local obj = setmetatable({}, {__index=function(t, k) return function(self, ...) check('obj:'..k, ...); if k == 'getWidth' then return 100 end if k == 'isPlaying' then return false end if k == 'clone' then return t end return 0 end end})
 local known = {setColor=1,rectangle=1,circle=1,ellipse=1,polygon=1,line=1,arc=1,push=1,pop=1,translate=1,scale=1,rotate=1,setLineWidth=1,setLineJoin=1,
-  setBlendMode=1,draw=1,printf=1,setFont=1,newFont=1,newImage=1,getDimensions=1,print=1}
+  setBlendMode=1,draw=1,printf=1,setFont=1,newFont=1,newImage=1,getDimensions=1,print=1,newCanvas=1,setCanvas=1,clear=1,origin=1}
 local lg = setmetatable({}, {__index=function(_, k)
   if not known[k] then error('love.graphics.'..k..' no existe en el mock', 2) end
   return function(...)

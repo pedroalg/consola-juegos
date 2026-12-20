@@ -15,8 +15,8 @@ class Gfx:
     def resize(self, w, h, scale=1):
         self.w, self.h, self.px = w, h, scale
         self.surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, int(w*scale), int(h*scale))
-        self.c = cairo.Context(self.surf); self.c.scale(scale, scale)
-        self.base = self.c.get_matrix()
+        self.c = cairo.Context(self.surf); self.c.scale(scale, scale); self.main = self.c
+        self.base = self.c.get_matrix(); self.cur_base = self.base
         self.stack = []; self.col = (1, 1, 1, 1); self.font = None
         self.c.set_line_join(cairo.LINE_JOIN_BEVEL)
     def begin(self):
@@ -61,7 +61,7 @@ class Gfx:
     def rotate(self, a): self.c.rotate(a)
     def setLineWidth(self, w): self.c.set_line_width(w)
     def setLineJoin(self, j): self.c.set_line_join({'bevel': cairo.LINE_JOIN_BEVEL, 'miter': cairo.LINE_JOIN_MITER}.get(j, cairo.LINE_JOIN_BEVEL))
-    def setBlendMode(self, m): self.c.set_operator(cairo.OPERATOR_ADD if m == 'add' else cairo.OPERATOR_OVER)
+    def setBlendMode(self, m, alpha=None): self.c.set_operator(cairo.OPERATOR_ADD if m == 'add' else cairo.OPERATOR_OVER)
     def makeImage(self, w, h, pix):
         import array
         w, h = int(w), int(h); data = bytearray(w*h*4); p = list(pix.values())
@@ -72,20 +72,33 @@ class Gfx:
         self.images.append((s, data, w, h)); return len(self.images)-1
     def draw(self, img, x, y, r=0, sx=1, sy=None):
         s, _, w, h = self.images[int(img['handle'])]
-        c = self.c; m = c.get_matrix(); c.translate(x, y); c.scale(sx, sx if sy is None else sy)
-        # como LÖVE: muestreo lineal con bordes fijados
+        c = self.c; c.save(); c.translate(x, y); c.scale(sx, sx if sy is None else sy)
         pat = cairo.SurfacePattern(s); pat.set_filter(cairo.FILTER_BILINEAR); pat.set_extend(cairo.EXTEND_PAD)
-        c.rectangle(0, 0, w, h); c.set_matrix(m)
-        mm = cairo.Matrix(); mm.scale(1/sx, 1/(sx if sy is None else sy)); mm.translate(-x, -y)
-        c.save(); c.clip(); c.set_matrix(self.base)
-        base_inv = cairo.Matrix(*m.as_tuple()); base_inv.invert()
-        pm = cairo.Matrix(*self.base.as_tuple()); pm = pm.multiply(base_inv); pm = pm.multiply(mm)
-        # tinte: se usa la imagen como máscara si es blanca, o se pinta tal cual
+        c.rectangle(0, 0, w, h); c.clip()
         if abs(self.col[0]-1) + abs(self.col[1]-1) + abs(self.col[2]-1) < 1e-6 and img['tinted'] is None:
-            pat.set_matrix(pm); c.set_source(pat); c.paint_with_alpha(self.col[3])
+            c.set_source(pat); c.paint_with_alpha(self.col[3])
         else:
-            pat.set_matrix(pm); c.set_source_rgba(*self.col); c.mask(pat)
-        c.restore(); c.set_matrix(m)
+            c.set_source_rgba(*self.col); c.mask(pat)
+        c.restore(); c.set_source_rgba(*self.col)
+    def newCanvas(self, w, h, dpi=1):
+        if not hasattr(self, 'canvases'): self.canvases = []
+        sc = dpi*self.px
+        s = cairo.ImageSurface(cairo.FORMAT_ARGB32, int(w*sc), int(h*sc)); c = cairo.Context(s); c.scale(sc, sc)
+        c.set_line_join(cairo.LINE_JOIN_BEVEL)
+        self.canvases.append((s, c, c.get_matrix(), sc)); return len(self.canvases)-1
+    def setCanvas(self, i):
+        i = int(i)
+        if i < 0: self.c = self.main; self.cur_base = self.base
+        else:
+            if self.c is not None and not hasattr(self, 'main_set'): pass
+            self.c = self.canvases[i][1]; self.cur_base = self.canvases[i][2]
+    def clear(self, *a):
+        self.c.save(); self.c.set_operator(cairo.OPERATOR_CLEAR); self.c.paint(); self.c.restore()
+    def origin(self): self.c.set_matrix(self.cur_base)
+    def drawCanvas(self, i, x, y):
+        s, _, _, sc = self.canvases[int(i)]
+        c = self.c; c.save(); c.translate(x, y); c.scale(1/sc, 1/sc); c.set_source_surface(s, 0, 0)
+        c.get_source().set_filter(cairo.FILTER_BILINEAR); c.paint(); c.restore(); c.set_source_rgba(*self.col)
     def setFont(self, f): self.font = f
     def _font(self):
         f = self.font

@@ -1,5 +1,6 @@
 -- Acto I: Los tejados de la Villa. Coordenadas en píxeles lógicos, y hacia abajo.
 local L = {}
+L.theme = 'villa'   -- ambiente de fondo (temas.lua)
 L.width = 7000
 L.killY = 1050
 local D = 1500 -- profundidad de los edificios (se pierden bajo la pantalla)
@@ -7,18 +8,45 @@ local D = 1500 -- profundidad de los edificios (se pierden bajo la pantalla)
 -- kind: roof (casa con tejado), chimney, tower (torre de piedra con chapitel), arch (torre con pasadizo)
 L.solids = {
   {x=-300, y=-400, w=300, h=D+400, kind='tower', spire=true},          -- límite izquierdo
-  {x=0,    y=560, w=900,  h=D, kind='roof'},                           -- A: inicio
-  {x=1080, y=560, w=620,  h=D, kind='roof'},                           -- B
+  {x=0,    y=560, w=900,  h=D, kind='roof', wall='plaster1'},                           -- A: inicio
+  {x=1080, y=560, w=620,  h=D, kind='roof', wall='brick'},                           -- B
   {x=1340, y=496, w=64,   h=64, kind='chimney'},
-  {x=1940, y=480, w=560,  h=D, kind='roof'},                           -- C: primer corchete
-  {x=2920, y=520, w=540,  h=D, kind='roof'},                           -- D: tras el doble salto
+  {x=1940, y=480, w=560,  h=D, kind='roof', wall='plaster2'},                           -- C: primer corchete
+  {x=2920, y=520, w=540,  h=D, kind='roof', wall='stone', ivy=false},                           -- D: tras el doble salto
   {x=3080, y=40,  w=160,  h=360, kind='arch', floor=520},              -- torre con pasadizo
-  {x=3460, y=160, w=740,  h=D, kind='roof', tall=true},                -- E: casa alta
-  {x=4800, y=300, w=600,  h=D, kind='roof'},                           -- G: tras la carrera
+  {x=3460, y=160, w=740,  h=D, kind='roof', wall='brick'},                -- E: casa alta
+  {x=4800, y=300, w=600,  h=D, kind='roof', wall='plaster3'},                           -- G: tras la carrera
   {x=5520, y=400, w=130,  h=26, kind='balcony'},
   {x=5770, y=500, w=130,  h=26, kind='balcony'},
-  {x=6000, y=600, w=1000, h=D, kind='roof'},                           -- H: plazuela final
+  {x=6000, y=600, w=1000, h=D, kind='roof', wall='stone'},                           -- H: plazuela final
   {x=7000, y=-500, w=400, h=D+500, kind='tower', spire=true, door=true}, -- límite derecho
+}
+
+-- Decorado sin colisión detrás del plano de juego: cualquier edificio del kit
+-- (house, tower, church, domed, palace) o 'void' para un hueco oscuro.
+L.back = {
+  {kind='tower',  x=2100, top=110, w=120, h=1500, wall='stone'},
+  {kind='void',   x=3080, top=400, w=160, h=120},
+  {kind='house',  x=5470, top=240, w=480, h=1400, wall='plaster3'},
+  {kind='church', x=6330, top=215, w=470, h=1500},
+}
+
+-- Atrezo: piezas sueltas del kit colocadas por datos (back=true las pinta tras los edificios)
+L.props = {
+  {kind='chimney', x=560,  y=560, back=true}, {kind='chimney', x=1560, y=560, back=true, h=60},
+  {kind='chimney', x=2180, y=480, back=true}, {kind='chimney', x=3990, y=160, back=true, h=62},
+  {kind='chimney', x=5080, y=300, back=true}, {kind='chimney', x=6380, y=600, back=true},
+  {kind='clothesline', x=892, y=640, x2=1088, y2=655, back=true},
+  {kind='clothesline', x=2492, y=570, x2=2928, y2=600, back=true},
+  {kind='clothesline', x=4192, y=300, x2=4808, y2=400, back=true},
+  {kind='pots', x=640, y=560}, {kind='barrel', x=1620, y=560}, {kind='pots', x=2350, y=480},
+  {kind='barrel', x=3530, y=160}, {kind='pots', x=5300, y=300}, {kind='pots', x=6140, y=600}, {kind='barrel', x=6205, y=600},
+  {kind='torch', x=3106, y=452}, {kind='torch', x=3476, y=360}, {kind='torch', x=3476, y=560},
+  {kind='torch', x=6846, y=490}, {kind='torch', x=5486, y=330},
+  {kind='banner', x=3760, y=196, cloth='cloth1'}, {kind='banner', x=4020, y=196, cloth='cloth3'},
+  {kind='banner', x=6560, y=636, cloth='cloth1', h=130, w=54},
+  {kind='ivy', x=3080, y=388, w=160, len=70},
+  {kind='stork', x=3215, y=28},
 }
 
 L.start = {x=160, y=560}

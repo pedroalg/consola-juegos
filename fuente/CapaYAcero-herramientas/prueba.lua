@@ -7,6 +7,7 @@ dofile(dir..'/main.lua')
 local G = require 'game'
 local L = require 'level'
 love.load()
+if require('fondo').bakeError then error('fondo: '..tostring(require('fondo').bakeError)) end
 print('sonido', require('sfx').on, 'suma de muestras', SAMPLESUM)
 
 -- 1) dibujar todos los estados
