@@ -127,10 +127,13 @@ function A.target(e)
       P.hy = -HIP + sin(t*2.2)*0.9; P.armA = 0.45; P.swA = -0.3 + sin(t*2.2)*0.03; P.armL = 23
     end
   end
+  P.wx = max(-1, min(1, (e.vx or 0)*(e.face or 1)/430))
+  P.wy = e.ground and 0 or max(-1, min(1, (e.vy or 0)/900))
   return P
 end
 
 local NUM = {'hx', 'hy', 'lean', 'head', 'f1x', 'f1y', 'f2x', 'f2y', 'armL', 'ox', 'oy', 'rot'}
+local SLOW = {'wx', 'wy'} -- la pluma y el pelo siguen al cuerpo con retraso
 function A.animate(e, dt)
   local Tg = A.target(e)
   local P = e.P
@@ -145,6 +148,8 @@ function A.animate(e, dt)
       N[key] = P[key] + d*k
     end
   end
+  local ks = 1 - math.exp(-7*min(dt, 1/20))
+  for _, key in ipairs(SLOW) do N[key] = (P[key] or 0) + (Tg[key]-(P[key] or 0))*ks end
   N.trail, N.thrust, N.glint, N.guard, N.stars, N.rate = Tg.trail, Tg.thrust, Tg.glint, Tg.guard, Tg.stars, Tg.rate
   e.P = N -- tabla nueva en cada fotograma: las imágenes fantasma conservan la suya
 end
@@ -234,6 +239,45 @@ local function taper(x1, y1, x2, y2, w1, w2)
   lg.circle('fill', x2, y2, w2/2)
 end
 
+-- Pluma de avestruz: raquis curvo y barbas sueltas a ambos lados; se tiende con la carrera,
+-- se levanta en la caída y tiembla con el aire. Se dibuja en el marco del sombrero.
+local function plume(col, c, t, wx, wy, s, ox, oy, seed)
+  local N = 14
+  local sx, sy = {}, {}
+  local back = 1 + max(0, wx)*0.35
+  local lift = 1 - max(0, wx)*0.5 + wy*0.55
+  for i = 0, N do
+    local k = i/N
+    local flut = sin(t*5 + k*4 + seed)*1.4*k*k
+    sx[i] = ox + (-2 - 25*k*back - 3*k*k)*s
+    sy[i] = oy + (-12*sin(k*pi*0.8)*lift + 15*k*k + flut)*s
+  end
+  for pass = 1, 2 do
+    local side = pass == 1 and -1 or 1
+    for i = 1, N do
+      local k = i/N
+      local dx, dy = sx[i]-sx[i-1], sy[i]-sy[i-1]
+      local d = sqrt(dx*dx+dy*dy)+0.001; dx, dy = dx/d, dy/d
+      local nx, ny = -dy*side, dx*side
+      local len = (3 + 5.4*sin(pi*min(1, k*1.12))^0.7)*s*(side < 0 and 0.75 or 1)
+      local a = 0.75 + sin(t*6 + i*1.7 + seed)*0.13 + k*0.25
+      local fx, fy = nx*cos(a) + dx*sin(a), ny*cos(a) + dy*sin(a)
+      col(c, side < 0 and 0.66 or (0.86 + 0.14*(i % 2)))
+      lg.polygon('fill', sx[i]-dx*2.4*s, sy[i]-dy*2.4*s, sx[i]+fx*len, sy[i]+fy*len, sx[i]+dx*2.8*s, sy[i]+dy*2.8*s)
+    end
+  end
+  -- punta: tres barbas finas que se rizan hacia abajo
+  for j = 0, 2 do
+    local a = 1.1 + j*0.55 + sin(t*5 + j + seed)*0.15
+    col(c, 0.8 + j*0.08)
+    lg.polygon('fill', sx[N]+1.2*s, sy[N]-1.2*s, sx[N]-cos(a)*(5.5-j)*s, sy[N]+sin(a)*(5.5-j)*s, sx[N]+1.6*s, sy[N]+1.4*s)
+  end
+  col(c, 0.55); lg.setLineWidth(0.9)
+  local pts = {}
+  for i = 0, N do pts[#pts+1] = sx[i]; pts[#pts+1] = sy[i] end
+  lg.line(pts)
+end
+
 -- mode: nil normal, 'rim' contraluz, 'flat' color plano (fantasmas y destellos)
 local function body(e, P, pal, mode, flat)
   local function col(c, m, a)
@@ -277,9 +321,24 @@ local function body(e, P, pal, mode, flat)
     local x1, y1 = fp(-3.6, 4); local x2, y2 = fp(10, 4); local x3, y3 = fp(8.5, 1); local x4, y4 = fp(2, -2.4); local x5, y5 = fp(-3.6, -1.5)
     lg.polygon('fill', x1, y1, x2, y2, x3, y3, x4, y4, x5, y5)
     if detail then
-      col(pal.boots, m*1.7); lg.setLineWidth(1.2)
-      local nx, ny = -(cy-ky), cx-kx; local d = sqrt(nx*nx+ny*ny)+0.001
-      lg.line(kx+nx/d*5, ky+ny/d*5, kx-nx/d*5, ky-ny/d*5)
+      local nx, ny = -(cy-ky), cx-kx; local d = sqrt(nx*nx+ny*ny)+0.001; nx, ny = nx/d, ny/d
+      col(pal.boots, m*1.8); lg.setLineWidth(1.2)
+      lg.line(kx+nx*5, ky+ny*5, kx-nx*5, ky-ny*5)
+      col(pal.boots, m*0.6); lg.setLineWidth(1)                                     -- arrugas del tobillo
+      local w1x, w1y = kx+(ax-kx)*0.78, ky+(ay-ky)*0.78
+      lg.line(w1x+nx*2.6, w1y+ny*2.6, w1x-nx*2.4, w1y-ny*2.4+1)
+      local w2x, w2y = kx+(ax-kx)*0.9, ky+(ay-ky)*0.9
+      lg.line(w2x+nx*2.4, w2y+ny*2.4+1, w2x-nx*2.2, w2y-ny*2.2)
+      col(pal.breeches, m*1.5, 0.6); lg.setLineWidth(1.2)                           -- pliegue de los gregüescos
+      lg.line(lx+1.5, ly+3, lx+(kx-lx)*0.75+2, ly+(ky-ly)*0.75)
+      if not guard then
+        col(pal.sash, m); lg.circle('fill', kx-nx*4.6, ky-ny*4.6-1, 2.1)            -- liga con lazo
+        lg.polygon('fill', kx-nx*4.6, ky-ny*4.6-1, kx-nx*8.5, ky-ny*8.5-3.5, kx-nx*8.5, ky-ny*8.5+2)
+      end
+      local sx1, sy1 = fp(-3.6, 1.2); local sx2, sy2 = fp(-7.5, 0.2)
+      col(pal.gold, m); lg.setLineWidth(1.1); lg.line(sx1, sy1, sx2, sy2); lg.circle('fill', sx2, sy2, 1.3)  -- espuela
+      local t1x, t1y = fp(-3.6, 4); local t2x, t2y = fp(10, 4)
+      col(pal.boots, m*0.45); lg.setLineWidth(1.3); lg.line(t1x, t1y, t2x, t2y)     -- suela
     end
   end
   leg(2, 0.7)
@@ -308,9 +367,23 @@ local function body(e, P, pal, mode, flat)
     col(pal.sash); lg.setLineWidth(3.6); lg.line(x1, y1, x2, y2)
     local sx1, sy1 = at(TORSO-1, -6); local sx2, sy2 = at(7, 6.5)
     col(pal.leather, 1.5); lg.setLineWidth(2.6); lg.line(sx1, sy1, sx2, sy2)   -- tahalí
+    local hx1, hy1 = at(10.5, 3.6); local hx2, hy2 = at(24, 5)
+    col(pal.body, 1.55, 0.6); taper(hx1, hy1, hx2, hy2, 4.5, 6.5)             -- pecho a la luz
+    local dx1, dy1 = at(10.5, -4); local dx2, dy2 = at(24, -5.4)
+    col(pal.body, 0.5, 0.6); taper(dx1, dy1, dx2, dy2, 4, 6)                   -- espalda en sombra
     if not guard then
       col(pal.gold)
       for i = 0, 3 do local qx, qy = at(12+i*4.3, 6.2+i*0.6); lg.circle('fill', qx, qy, 0.95) end
+    end
+    local kx1, ky1 = at(9, 6.2); col(pal.gold); lg.rectangle('fill', kx1-2, ky1-2.2, 4, 4.4)   -- hebilla
+    -- daga de mano izquierda a la espalda
+    local g1x, g1y = at(7, -7.5); local g2x, g2y = at(-3, -17); local g3x, g3y = at(11, -3.5)
+    col(pal.leather, 1.2); lg.setLineWidth(3); lg.line(g1x, g1y, g2x, g2y)
+    col(pal.gold); lg.setLineWidth(1.8); lg.line(g1x, g1y, g3x, g3y); lg.circle('fill', g3x, g3y, 1.6)
+    local c1x, c1y = at(8.5, -9.5); local c2x, c2y = at(5.5, -5.5); lg.line(c1x, c1y, c2x, c2y)
+    if pal.cape then
+      local o1x, o1y = at(TORSO-2, -5); local o2x, o2y = at(TORSO-6, 6.5)
+      col(pal.gold); lg.setLineWidth(1.1); lg.line(o1x, o1y, o2x, o2y); lg.circle('fill', o2x, o2y, 1.4)
     end
   end
 
@@ -320,18 +393,32 @@ local function body(e, P, pal, mode, flat)
   local n1x, n1y = at(TORSO+1, 0.5); local n2x, n2y = at(TORSO+7, 1.5)
   col(pal.skin, 0.85); taper(n1x, n1y, n2x, n2y, 5.2, 4.6)
   if detail then
-    lg.push(); lg.translate(n1x+px*0.5, n1y+py*0.5); lg.rotate(P.lean+0.12)
-    lg.setColor(0.93, 0.91, 0.86); lg.ellipse('fill', 0, 0, 7.2, 2.4)
-    lg.pop()
+    if guard then
+      lg.push(); lg.translate(n1x+px*0.5, n1y+py*0.5); lg.rotate(P.lean+0.12)
+      lg.setColor(0.93, 0.91, 0.86); lg.ellipse('fill', 0, 0, 7.2, 2.4)
+      lg.pop()
+    else -- valona caída sobre los hombros, con su sombra
+      local a1x, a1y = at(TORSO+2.5, -6.5); local a2x, a2y = at(TORSO+3.5, 7.5); local a3x, a3y = at(TORSO-3.5, 9); local a4x, a4y = at(TORSO-2.5, -8)
+      lg.setColor(0.72, 0.7, 0.68); lg.polygon('fill', a1x, a1y+1.5, a2x, a2y+1.5, a3x, a3y+1.5, a4x, a4y+1.5)
+      lg.setColor(0.95, 0.93, 0.88); lg.polygon('fill', a1x, a1y, a2x, a2y, a3x, a3y, a4x, a4y)
+      lg.setColor(0.72, 0.7, 0.68); lg.setLineWidth(1); lg.line((a1x+a2x)/2, (a1y+a2y)/2, (a3x+a4x)/2+1, (a3y+a4y)/2)
+    end
   end
   local hdx, hdy = at(TORSO+12.5, 1.8)
   lg.push()
   lg.translate(hdx, hdy); lg.rotate(P.lean*0.45 + P.head)
   col(pal.hair); lg.ellipse('fill', -2.3, 1.6, 5.7, 8.3)
+  if not guard then -- melena hasta el cuello, que se mueve con retraso
+    local w = (P.wx or 0)*2.5
+    lg.polygon('fill', -7.5, 2, -2, 3, -3.5-w, 13, -8.5-w*1.4, 11.5)
+    lg.circle('fill', -6.2-w*1.2, 12, 2.6)
+  end
   col(pal.skin); lg.ellipse('fill', 0.8, 0, 5.2, 6.6)
   lg.polygon('fill', 5.2, -1.2, 8.4, 1.5, 5.2, 2.6)
   if detail then
     col(pal.skin, 0.72); lg.ellipse('fill', -0.6, 2.2, 3.2, 4.2)      -- sombra de la mejilla
+    col(pal.skin, 0.9); lg.ellipse('fill', -1.9, 0.4, 1.4, 2.3)       -- oreja
+    col(pal.skin, 1.18); lg.ellipse('fill', 3.4, 0.6, 1.6, 2.2)       -- pómulo a la luz
     col(pal.hair)
     lg.polygon('fill', 0.4, 4.4, 6.3, 4.1, 5.7, 10.6, 2.4, 7.6)        -- perilla
     lg.setLineWidth(1.6); lg.line(4.2, 3.3, 7.6, 3.1, 10.2, 1.5)       -- mostacho
@@ -358,22 +445,13 @@ local function body(e, P, pal, mode, flat)
     if detail then
       col(pal.sash); lg.setLineWidth(2.1); lg.line(-6.4, -7.4, 6.4, -7.4)
       col(pal.gold); lg.rectangle('fill', 2.6, -8.6, 2.6, 2.6)
-      -- pluma de avestruz: raquis, barbas y punta rizada, con vaivén
-      local pts, low = {}, {}
-      for i = 0, 9 do
-        local k = i/9
-        local sway = sin(t*3.1 + k*3)*2*k
-        local x = -4 - k*31
-        local y = -11.5 - sin(k*pi*0.9)*13 + k*k*15 + sway
-        pts[#pts+1] = x; pts[#pts+1] = y
-        low[#low+1] = x+1.5; low[#low+1] = y+3.2-k*1.5
-      end
-      col(pal.feather, 0.78); lg.setLineWidth(5); lg.line(low)
-      col(pal.feather); lg.setLineWidth(6); lg.line(pts)
-      lg.circle('fill', pts[1], pts[2], 3)
-      lg.setLineWidth(3.4); lg.line(pts[17], pts[18], pts[19], pts[20], pts[19]+2.5, pts[20]+4.5)
-      col(pal.feather, 0.62); lg.setLineWidth(1)
-      for i = 2, 9 do local x, y = pts[i*2-1], pts[i*2]; lg.line(x, y-1, x+2.2, y+5) end
+      lg.setColor(1, 0.56, 0.3, 0.55); lg.setLineWidth(1); lg.arc('line', 'open', -0.5, -5.6, 17.5, -0.5, 0.15, 8)  -- canto del ala a contraluz
+      col(pal.hat, 1.6); lg.setLineWidth(1); lg.line(-5, -12.6, 4.6, -12.6)
+      col(pal.gold); lg.setLineWidth(1); lg.line(-6.4, -6.2, 6.4, -6.2)
+      -- dos plumas: una corta de color bajo la grande
+      plume(col, pal.sash, t, P.wx or 0, P.wy or 0, 0.62, -3.5, -8.5, 2)
+      plume(col, pal.feather, t, P.wx or 0, P.wy or 0, 1, -3, -10, 0)
+      col(pal.gold); lg.circle('fill', -3, -9, 1.7)                                      -- broche
     end
   end
   lg.pop()
@@ -392,7 +470,17 @@ local function body(e, P, pal, mode, flat)
   end
   local gx0, gy0 = e2x+(hxx-e2x)*0.55, e2y+(hyy-e2y)*0.55
   col(pal.leather); taper(gx0, gy0, hxx, hyy, 6.6, 5.2); lg.circle('fill', hxx, hyy, 3.1)   -- guante de manopla
-  if detail then lg.setColor(0.93, 0.91, 0.86); lg.circle('fill', gx0, gy0, 1.3) end
+  if detail then
+    lg.setColor(0.95, 0.93, 0.88); lg.setLineWidth(1.8)
+    local nx, ny = -(hyy-e2y), hxx-e2x; local d = sqrt(nx*nx+ny*ny)+0.001
+    lg.line(gx0+nx/d*3.8, gy0+ny/d*3.8, gx0-nx/d*3.8, gy0-ny/d*3.8)
+    col(pal.leather, 1.6); lg.setLineWidth(0.9); lg.line(gx0+(hxx-gx0)*0.5+nx/d*2.6, gy0+(hyy-gy0)*0.5+ny/d*2.6, gx0+(hxx-gx0)*0.5-nx/d*2.6, gy0+(hyy-gy0)*0.5-ny/d*2.6)
+    if not guard then -- brahón: ala del hombro
+      col(pal.body, 1.4); lg.ellipse('fill', fsx+0.5, fsy-1.2, 6.2, 3.6)
+      col(pal.sash, 0.95); lg.setLineWidth(1)
+      for k = -1, 1 do lg.line(fsx+k*3, fsy-3.8, fsx+k*3.6, fsy+1.4) end
+    end
+  end
 
   if mode ~= 'rim' then
     local sl = elite and 68 or 64
