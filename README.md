@@ -30,6 +30,12 @@ Si ya existe un juego con el mismo nombre de archivo en el dispositivo, se susti
 - **Tamaño limitado**: calcula la unidad como `u = math.min(math.min(w, h)/100, 4.2)` (en puntos, con `love.graphics.getDimensions()`), para que en iPad no salgan gigantes. Respeta `love.window.getSafeArea()`.
 - Los textos de ayuda cambian según el modo ("Toca la pantalla" / "Pulsa Intro o A").
 
+**Salir del juego** (lo hace la Consola, no el juego):
+- La Consola pone un botón con una casa, pequeño y semitransparente, en la **esquina superior izquierda**. Si lo mantienes pulsado, vuelves a los cartuchos.
+- Con teclado: **Cmd+.**, **Cmd+W** o **Cmd+Esc**. Con mando: botón **Home** o **Select+Start** a la vez.
+- Por eso, el juego **no debe poner controles ni HUD importante en el rincón superior izquierdo** (unos 50×50 puntos dentro del área segura).
+- No uses esas combinaciones para otra cosa. `love.event.quit()` también vuelve a los cartuchos.
+
 **Carátula** (`cover.png`):
 - PNG de **512×512** en la **raíz** del `.love`, junto a `main.lua`.
 - La Consola la muestra como etiqueta del cartucho; si no hay, usa la inicial del juego.
