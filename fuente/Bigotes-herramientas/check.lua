@@ -16,7 +16,7 @@ local function clearI() for k in pairs(I) do I[k] = false end end
 local function node(p) return math.floor((p.x+p.w/2)/TS), math.floor((p.y+p.h+1)/TS) end
 local results = {}
 local function sim(sx, sy, script, onPos)
-  local p = {x=sx*TS+3, y=sy*TS-13, w=10, h=13, vx=0, vy=0, face=1, ground=true, climb=false, crouch=false, inv=0, anim=0, hp=4, drop=0, sq=0, idle=0}
+  local p = {x=sx*TS+3, y=sy*TS-22, w=10, h=22, vx=0, vy=0, face=1, ground=true, climb=false, crouch=false, inv=0, anim=0, hp=4, drop=0, sq=0, idle=0}
   G.pl = p; G.st = 'play'; G.ents = {}; G.crates = {}; G.parts = {}; G.pops = {}
   clearI()
   local land = {}

@@ -14,7 +14,7 @@ return function(G, readInput)
   g.setColor(.04, .03, .14, .35); g.rectangle('fill', 0, 0, 512, 512)
   D.glow('#ffb04e', 256, 330, 230, .45, 170)
   for i, p in ipairs{{70, 200}, {445, 185}, {75, 300}, {440, 290}} do g.push(); g.translate(p[1], p[2]); g.scale(4); A.fish(-6, -4, i); g.pop() end
-  g.push(); g.translate(250, 455); g.scale(8.6); D.shadow(0, 0, 14, 2.4, .7); A.cat(0, 0, 1, 'stand', 0, .4); g.pop()
+  g.push(); g.translate(250, 470); g.scale(8.4); D.shadow(0, 0, 14, 2.4, .7); A.cat(0, 0, 1, 'stand', 0, .4); g.pop()
   local function title(s, font, y, col)
     g.setFont(font)
     g.setColor(.08, .05, .18, 1)

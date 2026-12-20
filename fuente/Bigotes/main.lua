@@ -195,9 +195,9 @@ local function world()
   for _, e in ipairs(G.ents) do if (e.t == 'dog' or e.t == 'rat') and seen(e) then if not e.dead then D.shadow(e.x+e.w/2, e.y+e.h, e.w*.85, 2.4, .7) end A[e.t](e, e.x, e.y, t) elseif e.t == 'pot' then A.pot(e.x+4, e.y+4, e.rot) end end
   -- Bigotes
   if pl.ground then D.shadow(pl.x+5, pl.y+pl.h+.2, 14, 2.6, .75) end
-  D.glow('#b8c4ff', pl.x+5, pl.y+4, 34, .16)
+  D.glow('#b8c4ff', pl.x+5, pl.y+8, 38, .16)
   if G.st ~= 'title' and not (pl.inv > 0 and G.st == 'play' and math.floor(G.frame/5)%2 == 1) then
-    if G.st == 'dead' then g.push(); g.translate(pl.x+5, pl.y+5); g.rotate((100-G.tmr)*.07*pl.face); A.cat(0, 8, pl.face, 'fall', 0, t, {hurt=true}); g.pop()
+    if G.st == 'dead' then g.push(); g.translate(pl.x+5, pl.y+9); g.rotate((100-G.tmr)*.07*pl.face); A.cat(0, 13, pl.face, 'fall', 0, t, {hurt=true}); g.pop()
     else local p, a = catPose(pl); A.cat(pl.x+5, pl.y+pl.h, pl.face, p, a, t, {sq=pl.sq, carry=pl.carry, hurt=pl.inv > 70 and pl.hp < 4 and G.st == 'play'}) end
   end
   if pl.carry then local k = pl.carry; local f = math.max(0, k.ft or 0); A.crate(k.x+((k.fx or k.x)-k.x)*f, k.y-k.lift+((k.fy or k.y)-k.y)*f, 0) end
