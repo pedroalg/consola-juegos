@@ -7,9 +7,10 @@ local sin, cos, pi, abs, min, max, floor, sqrt = math.sin, math.cos, math.pi, ma
 local function hash(a, b, c) local n = sin(a*127.1 + (b or 0)*311.7 + (c or 0)*74.7)*43758.5453; return n - floor(n) end
 local function lcg(seed) local s = seed; return function() s = (s*16807) % 2147483647; return s/2147483647 end end
 local function clamp01(v) return max(0, min(1, v)) end
+local T = 0 -- tiempo de la escena, para parpadeos
 
 ---------------------------------------------------------------- paletas
-local RIM = {1, 0.62, 0.36, 0.95}
+local RIM = {1, 0.55, 0.3, 0.9}
 local PAL = {
   hero  = {body={0.10,0.07,0.13}, boots={0.06,0.04,0.08}, skin={0.86,0.64,0.49}, cape={0.68,0.11,0.15}, capeHi={0.95,0.34,0.26},
            feather={0.97,0.93,0.85}, sash={0.78,0.16,0.18}, steel={0.93,0.96,1}, gold={0.9,0.68,0.26}, hair={0.08,0.05,0.06}},
@@ -348,6 +349,7 @@ function A.fighter(e, mode, flat, alpha)
   local P = A.pose(e)
   local sc = e.kind == 'elite' and 1.1 or 1
   local cx, fy = e.x+e.w/2, e.y+e.h
+  if e.ground and not mode then lg.setColor(0, 0, 0, 0.4); lg.ellipse('fill', cx, fy+1.5, 22*sc, 4.5) end
   if pal.cape and not mode then drawCape(e, pal, alpha or 1) end
   lg.setLineJoin('bevel')
   local passes = mode and {mode} or {'rim', false}
@@ -408,16 +410,16 @@ function A.init()
   A.fText  = lg.newFont('font/LiberationSerif-Italic.ttf', 27)
   A.fSmall = lg.newFont('font/LiberationSerif-Italic.ttf', 21)
   A.sky = gradientImage({
-    {0,    0.07, 0.04, 0.17}, {0.3, 0.20, 0.09, 0.32}, {0.55, 0.55, 0.19, 0.38},
-    {0.74, 0.93, 0.44, 0.26}, {0.88, 1.0, 0.74, 0.40}, {1, 1.0, 0.88, 0.62}}, 128)
+    {0,    0.015, 0.015, 0.06}, {0.35, 0.06, 0.035, 0.15}, {0.58, 0.20, 0.065, 0.21},
+    {0.74, 0.50, 0.14, 0.17}, {0.86, 0.84, 0.33, 0.14}, {1, 0.95, 0.52, 0.22}}, 128)
   A.gradUp = gradientImage({{0, 1, 1, 1, 0}, {1, 1, 1, 1, 1}}, 64)
   local vw, vh = 96, 54
   local id = love.image.newImageData(vw, vh)
   for y = 0, vh-1 do for x = 0, vw-1 do
     local dx, dy = (x+0.5)/vw*2-1, (y+0.5)/vh*2-1
     local d = sqrt(dx*dx*0.85 + dy*dy)
-    local a = clamp01((d-0.55)/0.75)
-    id:setPixel(x, y, 0.04, 0.01, 0.08, a*a*0.8)
+    local a = clamp01((d-0.38)/0.85)
+    id:setPixel(x, y, 0.02, 0.005, 0.05, a*0.8)
   end end
   A.vignette = lg.newImage(id); A.vignette:setFilter('linear', 'linear')
   local gid = love.image.newImageData(64, 64)
@@ -428,15 +430,38 @@ function A.init()
   end end
   A.glow = lg.newImage(gid); A.glow:setFilter('linear', 'linear')
   A.layers = {
-    {sk=genSkyline(11, 2200, 40, 120, 0.13, 0),    par=0.12, base=600, col={0.42, 0.18, 0.37}},
-    {sk=genSkyline(23, 2600, 70, 190, 0.10, 0.10), par=0.30, base=690, col={0.23, 0.10, 0.27}},
-    {sk=genSkyline(37, 3000, 60, 210, 0.06, 0.07), par=0.55, base=810, col={0.11, 0.06, 0.16}},
+    {sk=genSkyline(11, 2200, 40, 120, 0.13, 0),    par=0.12, base=600, col={0.21, 0.085, 0.2}},
+    {sk=genSkyline(23, 2600, 70, 190, 0.10, 0.06), par=0.30, base=690, col={0.10, 0.05, 0.145}, smoke=true},
+    {sk=genSkyline(37, 3000, 60, 210, 0.06, 0.04), par=0.55, base=810, col={0.045, 0.028, 0.08}, smoke=true},
   }
+  A.front = genSkyline(53, 2400, 20, 70, 0.05, 0)
   A.stars = {}
   local r = lcg(5)
-  for i = 1, 70 do A.stars[i] = {x=r(), y=r()*0.42, s=0.6+r()*1.2, p=r()*6} end
+  for i = 1, 130 do A.stars[i] = {x=r(), y=r()*0.55, s=0.5+r()*1.2, p=r()*6} end
   A.clouds = {}
   for i = 1, 7 do A.clouds[i] = {x=r()*2200, y=120+r()*300, w=180+r()*260, h=10+r()*14, v=4+r()*8, k=r()} end
+end
+
+---------------------------------------------------------------- niebla y humo
+function A.fog(G, t, y, par, r, g, b, a, seed)
+  local W, cam = G.W, G.cam
+  lg.setColor(r, g, b, a)
+  for i = 1, 6 do
+    local w = 620 + hash(i, seed)*620
+    local x = (hash(i, seed+1)*(W+w)*1.7 + t*(7+hash(i, seed+2)*13) - cam.x*par) % (W+w) - w
+    local yy = y + (hash(i, seed+3)-0.5)*100 + sin(t*0.3+i)*10
+    local h = 130 + hash(i, seed+4)*110
+    lg.draw(A.glow, x, yy-h/2, 0, w/64, h/64)
+  end
+end
+
+local function smoke(x, y, t, k0, big)
+  for k = 0, 6 do
+    local ph = (t*0.16 + k/7 + k0) % 1
+    local sz = (34 + ph*150)*big
+    lg.setColor(0.62, 0.52, 0.62, sin(pi*ph)*0.5)
+    lg.draw(A.glow, x + ph*90*big + sin(ph*5+k)*10 - sz/2, y - ph*260*big - sz/2, 0, sz/64)
+  end
 end
 
 ---------------------------------------------------------------- fondo
@@ -466,12 +491,28 @@ local function drawSkyline(layer, camx, base, W, t)
           end
         end
       end
+      if layer.smoke then
+        for _, it in ipairs(sk.items) do
+          local x = ox + it.x
+          if it.chim and it.chim > 0.35 and x < W+200 and x > -300 then
+            local cx, cy = x+10+it.chim*(it.w-22), base-it.h-16
+            for k = 0, 4 do
+              local ph = (t*0.07 + k/5 + it.chim) % 1
+              local sz = 30 + ph*120
+              lg.setColor(0.5, 0.4, 0.5, sin(pi*ph)*0.4)
+              lg.draw(A.glow, cx + ph*110 + sin(ph*6+k)*8 - sz/2, cy - ph*190 - sz/2, 0, sz/64)
+            end
+          end
+        end
+      end
       for _, w in ipairs(sk.wins) do
         local x = ox + w.x
         if x < W and x > -10 then
           local fl = 0.75 + 0.25*sin(t*(1+w.k*3) + w.k*20)
-          lg.setColor(1, 0.74, 0.36, 0.8*fl)
-          lg.rectangle('fill', x, base+w.y, 6, 9)
+          lg.setColor(0.95, 0.6, 0.25, 0.7*fl)
+          lg.rectangle('fill', x, base+w.y, 5, 8)
+          lg.setColor(0.95, 0.55, 0.2, 0.16*fl)
+          lg.draw(A.glow, x-20, base+w.y-18, 0, 46/64)
         end
       end
     end
@@ -487,40 +528,43 @@ local function drawBackground(G, t)
     lg.circle('fill', s.x*W, s.y*720 - cam.y*0.02, s.s)
   end
   -- sol
-  local sx, sy = W*0.7, 520 - cam.y*0.05
+  local sx, sy = W*0.7, 588 - cam.y*0.06
   lg.setBlendMode('add')
-  lg.setColor(1, 0.55, 0.25, 0.55); lg.draw(A.glow, sx-420, sy-420, 0, 840/64)
+  lg.setColor(1, 0.35, 0.15, 0.5); lg.draw(A.glow, sx-520, sy-380, 0, 1040/64, 760/64)
   lg.setBlendMode('alpha')
-  lg.setColor(1, 0.93, 0.72); lg.circle('fill', sx, sy, 92, 48)
-  lg.setColor(1, 0.98, 0.88); lg.circle('fill', sx, sy, 80, 48)
+  lg.setColor(0.98, 0.5, 0.22); lg.circle('fill', sx, sy, 86, 48)
+  lg.setColor(1, 0.68, 0.36); lg.circle('fill', sx, sy, 74, 48)
   -- nubes largas
   for _, c in ipairs(A.clouds) do
     local x = (c.x + t*c.v - cam.x*0.04) % (W+700) - 350
     local y = c.y - cam.y*0.04
-    lg.setColor(0.98, 0.5 + c.k*0.2, 0.42, 0.30)
+    lg.setColor(0.10, 0.05, 0.14, 0.6)
     lg.ellipse('fill', x, y, c.w, c.h)
-    lg.setColor(0.36, 0.14, 0.36, 0.45)
-    lg.ellipse('fill', x+c.w*0.2, y+c.h*0.9, c.w*0.8, c.h*0.7)
+    lg.setColor(0.75, 0.25 + c.k*0.12, 0.18, 0.22*clamp01((y-150)/250))
+    lg.ellipse('fill', x+c.w*0.15, y+c.h*0.8, c.w*0.8, c.h*0.5)
   end
   -- pájaros lejanos
   for i = 1, 5 do
     local x = (hash(i, 3)*W*2 + t*(22+i*5) - cam.x*0.08) % (W+200) - 100
     local y = 150 + hash(i, 7)*200 + sin(t*0.6+i)*12 - cam.y*0.05
     local f = sin(t*9 + i*2)*4
-    lg.setColor(0.2, 0.08, 0.22, 0.8); lg.setLineWidth(1.6)
+    lg.setColor(0.04, 0.02, 0.07, 0.9); lg.setLineWidth(1.6)
     lg.line(x-7, y-f, x, y, x+7, y-f)
   end
   -- la Villa en tres planos, con calima entre ellos
   for i, layer in ipairs(A.layers) do
     local base = layer.base - cam.y*layer.par*0.5
     drawSkyline(layer, cam.x, base, W, t)
-    if i == 1 then lg.setColor(1, 0.55, 0.3, 0.42) elseif i == 2 then lg.setColor(0.8, 0.3, 0.4, 0.3) else lg.setColor(0.25, 0.1, 0.3, 0.35) end
+    if i == 1 then lg.setColor(0.95, 0.36, 0.18, 0.34) elseif i == 2 then lg.setColor(0.42, 0.17, 0.33, 0.36) else lg.setColor(0.09, 0.05, 0.16, 0.5) end
     lg.draw(A.gradUp, 0, base-280, 0, W, 340/64)
+    if i == 1 then A.fog(G, t, base-70, 0.16, 0.75, 0.36, 0.34, 0.4, 10)
+    elseif i == 2 then A.fog(G, t, base-110, 0.36, 0.42, 0.26, 0.44, 0.45, 20)
+    else A.fog(G, t, base-150, 0.6, 0.26, 0.19, 0.36, 0.45, 30) end
   end
 end
 
 ---------------------------------------------------------------- edificios
-local FACADES = {{0.26, 0.17, 0.24}, {0.30, 0.19, 0.24}, {0.22, 0.15, 0.24}, {0.28, 0.20, 0.27}}
+local FACADES = {{0.135, 0.09, 0.14}, {0.155, 0.10, 0.14}, {0.115, 0.08, 0.14}, {0.145, 0.105, 0.155}}
 
 local function drawWindows(s, i, x0, x1, y0, rows)
   local col = 0
@@ -530,18 +574,23 @@ local function drawWindows(s, i, x0, x1, y0, rows)
       local y = y0 + row*132
       local h = hash(i, col, row)
       if h > 0.25 then
-        if h > 0.62 then
-          lg.setColor(1, 0.72, 0.32, 0.13); lg.rectangle('fill', x-9, y-9, 46, 64, 6, 6)
-          lg.setColor(1, 0.80, 0.42); lg.rectangle('fill', x, y, 28, 46)
-          lg.setColor(1, 0.95, 0.7, 0.6); lg.rectangle('fill', x+3, y+3, 10, 18)
-          lg.setColor(0.2, 0.1, 0.12); lg.rectangle('fill', x+13, y, 2, 46); lg.rectangle('fill', x, y+21, 28, 2)
+        if h > 0.74 then
+          -- luz de vela: tiembla y deja un halo en la fachada
+          local fl = 0.78 + 0.14*sin(T*(3+h*7) + h*50) + 0.08*sin(T*(11+h*9) + h*20)
+          lg.setBlendMode('add')
+          lg.setColor(1, 0.55, 0.2, 0.5*fl); lg.draw(A.glow, x+14-95, y+23-95, 0, 190/64)
+          lg.setColor(1, 0.5, 0.18, 0.22*fl); lg.draw(A.glow, x+14-60, y+30, 0, 120/64, 170/64)
+          lg.setBlendMode('alpha')
+          lg.setColor(0.86*fl, 0.52*fl, 0.2*fl); lg.rectangle('fill', x, y, 28, 46)
+          lg.setColor(1, 0.8, 0.45, 0.55*fl); lg.rectangle('fill', x+8, y+22, 12, 24)
+          lg.setColor(0.07, 0.04, 0.07); lg.rectangle('fill', x+13, y, 2, 46); lg.rectangle('fill', x, y+21, 28, 2)
         else
-          lg.setColor(0.09, 0.06, 0.12); lg.rectangle('fill', x, y, 28, 46)
-          lg.setColor(0.2, 0.13, 0.2); lg.rectangle('fill', x+13, y, 2, 46)
+          lg.setColor(0.035, 0.025, 0.06); lg.rectangle('fill', x, y, 28, 46)
+          lg.setColor(0.1, 0.07, 0.11); lg.rectangle('fill', x+13, y, 2, 46)
         end
-        lg.setColor(0.14, 0.09, 0.14); lg.rectangle('fill', x-4, y+46, 36, 4)
+        lg.setColor(0.07, 0.05, 0.08); lg.rectangle('fill', x-4, y+46, 36, 4)
         if h > 0.85 then -- balconcillo de forja
-          lg.setColor(0.07, 0.05, 0.09); lg.setLineWidth(1.5)
+          lg.setColor(0.03, 0.02, 0.05); lg.setLineWidth(1.5)
           lg.rectangle('line', x-7, y+26, 42, 24)
           for b = 0, 5 do lg.line(x-7+b*8.4, y+26, x-7+b*8.4, y+50) end
         end
@@ -556,43 +605,39 @@ local function drawRoof(s, i)
   local hgt = min(s.h, 1300)
   lg.setColor(f); lg.rectangle('fill', s.x, s.y+14, s.w, hgt)
   -- sombra hacia abajo y luz del sol en la esquina derecha
-  lg.setColor(0.05, 0.02, 0.1, 0.55); lg.draw(A.gradUp, s.x, s.y+14, 0, s.w, 700/64)
-  lg.setColor(0.05, 0.02, 0.1, 0.55); lg.rectangle('fill', s.x, s.y+714, s.w, hgt-700)
-  lg.setColor(1, 0.6, 0.35, 0.22); lg.rectangle('fill', s.x+s.w-4, s.y+14, 4, hgt)
+  lg.setColor(0.02, 0.01, 0.05, 0.7); lg.draw(A.gradUp, s.x, s.y+14, 0, s.w, 520/64)
+  lg.setColor(0.02, 0.01, 0.05, 0.7); lg.rectangle('fill', s.x, s.y+534, s.w, hgt-520)
+  lg.setColor(1, 0.5, 0.28, 0.16); lg.rectangle('fill', s.x+s.w-3, s.y+14, 3, hgt)
   lg.setColor(0, 0, 0, 0.25); lg.rectangle('fill', s.x, s.y+14, 5, hgt)
   drawWindows(s, i, s.x+44, s.x+s.w-20, s.y+74, 6)
   -- alero y tejas
-  lg.setColor(0.12, 0.07, 0.1); lg.rectangle('fill', s.x-6, s.y+12, s.w+12, 7)
-  lg.setColor(0.5, 0.19, 0.14); lg.rectangle('fill', s.x-9, s.y, s.w+18, 14)
+  lg.setColor(0.05, 0.03, 0.05); lg.rectangle('fill', s.x-6, s.y+12, s.w+12, 9)
+  lg.setColor(0.24, 0.09, 0.08); lg.rectangle('fill', s.x-9, s.y, s.w+18, 14)
   local n = floor((s.w+18)/13)
   local tw = (s.w+18)/n
   for k = 0, n-1 do
     local v = hash(i, k)*0.12
-    lg.setColor(0.66+v, 0.28+v*0.5, 0.18)
+    lg.setColor(0.36+v, 0.15+v*0.5, 0.11)
     lg.rectangle('fill', s.x-9+k*tw+1, s.y+2, tw-2, 12, 4, 4)
   end
-  lg.setColor(1, 0.72, 0.45, 0.95); lg.rectangle('fill', s.x-9, s.y, s.w+18, 2.2)
+  lg.setColor(1, 0.55, 0.3, 0.7); lg.rectangle('fill', s.x-9, s.y, s.w+18, 2)
 end
 
 local function drawChimney(s, i, t)
-  for k = 0, 4 do
-    local ph = (t*0.22 + k/5) % 1
-    lg.setColor(0.78, 0.6, 0.7, (1-ph)*0.2)
-    lg.circle('fill', s.x+s.w/2 + sin(ph*5+k)*8 + ph*36, s.y-10-ph*150, 9+ph*24)
-  end
-  lg.setColor(0.36, 0.17, 0.16); lg.rectangle('fill', s.x, s.y, s.w, s.h)
-  lg.setColor(0.24, 0.1, 0.11); lg.setLineWidth(1)
+  smoke(s.x+s.w/2, s.y-6, t, 0, 1.2)
+  lg.setColor(0.2, 0.095, 0.1); lg.rectangle('fill', s.x, s.y, s.w, s.h)
+  lg.setColor(0.12, 0.05, 0.065); lg.setLineWidth(1)
   for r = 1, 4 do lg.line(s.x, s.y+r*13, s.x+s.w, s.y+r*13) end
   for r = 0, 4 do for c = 0, 3 do lg.line(s.x+c*18+(r%2)*9, s.y+r*13, s.x+c*18+(r%2)*9, s.y+r*13+13) end end
-  lg.setColor(0.2, 0.09, 0.11); lg.rectangle('fill', s.x-5, s.y, s.w+10, 9)
-  lg.setColor(1, 0.6, 0.35, 0.3); lg.rectangle('fill', s.x+s.w-4, s.y+9, 4, s.h-9)
-  lg.setColor(1, 0.72, 0.45, 0.95); lg.rectangle('fill', s.x-5, s.y, s.w+10, 2.2)
+  lg.setColor(0.1, 0.045, 0.06); lg.rectangle('fill', s.x-5, s.y, s.w+10, 9)
+  lg.setColor(1, 0.5, 0.28, 0.22); lg.rectangle('fill', s.x+s.w-3, s.y+9, 3, s.h-9)
+  lg.setColor(1, 0.55, 0.3, 0.7); lg.rectangle('fill', s.x-5, s.y, s.w+10, 2)
 end
 
 local function drawTower(s, i)
   local hgt = min(s.h, 1700)
-  lg.setColor(0.2, 0.16, 0.24); lg.rectangle('fill', s.x, s.y, s.w, hgt)
-  lg.setColor(0.13, 0.1, 0.17); lg.setLineWidth(1)
+  lg.setColor(0.105, 0.085, 0.14); lg.rectangle('fill', s.x, s.y, s.w, hgt)
+  lg.setColor(0.065, 0.05, 0.095); lg.setLineWidth(1)
   local r0 = max(0, floor((-s.y-800)/40))
   for r = r0, r0+60 do
     local y = s.y + r*40
@@ -601,63 +646,72 @@ local function drawTower(s, i)
       for c = 0, floor(s.w/60) do local x = s.x + c*60 + (r%2)*30; if x < s.x+s.w then lg.line(x, y, x, min(y+40, s.y+hgt)) end end
     end
   end
-  lg.setColor(1, 0.6, 0.35, 0.22); lg.rectangle('fill', s.x+s.w-4, s.y, 4, hgt)
-  lg.setColor(0, 0, 0, 0.3); lg.rectangle('fill', s.x, s.y, 6, hgt)
+  lg.setColor(1, 0.5, 0.28, 0.16); lg.rectangle('fill', s.x+s.w-3, s.y, 3, hgt)
+  lg.setColor(0, 0, 0, 0.35); lg.rectangle('fill', s.x, s.y, 6, hgt)
   if s.kind == 'arch' then
     -- ventana del campanario y cornisa del pasadizo
-    lg.setColor(0.07, 0.05, 0.1)
+    lg.setColor(0.03, 0.02, 0.05)
     lg.rectangle('fill', s.x+s.w/2-16, s.y+70, 32, 60); lg.arc('fill', 'pie', s.x+s.w/2, s.y+70, 16, pi, 2*pi, 12)
-    lg.setColor(0.85, 0.65, 0.3); lg.circle('fill', s.x+s.w/2, s.y+92, 9); lg.rectangle('fill', s.x+s.w/2-1.5, s.y+56, 3, 30)
-    lg.setColor(0.13, 0.1, 0.17); lg.rectangle('fill', s.x-6, s.y+s.h-12, s.w+12, 12)
+    lg.setColor(0.55, 0.4, 0.18); lg.circle('fill', s.x+s.w/2, s.y+92, 9); lg.rectangle('fill', s.x+s.w/2-1.5, s.y+56, 3, 30)
+    lg.setColor(0.065, 0.05, 0.095); lg.rectangle('fill', s.x-6, s.y+s.h-12, s.w+12, 12)
     lg.setColor(1, 0.72, 0.45, 0.5); lg.rectangle('fill', s.x-6, s.y+s.h-12, s.w+12, 1.6)
   end
   -- cornisa y chapitel de pizarra
-  lg.setColor(0.15, 0.12, 0.19); lg.rectangle('fill', s.x-8, s.y-10, s.w+16, 12)
+  lg.setColor(0.075, 0.06, 0.105); lg.rectangle('fill', s.x-8, s.y-10, s.w+16, 12)
   if s.kind == 'arch' or s.spire then
     local ax, ay = s.x+s.w/2, s.y-10-s.w*1.5
-    lg.setColor(0.11, 0.1, 0.18); lg.polygon('fill', s.x-8, s.y-10, s.x+s.w+8, s.y-10, ax, ay)
-    lg.setColor(1, 0.62, 0.36, 0.55); lg.polygon('fill', s.x+s.w+8, s.y-10, ax, ay, s.x+s.w-14, s.y-10)
-    lg.setColor(0.11, 0.1, 0.18); lg.rectangle('fill', ax-1.5, ay-30, 3, 32); lg.rectangle('fill', ax-8, ay-22, 16, 3)
-    lg.setColor(0.9, 0.68, 0.26); lg.circle('fill', ax, ay-2, 4)
+    lg.setColor(0.05, 0.045, 0.09); lg.polygon('fill', s.x-8, s.y-10, s.x+s.w+8, s.y-10, ax, ay)
+    lg.setColor(1, 0.5, 0.28, 0.32); lg.polygon('fill', s.x+s.w+8, s.y-10, ax, ay, s.x+s.w-14, s.y-10)
+    lg.setColor(0.05, 0.045, 0.09); lg.rectangle('fill', ax-1.5, ay-30, 3, 32); lg.rectangle('fill', ax-8, ay-22, 16, 3)
+    lg.setColor(0.7, 0.5, 0.2); lg.circle('fill', ax, ay-2, 4)
   end
-  lg.setColor(1, 0.72, 0.45, 0.8); lg.rectangle('fill', s.x-8, s.y-10, s.w+16, 2)
+  lg.setColor(1, 0.55, 0.3, 0.55); lg.rectangle('fill', s.x-8, s.y-10, s.w+16, 2)
 end
 
 local function drawBalcony(s)
   lg.setColor(0.07, 0.05, 0.09); lg.setLineWidth(2)
   lg.line(s.x+2, s.y-34, s.x+s.w-2, s.y-34)
   for k = 0, 8 do local x = s.x+2 + k*(s.w-4)/8; lg.line(x, s.y-34, x, s.y) end
-  lg.setColor(0.25, 0.14, 0.12); lg.rectangle('fill', s.x, s.y, s.w, s.h)
-  lg.setColor(0.16, 0.09, 0.09)
+  lg.setColor(0.14, 0.08, 0.075); lg.rectangle('fill', s.x, s.y, s.w, s.h)
+  lg.setColor(0.08, 0.045, 0.05)
   lg.polygon('fill', s.x+14, s.y+s.h, s.x+34, s.y+s.h, s.x+14, s.y+s.h+30)
   lg.polygon('fill', s.x+s.w-14, s.y+s.h, s.x+s.w-34, s.y+s.h, s.x+s.w-14, s.y+s.h+30)
-  lg.setColor(1, 0.72, 0.45, 0.9); lg.rectangle('fill', s.x, s.y, s.w, 2.2)
+  lg.setColor(1, 0.55, 0.3, 0.65); lg.rectangle('fill', s.x, s.y, s.w, 2)
 end
 
 local function drawDecor(G)
   -- casa de fondo tras los balcones y fondo del pasadizo
-  lg.setColor(0.15, 0.1, 0.18); lg.rectangle('fill', 5470, 240, 480, 1300)
-  lg.setColor(0.11, 0.07, 0.14); lg.rectangle('fill', 5462, 228, 496, 14)
+  lg.setColor(0.075, 0.05, 0.1); lg.rectangle('fill', 5470, 240, 480, 1300)
+  lg.setColor(0.05, 0.035, 0.07); lg.rectangle('fill', 5462, 228, 496, 14)
   drawWindows(nil, 91, 5500, 5950, 280, 5)
-  lg.setColor(0.1, 0.07, 0.13); lg.rectangle('fill', 3080, 400, 160, 120)
-  lg.setColor(0.2, 0.16, 0.24); lg.rectangle('fill', 3080, 400, 16, 120); lg.rectangle('fill', 3224, 400, 16, 120)
+  lg.setColor(0.04, 0.03, 0.06); lg.rectangle('fill', 3080, 400, 160, 120)
+  lg.setColor(0.105, 0.085, 0.14); lg.rectangle('fill', 3080, 400, 16, 120); lg.rectangle('fill', 3224, 400, 16, 120)
+  -- chimeneas de adorno al fondo de los tejados, humeando
+  for i, c in ipairs{{560, 560}, {1560, 560}, {2180, 480}, {3990, 160}, {5080, 300}, {6380, 600}, {6720, 600}} do
+    local x, y = c[1], c[2]
+    smoke(x+15, y-52, T, i*0.37, 1)
+    lg.setColor(0.085, 0.045, 0.06); lg.rectangle('fill', x, y-46, 30, 60)
+    lg.setColor(0.05, 0.03, 0.045); lg.rectangle('fill', x-4, y-50, 38, 8)
+    lg.setColor(1, 0.5, 0.28, 0.3); lg.rectangle('fill', x+27, y-42, 3, 44)
+  end
 end
 
 local function drawDoor(G, t)
   local d = L.door
   local x, y = d.x, d.y
-  lg.setColor(0.12, 0.09, 0.15)
+  lg.setColor(0.06, 0.045, 0.085)
   lg.rectangle('fill', x-46, y-110, 92, 110); lg.arc('fill', 'pie', x, y-110, 46, pi, 2*pi, 18)
   if G.doorOpen then
     local k = G.doorT
     lg.setColor(1, 0.8, 0.45, 0.95*k)
     lg.rectangle('fill', x-36, y-108, 72, 108); lg.arc('fill', 'pie', x, y-108, 36, pi, 2*pi, 18)
     lg.setBlendMode('add')
-    local gr = 210 + sin(t*2)*8
-    lg.setColor(1, 0.7, 0.3, 0.5*k); lg.draw(A.glow, x-gr, y-70-gr, 0, gr*2/64)
+    local gr = 300 + sin(t*2)*10
+    lg.setColor(1, 0.65, 0.28, 0.6*k); lg.draw(A.glow, x-gr, y-70-gr, 0, gr*2/64)
+    lg.setColor(1, 0.6, 0.25, 0.35*k); lg.draw(A.glow, x-260, y-16, 0, 300/64, 34/64)
     lg.setBlendMode('alpha')
   else
-    lg.setColor(0.27, 0.15, 0.1)
+    lg.setColor(0.15, 0.085, 0.06)
     lg.rectangle('fill', x-36, y-108, 72, 108); lg.arc('fill', 'pie', x, y-108, 36, pi, 2*pi, 18)
     lg.setColor(0.14, 0.08, 0.07); lg.setLineWidth(2)
     for k = -2, 2 do lg.line(x+k*14, y-136, x+k*14, y) end
@@ -668,18 +722,20 @@ end
 
 local function drawLantern(c, lit, t)
   local x, y = c.x, c.y
-  lg.setColor(0.06, 0.04, 0.08); lg.setLineWidth(4)
+  lg.setColor(0.03, 0.02, 0.045); lg.setLineWidth(4)
   lg.line(x-22, y, x-22, y-86, x-4, y-92)
   lg.rectangle('fill', x-28, y-6, 12, 6)
   lg.rectangle('fill', x-11, y-94, 16, 4); lg.rectangle('fill', x-9, y-70, 12, 3)
   if lit then
-    local fl = 0.85 + 0.15*sin(t*11 + x)
+    local fl = 0.8 + 0.12*sin(t*11 + x) + 0.08*sin(t*27 + x*2)
     lg.setColor(1, 0.82, 0.45, fl); lg.rectangle('fill', x-8, y-90, 10, 20)
     lg.setBlendMode('add')
-    lg.setColor(1, 0.68, 0.28, 0.55*fl); lg.draw(A.glow, x-3-90, y-80-90, 0, 180/64)
+    lg.setColor(1, 0.6, 0.24, 0.7*fl); lg.draw(A.glow, x-3-210, y-80-210, 0, 420/64)
+    lg.setColor(1, 0.7, 0.3, 0.8*fl); lg.draw(A.glow, x-3-60, y-80-60, 0, 120/64)
+    lg.setColor(1, 0.6, 0.25, 0.6*fl); lg.draw(A.glow, x-3-170, y-12, 0, 340/64, 30/64) -- claro sobre las tejas
     lg.setBlendMode('alpha')
   else
-    lg.setColor(0.2, 0.16, 0.22); lg.rectangle('fill', x-8, y-90, 10, 20)
+    lg.setColor(0.08, 0.065, 0.1); lg.rectangle('fill', x-8, y-90, 10, 20)
   end
   lg.setColor(0.06, 0.04, 0.08); lg.setLineWidth(1.5); lg.rectangle('line', x-8, y-90, 10, 20)
 end
@@ -705,6 +761,7 @@ end
 ---------------------------------------------------------------- escena
 function A.drawWorld(G, ui, t)
   local W, cam, p = G.W, G.cam, G.p
+  T = t
   drawBackground(G, t)
   lg.push()
   local shx, shy = 0, 0
@@ -740,7 +797,7 @@ function A.drawWorld(G, ui, t)
     if not c.got and c.x > x0 and c.x < x1 then
       local y = c.y + sin(t*3 + c.x*0.02)*4
       local rx = abs(cos(t*4 + c.x*0.013))*9 + 1.5
-      lg.setColor(1, 0.75, 0.3, 0.16); lg.circle('fill', c.x, y, 17)
+      lg.setBlendMode('add'); lg.setColor(1, 0.65, 0.25, 0.4); lg.draw(A.glow, c.x-34, y-34, 0, 68/64); lg.setBlendMode('alpha')
       lg.setColor(0.6, 0.4, 0.1); lg.ellipse('fill', c.x, y, rx+1.5, 10.5)
       lg.setColor(0.98, 0.78, 0.3); lg.ellipse('fill', c.x, y, rx, 9)
       lg.setColor(1, 0.95, 0.7); lg.ellipse('fill', c.x-rx*0.25, y-2.5, rx*0.4, 3.5)
@@ -785,9 +842,28 @@ function A.drawWorld(G, ui, t)
   end
   lg.pop()
 
+  -- bruma baja que cruza por delante y siluetas en primerísimo plano
+  A.fog(G, t, 610 - cam.y*0.9 + 115, 1.15, 0.34, 0.25, 0.42, 0.32, 40)
+  do
+    local sk = A.front
+    local base = 772 - (cam.y-130)*0.6
+    local off = -((cam.x*1.5) % sk.period)
+    lg.setColor(0.015, 0.008, 0.03)
+    for k = 0, 1 do
+      for _, it in ipairs(sk.items) do
+        local x = off + k*sk.period + it.x
+        if x < W+40 and x+it.w > -40 then
+          lg.rectangle('fill', x, base-it.h, it.w, it.h+400)
+          if it.spire then lg.polygon('fill', x-4, base-it.h, x+it.w+4, base-it.h, x+it.w/2, base-it.h-it.spire*0.5)
+          elseif it.gable then lg.polygon('fill', x-3, base-it.h, x+it.w+3, base-it.h, x+it.w/2, base-it.h-it.gable)
+          elseif it.chim then lg.rectangle('fill', x+6+it.chim*(it.w-22), base-it.h-22, 12, 22) end
+        end
+      end
+    end
+  end
   -- pavesas en primer plano
   lg.setBlendMode('add')
-  for i = 1, 24 do
+  for i = 1, 34 do
     local x = (hash(i, 1)*W*2 + t*(12+hash(i, 2)*30) - cam.x*1.25) % (W+80) - 40
     local y = 740 - ((hash(i, 3)*800 + t*(20+hash(i, 4)*40) - cam.y*1.1) % 800)
     lg.setColor(1, 0.55, 0.2, 0.25 + 0.25*sin(t*3+i))
