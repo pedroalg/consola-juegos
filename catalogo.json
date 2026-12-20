@@ -7,6 +7,10 @@
     {
       "nombre": "Invasores",
       "archivo": "juegos/Invasores.love"
+    },
+    {
+      "nombre": "Golazo",
+      "archivo": "juegos/Golazo.love"
     }
   ]
 }
