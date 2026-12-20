@@ -1,5 +1,12 @@
 {
   "juegos": [
-    { "nombre": "Bigotes", "archivo": "juegos/Bigotes.love" }
+    {
+      "nombre": "Bigotes",
+      "archivo": "juegos/Bigotes.love"
+    },
+    {
+      "nombre": "Invasores",
+      "archivo": "juegos/Invasores.love"
+    }
   ]
 }
