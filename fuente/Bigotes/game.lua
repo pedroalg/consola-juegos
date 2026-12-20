@@ -218,7 +218,7 @@ local function upPlayer()
       if k then p.carry = k; k.st = 'held'; k.fx, k.fy, k.ft = k.x, k.y, 1; sfx('pick') end
     end
   end
-  if p.carry then local k = p.carry; k.x = p.x+p.w/2-7; k.y = p.y-k.h+3 end
+  if p.carry then local k = p.carry; k.x = p.x+p.w/2-7; k.y = p.y-k.h-4 end
 end
 local function letGo(p) if p.carry then p.carry.st = 'rest'; p.carry = nil end end
 local function die() G.st = 'dead'; G.tmr = 100; G.pl.vy = -5; sfx('die'); letGo(G.pl) end

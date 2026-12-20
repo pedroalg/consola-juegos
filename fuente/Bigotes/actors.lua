@@ -31,54 +31,80 @@ local O1, O2, OD, CR = '#ffb054', '#d9662c', '#b04a24', '#fff0d8'
 -- pose: 'stand','walk','jump','fall','crouch','climb','sit'
 function A.cat(x, y, face, pose, anim, t, o)
   o = o or {}
-  g.push(); g.translate(x, y); g.scale(face*1.12, 1.12)
+  g.push(); g.translate(x, y); g.scale(face*1.1, 1.1)
   local sq = o.sq or 0
   g.scale(1+sq, 1-sq)
-  if pose == 'climb' then g.rotate(-1.15); g.translate(5, 4) end
   local ph = anim*math.pi/2
+  local walk = (pose == 'walk' or pose == 'climb') and 1 or 0
   local bob = pose == 'walk' and abs(sin(ph))*.7 or pose == 'stand' and sin(t*2.4)*.25 or 0
-  local tilt = pose == 'jump' and -.22 or pose == 'fall' and .16 or 0
-  local low = pose == 'crouch' and 3.4 or 0
-  local hx, hy = 6.2, -13.4-bob+low*1.15
-  if o.carry then hx, hy = 5.8, -11.6-bob end
-  if pose ~= 'climb' then g.translate(0, -5); g.rotate(tilt); g.translate(0, 5) end
-  -- patas
-  local legs = {}
-  for i, l in ipairs{{-5.6, 0, 1}, {-3.2, math.pi, 0}, {2.2, math.pi, 1}, {4.4, 0, 0}} do
-    local fx, fy = l[1], -1.1
-    if pose == 'walk' or pose == 'climb' then fx = l[1]+sin(ph+l[2])*3.1; fy = -1.1-max(0, cos(ph+l[2]))*2.2
-    elseif pose == 'jump' then fx = l[1]+(i <= 2 and -3.4 or 3.4); fy = i <= 2 and -.6 or -3.6
-    elseif pose == 'fall' then fx = l[1]+(i <= 2 and -2 or 3); fy = i <= 2 and -3.4 or -.8
-    elseif pose == 'crouch' then fx = l[1]+(i <= 2 and -.6 or 1.4) end
-    legs[i] = {l[1], -5.2+low*.8, fx, fy, l[3]}
+  local tilt = pose == 'jump' and -.12 or pose == 'fall' and .1 or 0
+  local low = pose == 'crouch' and 4.2 or 0
+  local hy0 = -22.4-bob+low
+  local hx, hy = 1.2, hy0
+  if pose ~= 'climb' then g.translate(0, -8); g.rotate(tilt); g.translate(0, 8) end
+  local JK1, JK2, TR1, TR2, BOOT, SC = '#4a7ae0', '#22408a', '#8a5a36', '#4e2e1c', '#3a2420', '#e04848'
+  local hip = -8.4+low
+  -- piernas: {pie x, pie y}
+  local function legPos(p)
+    if pose == 'jump' then return p == 0 and 3.4 or -2.2, p == 0 and -4.4 or -1.6 end
+    if pose == 'fall' then return p == 0 and 2.4 or -2.6, p == 0 and -.6 or -2.2 end
+    if pose == 'crouch' then return p == 0 and 3.6 or -2.6, 0 end
+    return sin(ph+p)*3.2*walk, -max(0, cos(ph+p))*1.8*walk
   end
-  local function leg(i) local l = legs[i]; local far = l[5] == 0
-    limb(far and OD or O2, far and '#8f3a20' or '#e98a3e', l[1], l[2], l[3], l[4], 2.7, far and '#d8c2a8' or CR) end
+  local function leg(p, far)
+    local fx, fy = legPos(p)
+    local kx, ky = (fx)*.5+(pose == 'crouch' and 2.4 or 0)+.6, (hip+fy)*.5-(pose == 'crouch' and 1 or 0)
+    limb(far and TR2 or TR1, TR2, 0, hip-bob, kx, ky-bob*.5, 3.6)
+    limb(far and TR2 or TR1, TR2, kx, ky-bob*.5, fx, fy-1.3, 3.2)
+    ell(BOOT, '#1a100c', fx+1.1, fy-1, 2.5, 1.5)
+  end
+  -- brazos: mano según la postura
+  local function handPos(side)
+    if o.carry then return side*1.6+1, -27-bob end
+    if pose == 'climb' then local k = sin(ph+(side > 0 and 0 or math.pi)); return 1.5+side*.8, -22-k*3 end
+    if pose == 'jump' then return 2+side*2.6, -22 end
+    if pose == 'fall' then return side*5, -20 end
+    local sw = sin(ph+(side > 0 and math.pi or 0))*2.8*walk
+    return sw+side*.6+1.6, -8.8-bob+low
+  end
+  local function arm(side, far)
+    local sx, sy = side > 0 and 1.4 or -.6, -15-bob+low
+    local hx2, hy2 = handPos(side)
+    local ex, ey = (sx+hx2)*.5-side*.6-.8, (sy+hy2)*.5+.4
+    limb(far and JK2 or JK1, JK2, sx, sy, ex, ey, 3)
+    limb(far and JK2 or JK1, JK2, ex, ey, hx2, hy2, 2.7)
+    ell(far and O2 or O1, O2, hx2, hy2, 1.4, 1.4)
+  end
   outlined(function()
-    -- cola: una cadena de círculos que se mece
-    local n = 15
-    local px, py, a = -7.2, -9.4-bob+low, pose == 'fall' and 2.2 or pose == 'crouch' and 3.1 or pose == 'jump' and 3.5 or 3.0
+    -- cola: sale por detrás del pantalón
+    local n = 13
+    local px, py, a = -3.4, hip-.6-bob, pose == 'fall' and 3 or 3.5
     for i = 0, n do
       local k = i/n
-      local w = 1.75-.35*k
+      local w = 1.55-.3*k
       if out then col(INK); g.circle('fill', px, py, w+.75, 12)
       else col(i%5 >= 3 and OD or mix(O2, O1, k)); if i > n-3 then col(CR) end g.circle('fill', px, py, w, 14) end
-      a = a-(pose == 'crouch' and .02 or pose == 'jump' and .05 or i < 10 and .2 or -.16)+sin(t*2.6-k*3.4)*.075*(pose == 'walk' and 1.5 or 1)
-      px, py = px+cos(a)*1.12, py-sin(a)*1.12
+      a = a-.21+sin(t*2.6-k*3.4)*.06*(pose == 'walk' and 1.5 or 1)
+      px, py = px+cos(a)*1.1, py-sin(a)*1.1
     end
-    leg(2); leg(4)
-    -- cuerpo
-    local by = -bob+low
-    shape(O1, O2, {-8,-8.6+by, -5.6,-12+by, 0,-12.2+by, 5,-12.6+by, 7.2,-9.4+by, 5.6,-5+by*.7, 0,-4.1+by*.6, -5.8,-4.4+by*.6}, 0, -12.5+by, 1, -4+by)
-    if not out then
-      shape(hex(CR, .95), hex('#f0c99a', .9), {6.2,-10.6+by, 7,-8.6+by, 5.4,-5.4+by*.7, 2.6,-4.8+by*.6, 4.2,-7.6+by}, 5, -11, 4, -4)
-      col(hex(OD, .75)); for i, sx in ipairs{-5.2, -2.4, .4} do D.blob({sx-.8,-12+by+(i==1 and .7 or 0), sx+.9,-12.1+by+(i==1 and .5 or 0), sx+.7,-9.6+by, sx,-8.2+by}, 4) end
-      col(hex('#cfdcff', .45)); g.setLineWidth(.45); g.line(-6.6,-11+by, -4.6,-11.9+by, 0,-11.95+by, 2.4,-12.2+by)
-    end
-    leg(1); leg(3)
   end)
+  outlined(function() arm(-1, true) end)
+  outlined(function() leg(math.pi, true) end)
+  outlined(function() leg(0, false) end)
+  -- cuerpo: camisa clara, chaqueta azul abierta y pañuelo rojo
+  local by = -bob+low
+  outlined(function()
+    shape(JK1, JK2, {-4.2,-16.8+by, 3.8,-16.8+by, 4.6,-11.4+by, 4,-7+by, -4,-7+by, -4.8,-11.4+by}, 0, -16.8+by, 0, -7+by)
+    shape(TR1, TR2, {-4.2,-8.8+by, 4,-8.8+by, 4.3,-6.6+by, -4.5,-6.6+by}, 0, -8.8+by, 0, -6.6+by)
+  end)
+  shape(CR, '#e8c8a0', {.6,-16.4+by, 3.6,-16.4+by, 3.4,-9+by, 1.2,-9+by}, 0, -16.4+by, 0, -9+by)
+  col(hex(JK2, .9)); g.setLineWidth(.5); g.line(.6,-16.4+by, 1.2,-9+by); g.line(3.6,-16.4+by, 3.4,-9+by)
+  col('#f2c84a'); g.circle('fill', .6, -12.8+by, .5, 8); g.circle('fill', .7, -10.6+by, .5, 8)
+  r(hex('#ffffff', .25), -3.6, -16+by, 1, 7.6)
+  outlined(function() shape(SC, '#a02a34', {-2.6,-17.8+by, 3.8,-17.8+by, 3.4,-16+by, 1.4,-15.4+by, 2.2,-12.6+by, .4,-13+by, .2,-15.6+by, -2.4,-16.2+by}, 0, -17.8+by, 0, -12.8+by) end)
+  outlined(function() arm(1, false) end)
   -- cabeza
-  g.push(); g.translate(hx, hy); g.rotate(-tilt*.6+(pose == 'stand' and sin(t*.7)*.04 or 0)+(pose == 'climb' and .5 or 0)); g.scale(1.06)
+  g.push(); g.translate(hx, hy); g.rotate(-tilt*.6+(pose == 'stand' and sin(t*.7)*.04 or 0)); g.scale(.9)
   outlined(function()
     shape(O1, O2, {-4.6,-2, -4.4,-5.2, -3.9,-7.3, -2.4,-6.2, -.6,-4.2}, 0, -7, 0, -2)
     shape(O1, O2, {1.2,-4.2, 2.8,-6.2, 4.1,-7.3, 4.7,-5, 4.8,-2}, 0, -7, 0, -2)
@@ -220,8 +246,9 @@ function A.neighbour(e, x, y, t)
     shape('#a86ad0', '#5a3490', {-6,2, -5.6,-6, -2,-8.6, 2,-8.6, 5.6,-6, 6,2}, 0, -8, 0, 2)
     if e.show > 18 then limb('#a86ad0', '#ffd0a8', -5, -5.6, -4.2, -19, 2, '#ffd0a8'); limb('#a86ad0', '#ffd0a8', 5, -5.6, 4.2, -19, 2, '#ffd0a8')
     else limb('#a86ad0', '#ffd0a8', -5, -5.6, -6, 1, 2); limb('#a86ad0', '#ffd0a8', 5, -5.6, 6, 1, 2) end
-    ell('#d9daf0', '#9a9cc4', 0, -14.6, 5, 4.4)
-    ell('#ffdcb8', '#e8a880', 0, -12, 4, 4.2)
+    for _, sx in ipairs{-1, 1} do shape('#e8d8c8', '#a89888', {sx*3,-13.4, sx*7.4,-12.6, sx*7,-11, sx*3.2,-11.6}, 0, -13, 0, -11) end
+    ell('#f4f4fa', '#b8bad8', 0, -14.6, 5.4, 4.6)
+    ell('#efe2d4', '#c8b4a0', 0, -11.6, 3.6, 4.4)
     for i = -1, 1 do ell('#ff9ac0', '#d05a90', i*2.9, -17.4+abs(i)*1.1, 1.6, 1.3) end
   end)
   col(INK); g.setLineWidth(.6); g.line(-2.8,-13.6, -.8,-12.8); g.line(2.8,-13.6, .8,-12.8)
