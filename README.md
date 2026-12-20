@@ -21,9 +21,24 @@ Una pulsación larga en ese botón permite cambiar la dirección del catálogo.
 `archivo` puede ser relativo a `catalogo.json` o una URL completa (`https://...`).
 Si ya existe un juego con el mismo nombre de archivo en el dispositivo, se sustituye.
 
+## Reglas para que un juego funcione bien en la Consola
+
+**Controles** (obligatorio en todos los juegos):
+- Teclado, mando y pantalla táctil a la vez: `love.keypressed`, `love.gamepadpressed`/`isGamepadDown`, `love.touchpressed/moved/released`.
+- Botones virtuales táctiles visibles al empezar solo en iOS/Android.
+- **Se ocultan** en cuanto se pulsa cualquier tecla (`love.keypressed`) o un botón del mando (`love.gamepadpressed`), y **vuelven** al tocar la pantalla (`love.touchpressed`).
+- **Tamaño limitado**: calcula la unidad como `u = math.min(math.min(w, h)/100, 4.2)` (en puntos, con `love.graphics.getDimensions()`), para que en iPad no salgan gigantes. Respeta `love.window.getSafeArea()`.
+- Los textos de ayuda cambian según el modo ("Toca la pantalla" / "Pulsa Intro o A").
+
+**Carátula** (`cover.png`):
+- PNG de **512×512** en la **raíz** del `.love`, junto a `main.lua`.
+- La Consola la muestra como etiqueta del cartucho; si no hay, usa la inicial del juego.
+- El 30 % inferior queda tapado por la franja con el nombre: pon lo importante arriba y no hace falta escribir el título.
+- Mejor dibujarla con el arte del propio juego (mismos colores y personajes). Las fuentes SVG están en `caratulas/`.
+
 ## Publicar un juego nuevo (también desde una sesión de Claude en la nube)
 
-1. El juego es una carpeta con `main.lua` (y opcionalmente `conf.lua`) en la raíz, para LÖVE 11.x.
+1. El juego es una carpeta con `main.lua`, `conf.lua` y `cover.png` en la raíz, para LÖVE 11.x, siguiendo las reglas de arriba.
    Debe funcionar con pantalla táctil, teclado y mando (`love.touchpressed`, `love.keypressed`, `love.gamepadpressed`).
 2. Empaquetar: `cd mi-juego && zip -9 -r -X ../juegos/MiJuego.love . -x '.*'`
    (`main.lua` tiene que quedar en la raíz del zip, no dentro de una subcarpeta).
