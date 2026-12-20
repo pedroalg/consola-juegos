@@ -1,0 +1,493 @@
+-- Lógica del juego: movimiento, esgrima, enemigos. Sin dibujo (se puede simular sin pantalla).
+local L = require 'level'
+local S = require 'sfx'
+
+local G = {st='title', W=1280, H=720, t=0}
+G.L = L
+
+local abs, min, max, floor, sqrt = math.abs, math.min, math.max, math.floor, math.sqrt
+local function sign(v) return v > 0 and 1 or (v < 0 and -1 or 0) end
+local function approach(v, target, d) if v < target then return min(v+d, target) else return max(v-d, target) end end
+local function overlap(ax, ay, aw, ah, bx, by, bw, bh) return ax < bx+bw and ax+aw > bx and ay < by+bh and ay+ah > by end
+local rnd = math.random
+
+-- Sensación de control
+local RUN, ACC_G, ACC_A, FRIC = 430, 4200, 2600, 3800
+local GRAV_UP, GRAV_DOWN, JUMP, JUMP2, MAXFALL = 2200, 3000, 900, 800, 1300
+local DASH, DASH_T = 950, 0.18
+local PARRY_T, PARRY_WIN = 0.42, 0.24
+G.PARRY_T = PARRY_T
+
+---------------------------------------------------------------- efectos
+local function fx(t) G.fx[#G.fx+1] = t; return t end
+local function dust(x, y, n, dir)
+  for i = 1, n do
+    fx{kind='dust', x=x+(rnd()-0.5)*16, y=y-rnd()*4, vx=(rnd()-0.5)*120+(dir or 0)*80, vy=-rnd()*60, life=0.35+rnd()*0.2, max=0.55, size=4+rnd()*5}
+  end
+end
+local function sparks(x, y, n, dir, gold)
+  for i = 1, n do
+    local a = (rnd()-0.5)*2.4 + ((dir or 1) > 0 and 0 or math.pi)
+    local sp = 200+rnd()*420
+    fx{kind=gold and 'gold' or 'spark', x=x, y=y, vx=math.cos(a)*sp, vy=math.sin(a)*sp-120, life=0.18+rnd()*0.25, max=0.43, grav=900, size=2+rnd()*2}
+  end
+end
+local function ring(x, y, r) fx{kind='ring', x=x, y=y, vx=0, vy=0, life=0.28, max=0.28, size=r or 30} end
+
+---------------------------------------------------------------- colisiones
+local function moveX(e, dx)
+  e.x = e.x + dx
+  for _, s in ipairs(L.solids) do
+    if overlap(e.x, e.y, e.w, e.h, s.x, s.y, s.w, s.h) then
+      if dx > 0 then e.x = s.x - e.w elseif dx < 0 then e.x = s.x + s.w end
+      e.vx = 0
+    end
+  end
+end
+local function onGround(e)
+  for _, s in ipairs(L.solids) do
+    if overlap(e.x, e.y+e.h, e.w, 1, s.x, s.y, s.w, s.h) then return true end
+  end
+  return false
+end
+local function moveY(e, dy)
+  e.y = e.y + dy
+  for _, s in ipairs(L.solids) do
+    if overlap(e.x, e.y, e.w, e.h, s.x, s.y, s.w, s.h) then
+      if dy > 0 then e.y = s.y - e.h elseif dy < 0 then e.y = s.y + s.h end
+      e.vy = 0
+    end
+  end
+  e.ground = e.vy >= 0 and onGround(e)
+end
+local function touching(e, dir)
+  local px = dir > 0 and e.x+e.w or e.x-2
+  for _, s in ipairs(L.solids) do
+    if overlap(px, e.y+16, 2, e.h-36, s.x, s.y, s.w, s.h) then return true end
+  end
+  return false
+end
+
+---------------------------------------------------------------- creación
+local function newPlayer()
+  return {kind='hero', x=L.start.x-14, y=L.start.y-78, w=28, h=78, vx=0, vy=0, face=1, ground=true, hp=5, maxhp=5,
+    coyote=0, buf=0, jumps=1, airDash=true, dashT=0, dashCD=0, dashDir=1, lockT=0, wall=0, wallT=0, wallDir=0,
+    sliding=false, atk=nil, atkQ=false, comboN=0, comboT=0, parryT=0, parryCD=0, parryOk=0, inv=0, hurtT=0,
+    dead=false, deadT=0, runPh=0, animT=0, landT=0, ghostT=0}
+end
+
+local function newEnemy(d)
+  local elite = d.kind == 'elite'
+  local e = {kind=d.kind, w=28, h=elite and 86 or 78, vx=0, vy=0, face=-1, hp=elite and 9 or 3, state='patrol', t=0,
+    home=d.x, animT=rnd()*3, runPh=0, flash=0, cool=0, chain=0, ground=true, alert=0}
+  e.maxhp = e.hp
+  e.x = d.x - e.w/2; e.y = d.y - e.h
+  e.minX, e.maxX = d.x-200, d.x+200
+  for _, s in ipairs(L.solids) do
+    if s.y == d.y and d.x >= s.x and d.x <= s.x+s.w then e.minX = s.x+12; e.maxX = s.x+s.w-12-e.w end
+  end
+  return e
+end
+
+function G.reset()
+  G.p = newPlayer()
+  G.enemies = {}
+  for _, d in ipairs(L.enemies) do G.enemies[#G.enemies+1] = newEnemy(d) end
+  G.coins = {}
+  for _, c in ipairs(L.coins) do G.coins[#G.coins+1] = {x=c.x, y=c.y, got=false} end
+  G.gold, G.goldMax = 0, #G.coins
+  G.fx, G.ghosts = {}, {}
+  G.cp = 1; G.cpFlash = 0
+  G.cam = {x=0, y=120}; G.look = 0
+  G.shake, G.hitstop, G.flash, G.fade, G.red = 0, 0, 0, 0, 0
+  G.t = 0; G.doorOpen = false; G.doorT = 0; G.endT = 0
+  G.hintSeen = {}
+end
+
+function G.respawn(full)
+  local p, c = G.p, L.checkpoints[G.cp]
+  p.x = c.x - p.w/2; p.y = c.y - p.h; p.vx, p.vy = 0, 0
+  p.dead = false; p.inv = 1.5; p.hurtT = 0; p.atk = nil; p.dashT = 0; p.parryT = 0; p.ground = true
+  p.jumps = 1; p.airDash = true; p.cape = nil; p.face = 1
+  G.fade = 1
+  if full then
+    p.hp = p.maxhp
+    for _, e in ipairs(G.enemies) do
+      if e.state ~= 'dead' then
+        e.hp = e.maxhp; e.state = 'patrol'; e.t = 0; e.vx = 0; e.chain = 0
+        e.x = e.home - e.w/2
+      end
+    end
+  end
+end
+
+---------------------------------------------------------------- daño
+local function setState(e, st) e.state = st; e.t = 0 end
+
+local function hitEnemy(e, dmg, dir, heavy)
+  local p = G.p
+  if e.state == 'stun' then dmg = dmg*2 end
+  e.hp = e.hp - dmg; e.flash = 0.14
+  local cx, cy = e.x+e.w/2, e.y+e.h*0.4
+  sparks(cx, cy, heavy and 12 or 7, dir)
+  G.hitstop = max(G.hitstop, heavy and 0.09 or 0.05)
+  G.shake = max(G.shake, heavy and 9 or 5)
+  S.play('hit', 0.7, 0.9+rnd()*0.2)
+  if e.hp <= 0 then
+    setState(e, 'dead'); e.vx = dir*320; e.vy = -340; e.ground = false
+    local n = e.kind == 'elite' and 14 or 5
+    sparks(cx, cy, n, dir, true)
+    G.shake = max(G.shake, 12); G.hitstop = max(G.hitstop, 0.12)
+    if e.kind == 'elite' then G.doorOpen = true; G.flash = 0.5; S.play('fanfare', 0.6) end
+    return
+  end
+  if e.state == 'stun' then e.vx = dir*120; return end
+  if e.kind == 'elite' and not heavy then e.vx = e.vx + dir*90; return end -- aguanta los tajos ligeros
+  setState(e, 'hurt'); e.vx = dir*(heavy and 520 or 260); e.chain = 0
+end
+
+local function hurtPlayer(dir)
+  local p = G.p
+  p.hp = p.hp - 1; p.atk = nil; p.dashT = 0; p.parryT = 0
+  G.shake = max(G.shake, 12); G.hitstop = max(G.hitstop, 0.08); G.red = 0.5
+  sparks(p.x+p.w/2, p.y+30, 8, dir)
+  S.play('hurt', 0.7)
+  if p.hp <= 0 then
+    p.dead = true; p.deadT = 1.3; p.vx = dir*300; p.vy = -420; p.ground = false
+  else
+    p.inv = 1.1; p.hurtT = 0.32; p.vx = dir*340; p.vy = -360; p.ground = false
+  end
+end
+
+---------------------------------------------------------------- jugador
+local function startAttack(p, mx)
+  local n
+  if not p.ground then n = 'air' else n = (p.comboT > 0 and p.comboN < 3) and p.comboN+1 or 1 end
+  if mx ~= 0 then p.face = sign(mx) end
+  p.atk = {n=n, t=0, dur=(n == 3 and 0.40) or (n == 'air' and 0.30) or 0.27, hit={}}
+  p.atkQ = false; p.parryT = 0
+  if n == 3 then p.vx = p.face*560 elseif n ~= 'air' then p.vx = p.face*230 end
+  S.play('swish', 0.45, n == 3 and 0.8 or (0.95+rnd()*0.2))
+end
+
+local function attackBox(p)
+  local a, cx = p.atk, p.x+p.w/2
+  local reach, back, top, bot = 96, 6, p.y-24, p.y+p.h
+  if a.n == 3 then reach = 128; top = p.y+8; bot = p.y+p.h-14
+  elseif a.n == 'air' then reach = 96; back = 40; top = p.y-34; bot = p.y+p.h+22 end
+  local x0 = p.face > 0 and cx-back or cx-reach
+  return x0, top, reach+back, bot-top
+end
+
+local function updatePlayer(dt, I)
+  local p = G.p
+  p.animT = p.animT + dt
+  p.dashCD = max(0, p.dashCD-dt); p.lockT = max(0, p.lockT-dt); p.inv = max(0, p.inv-dt)
+  p.hurtT = max(0, p.hurtT-dt); p.comboT = max(0, p.comboT-dt); p.landT = max(0, p.landT-dt)
+  p.buf = max(0, p.buf-dt); p.parryT = max(0, p.parryT-dt); p.parryCD = max(0, p.parryCD-dt)
+  p.wallT = max(0, p.wallT-dt); p.parryOk = max(0, p.parryOk-dt)
+
+  if p.dead then
+    p.deadT = p.deadT - dt
+    p.vy = min(p.vy + GRAV_DOWN*dt, MAXFALL); p.vx = approach(p.vx, 0, (p.ground and FRIC or 300)*dt)
+    moveX(p, p.vx*dt); moveY(p, p.vy*dt)
+    if p.deadT <= 0 or p.y > L.killY then G.respawn(true) end
+    return
+  end
+
+  local mx = I.mx or 0
+  if abs(mx) < 0.3 then mx = 0 else mx = sign(mx) end
+  if p.hurtT > 0 then mx = 0 end
+  if I.jumpP then p.buf = 0.13 end
+  local can = p.hurtT <= 0
+
+  -- parada
+  if I.parryP and can and p.parryT <= 0 and p.parryCD <= 0 and p.dashT <= 0 then
+    p.parryT = PARRY_T; p.parryCD = 0.6; p.atk = nil; p.atkQ = false
+    if mx ~= 0 then p.face = mx end
+    S.play('swish', 0.25, 1.5)
+  end
+  -- carrera (dash)
+  if I.dashP and can and p.dashT <= 0 and p.dashCD <= 0 and (p.ground or p.airDash) then
+    p.dashT = DASH_T
+    p.dashDir = mx ~= 0 and mx or ((p.sliding and -p.wall) or p.face)
+    p.face = p.dashDir
+    if not p.ground then p.airDash = false end
+    p.atk = nil; p.atkQ = false; p.parryT = 0; p.ghostT = 0; p.lockT = 0
+    dust(p.x+p.w/2, p.y+p.h, p.ground and 6 or 2, -p.dashDir)
+    S.play('dash', 0.5)
+  end
+  -- espada
+  if I.atkP and can and p.dashT <= 0 then
+    if p.atk then p.atkQ = true else startAttack(p, mx) end
+  end
+  if p.atk then
+    local a = p.atk
+    a.t = a.t + dt
+    local f = a.t/a.dur
+    if f > 0.12 and f < 0.6 then
+      local bx, by, bw, bh = attackBox(p)
+      for _, e in ipairs(G.enemies) do
+        if e.state ~= 'dead' and not a.hit[e] and overlap(bx, by, bw, bh, e.x, e.y, e.w, e.h) then
+          a.hit[e] = true
+          hitEnemy(e, a.n == 3 and 2 or 1, p.face, a.n == 3)
+          if a.n == 'air' and p.vy > 0 then p.vy = -260 end -- pequeño rebote aéreo
+        end
+      end
+    end
+    if (p.atkQ and f >= 0.7) or f >= 1 then
+      local q = p.atkQ
+      if a.n ~= 'air' then p.comboN = a.n; p.comboT = 0.32 else p.comboN = 0 end
+      p.atk = nil
+      if q then startAttack(p, mx) end
+    end
+  end
+
+  -- movimiento horizontal y gravedad
+  p.sliding = false
+  if p.dashT > 0 then
+    p.dashT = p.dashT - dt
+    p.vx = p.dashDir*DASH; p.vy = 0
+    p.ghostT = p.ghostT - dt
+    if p.ghostT <= 0 then
+      p.ghostT = 0.028
+      local g = {}
+      for k, v in pairs(p) do if k ~= 'cape' then g[k] = v end end
+      g.life = 0.26
+      G.ghosts[#G.ghosts+1] = g
+    end
+    if p.dashT <= 0 then p.vx = p.dashDir*RUN; p.dashCD = 0.28 end
+  else
+    local groundAct = p.ground and ((p.atk and p.atk.n ~= 'air') or p.parryT > 0)
+    if groundAct then
+      p.vx = approach(p.vx, 0, 2600*dt)
+    elseif p.lockT > 0 then
+      -- impulso del salto de muro: sin control un instante
+    elseif mx == 0 then
+      p.vx = approach(p.vx, 0, (p.ground and FRIC or 1500)*dt)
+    else
+      p.vx = approach(p.vx, mx*RUN, (p.ground and ACC_G or ACC_A)*dt)
+      if not p.atk then p.face = mx end
+    end
+    local g = p.vy < 0 and GRAV_UP or GRAV_DOWN
+    if p.vy < 0 and not I.jump then g = g*2.4 end -- salto variable
+    p.vy = min(p.vy + g*dt, MAXFALL)
+    -- muros
+    p.wall = 0
+    if not p.ground then
+      if touching(p, 1) then p.wall = 1 elseif touching(p, -1) then p.wall = -1 end
+      if p.wall ~= 0 then p.wallT = 0.11; p.wallDir = p.wall end
+      if p.wall ~= 0 and p.vy > 0 and mx == p.wall and not p.atk and can then
+        p.sliding = true; p.vy = min(p.vy, 150); p.face = p.wall
+        p.airDash = true; p.jumps = 1
+        if rnd() < dt*14 then dust(p.x+(p.wall > 0 and p.w or 0), p.y+20, 1, -p.wall) end
+      end
+    end
+  end
+
+  -- saltos
+  if p.buf > 0 and can then
+    if p.ground or p.coyote > 0 then
+      p.vy = -JUMP; p.ground = false; p.coyote = 0; p.buf = 0
+      if p.dashT > 0 then p.dashT = 0; p.dashCD = 0.28 end
+      if p.atk and p.atk.n ~= 'air' then p.atk = nil end
+      p.parryT = 0
+      dust(p.x+p.w/2, p.y+p.h, 5)
+      S.play('jump', 0.4)
+    elseif p.wallT > 0 and p.dashT <= 0 then
+      p.vx = -p.wallDir*470; p.vy = -880; p.lockT = 0.15; p.face = -p.wallDir
+      p.wallT = 0; p.buf = 0; p.jumps = 1; p.airDash = true; p.sliding = false
+      dust(p.x+(p.wallDir > 0 and p.w or 0), p.y+p.h-10, 5, -p.wallDir)
+      S.play('jump', 0.45, 1.15)
+    elseif p.jumps > 0 then
+      p.jumps = p.jumps - 1; p.vy = -JUMP2; p.buf = 0; p.dashT = 0
+      ring(p.x+p.w/2, p.y+p.h, 26)
+      S.play('jump', 0.4, 1.3)
+    end
+  end
+
+  local wasGround, vy0 = p.ground, p.vy
+  moveX(p, p.vx*dt)
+  moveY(p, p.vy*dt)
+  if p.ground then
+    p.coyote = 0.1; p.jumps = 1; p.airDash = true; p.lockT = 0
+    if not wasGround then
+      p.landT = 0.13
+      if vy0 > 500 then dust(p.x+p.w/2, p.y+p.h, 7); S.play('land', min(0.6, vy0/2200)) end
+    end
+    p.runPh = p.runPh + abs(p.vx)*dt/27
+    if abs(p.vx) > 300 and rnd() < dt*9 then dust(p.x+p.w/2-p.face*8, p.y+p.h, 1, -p.face) end
+  else
+    p.coyote = max(0, p.coyote-dt)
+  end
+
+  if p.y > L.killY then
+    p.hp = p.hp - 1
+    S.play('hurt', 0.6)
+    G.respawn(p.hp <= 0)
+  end
+end
+
+---------------------------------------------------------------- enemigos
+local function updateEnemy(e, dt)
+  local p = G.p
+  local elite = e.kind == 'elite'
+  e.animT = e.animT + dt; e.t = e.t + dt
+  e.flash = max(0, e.flash-dt); e.cool = max(0, e.cool-dt); e.alert = max(0, e.alert-dt)
+  local cx, pcx = e.x+e.w/2, p.x+p.w/2
+  local dx, dy = pcx-cx, (p.y+p.h)-(e.y+e.h)
+  local sees = not p.dead and abs(dx) < 560 and abs(dy) < 150
+  local st = e.state
+
+  if st == 'dead' then
+    e.vx = approach(e.vx, 0, (e.ground and 1200 or 100)*dt)
+    if e.t > 0.9 then e.gone = true end
+  elseif st == 'hurt' then
+    e.vx = approach(e.vx, 0, 1500*dt)
+    if e.t > 0.28 then setState(e, 'chase') end
+  elseif st == 'stun' then
+    e.vx = approach(e.vx, 0, 1200*dt)
+    if e.t > 1.7 then setState(e, 'chase') end
+  elseif st == 'patrol' then
+    if abs(cx-e.home) > 130 then e.face = sign(e.home-cx) end
+    e.vx = approach(e.vx, e.face*55, 600*dt)
+    if sees then setState(e, 'chase'); e.alert = 0.6 end
+  elseif st == 'chase' then
+    if dx ~= 0 then e.face = sign(dx) end
+    local range = elite and 128 or 108
+    if abs(dx) > range then
+      e.vx = approach(e.vx, e.face*(elite and 235 or 150), 1500*dt)
+    else
+      e.vx = approach(e.vx, 0, 2200*dt)
+      if abs(dy) < 100 and e.cool <= 0 then setState(e, 'windup'); e.wind = elite and 0.42 or 0.56 end
+    end
+    if not sees then setState(e, 'patrol') end
+  elseif st == 'windup' then
+    e.vx = approach(e.vx, 0, 2200*dt)
+    if e.t >= e.wind then
+      setState(e, 'strike'); e.vx = e.face*(elite and 560 or 400); e.struck = false
+      S.play('swish', 0.4, 0.75)
+    end
+  elseif st == 'strike' then
+    e.vx = approach(e.vx, 0, 1900*dt)
+    if e.t < 0.18 and not e.struck then
+      local reach = elite and 124 or 108
+      local x0 = e.face > 0 and cx or cx-reach
+      if overlap(x0, e.y+10, reach, e.h-20, p.x, p.y, p.w, p.h) then
+        if p.parryT > PARRY_T-PARRY_WIN then
+          e.struck = true
+          setState(e, 'stun'); e.vx = -e.face*220; e.chain = 0
+          p.parryT = 0.16; p.parryCD = 0; p.parryOk = 0.5; p.face = -e.face
+          sparks(pcx+p.face*26, p.y+26, 14, p.face)
+          ring(pcx+p.face*26, p.y+26, 40)
+          G.hitstop = 0.14; G.flash = 0.3; G.shake = max(G.shake, 8)
+          S.play('clang', 0.8)
+        elseif p.dashT <= 0 and p.inv <= 0 then
+          e.struck = true
+          hurtPlayer(e.face)
+        end
+      end
+    end
+    if e.t >= 0.3 then
+      if elite and e.chain == 0 and rnd() < 0.6 and sees then
+        e.chain = 1; setState(e, 'windup'); e.wind = 0.3
+        if dx ~= 0 then e.face = sign(dx) end
+      else
+        setState(e, 'recover')
+      end
+    end
+  elseif st == 'recover' then
+    e.vx = approach(e.vx, 0, 2200*dt)
+    if e.t >= (elite and 0.5 or 0.8) then setState(e, 'chase'); e.chain = 0; e.cool = 0.15 end
+  end
+
+  e.vy = min(e.vy + GRAV_DOWN*dt, MAXFALL)
+  moveX(e, e.vx*dt)
+  if e.state ~= 'dead' then
+    if e.x < e.minX then e.x = e.minX; if e.state == 'patrol' then e.face = 1 end end
+    if e.x > e.maxX then e.x = e.maxX; if e.state == 'patrol' then e.face = -1 end end
+  end
+  moveY(e, e.vy*dt)
+  if e.ground then e.runPh = e.runPh + abs(e.vx)*dt/27 end
+end
+
+---------------------------------------------------------------- paso de simulación
+function G.step(dt, I)
+  if G.st ~= 'play' then return end
+  -- los efectos de pantalla se apagan siempre
+  G.shake = max(0, G.shake - dt*40); G.flash = max(0, G.flash-dt); G.fade = max(0, G.fade-dt*1.6)
+  G.red = max(0, G.red-dt); G.cpFlash = max(0, G.cpFlash-dt)
+  if G.hitstop > 0 then G.hitstop = G.hitstop - dt; return end
+  G.t = G.t + dt
+  local p = G.p
+
+  updatePlayer(dt, I)
+  for i = #G.enemies, 1, -1 do
+    local e = G.enemies[i]
+    updateEnemy(e, dt)
+    if e.gone then table.remove(G.enemies, i) end
+  end
+
+  local pcx, pcy = p.x+p.w/2, p.y+p.h/2
+  -- doblones
+  for _, c in ipairs(G.coins) do
+    if not c.got and abs(c.x-pcx) < 30 and abs(c.y-pcy) < 48 then
+      c.got = true; G.gold = G.gold + 1
+      for i = 1, 5 do fx{kind='gold', x=c.x, y=c.y, vx=(rnd()-0.5)*260, vy=-rnd()*260, life=0.3, max=0.3, grav=700, size=2.5} end
+      S.play('coin', 0.45, 1+rnd()*0.08)
+    end
+  end
+  -- faroles (puntos de control)
+  for i = G.cp+1, #L.checkpoints do
+    local c = L.checkpoints[i]
+    if pcx > c.x-70 and p.ground and not p.dead then
+      G.cp = i; p.hp = p.maxhp; G.cpFlash = 1.2
+      ring(c.x, c.y-70, 50)
+      S.play('check', 0.5)
+    end
+  end
+  -- puerta final
+  if G.doorOpen then
+    G.doorT = min(1, G.doorT + dt*1.5)
+    if abs(L.door.x-pcx) < 46 and p.ground and abs(L.door.y-(p.y+p.h)) < 4 and not p.dead then
+      G.st = 'end'; G.endT = 0
+      S.play('fanfare', 0.7)
+    end
+  end
+
+  -- partículas e imágenes fantasma
+  for i = #G.fx, 1, -1 do
+    local f = G.fx[i]
+    f.life = f.life - dt
+    if f.life <= 0 then table.remove(G.fx, i)
+    else
+      f.vy = f.vy + (f.grav or 0)*dt
+      f.x = f.x + f.vx*dt; f.y = f.y + f.vy*dt
+      if f.kind == 'dust' then f.vx = f.vx*(1-3*dt) end
+    end
+  end
+  for i = #G.ghosts, 1, -1 do
+    local g = G.ghosts[i]
+    g.life = g.life - dt
+    if g.life <= 0 then table.remove(G.ghosts, i) end
+  end
+
+  -- cámara
+  G.look = approach(G.look, p.face*120, 320*dt)
+  local tx = pcx + G.look - G.W/2
+  local ty = (p.y+p.h) - 440
+  local c = G.cam
+  c.x = c.x + (tx-c.x)*min(1, dt*6)
+  c.y = c.y + (ty-c.y)*min(1, dt*4.5)
+  c.x = max(0, min(L.width-G.W, c.x))
+  c.y = max(-700, min(130, c.y))
+end
+
+function G.snapCamera()
+  local p = G.p
+  G.cam.x = max(0, min(L.width-G.W, p.x+p.w/2-G.W/2))
+  G.cam.y = max(-700, min(130, (p.y+p.h)-440))
+end
+
+G.reset()
+return G

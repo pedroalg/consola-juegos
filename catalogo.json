@@ -11,6 +11,10 @@
     {
       "nombre": "Golazo",
       "archivo": "juegos/Golazo.love"
+    },
+    {
+      "nombre": "Capa y Acero",
+      "archivo": "juegos/CapaYAcero.love"
     }
   ]
 }

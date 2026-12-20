@@ -1,0 +1,18 @@
+-- escenas de revisión
+love.update(1/60)
+for i = 1, 60 do A.updateCape(G.p, 1/60, i/60) end
+shot('01_titulo')
+G.st = 'play'; sim(0.3); sim(0.6, {mx=1, jump=true}); shot('02_correr')
+sim(0.02, {mx=1, jumpP=true, jump=true}); sim(0.25, {mx=1, jump=true}); shot('03_salto')
+place(2150, 480); sim(0.4, {mx=1}); sim(0.01, {mx=0, atkP=true}); sim(0.1); shot('04_tajo1')
+sim(0.2); sim(0.01, {mx=0, atkP=true}); sim(0.1); shot('05_tajo2')
+sim(0.2); sim(0.01, {mx=0, atkP=true}); sim(0.12); shot('06_estocada')
+place(3300, 520); sim(0.01, {mx=1, jumpP=true, jump=true}); sim(0.45, {mx=1, jump=true}); sim(0.25, {mx=1}); shot('07_muro')
+place(3800, 160); sim(0.5, {mx=0}); shot('08_guardias')
+for i = 1, 400 do sim(0.01); local e = G.enemies[2]; if e and e.state == 'windup' and e.t > 0.3 then break end end; shot('09_amago')
+sim(0.01, {mx=0, parryP=true}); sim(0.1); shot('10_parada')
+place(4150, 160); sim(0.01, {mx=1, jumpP=true, jump=true}); sim(0.3, {mx=1, jump=true}); sim(0.01, {mx=1, dashP=true}); sim(0.1, {mx=1}); shot('11_carrera')
+place(6300, 600); sim(1.2, {mx=1}); shot('12_alguacil')
+G.doorOpen = true; G.enemies = {}; place(6800, 600); sim(0.8); shot('13_puerta')
+G.st = 'pause'; shot('14_pausa')
+G.st = 'end'; G.endT = 3; shot('15_fin')

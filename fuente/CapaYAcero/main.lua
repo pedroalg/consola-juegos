@@ -1,0 +1,231 @@
+-- Capa y Acero: plataformas de capa y espada en los tejados de la Villa y Corte.
+local G = require 'game'
+local A = require 'art'
+local S = require 'sfx'
+local lg = love.graphics
+
+local osName = love.system.getOS()
+local mobile = osName == 'iOS' or osName == 'Android'
+local showPad = false          -- los botones táctiles aparecen con el primer toque
+local mode = mobile and 'touch' or 'kb'
+local time, acc = 0, 0
+local STEP = 1/120
+
+---------------------------------------------------------------- entrada
+local bind = {
+  left={'left', 'a'}, right={'right', 'd'}, jump={'space', 'z', 'up', 'w'}, atk={'x', 'j'},
+  dash={'c', 'lshift', 'rshift', 'k'}, parry={'v', 'l', 'down', 's'}, pause={'escape', 'p'}, start={'return', 'kpenter'},
+}
+local padBind = {
+  jump={'a'}, atk={'x'}, dash={'b', 'rightshoulder'}, parry={'y', 'leftshoulder'}, pause={'start'}, start={'start', 'a'},
+  left={'dpleft'}, right={'dpright'},
+}
+local pressed = {}
+local touches = {}   -- id -> {a=acción, x=, y=}
+local trigPrev = false
+
+local function anyDown(list) for _, k in ipairs(list) do if love.keyboard.isDown(k) then return true end end return false end
+local function padDown(list)
+  for _, j in ipairs(love.joystick.getJoysticks()) do
+    if j:isGamepad() then for _, b in ipairs(list) do if j:isGamepadDown(b) then return true end end end
+  end
+  return false
+end
+local function padAxis(name)
+  local v = 0
+  for _, j in ipairs(love.joystick.getJoysticks()) do
+    if j:isGamepad() then local a = j:getGamepadAxis(name); if math.abs(a) > math.abs(v) then v = a end end
+  end
+  return v
+end
+
+local function layout()
+  local w, h = lg.getDimensions()
+  local sx, sy, sw, sh = 0, 0, w, h
+  if love.window.getSafeArea then sx, sy, sw, sh = love.window.getSafeArea() end
+  local u = math.min(math.min(w, h)/100, 4.2)
+  local r, m, gap = 8*u, 5*u, 2.2*u
+  local B = {u=u}
+  local by = sy+sh-m-r
+  B.left  = {x=sx+m+r, y=by-2*u, r=r}
+  B.right = {x=sx+m+3*r+gap, y=by-2*u, r=r}
+  local rx = sx+sw-m-r
+  B.jump  = {x=rx, y=by, r=r}
+  B.atk   = {x=rx-2*r-gap, y=by, r=r}
+  B.dash  = {x=rx, y=by-2*r-gap, r=r}
+  B.parry = {x=rx-2*r-gap, y=by-2*r-gap, r=r}
+  B.pause = {x=sx+sw-m-4.5*u, y=sy+m+4.5*u, r=4.5*u}
+  B.midX = (B.left.x+B.right.x)/2
+  B.zoneX, B.zoneY = sx+sw*0.42, sy+sh*0.35
+  return B
+end
+
+local function hitButton(x, y)
+  local B = layout()
+  for _, a in ipairs{'pause', 'jump', 'atk', 'dash', 'parry'} do
+    local b = B[a]
+    local dx, dy = x-b.x, y-b.y
+    if dx*dx+dy*dy <= (b.r*1.2)^2 then return a end
+  end
+  if x < B.zoneX and y > B.zoneY then return 'move' end
+  return nil
+end
+
+local function touchHeld(a) for _, t in pairs(touches) do if t.a == a then return true end end return false end
+local function touchMove()
+  local B, v = nil, 0
+  for _, t in pairs(touches) do
+    if t.a == 'move' then B = B or layout(); v = t.x < B.midX and -1 or 1 end
+  end
+  return v
+end
+
+local function togglePause()
+  if G.st == 'play' then G.st = 'pause' elseif G.st == 'pause' then G.st = 'play' end
+end
+local function startOrContinue()
+  if G.st == 'title' then G.st = 'play'; pressed = {}
+  elseif G.st == 'pause' then G.st = 'play'; pressed = {}
+  elseif G.st == 'end' and G.endT > 1.5 then G.reset(); G.snapCamera(); G.st = 'play'; pressed = {} end
+end
+
+function love.keypressed(k)
+  showPad = false; mode = 'kb'
+  if k == 'm' then S.toggleMute() end
+  if k == 'f' or k == 'f11' then love.window.setFullscreen(not love.window.getFullscreen()) end
+  for a, list in pairs(bind) do for _, q in ipairs(list) do if q == k then pressed[a] = true end end end
+  if G.st ~= 'play' then
+    if pressed.pause and G.st == 'pause' then togglePause(); pressed = {}
+    elseif pressed.start or pressed.jump then startOrContinue() end
+  elseif pressed.pause then togglePause(); pressed = {} end
+end
+
+function love.gamepadpressed(_, b)
+  showPad = false; mode = 'pad'
+  for a, list in pairs(padBind) do for _, q in ipairs(list) do if q == b then pressed[a] = true end end end
+  if G.st ~= 'play' then
+    if pressed.start then startOrContinue() end
+    pressed = {}
+  elseif pressed.pause then togglePause(); pressed = {} end
+end
+
+function love.touchpressed(id, x, y)
+  showPad = true; mode = 'touch'
+  if G.st ~= 'play' then touches[id] = {a='none', x=x, y=y}; startOrContinue(); return end
+  local a = hitButton(x, y)
+  touches[id] = {a=a or 'none', x=x, y=y}
+  if a == 'pause' then togglePause() elseif a and a ~= 'move' then pressed[a] = true end
+end
+function love.touchmoved(id, x, y) local t = touches[id]; if t then t.x, t.y = x, y end end
+function love.touchreleased(id) touches[id] = nil end
+function love.mousepressed(x, y, _, istouch) if not istouch and G.st ~= 'play' then startOrContinue() end end
+
+function love.focus(f) if not f and G.st == 'play' then G.st = 'pause' end end
+function love.visible(v) if not v and G.st == 'play' then G.st = 'pause' end end
+
+---------------------------------------------------------------- bucle
+local function viewport()
+  local w, h = lg.getDimensions()
+  local LW = math.max(960, math.min(1560, w/h*720))
+  local sc = math.min(w/LW, h/720)
+  return LW, sc, (w-LW*sc)/2, (h-720*sc)/2, w, h
+end
+
+function love.load()
+  math.randomseed(os.time())
+  A.init()
+  S.init()
+  G.W = viewport()
+  G.snapCamera()
+end
+
+function love.update(dt)
+  dt = math.min(dt, 0.1)
+  time = time + dt
+  G.W = viewport()
+  S.setMusic(G.st == 'play' or G.st == 'title')
+  if G.st == 'end' then G.endT = G.endT + dt end
+  if G.st ~= 'play' then pressed = {}; acc = 0; A.updateCape(G.p, dt, time); return end
+
+  local I = {}
+  local mx = 0
+  if anyDown(bind.left) or padDown(padBind.left) then mx = mx-1 end
+  if anyDown(bind.right) or padDown(padBind.right) then mx = mx+1 end
+  local ax = padAxis('leftx'); if math.abs(ax) > 0.35 then mx = ax end
+  local tm = touchMove(); if tm ~= 0 then mx = tm end
+  I.mx = mx
+  I.jump = anyDown(bind.jump) or padDown(padBind.jump) or touchHeld('jump')
+  local trig = padAxis('triggerright') > 0.5
+  I.jumpP, I.atkP, I.parryP = pressed.jump, pressed.atk, pressed.parry
+  I.dashP = pressed.dash or (trig and not trigPrev)
+  trigPrev = trig
+  pressed = {}
+
+  acc = acc + dt
+  local n = 0
+  while acc >= STEP and n < 14 do
+    G.step(STEP, I)
+    I.jumpP, I.atkP, I.dashP, I.parryP = false, false, false, false
+    acc = acc - STEP; n = n + 1
+  end
+  if n == 14 then acc = 0 end
+  A.updateCape(G.p, dt, time)
+  for _, e in ipairs(G.enemies) do if e.kind == 'elite' then A.updateCape(e, dt, time) end end
+end
+
+---------------------------------------------------------------- botones táctiles
+local function icon(a, x, y, r)
+  lg.setLineWidth(math.max(2, r*0.09))
+  if a == 'left' then lg.polygon('fill', x-r*0.38, y, x+r*0.22, y-r*0.36, x+r*0.22, y+r*0.36)
+  elseif a == 'right' then lg.polygon('fill', x+r*0.38, y, x-r*0.22, y-r*0.36, x-r*0.22, y+r*0.36)
+  elseif a == 'jump' then lg.line(x-r*0.34, y+r*0.02, x, y-r*0.36, x+r*0.34, y+r*0.02)
+  elseif a == 'atk' then lg.line(x-r*0.32, y+r*0.12, x+r*0.34, y-r*0.42); lg.line(x-r*0.3, y-r*0.14, x-r*0.06, y+r*0.14)
+  elseif a == 'dash' then lg.line(x-r*0.34, y-r*0.42, x-r*0.04, y-r*0.14, x-r*0.34, y+r*0.14); lg.line(x+r*0.0, y-r*0.42, x+r*0.3, y-r*0.14, x+r*0.0, y+r*0.14)
+  elseif a == 'parry' then lg.polygon('line', x-r*0.28, y-r*0.42, x+r*0.28, y-r*0.42, x+r*0.28, y-r*0.1, x, y+r*0.16, x-r*0.28, y-r*0.1)
+  elseif a == 'pause' then lg.rectangle('fill', x-r*0.3, y-r*0.35, r*0.2, r*0.7); lg.rectangle('fill', x+r*0.1, y-r*0.35, r*0.2, r*0.7) end
+end
+local LABEL = {jump='SALTO', atk='ESPADA', dash='CARRERA', parry='PARADA'}
+local padFont, padFontU
+
+local function drawPad()
+  if not showPad or G.st ~= 'play' then return end
+  local B = layout()
+  if padFontU ~= B.u then padFont = lg.newFont('font/LiberationSerif-Bold.ttf', math.max(8, math.floor(B.u*2.5))); padFontU = B.u end
+  local tm = touchMove()
+  for _, a in ipairs{'left', 'right', 'jump', 'atk', 'dash', 'parry', 'pause'} do
+    local b = B[a]
+    local on = touchHeld(a) or (a == 'left' and tm < 0) or (a == 'right' and tm > 0)
+    lg.setColor(0.05, 0.02, 0.1, on and 0.5 or 0.28); lg.circle('fill', b.x, b.y, b.r)
+    lg.setColor(1, 0.88, 0.6, on and 0.9 or 0.45); lg.setLineWidth(1.5); lg.circle('line', b.x, b.y, b.r)
+    lg.setColor(1, 0.93, 0.8, on and 1 or 0.7)
+    icon(a, b.x, b.y, b.r)
+    if LABEL[a] then
+      lg.setFont(padFont)
+      lg.printf(LABEL[a], b.x-b.r, b.y+b.r*0.34, b.r*2, 'center')
+    end
+  end
+end
+
+function love.draw()
+  local LW, sc, ox, oy, w, h = viewport()
+  G.W = LW
+  local ui = {mode=mode, hudX=84}
+  if love.window.getSafeArea then
+    local sx = love.window.getSafeArea()
+    ui.hudX = math.max(84, (sx-ox)/sc + 76)
+  end
+  lg.push()
+  lg.translate(ox, oy); lg.scale(sc)
+  A.drawWorld(G, ui, time)
+  if G.st == 'play' then A.drawHud(G, ui, time)
+  elseif G.st == 'title' then A.drawTitle(G, ui, time)
+  elseif G.st == 'pause' then A.drawHud(G, ui, time); A.drawPause(G, ui, time)
+  elseif G.st == 'end' then A.drawEnd(G, ui, time) end
+  lg.pop()
+  -- franjas negras si la pantalla es más ancha o más alta que la vista
+  lg.setColor(0, 0, 0)
+  if ox > 0.5 then lg.rectangle('fill', 0, 0, ox, h); lg.rectangle('fill', w-ox, 0, ox, h) end
+  if oy > 0.5 then lg.rectangle('fill', 0, 0, w, oy); lg.rectangle('fill', 0, h-oy, w, oy) end
+  drawPad()
+  lg.setColor(1, 1, 1)
+end

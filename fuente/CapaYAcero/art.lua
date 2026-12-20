@@ -1,0 +1,887 @@
+-- Todo el arte se dibuja por código: cielo de atardecer, la Villa en capas, y espadachines articulados.
+local A = {}
+local L = require 'level'
+local lg
+local sin, cos, pi, abs, min, max, floor, sqrt = math.sin, math.cos, math.pi, math.abs, math.min, math.max, math.floor, math.sqrt
+
+local function hash(a, b, c) local n = sin(a*127.1 + (b or 0)*311.7 + (c or 0)*74.7)*43758.5453; return n - floor(n) end
+local function lcg(seed) local s = seed; return function() s = (s*16807) % 2147483647; return s/2147483647 end end
+local function clamp01(v) return max(0, min(1, v)) end
+
+---------------------------------------------------------------- paletas
+local RIM = {1, 0.62, 0.36, 0.95}
+local PAL = {
+  hero  = {body={0.10,0.07,0.13}, boots={0.06,0.04,0.08}, skin={0.86,0.64,0.49}, cape={0.68,0.11,0.15}, capeHi={0.95,0.34,0.26},
+           feather={0.97,0.93,0.85}, sash={0.78,0.16,0.18}, steel={0.93,0.96,1}, gold={0.9,0.68,0.26}, hair={0.08,0.05,0.06}},
+  guard = {body={0.17,0.22,0.31}, boots={0.08,0.09,0.13}, skin={0.8,0.6,0.47}, sash={0.82,0.66,0.2}, steel={0.85,0.88,0.95},
+           gold={0.6,0.5,0.3}, helmet={0.5,0.55,0.66}, hair={0.1,0.07,0.06}},
+  elite = {body={0.06,0.06,0.09}, boots={0.03,0.03,0.05}, skin={0.78,0.6,0.5}, cape={0.16,0.19,0.33}, capeHi={0.4,0.47,0.68},
+           feather={0.75,0.12,0.12}, sash={0.85,0.68,0.2}, steel={0.9,0.92,1}, gold={0.85,0.65,0.25}, hair={0.05,0.04,0.05}},
+}
+
+---------------------------------------------------------------- poses
+local function ik(ax, ay, bx, by, l1, l2, bend)
+  local dx, dy = bx-ax, by-ay
+  local d = sqrt(dx*dx+dy*dy)
+  local m = l1+l2-0.05
+  if d > m then bx = ax+dx/d*m; by = ay+dy/d*m; dx, dy = bx-ax, by-ay; d = m end
+  if d < 1 then d = 1; dx, dy = 0, 1 end
+  local a = (l1*l1 - l2*l2 + d*d)/(2*d)
+  local h = sqrt(max(0, l1*l1 - a*a))
+  return ax + dx/d*a - dy/d*h*bend, ay + dy/d*a + dx/d*h*bend, bx, by
+end
+
+local function runLegs(P, ph, amp)
+  P.f1x = cos(ph)*amp;     P.f1y = -max(0, -sin(ph))*15
+  P.f2x = cos(ph+pi)*amp;  P.f2y = -max(0, sin(ph))*15
+  P.hy = -39 - abs(sin(ph))*2
+end
+
+function A.pose(e)
+  local P = {hx=0, hy=-40, lean=0.04, f1x=9, f1y=0, f2x=-8, f2y=0, armA=1.15, armL=18, swA=0.75, ox=-9, oy=-42, rot=0}
+  local t = e.animT or 0
+  if e.kind == 'hero' then
+    if e.dead then
+      P.rot = -min(1, (1.3-e.deadT)/0.45)*1.45; P.lean = -0.2; P.armA = 2.4; P.swA = 2.7; P.f1x = 14; P.f1y = -6
+    elseif e.hurtT > 0 then
+      P.lean = -0.35; P.armA = -0.7; P.swA = -1.1; P.f1x = 14; P.f1y = -8; P.f2x = -10; P.f2y = -2; P.ox = -16; P.oy = -60
+    elseif e.dashT > 0 then
+      P.hy = -30; P.lean = 1.05; P.f1x = -8; P.f1y = -2; P.f2x = -30; P.f2y = -8
+      P.armA = 0.05; P.armL = 24; P.swA = 0; P.ox = -16; P.oy = -30; P.thrust = 1
+    elseif e.parryT > 0 then
+      P.lean = -0.07; P.f1x = 15; P.f2x = -12; P.armA = -0.3; P.armL = 20; P.swA = -1.5; P.ox = -13; P.oy = -40
+      P.guard = true
+    elseif e.atk then
+      local a = e.atk
+      local k = min(1, a.t/(a.dur*0.5)); k = 1-(1-k)^3
+      local fade = 1 - max(0, (a.t-a.dur*0.5)/(a.dur*0.5))
+      if a.n == 1 then
+        P.swA = -2.3 + k*3.3; P.armA = P.swA*0.7; P.armL = 21; P.lean = 0.1+0.2*k; P.f1x = 16; P.f2x = -14
+        P.trail = {from=-2.3, to=P.swA, fade=fade}
+      elseif a.n == 2 then
+        P.swA = 1.3 - k*3.3; P.armA = P.swA*0.7; P.armL = 21; P.lean = 0.2; P.f1x = 20; P.f2x = -14
+        P.trail = {from=1.3, to=P.swA, fade=fade}
+      elseif a.n == 3 then
+        P.swA = 0; P.armA = -0.05; P.armL = 8+17*k; P.lean = 0.25+0.3*k; P.hy = -34; P.f1x = 14+16*k; P.f2x = -22
+        P.thrust = fade*k
+      else
+        P.swA = -2.8 + k*5.2; P.armA = P.swA*0.75; P.armL = 21; P.lean = 0.3
+        P.f1x = 10; P.f1y = -22; P.f2x = -12; P.f2y = -10
+        P.trail = {from=-2.8, to=P.swA, fade=fade}
+      end
+      P.ox = -14; P.oy = -52
+    elseif e.sliding then
+      P.lean = -0.1; P.f1x = 11; P.f1y = -8; P.f2x = 10; P.f2y = -34; P.armA = 2.0; P.swA = 2.3; P.ox = 13; P.oy = -72
+    elseif not e.ground then
+      if e.vy < 0 then
+        P.lean = 0.14; P.f1x = 10; P.f1y = -24; P.f2x = -10; P.f2y = -6; P.armA = 2.2; P.swA = 2.2; P.ox = 12; P.oy = -64
+      else
+        P.lean = 0.02; P.f1x = 12; P.f1y = -10; P.f2x = -12; P.f2y = -2; P.armA = -2.3; P.swA = -1.9; P.ox = 15; P.oy = -72
+      end
+    elseif abs(e.vx) > 40 then
+      runLegs(P, e.runPh, 20)
+      P.lean = 0.24; P.armA = 2.3 + sin(e.runPh)*0.15; P.swA = 2.78; P.ox = 9 + cos(e.runPh)*9; P.oy = -47
+    else
+      P.hy = -40 + sin(t*2.2)*0.8
+    end
+    if e.landT and e.landT > 0 and e.ground then P.hy = P.hy + 9*(e.landT/0.13) end
+  else
+    local st = e.state
+    if st == 'dead' then
+      P.rot = -min(1, e.t/0.4)*1.5; P.lean = -0.2; P.armA = 2.4; P.swA = 2.8; P.f1x = 14; P.f1y = -6
+    elseif st == 'hurt' then
+      P.lean = -0.35; P.armA = -0.7; P.swA = -1.1; P.f1x = 14; P.f1y = -8; P.f2x = -10; P.ox = -16; P.oy = -60
+    elseif st == 'stun' then
+      P.lean = -0.22 + sin(t*9)*0.05; P.armA = 1.5; P.swA = 1.45; P.ox = -14; P.oy = -34; P.stars = true
+    elseif st == 'windup' then
+      local k = min(1, e.t/(e.wind or 0.5))
+      P.lean = -0.12*k; P.armA = -2.0*k; P.swA = 0.2 - 2.7*k + sin(t*40)*0.03; P.armL = 20; P.f1x = 13; P.f2x = -13
+      P.glint = k
+    elseif st == 'strike' or st == 'recover' then
+      local k = st == 'strike' and min(1, e.t/0.08) or max(0, 1-e.t/0.3)
+      P.swA = 0; P.armA = -0.05; P.armL = 9+17*k; P.lean = 0.1+0.4*k; P.hy = -40+6*k; P.f1x = 12+17*k; P.f2x = -12-9*k
+      P.thrust = st == 'strike' and max(0, 1-e.t/0.2) or 0
+    elseif abs(e.vx) > 20 then
+      runLegs(P, e.runPh, st == 'chase' and 18 or 11)
+      P.lean = st == 'chase' and 0.2 or 0.06
+      P.armA = 0.45; P.swA = -0.25; P.armL = 19
+    else
+      P.hy = -40 + sin(t*2.2)*0.8; P.armA = 0.45; P.swA = -0.3; P.armL = 19
+    end
+  end
+  return P
+end
+
+---------------------------------------------------------------- capa (cuerda de Verlet)
+local CAPE_N, CAPE_SEG = 7, 9
+local function capeAnchor(e, P)
+  local sc = e.kind == 'elite' and 1.1 or 1
+  local ux, uy = sin(P.lean), -cos(P.lean)
+  local lx = P.hx + ux*23 - cos(P.lean)*7
+  local ly = P.hy + uy*23 - sin(P.lean)*7
+  return e.x+e.w/2 + e.face*sc*lx, e.y+e.h + sc*ly
+end
+
+function A.updateCape(e, dt, t)
+  local P = A.pose(e)
+  local ax, ay = capeAnchor(e, P)
+  local c = e.cape
+  if not c then
+    c = {}
+    for i = 1, CAPE_N do c[i] = {x=ax, y=ay+(i-1)*CAPE_SEG, px=ax, py=ay+(i-1)*CAPE_SEG} end
+    e.cape = c
+  end
+  dt = min(dt, 1/30)
+  local floorY = e.ground and (e.y+e.h-2) or 1e9
+  for i = 2, CAPE_N do
+    local pt = c[i]
+    local vx, vy = (pt.x-pt.px)*0.9, (pt.y-pt.py)*0.9
+    pt.px, pt.py = pt.x, pt.y
+    local wind = -e.face*260 + sin(t*5.5 + i*0.9)*420
+    pt.x = pt.x + vx + wind*dt*dt
+    pt.y = pt.y + vy + 1500*dt*dt
+  end
+  c[1].x, c[1].y = ax, ay
+  for _ = 1, 3 do
+    for i = 2, CAPE_N do
+      local a, b = c[i-1], c[i]
+      local dx, dy = b.x-a.x, b.y-a.y
+      local d = sqrt(dx*dx+dy*dy)
+      if d < 0.001 then d = 0.001; dy = 0.001 end
+      b.x = a.x + dx/d*CAPE_SEG; b.y = a.y + dy/d*CAPE_SEG
+      if b.y > floorY then b.y = floorY end
+    end
+  end
+end
+
+local function drawCape(e, pal, alpha)
+  local c = e.cape
+  if not c then return end
+  local L1x, L1y, R1x, R1y = {}, {}, {}, {}
+  for i = 1, CAPE_N do
+    local a, b = c[max(1, i-1)], c[min(CAPE_N, i+1)]
+    local dx, dy = b.x-a.x, b.y-a.y
+    local d = sqrt(dx*dx+dy*dy); if d < 0.001 then d = 1; dx, dy = 0, 1 end
+    local nx, ny = -dy/d, dx/d
+    local hw = 4 + (i-1)*2.1
+    L1x[i], L1y[i] = c[i].x+nx*hw, c[i].y+ny*hw
+    R1x[i], R1y[i] = c[i].x-nx*hw, c[i].y-ny*hw
+  end
+  lg.setColor(pal.cape[1], pal.cape[2], pal.cape[3], alpha)
+  for i = 1, CAPE_N-1 do
+    lg.polygon('fill', L1x[i], L1y[i], L1x[i+1], L1y[i+1], R1x[i+1], R1y[i+1], R1x[i], R1y[i])
+  end
+  -- borde iluminado por el sol (el lado que mira a la derecha)
+  lg.setColor(pal.capeHi[1], pal.capeHi[2], pal.capeHi[3], alpha*0.9)
+  lg.setLineWidth(2)
+  local Sx, Sy = R1x, R1y
+  if L1x[CAPE_N] > R1x[CAPE_N] then Sx, Sy = L1x, L1y end
+  local pts = {}
+  for i = 1, CAPE_N do pts[#pts+1] = Sx[i]; pts[#pts+1] = Sy[i] end
+  lg.line(pts)
+end
+
+---------------------------------------------------------------- espadachines
+local function limb(x1, y1, x2, y2, x3, y3, w)
+  lg.setLineWidth(w)
+  lg.line(x1, y1, x2, y2, x3, y3)
+  lg.circle('fill', x1, y1, w/2); lg.circle('fill', x2, y2, w/2); lg.circle('fill', x3, y3, w/2)
+end
+
+local function seg(x1, y1, x2, y2, w)
+  lg.setLineWidth(w)
+  lg.line(x1, y1, x2, y2)
+  lg.circle('fill', x1, y1, w/2); lg.circle('fill', x2, y2, w/2)
+end
+
+-- mode: nil normal, 'rim' contraluz, 'flat' color plano (fantasmas y destellos)
+local function body(e, P, pal, mode, flat)
+  local function col(c, a)
+    if mode then lg.setColor(flat) else lg.setColor(c[1], c[2], c[3], a or 1) end
+  end
+  local t = e.animT or 0
+  local ux, uy = sin(P.lean), -cos(P.lean)
+  local px, py = cos(P.lean), sin(P.lean)
+  local hx, hy = P.hx, P.hy
+  local shx, shy = hx+ux*23, hy+uy*23
+  local nx, ny = hx+ux*27, hy+uy*27
+  local hdx, hdy = nx+ux*9+1.5, ny+uy*9
+  local hero, elite, guard = e.kind == 'hero', e.kind == 'elite', e.kind == 'guard'
+
+  -- brazo de atrás
+  local bsx, bsy = shx-px*4, shy-py*4
+  local ex, ey, ox, oy = ik(bsx, bsy, P.ox, P.oy, 13, 13, 1)
+  col(pal.body); limb(bsx, bsy, ex, ey, ox, oy, 6)
+  col(pal.boots); lg.circle('fill', ox, oy, 3.2)
+
+  -- piernas (la de atrás primero)
+  for i = 2, 1, -1 do
+    local fx, fy = (i == 1 and P.f1x or P.f2x), (i == 1 and P.f1y or P.f2y) - 3
+    local lx, ly = hx + (i == 1 and 3 or -3), hy
+    local kx, ky, ax, ay = ik(lx, ly, fx, fy, 20, 20, -1)
+    col(pal.body); seg(lx, ly, kx, ky, 8)
+    col(pal.boots); seg(kx, ky, ax, ay, 7.5)
+    lg.ellipse('fill', ax+3.5, ay+0.5, 7, 3.4)
+    if not mode then col(pal.body); lg.setLineWidth(2.5); lg.line(kx-4, ky+1, kx+4, ky+2) end -- vuelta de la bota
+  end
+
+  -- capa sobre los hombros
+  if pal.cape and mode ~= 'rim' then
+    col(pal.cape)
+    lg.polygon('fill', shx-px*11+ux*3, shy-py*11+uy*3, shx+px*5+ux*5, shy+py*5+uy*5, shx+px*3-ux*5, shy+py*3-uy*5, shx-px*12-ux*10, shy-py*12-uy*10)
+  end
+  -- jubón
+  col(pal.body)
+  lg.polygon('fill', hx-px*7, hy-py*7, hx+px*7, hy+py*7, shx+px*9.5, shy+py*9.5, shx-px*9.5, shy-py*9.5)
+  lg.circle('fill', shx, shy, 9.5)
+  lg.circle('fill', hx, hy, 7)
+  if not mode then
+    col(pal.sash); lg.setLineWidth(4)
+    lg.line(hx-px*7+ux*3, hy-py*7+uy*3, hx+px*7+ux*3, hy+py*7+uy*3)
+    lg.setLineWidth(2.5)
+    lg.line(shx-px*8, shy-py*8, hx+px*6+ux*5, hy+py*6+uy*5) -- tahalí
+    lg.setColor(0.95, 0.93, 0.88); lg.ellipse('fill', nx+1, ny+1, 7, 2.6) -- golilla
+  end
+
+  -- cabeza
+  col(pal.skin); lg.circle('fill', hdx, hdy, 8.5)
+  if not mode then
+    col(pal.hair)
+    lg.arc('fill', 'closed', hdx, hdy, 9, 1.5, 4.5, 10)
+    lg.setLineWidth(2); lg.line(hdx+3, hdy+2.6, hdx+9.5, hdy+3.6)
+    lg.polygon('fill', hdx+3.5, hdy+5.5, hdx+8, hdy+5.5, hdx+6.5, hdy+11)
+    lg.circle('fill', hdx+4.8, hdy-1.6, 1)
+  end
+  lg.push()
+  lg.translate(hdx, hdy); lg.rotate(P.lean*0.5 - 0.1)
+  if guard then
+    col(pal.helmet)
+    lg.arc('fill', 'pie', 0, -3, 10.5, pi, 2*pi, 12)
+    lg.ellipse('fill', 0, -3, 16.5, 3)
+    lg.polygon('fill', 11, -4, 20, -9.5, 15, -1.5)
+    lg.polygon('fill', -11, -4, -20, -9.5, -15, -1.5)
+    lg.setLineWidth(2.6); lg.arc('line', 'open', 0, -3, 12, pi*1.12, pi*1.88, 10)
+    if not mode then lg.setColor(1, 1, 1, 0.35); lg.arc('fill', 'pie', 3, -5, 5, pi*1.4, pi*1.95, 6) end
+  else
+    col(pal.body)
+    lg.ellipse('fill', -1, -6, 21, 4.8)
+    lg.polygon('fill', -8.5, -6, 8.5, -6, 6.8, -15.5, -6.8, -15.5)
+    lg.ellipse('fill', 0, -15.5, 6.8, 2.2)
+    if not mode then
+      col(pal.sash); lg.setLineWidth(2.4); lg.line(-8, -8.5, 8, -8.5)
+      col(pal.feather)
+      local pts = {}
+      for i = 0, 7 do
+        local k = i/7
+        pts[#pts+1] = -3 - k*27
+        pts[#pts+1] = -13 - sin(k*pi)*11 + k*7 + sin(t*3.2 + k*3)*1.6*k
+      end
+      lg.setLineWidth(5.5); lg.line(pts)
+      lg.circle('fill', pts[1], pts[2], 2.7)
+      lg.setLineWidth(3); lg.line(pts[11], pts[12], pts[15]-3, pts[16]+3)
+    end
+  end
+  lg.pop()
+
+  -- brazo de la espada
+  local fsx, fsy = shx+px*3, shy+py*3
+  local hxx, hyy = fsx + cos(P.armA)*P.armL, fsy + sin(P.armA)*P.armL
+  local e2x, e2y = ik(fsx, fsy, hxx, hyy, 13.5, 13.5, 1)
+  col(pal.body); limb(fsx, fsy, e2x, e2y, hxx, hyy, 6.5)
+  if mode ~= 'rim' then
+    local sl = elite and 66 or 60
+    local cx, cy = cos(P.swA), sin(P.swA)
+    local tx, ty = hxx+cx*sl, hyy+cy*sl
+    col(pal.steel); lg.setLineWidth(2.8); lg.line(hxx, hyy, tx, ty)
+    if not mode then lg.setColor(1, 1, 1, 0.9); lg.setLineWidth(1); lg.line(hxx+cx*8, hyy+cy*8, tx, ty) end
+    col(pal.gold); lg.setLineWidth(2.6)
+    lg.line(hxx+cx*3-cy*7.5, hyy+cy*3+cx*7.5, hxx+cx*3+cy*7.5, hyy+cy*3-cx*7.5)
+    lg.circle('fill', hxx+cx*1, hyy+cy*1, 4.6)
+    lg.circle('fill', hxx-cx*6, hyy-cy*6, 2.2)
+
+    if not mode then
+      -- estela del tajo
+      if P.trail and P.trail.fade > 0 then
+        local a1, a0 = P.trail.to, P.trail.from
+        local dir = a1 >= a0 and 1 or -1
+        local span = min(abs(a1-a0), 2.3)
+        local N = 10
+        local r2 = P.armL + sl + 4
+        for i = 1, N do
+          local k0, k1 = (i-1)/N, i/N
+          local b0, b1 = a1 - dir*span*(1-k0), a1 - dir*span*(1-k1)
+          local in0, in1 = r2 - (r2-34)*k0*0.85, r2 - (r2-34)*k1*0.85
+          lg.setColor(1, 0.95, 0.85, (k1^1.6)*0.8*P.trail.fade)
+          lg.polygon('fill', fsx+cos(b0)*in0, fsy+sin(b0)*in0, fsx+cos(b0)*r2, fsy+sin(b0)*r2,
+                             fsx+cos(b1)*r2, fsy+sin(b1)*r2, fsx+cos(b1)*in1, fsy+sin(b1)*in1)
+        end
+      end
+      if P.thrust and P.thrust > 0 then
+        lg.setColor(1, 0.95, 0.85, 0.55*P.thrust)
+        lg.polygon('fill', hxx-46, hyy-1, tx+10, ty-2.5, tx+26, ty, tx+10, ty+2.5, hxx-46, hyy+1)
+      end
+      if P.guard then
+        local k = e.parryOk and e.parryOk > 0 and 1 or 0.45
+        lg.setColor(1, 0.95, 0.8, k)
+        lg.setLineWidth(2); lg.arc('line', 'open', hxx-6, hyy-22, 40, -1.1, 1.1, 14)
+      end
+      if P.glint then
+        local g = P.glint
+        local r = 5 + 13*g + sin(t*30)*2
+        lg.setColor(1, 0.3 + 0.6*(1-g), 0.25, 0.95)
+        lg.polygon('fill', tx-r, ty, tx, ty-r*0.22, tx+r, ty, tx, ty+r*0.22)
+        lg.polygon('fill', tx, ty-r, tx+r*0.22, ty, tx, ty+r, tx-r*0.22, ty)
+      end
+    end
+  end
+  if P.stars and not mode then
+    for i = 0, 2 do
+      local a = t*5 + i*2.094
+      lg.setColor(1, 0.9, 0.4, 0.95)
+      lg.circle('fill', hdx + cos(a)*17, hdy - 22 + sin(a)*5, 2.6)
+    end
+  end
+end
+
+function A.fighter(e, mode, flat, alpha)
+  local pal = PAL[e.kind]
+  local P = A.pose(e)
+  local sc = e.kind == 'elite' and 1.1 or 1
+  local cx, fy = e.x+e.w/2, e.y+e.h
+  if pal.cape and not mode then drawCape(e, pal, alpha or 1) end
+  lg.setLineJoin('bevel')
+  local passes = mode and {mode} or {'rim', false}
+  for _, m in ipairs(passes) do
+    lg.push()
+    if m == 'rim' then lg.translate(cx+1.7, fy-1.3) else lg.translate(cx, fy) end
+    lg.scale(e.face*sc, sc)
+    lg.rotate(P.rot)
+    body(e, P, pal, m or nil, m == 'rim' and RIM or flat)
+    lg.pop()
+  end
+end
+
+---------------------------------------------------------------- recursos
+local function gradientImage(stops, h)
+  local id = love.image.newImageData(1, h)
+  for y = 0, h-1 do
+    local k = y/(h-1)
+    local a, b = stops[1], stops[#stops]
+    for i = 1, #stops-1 do
+      if k >= stops[i][1] and k <= stops[i+1][1] then a, b = stops[i], stops[i+1]; break end
+    end
+    local u = (b[1] == a[1]) and 0 or (k-a[1])/(b[1]-a[1])
+    id:setPixel(0, y, a[2]+(b[2]-a[2])*u, a[3]+(b[3]-a[3])*u, a[4]+(b[4]-a[4])*u, (a[5] or 1)+((b[5] or 1)-(a[5] or 1))*u)
+  end
+  local img = lg.newImage(id)
+  img:setFilter('linear', 'linear')
+  return img
+end
+
+local function genSkyline(seed, period, minH, maxH, towers, winChance)
+  local r = lcg(seed)
+  local items, wins = {}, {}
+  local x = 0
+  while x < period do
+    local it = {x=x, w=50+r()*110, h=minH+r()*(maxH-minH)}
+    local roll = r()
+    if roll < towers then it.w = 34+r()*26; it.h = maxH*(1.15+r()*0.6); it.spire = 60+r()*90
+    elseif roll < towers+0.07 then it.dome = true; it.w = 70+r()*40; it.h = maxH*(0.9+r()*0.3)
+    elseif roll < towers+0.5 then it.gable = 12+r()*20
+    else it.chim = r() end
+    items[#items+1] = it
+    for i = 1, floor(it.w/26) do
+      for j = 1, floor(it.h/34) do
+        if r() < winChance then wins[#wins+1] = {x=x+8+(i-1)*26, y=-it.h+14+(j-1)*34, k=r()} end
+      end
+    end
+    x = x + it.w - 2
+  end
+  return {items=items, wins=wins, period=period}
+end
+
+function A.init()
+  lg = love.graphics
+  A.fTitle = lg.newFont('font/LiberationSerif-Bold.ttf', 104)
+  A.fBig   = lg.newFont('font/LiberationSerif-Bold.ttf', 54)
+  A.fHud   = lg.newFont('font/LiberationSerif-Bold.ttf', 26)
+  A.fText  = lg.newFont('font/LiberationSerif-Italic.ttf', 27)
+  A.fSmall = lg.newFont('font/LiberationSerif-Italic.ttf', 21)
+  A.sky = gradientImage({
+    {0,    0.07, 0.04, 0.17}, {0.3, 0.20, 0.09, 0.32}, {0.55, 0.55, 0.19, 0.38},
+    {0.74, 0.93, 0.44, 0.26}, {0.88, 1.0, 0.74, 0.40}, {1, 1.0, 0.88, 0.62}}, 128)
+  A.gradUp = gradientImage({{0, 1, 1, 1, 0}, {1, 1, 1, 1, 1}}, 64)
+  local vw, vh = 96, 54
+  local id = love.image.newImageData(vw, vh)
+  for y = 0, vh-1 do for x = 0, vw-1 do
+    local dx, dy = (x+0.5)/vw*2-1, (y+0.5)/vh*2-1
+    local d = sqrt(dx*dx*0.85 + dy*dy)
+    local a = clamp01((d-0.55)/0.75)
+    id:setPixel(x, y, 0.04, 0.01, 0.08, a*a*0.8)
+  end end
+  A.vignette = lg.newImage(id); A.vignette:setFilter('linear', 'linear')
+  local gid = love.image.newImageData(64, 64)
+  for y = 0, 63 do for x = 0, 63 do
+    local dx, dy = (x+0.5)/32-1, (y+0.5)/32-1
+    local k = clamp01(1-sqrt(dx*dx+dy*dy))
+    gid:setPixel(x, y, 1, 1, 1, k*k)
+  end end
+  A.glow = lg.newImage(gid); A.glow:setFilter('linear', 'linear')
+  A.layers = {
+    {sk=genSkyline(11, 2200, 40, 120, 0.13, 0),    par=0.12, base=600, col={0.42, 0.18, 0.37}},
+    {sk=genSkyline(23, 2600, 70, 190, 0.10, 0.10), par=0.30, base=690, col={0.23, 0.10, 0.27}},
+    {sk=genSkyline(37, 3000, 60, 210, 0.06, 0.07), par=0.55, base=810, col={0.11, 0.06, 0.16}},
+  }
+  A.stars = {}
+  local r = lcg(5)
+  for i = 1, 70 do A.stars[i] = {x=r(), y=r()*0.42, s=0.6+r()*1.2, p=r()*6} end
+  A.clouds = {}
+  for i = 1, 7 do A.clouds[i] = {x=r()*2200, y=120+r()*300, w=180+r()*260, h=10+r()*14, v=4+r()*8, k=r()} end
+end
+
+---------------------------------------------------------------- fondo
+local function drawSkyline(layer, camx, base, W, t)
+  local sk = layer.sk
+  local off = -((camx*layer.par) % sk.period)
+  for k = 0, 1 do
+    local ox = off + k*sk.period
+    if ox < W and ox + sk.period > -200 then
+      lg.setColor(layer.col)
+      for _, it in ipairs(sk.items) do
+        local x = ox + it.x
+        if x < W+40 and x + it.w > -40 then
+          lg.rectangle('fill', x, base-it.h, it.w, it.h+900)
+          if it.spire then
+            lg.polygon('fill', x-4, base-it.h, x+it.w+4, base-it.h, x+it.w/2, base-it.h-it.spire)
+            lg.rectangle('fill', x+it.w/2-1, base-it.h-it.spire-12, 2, 14)
+            lg.rectangle('fill', x+it.w/2-4, base-it.h-it.spire-8, 8, 2)
+          elseif it.dome then
+            lg.arc('fill', 'pie', x+it.w/2, base-it.h, it.w*0.42, pi, 2*pi, 16)
+            lg.rectangle('fill', x+it.w/2-5, base-it.h-it.w*0.42-12, 10, 14)
+            lg.polygon('fill', x+it.w/2-6, base-it.h-it.w*0.42-12, x+it.w/2+6, base-it.h-it.w*0.42-12, x+it.w/2, base-it.h-it.w*0.42-30)
+          elseif it.gable then
+            lg.polygon('fill', x-3, base-it.h, x+it.w+3, base-it.h, x+it.w/2, base-it.h-it.gable)
+          elseif it.chim then
+            lg.rectangle('fill', x+6+it.chim*(it.w-22), base-it.h-16, 9, 16)
+          end
+        end
+      end
+      for _, w in ipairs(sk.wins) do
+        local x = ox + w.x
+        if x < W and x > -10 then
+          local fl = 0.75 + 0.25*sin(t*(1+w.k*3) + w.k*20)
+          lg.setColor(1, 0.74, 0.36, 0.8*fl)
+          lg.rectangle('fill', x, base+w.y, 6, 9)
+        end
+      end
+    end
+  end
+end
+
+local function drawBackground(G, t)
+  local W, cam = G.W, G.cam
+  lg.setColor(1, 1, 1)
+  lg.draw(A.sky, 0, 0, 0, W, 720/128)
+  for _, s in ipairs(A.stars) do
+    lg.setColor(1, 0.95, 0.9, 0.35 + 0.35*sin(t*1.5 + s.p))
+    lg.circle('fill', s.x*W, s.y*720 - cam.y*0.02, s.s)
+  end
+  -- sol
+  local sx, sy = W*0.7, 520 - cam.y*0.05
+  lg.setBlendMode('add')
+  lg.setColor(1, 0.55, 0.25, 0.55); lg.draw(A.glow, sx-420, sy-420, 0, 840/64)
+  lg.setBlendMode('alpha')
+  lg.setColor(1, 0.93, 0.72); lg.circle('fill', sx, sy, 92, 48)
+  lg.setColor(1, 0.98, 0.88); lg.circle('fill', sx, sy, 80, 48)
+  -- nubes largas
+  for _, c in ipairs(A.clouds) do
+    local x = (c.x + t*c.v - cam.x*0.04) % (W+700) - 350
+    local y = c.y - cam.y*0.04
+    lg.setColor(0.98, 0.5 + c.k*0.2, 0.42, 0.30)
+    lg.ellipse('fill', x, y, c.w, c.h)
+    lg.setColor(0.36, 0.14, 0.36, 0.45)
+    lg.ellipse('fill', x+c.w*0.2, y+c.h*0.9, c.w*0.8, c.h*0.7)
+  end
+  -- pájaros lejanos
+  for i = 1, 5 do
+    local x = (hash(i, 3)*W*2 + t*(22+i*5) - cam.x*0.08) % (W+200) - 100
+    local y = 150 + hash(i, 7)*200 + sin(t*0.6+i)*12 - cam.y*0.05
+    local f = sin(t*9 + i*2)*4
+    lg.setColor(0.2, 0.08, 0.22, 0.8); lg.setLineWidth(1.6)
+    lg.line(x-7, y-f, x, y, x+7, y-f)
+  end
+  -- la Villa en tres planos, con calima entre ellos
+  for i, layer in ipairs(A.layers) do
+    local base = layer.base - cam.y*layer.par*0.5
+    drawSkyline(layer, cam.x, base, W, t)
+    if i == 1 then lg.setColor(1, 0.55, 0.3, 0.42) elseif i == 2 then lg.setColor(0.8, 0.3, 0.4, 0.3) else lg.setColor(0.25, 0.1, 0.3, 0.35) end
+    lg.draw(A.gradUp, 0, base-280, 0, W, 340/64)
+  end
+end
+
+---------------------------------------------------------------- edificios
+local FACADES = {{0.26, 0.17, 0.24}, {0.30, 0.19, 0.24}, {0.22, 0.15, 0.24}, {0.28, 0.20, 0.27}}
+
+local function drawWindows(s, i, x0, x1, y0, rows)
+  local col = 0
+  local x = x0
+  while x + 30 < x1 do
+    for row = 0, rows-1 do
+      local y = y0 + row*132
+      local h = hash(i, col, row)
+      if h > 0.25 then
+        if h > 0.62 then
+          lg.setColor(1, 0.72, 0.32, 0.13); lg.rectangle('fill', x-9, y-9, 46, 64, 6, 6)
+          lg.setColor(1, 0.80, 0.42); lg.rectangle('fill', x, y, 28, 46)
+          lg.setColor(1, 0.95, 0.7, 0.6); lg.rectangle('fill', x+3, y+3, 10, 18)
+          lg.setColor(0.2, 0.1, 0.12); lg.rectangle('fill', x+13, y, 2, 46); lg.rectangle('fill', x, y+21, 28, 2)
+        else
+          lg.setColor(0.09, 0.06, 0.12); lg.rectangle('fill', x, y, 28, 46)
+          lg.setColor(0.2, 0.13, 0.2); lg.rectangle('fill', x+13, y, 2, 46)
+        end
+        lg.setColor(0.14, 0.09, 0.14); lg.rectangle('fill', x-4, y+46, 36, 4)
+        if h > 0.85 then -- balconcillo de forja
+          lg.setColor(0.07, 0.05, 0.09); lg.setLineWidth(1.5)
+          lg.rectangle('line', x-7, y+26, 42, 24)
+          for b = 0, 5 do lg.line(x-7+b*8.4, y+26, x-7+b*8.4, y+50) end
+        end
+      end
+    end
+    x = x + 112; col = col + 1
+  end
+end
+
+local function drawRoof(s, i)
+  local f = FACADES[(i % #FACADES)+1]
+  local hgt = min(s.h, 1300)
+  lg.setColor(f); lg.rectangle('fill', s.x, s.y+14, s.w, hgt)
+  -- sombra hacia abajo y luz del sol en la esquina derecha
+  lg.setColor(0.05, 0.02, 0.1, 0.55); lg.draw(A.gradUp, s.x, s.y+14, 0, s.w, 700/64)
+  lg.setColor(0.05, 0.02, 0.1, 0.55); lg.rectangle('fill', s.x, s.y+714, s.w, hgt-700)
+  lg.setColor(1, 0.6, 0.35, 0.22); lg.rectangle('fill', s.x+s.w-4, s.y+14, 4, hgt)
+  lg.setColor(0, 0, 0, 0.25); lg.rectangle('fill', s.x, s.y+14, 5, hgt)
+  drawWindows(s, i, s.x+44, s.x+s.w-20, s.y+74, 6)
+  -- alero y tejas
+  lg.setColor(0.12, 0.07, 0.1); lg.rectangle('fill', s.x-6, s.y+12, s.w+12, 7)
+  lg.setColor(0.5, 0.19, 0.14); lg.rectangle('fill', s.x-9, s.y, s.w+18, 14)
+  local n = floor((s.w+18)/13)
+  local tw = (s.w+18)/n
+  for k = 0, n-1 do
+    local v = hash(i, k)*0.12
+    lg.setColor(0.66+v, 0.28+v*0.5, 0.18)
+    lg.rectangle('fill', s.x-9+k*tw+1, s.y+2, tw-2, 12, 4, 4)
+  end
+  lg.setColor(1, 0.72, 0.45, 0.95); lg.rectangle('fill', s.x-9, s.y, s.w+18, 2.2)
+end
+
+local function drawChimney(s, i, t)
+  for k = 0, 4 do
+    local ph = (t*0.22 + k/5) % 1
+    lg.setColor(0.78, 0.6, 0.7, (1-ph)*0.2)
+    lg.circle('fill', s.x+s.w/2 + sin(ph*5+k)*8 + ph*36, s.y-10-ph*150, 9+ph*24)
+  end
+  lg.setColor(0.36, 0.17, 0.16); lg.rectangle('fill', s.x, s.y, s.w, s.h)
+  lg.setColor(0.24, 0.1, 0.11); lg.setLineWidth(1)
+  for r = 1, 4 do lg.line(s.x, s.y+r*13, s.x+s.w, s.y+r*13) end
+  for r = 0, 4 do for c = 0, 3 do lg.line(s.x+c*18+(r%2)*9, s.y+r*13, s.x+c*18+(r%2)*9, s.y+r*13+13) end end
+  lg.setColor(0.2, 0.09, 0.11); lg.rectangle('fill', s.x-5, s.y, s.w+10, 9)
+  lg.setColor(1, 0.6, 0.35, 0.3); lg.rectangle('fill', s.x+s.w-4, s.y+9, 4, s.h-9)
+  lg.setColor(1, 0.72, 0.45, 0.95); lg.rectangle('fill', s.x-5, s.y, s.w+10, 2.2)
+end
+
+local function drawTower(s, i)
+  local hgt = min(s.h, 1700)
+  lg.setColor(0.2, 0.16, 0.24); lg.rectangle('fill', s.x, s.y, s.w, hgt)
+  lg.setColor(0.13, 0.1, 0.17); lg.setLineWidth(1)
+  local r0 = max(0, floor((-s.y-800)/40))
+  for r = r0, r0+60 do
+    local y = s.y + r*40
+    if y < s.y+hgt then
+      lg.line(s.x, y, s.x+s.w, y)
+      for c = 0, floor(s.w/60) do local x = s.x + c*60 + (r%2)*30; if x < s.x+s.w then lg.line(x, y, x, min(y+40, s.y+hgt)) end end
+    end
+  end
+  lg.setColor(1, 0.6, 0.35, 0.22); lg.rectangle('fill', s.x+s.w-4, s.y, 4, hgt)
+  lg.setColor(0, 0, 0, 0.3); lg.rectangle('fill', s.x, s.y, 6, hgt)
+  if s.kind == 'arch' then
+    -- ventana del campanario y cornisa del pasadizo
+    lg.setColor(0.07, 0.05, 0.1)
+    lg.rectangle('fill', s.x+s.w/2-16, s.y+70, 32, 60); lg.arc('fill', 'pie', s.x+s.w/2, s.y+70, 16, pi, 2*pi, 12)
+    lg.setColor(0.85, 0.65, 0.3); lg.circle('fill', s.x+s.w/2, s.y+92, 9); lg.rectangle('fill', s.x+s.w/2-1.5, s.y+56, 3, 30)
+    lg.setColor(0.13, 0.1, 0.17); lg.rectangle('fill', s.x-6, s.y+s.h-12, s.w+12, 12)
+    lg.setColor(1, 0.72, 0.45, 0.5); lg.rectangle('fill', s.x-6, s.y+s.h-12, s.w+12, 1.6)
+  end
+  -- cornisa y chapitel de pizarra
+  lg.setColor(0.15, 0.12, 0.19); lg.rectangle('fill', s.x-8, s.y-10, s.w+16, 12)
+  if s.kind == 'arch' or s.spire then
+    local ax, ay = s.x+s.w/2, s.y-10-s.w*1.5
+    lg.setColor(0.11, 0.1, 0.18); lg.polygon('fill', s.x-8, s.y-10, s.x+s.w+8, s.y-10, ax, ay)
+    lg.setColor(1, 0.62, 0.36, 0.55); lg.polygon('fill', s.x+s.w+8, s.y-10, ax, ay, s.x+s.w-14, s.y-10)
+    lg.setColor(0.11, 0.1, 0.18); lg.rectangle('fill', ax-1.5, ay-30, 3, 32); lg.rectangle('fill', ax-8, ay-22, 16, 3)
+    lg.setColor(0.9, 0.68, 0.26); lg.circle('fill', ax, ay-2, 4)
+  end
+  lg.setColor(1, 0.72, 0.45, 0.8); lg.rectangle('fill', s.x-8, s.y-10, s.w+16, 2)
+end
+
+local function drawBalcony(s)
+  lg.setColor(0.07, 0.05, 0.09); lg.setLineWidth(2)
+  lg.line(s.x+2, s.y-34, s.x+s.w-2, s.y-34)
+  for k = 0, 8 do local x = s.x+2 + k*(s.w-4)/8; lg.line(x, s.y-34, x, s.y) end
+  lg.setColor(0.25, 0.14, 0.12); lg.rectangle('fill', s.x, s.y, s.w, s.h)
+  lg.setColor(0.16, 0.09, 0.09)
+  lg.polygon('fill', s.x+14, s.y+s.h, s.x+34, s.y+s.h, s.x+14, s.y+s.h+30)
+  lg.polygon('fill', s.x+s.w-14, s.y+s.h, s.x+s.w-34, s.y+s.h, s.x+s.w-14, s.y+s.h+30)
+  lg.setColor(1, 0.72, 0.45, 0.9); lg.rectangle('fill', s.x, s.y, s.w, 2.2)
+end
+
+local function drawDecor(G)
+  -- casa de fondo tras los balcones y fondo del pasadizo
+  lg.setColor(0.15, 0.1, 0.18); lg.rectangle('fill', 5470, 240, 480, 1300)
+  lg.setColor(0.11, 0.07, 0.14); lg.rectangle('fill', 5462, 228, 496, 14)
+  drawWindows(nil, 91, 5500, 5950, 280, 5)
+  lg.setColor(0.1, 0.07, 0.13); lg.rectangle('fill', 3080, 400, 160, 120)
+  lg.setColor(0.2, 0.16, 0.24); lg.rectangle('fill', 3080, 400, 16, 120); lg.rectangle('fill', 3224, 400, 16, 120)
+end
+
+local function drawDoor(G, t)
+  local d = L.door
+  local x, y = d.x, d.y
+  lg.setColor(0.12, 0.09, 0.15)
+  lg.rectangle('fill', x-46, y-110, 92, 110); lg.arc('fill', 'pie', x, y-110, 46, pi, 2*pi, 18)
+  if G.doorOpen then
+    local k = G.doorT
+    lg.setColor(1, 0.8, 0.45, 0.95*k)
+    lg.rectangle('fill', x-36, y-108, 72, 108); lg.arc('fill', 'pie', x, y-108, 36, pi, 2*pi, 18)
+    lg.setBlendMode('add')
+    local gr = 210 + sin(t*2)*8
+    lg.setColor(1, 0.7, 0.3, 0.5*k); lg.draw(A.glow, x-gr, y-70-gr, 0, gr*2/64)
+    lg.setBlendMode('alpha')
+  else
+    lg.setColor(0.27, 0.15, 0.1)
+    lg.rectangle('fill', x-36, y-108, 72, 108); lg.arc('fill', 'pie', x, y-108, 36, pi, 2*pi, 18)
+    lg.setColor(0.14, 0.08, 0.07); lg.setLineWidth(2)
+    for k = -2, 2 do lg.line(x+k*14, y-136, x+k*14, y) end
+    lg.setColor(0.07, 0.06, 0.09); lg.rectangle('fill', x-38, y-78, 76, 7); lg.rectangle('fill', x-38, y-34, 76, 7)
+    lg.setColor(0.85, 0.65, 0.25); lg.circle('fill', x+22, y-56, 4)
+  end
+end
+
+local function drawLantern(c, lit, t)
+  local x, y = c.x, c.y
+  lg.setColor(0.06, 0.04, 0.08); lg.setLineWidth(4)
+  lg.line(x-22, y, x-22, y-86, x-4, y-92)
+  lg.rectangle('fill', x-28, y-6, 12, 6)
+  lg.rectangle('fill', x-11, y-94, 16, 4); lg.rectangle('fill', x-9, y-70, 12, 3)
+  if lit then
+    local fl = 0.85 + 0.15*sin(t*11 + x)
+    lg.setColor(1, 0.82, 0.45, fl); lg.rectangle('fill', x-8, y-90, 10, 20)
+    lg.setBlendMode('add')
+    lg.setColor(1, 0.68, 0.28, 0.55*fl); lg.draw(A.glow, x-3-90, y-80-90, 0, 180/64)
+    lg.setBlendMode('alpha')
+  else
+    lg.setColor(0.2, 0.16, 0.22); lg.rectangle('fill', x-8, y-90, 10, 20)
+  end
+  lg.setColor(0.06, 0.04, 0.08); lg.setLineWidth(1.5); lg.rectangle('line', x-8, y-90, 10, 20)
+end
+
+---------------------------------------------------------------- textos de ayuda
+local HINT = {
+  move   = {kb='Flechas o A / D para moverte', pad='Stick o cruceta para moverte', touch='Usa las flechas de la izquierda'},
+  jump   = {kb='Espacio: saltar\n(mantenlo para llegar más alto)', pad='Botón A: saltar\n(mantenlo para llegar más alto)', touch='SALTO: mantenlo para llegar más alto'},
+  attack = {kb='X: estocada. Tres seguidas rematan a fondo', pad='Botón X: estocada. Tres seguidas rematan a fondo', touch='ESPADA: tres seguidas rematan a fondo'},
+  double = {kb='En el aire, salta otra vez', pad='En el aire, salta otra vez', touch='En el aire, salta otra vez'},
+  wall   = {kb='Pégate al muro y salta\nde pared en pared', pad='Pégate al muro y salta\nde pared en pared', touch='Pégate al muro y salta\nde pared en pared'},
+  parry  = {kb='V: parada. Justo antes del golpe,\ndeja al rival aturdido', pad='Botón Y: parada. Justo antes del golpe,\ndeja al rival aturdido', touch='PARADA justo antes del golpe:\ndeja al rival aturdido'},
+  dash   = {kb='C: carrera. Salta, vuelve a saltar\ny cruza con ella el vacío', pad='Botón B: carrera. Salta, vuelve a saltar\ny cruza con ella el vacío', touch='CARRERA: salta, vuelve a saltar\ny cruza con ella el vacío'},
+  boss   = {kb='El Alguacil guarda la puerta', pad='El Alguacil guarda la puerta', touch='El Alguacil guarda la puerta'},
+}
+
+local function shadowText(font, text, x, y, w, align, r, g, b, a)
+  lg.setFont(font)
+  lg.setColor(0.05, 0.02, 0.1, 0.8*(a or 1)); lg.printf(text, x+2, y+2.5, w, align)
+  lg.setColor(r, g, b, a or 1); lg.printf(text, x, y, w, align)
+end
+
+---------------------------------------------------------------- escena
+function A.drawWorld(G, ui, t)
+  local W, cam, p = G.W, G.cam, G.p
+  drawBackground(G, t)
+  lg.push()
+  local shx, shy = 0, 0
+  if G.shake > 0 then shx = (hash(t*91, 1)-0.5)*G.shake*1.6; shy = (hash(t*77, 2)-0.5)*G.shake*1.6 end
+  lg.translate(floor(-cam.x+shx+0.5), floor(-cam.y+shy+0.5))
+  local x0, x1 = cam.x-60, cam.x+W+60
+
+  if 5950 > x0 and 3080 < x1 then drawDecor(G) end
+  for i, s in ipairs(L.solids) do
+    if s.x+s.w > x0-20 and s.x < x1+20 then
+      if s.kind == 'roof' then drawRoof(s, i)
+      elseif s.kind == 'chimney' then drawChimney(s, i, t)
+      elseif s.kind == 'balcony' then drawBalcony(s)
+      else drawTower(s, i) end
+    end
+  end
+  drawDoor(G, t)
+  for i, c in ipairs(L.checkpoints) do
+    if i > 1 and c.x > x0 and c.x < x1 then drawLantern(c, i <= G.cp, t) end
+  end
+
+  -- carteles de ayuda
+  for _, h in ipairs(L.hints) do
+    local d = abs(h.x - (p.x+p.w/2))
+    if d < 240 and G.st == 'play' then
+      local a = clamp01((240-d)/90)
+      shadowText(A.fText, HINT[h.id][ui.mode], h.x-300, h.y, 600, 'center', 1, 0.93, 0.8, a)
+    end
+  end
+
+  -- doblones
+  for _, c in ipairs(G.coins) do
+    if not c.got and c.x > x0 and c.x < x1 then
+      local y = c.y + sin(t*3 + c.x*0.02)*4
+      local rx = abs(cos(t*4 + c.x*0.013))*9 + 1.5
+      lg.setColor(1, 0.75, 0.3, 0.16); lg.circle('fill', c.x, y, 17)
+      lg.setColor(0.6, 0.4, 0.1); lg.ellipse('fill', c.x, y, rx+1.5, 10.5)
+      lg.setColor(0.98, 0.78, 0.3); lg.ellipse('fill', c.x, y, rx, 9)
+      lg.setColor(1, 0.95, 0.7); lg.ellipse('fill', c.x-rx*0.25, y-2.5, rx*0.4, 3.5)
+    end
+  end
+
+  -- enemigos
+  for _, e in ipairs(G.enemies) do
+    if e.x > x0-100 and e.x < x1+100 then
+      if e.state == 'dead' then
+        A.fighter(e, 'flat', {0.08, 0.05, 0.12, clamp01(1-e.t/0.9)})
+      elseif e.flash > 0 then
+        A.fighter(e, 'flat', {1, 1, 1, 1})
+      else
+        A.fighter(e)
+      end
+      if e.alert > 0 then
+        shadowText(A.fBig, '!', e.x+e.w/2-20, e.y-78-(0.6-e.alert)*30, 40, 'center', 1, 0.85, 0.3, clamp01(e.alert*3))
+      end
+    end
+  end
+
+  -- héroe y sus imágenes fantasma
+  for _, g in ipairs(G.ghosts) do A.fighter(g, 'flat', {0.95, 0.3, 0.28, g.life/0.26*0.45}) end
+  if not (p.inv > 0 and not p.dead and floor(t*18) % 2 == 0 and p.hurtT <= 0 and G.st == 'play') then
+    A.fighter(p)
+  end
+
+  -- partículas
+  for _, f in ipairs(G.fx) do
+    local k = f.life/f.max
+    if f.kind == 'dust' then
+      lg.setColor(0.95, 0.78, 0.72, k*0.4); lg.circle('fill', f.x, f.y, f.size*(1.6-k*0.6))
+    elseif f.kind == 'ring' then
+      lg.setColor(1, 0.92, 0.8, k*0.8); lg.setLineWidth(2.5)
+      lg.ellipse('line', f.x, f.y, f.size*(1+(1-k)*1.6), f.size*(1+(1-k)*1.6)*0.5)
+    else
+      if f.kind == 'gold' then lg.setColor(1, 0.8, 0.3, k) else lg.setColor(1, 0.9, 0.65, k) end
+      lg.setLineWidth(f.size)
+      lg.line(f.x, f.y, f.x-f.vx*0.035, f.y-f.vy*0.035)
+    end
+  end
+  lg.pop()
+
+  -- pavesas en primer plano
+  lg.setBlendMode('add')
+  for i = 1, 24 do
+    local x = (hash(i, 1)*W*2 + t*(12+hash(i, 2)*30) - cam.x*1.25) % (W+80) - 40
+    local y = 740 - ((hash(i, 3)*800 + t*(20+hash(i, 4)*40) - cam.y*1.1) % 800)
+    lg.setColor(1, 0.55, 0.2, 0.25 + 0.25*sin(t*3+i))
+    lg.circle('fill', x + sin(t*1.3+i)*10, y, 1.6+hash(i, 5)*1.6)
+  end
+  lg.setBlendMode('alpha')
+  lg.setColor(1, 1, 1); lg.draw(A.vignette, 0, 0, 0, W/96, 720/54)
+  if G.red > 0 then lg.setColor(0.8, 0.05, 0.05, G.red*0.5); lg.draw(A.vignette, 0, 0, 0, W/96, 720/54) end
+  if G.flash > 0 then lg.setColor(1, 0.95, 0.85, G.flash*0.6); lg.rectangle('fill', 0, 0, W, 720) end
+  if G.fade > 0 then lg.setColor(0.03, 0.01, 0.06, G.fade); lg.rectangle('fill', 0, 0, W, 720) end
+end
+
+local function diamond(x, y, r) lg.polygon('fill', x, y-r, x+r*0.8, y, x, y+r, x-r*0.8, y) end
+
+function A.drawHud(G, ui, t)
+  local W, p = G.W, G.p
+  local x, y = ui.hudX, 38
+  for i = 1, p.maxhp do
+    lg.setColor(0.05, 0.02, 0.1, 0.7); diamond(x+(i-1)*32+1.5, y+2, 14)
+    lg.setColor(0.9, 0.7, 0.3); diamond(x+(i-1)*32, y, 14)
+    if i <= p.hp then lg.setColor(0.82, 0.13, 0.16) else lg.setColor(0.16, 0.09, 0.16) end
+    diamond(x+(i-1)*32, y, 10.5)
+    if i <= p.hp then lg.setColor(1, 0.6, 0.55, 0.8); diamond(x+(i-1)*32-2, y-3, 3.5) end
+  end
+  local gx = x + p.maxhp*32 + 26
+  lg.setColor(0.6, 0.4, 0.1); lg.circle('fill', gx, y, 12.5)
+  lg.setColor(0.98, 0.78, 0.3); lg.circle('fill', gx, y, 10.5)
+  lg.setColor(1, 0.95, 0.7); lg.circle('fill', gx-3, y-3, 3.5)
+  shadowText(A.fHud, G.gold..' / '..G.goldMax, gx+20, y-15, 200, 'left', 1, 0.92, 0.75)
+  if G.cpFlash > 0 then
+    shadowText(A.fText, 'Farol encendido: aquí volverás', 0, 640, W, 'center', 1, 0.9, 0.7, clamp01(G.cpFlash*2))
+  end
+  -- vida del Alguacil
+  for _, e in ipairs(G.enemies) do
+    if e.kind == 'elite' and e.state ~= 'dead' and abs(e.x-p.x) < 900 and p.x > 5950 then
+      local bw = 380
+      shadowText(A.fHud, 'EL ALGUACIL', 0, 62, W, 'center', 1, 0.9, 0.75)
+      lg.setColor(0.05, 0.02, 0.1, 0.8); lg.rectangle('fill', W/2-bw/2-3, 97, bw+6, 16, 4, 4)
+      lg.setColor(0.82, 0.13, 0.16); lg.rectangle('fill', W/2-bw/2, 100, bw*max(0, e.hp)/e.maxhp, 10, 3, 3)
+    end
+  end
+  if G.doorOpen and G.st == 'play' then
+    shadowText(A.fText, 'La puerta está abierta', 0, 62, W, 'center', 1, 0.9, 0.7, 0.6+0.4*sin(t*4))
+  end
+end
+
+local function ornament(cx, y, w)
+  lg.setColor(0.9, 0.7, 0.3); lg.setLineWidth(2)
+  lg.line(cx-w/2, y, cx-14, y); lg.line(cx+14, y, cx+w/2, y)
+  diamond(cx, y, 8)
+  lg.circle('fill', cx-w/2, y, 3); lg.circle('fill', cx+w/2, y, 3)
+end
+
+function A.drawTitle(G, ui, t)
+  local W = G.W
+  lg.setColor(0.04, 0.01, 0.08, 0.35); lg.rectangle('fill', 0, 0, W, 720)
+  shadowText(A.fTitle, 'CAPA Y ACERO', 4, 124, W, 'center', 0.05, 0.02, 0.1, 0.6)
+  shadowText(A.fTitle, 'CAPA Y ACERO', 0, 118, W, 'center', 1, 0.86, 0.5)
+  ornament(W/2, 246, 520)
+  shadowText(A.fText, 'Acto I · Los tejados de la Villa', 0, 262, W, 'center', 1, 0.93, 0.82)
+  local msg = ui.mode == 'touch' and 'Toca la pantalla' or 'Pulsa Intro o A'
+  shadowText(A.fBig, msg, 0, 326, W, 'center', 1, 0.95, 0.85, 0.55+0.45*sin(t*3.5))
+end
+
+function A.drawPause(G, ui, t)
+  local W = G.W
+  lg.setColor(0.04, 0.01, 0.08, 0.72); lg.rectangle('fill', 0, 0, W, 720)
+  shadowText(A.fBig, 'PAUSA', 0, 150, W, 'center', 1, 0.86, 0.5)
+  ornament(W/2, 226, 320)
+  local txt
+  if ui.mode == 'kb' then
+    txt = 'Flechas o A / D: moverse\nEspacio o Z: saltar (doble salto, salto de muro)\nX: espada      C: carrera      V: parada\nM: silenciar      Esc o P: seguir'
+  elseif ui.mode == 'pad' then
+    txt = 'Stick o cruceta: moverse\nA: saltar (doble salto, salto de muro)\nX: espada      B: carrera      Y: parada\nStart: seguir'
+  else
+    txt = 'Flechas: moverse\nSALTO: doble salto y salto de muro\nESPADA, CARRERA y PARADA a la derecha\nToca la pantalla para seguir'
+  end
+  shadowText(A.fText, txt, 0, 262, W, 'center', 1, 0.93, 0.82)
+end
+
+function A.drawEnd(G, ui, t)
+  local W = G.W
+  lg.setColor(0.04, 0.01, 0.08, min(0.78, G.endT*1.2)); lg.rectangle('fill', 0, 0, W, 720)
+  local a = clamp01(G.endT-0.3)
+  shadowText(A.fTitle, 'Fin del Acto I', 0, 130, W, 'center', 1, 0.86, 0.5, a)
+  local s = floor(G.t)
+  local txt = string.format('Doblones: %d de %d      Tiempo: %d:%02d', G.gold, G.goldMax, floor(s/60), s % 60)
+  shadowText(A.fText, txt, 0, 290, W, 'center', 1, 0.93, 0.82, a)
+  shadowText(A.fText, 'La noche cae sobre la Villa. Continuará…', 0, 340, W, 'center', 1, 0.93, 0.82, a)
+  if G.endT > 1.5 then
+    local msg = ui.mode == 'touch' and 'Toca para volver a jugar' or 'Pulsa Intro o A para volver a jugar'
+    shadowText(A.fBig, msg, 0, 450, W, 'center', 1, 0.95, 0.85, 0.55+0.45*sin(t*3.5))
+  end
+end
+
+A.PAL = PAL
+return A
