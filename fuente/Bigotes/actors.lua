@@ -1,0 +1,310 @@
+-- Personajes y objetos, dibujados con curvas y animados por código.
+local D = require 'draw'
+local g = love.graphics
+local hex, mix, col, vr, r, grad = D.hex, D.mix, D.col, D.vr, D.r, D.grad
+local sin, cos, abs, max, min = math.sin, math.cos, math.abs, math.max, math.min
+local A = {}
+local INK = '#241430'
+
+-- Dibuja primero la silueta (contorno) y luego el color
+local out = false
+local function shape(a, b, p, x0, y0, x1, y1)
+  local c = D.curve(p, 5)
+  if out then col(INK); g.setLineWidth(1.5); g.polygon('line', c); D.fill(c)
+  else grad(a, b, x0, y0, x1, y1); D.fill(c); grad() end
+end
+local function ell(a, b, x, y, rx, ry)
+  if out then col(INK); g.ellipse('fill', x, y, rx+.75, ry+.75, 32)
+  else grad(a, b, x-rx*.3, y-ry, x+rx*.2, y+ry); g.ellipse('fill', x, y, rx, ry, 32); grad() end
+end
+local function limb(a, b, x0, y0, x1, y1, w, foot)
+  local dx, dy = x1-x0, y1-y0; local l = max(.01, math.sqrt(dx*dx+dy*dy)); local nx, ny = -dy/l*w/2, dx/l*w/2
+  local e = out and .75 or 0
+  if out then col(INK); g.setLineWidth(w+1.5); g.line(x0, y0, x1, y1); g.circle('fill', x1, y1, w/2+.75, 14)
+  else grad(a, b, x0, y0, x1, y1); g.polygon('fill', x0+nx, y0+ny, x1+nx, y1+ny, x1-nx, y1-ny, x0-nx, y0-ny); g.circle('fill', x1, y1, w/2, 14); g.circle('fill', x0, y0, w/2, 14); grad() end
+  if foot then ell(foot, foot, x1+.6, y1+.1, w*.62, w*.46) end
+end
+local function outlined(fn) out = true; fn(); out = false; fn() end
+
+---------------------------------------------------------------- Bigotes
+local O1, O2, OD, CR = '#ffb054', '#d9662c', '#b04a24', '#fff0d8'
+-- pose: 'stand','walk','jump','fall','crouch','climb','sit'
+function A.cat(x, y, face, pose, anim, t, o)
+  o = o or {}
+  g.push(); g.translate(x, y); g.scale(face*1.12, 1.12)
+  local sq = o.sq or 0
+  g.scale(1+sq, 1-sq)
+  if pose == 'climb' then g.rotate(-1.15); g.translate(5, 4) end
+  local ph = anim*math.pi/2
+  local bob = pose == 'walk' and abs(sin(ph))*.7 or pose == 'stand' and sin(t*2.4)*.25 or 0
+  local tilt = pose == 'jump' and -.22 or pose == 'fall' and .16 or 0
+  local low = pose == 'crouch' and 3.4 or 0
+  local hx, hy = 6.2, -13.4-bob+low*1.15
+  if o.carry then hx, hy = 5.8, -11.6-bob end
+  if pose ~= 'climb' then g.translate(0, -5); g.rotate(tilt); g.translate(0, 5) end
+  -- patas
+  local legs = {}
+  for i, l in ipairs{{-5.6, 0, 1}, {-3.2, math.pi, 0}, {2.2, math.pi, 1}, {4.4, 0, 0}} do
+    local fx, fy = l[1], -1.1
+    if pose == 'walk' or pose == 'climb' then fx = l[1]+sin(ph+l[2])*3.1; fy = -1.1-max(0, cos(ph+l[2]))*2.2
+    elseif pose == 'jump' then fx = l[1]+(i <= 2 and -3.4 or 3.4); fy = i <= 2 and -.6 or -3.6
+    elseif pose == 'fall' then fx = l[1]+(i <= 2 and -2 or 3); fy = i <= 2 and -3.4 or -.8
+    elseif pose == 'crouch' then fx = l[1]+(i <= 2 and -.6 or 1.4) end
+    legs[i] = {l[1], -5.2+low*.8, fx, fy, l[3]}
+  end
+  local function leg(i) local l = legs[i]; local far = l[5] == 0
+    limb(far and OD or O2, far and '#8f3a20' or '#e98a3e', l[1], l[2], l[3], l[4], 2.7, far and '#d8c2a8' or CR) end
+  outlined(function()
+    -- cola: una cadena de círculos que se mece
+    local n = 15
+    local px, py, a = -7.2, -9.4-bob+low, pose == 'fall' and 2.2 or pose == 'crouch' and 3.1 or pose == 'jump' and 3.5 or 3.0
+    for i = 0, n do
+      local k = i/n
+      local w = 1.75-.35*k
+      if out then col(INK); g.circle('fill', px, py, w+.75, 12)
+      else col(i%5 >= 3 and OD or mix(O2, O1, k)); if i > n-3 then col(CR) end g.circle('fill', px, py, w, 14) end
+      a = a-(pose == 'crouch' and .02 or pose == 'jump' and .05 or i < 10 and .2 or -.16)+sin(t*2.6-k*3.4)*.075*(pose == 'walk' and 1.5 or 1)
+      px, py = px+cos(a)*1.12, py-sin(a)*1.12
+    end
+    leg(2); leg(4)
+    -- cuerpo
+    local by = -bob+low
+    shape(O1, O2, {-8,-8.6+by, -5.6,-12+by, 0,-12.2+by, 5,-12.6+by, 7.2,-9.4+by, 5.6,-5+by*.7, 0,-4.1+by*.6, -5.8,-4.4+by*.6}, 0, -12.5+by, 1, -4+by)
+    if not out then
+      shape(hex(CR, .95), hex('#f0c99a', .9), {6.2,-10.6+by, 7,-8.6+by, 5.4,-5.4+by*.7, 2.6,-4.8+by*.6, 4.2,-7.6+by}, 5, -11, 4, -4)
+      col(hex(OD, .75)); for i, sx in ipairs{-5.2, -2.4, .4} do D.blob({sx-.8,-12+by+(i==1 and .7 or 0), sx+.9,-12.1+by+(i==1 and .5 or 0), sx+.7,-9.6+by, sx,-8.2+by}, 4) end
+      col(hex('#cfdcff', .45)); g.setLineWidth(.45); g.line(-6.6,-11+by, -4.6,-11.9+by, 0,-11.95+by, 2.4,-12.2+by)
+    end
+    leg(1); leg(3)
+  end)
+  -- cabeza
+  g.push(); g.translate(hx, hy); g.rotate(-tilt*.6+(pose == 'stand' and sin(t*.7)*.04 or 0)+(pose == 'climb' and .5 or 0)); g.scale(1.06)
+  outlined(function()
+    shape(O1, O2, {-4.6,-2, -4.4,-5.2, -3.9,-7.3, -2.4,-6.2, -.6,-4.2}, 0, -7, 0, -2)
+    shape(O1, O2, {1.2,-4.2, 2.8,-6.2, 4.1,-7.3, 4.7,-5, 4.8,-2}, 0, -7, 0, -2)
+    shape(O1, O2, {-5.4,0, -4.4,-3.4, 0,-4.7, 4.6,-3.4, 5.7,0, 4.4,3, .4,4, -4.2,3}, -1, -4.7, 1, 4)
+  end)
+  col('#ff9fa8', .85); D.blob({-4,-3.3, -3.7,-6, -2.2,-4.6}, 4); D.blob({2.4,-4.5, 3.7,-6, 4.2,-3.4}, 4)
+  col(hex(OD, .85)); for _, s in ipairs{{-.9,-4.3,-.5,-2.6},{.4,-4.6,.5,-2.3},{1.7,-4.3,1.4,-2.6}} do g.setLineWidth(.75); g.line(s[1], s[2], s[3], s[4]) end
+  grad(CR, '#f4d4aa', 0, .4, 0, 4); D.blob{-1.8,1.8, .4,.5, 1.4,.9, 2.6,.5, 4.9,1.8, 4,3.2, 1.2,3.7, -1.2,3.2}; grad()
+  local blink = (t%3.4) < .11 or o.hurt
+  for _, ex in ipairs{-1.9, 3.5} do
+    if o.hurt then col(INK); g.setLineWidth(.6); g.line(ex-1,-1.4, ex+.8,-.4, ex-1,.6)
+    elseif blink then col(INK); g.setLineWidth(.6); g.line(ex-1.3,-.3, ex,.1, ex+1.3,-.3)
+    else
+      col(INK); g.ellipse('fill', ex, -.4, 1.75, 2.05, 24)
+      grad('#e9ff8a', '#52c05a', ex, -2.2, ex, 1.4); g.ellipse('fill', ex, -.4, 1.4, 1.7, 24); grad()
+      local pw = pose == 'jump' and .95 or .6
+      col('#1a1026'); g.ellipse('fill', ex+.35, -.3, pw, 1.25, 18)
+      col('#ffffff'); g.circle('fill', ex-.1, -1, .45, 10); g.circle('fill', ex+.7, .4, .2, 8)
+    end
+  end
+  col('#f0708a'); D.blob({.6,.75, 2.2,.75, 1.4,1.75}, 4)
+  col(INK); g.setLineWidth(.4); g.line(1.4,1.7, 1.4,2.2); g.line(.2,2.3, .8,2.7, 1.4,2.2, 2,2.7, 2.6,2.3)
+  col(hex('#fff8ea', .9)); g.setLineWidth(.32)
+  for _, w in ipairs{-.6, .3, 1.2} do g.line(-1.2,1.9+w*.4, -6.6,1.2+w*1.4+sin(t*3)*.15); g.line(4,1.9+w*.4, 8.8,1.2+w*1.4-sin(t*3)*.15) end
+  g.pop()
+  g.pop()
+end
+
+---------------------------------------------------------------- perro
+function A.dog(e, x, y, t)
+  g.push(); g.translate(x+e.w/2, y+e.h); g.scale(e.dir*1.16, 1.16)
+  if e.dead then g.translate(0, -6); g.scale(1, -1); g.translate(0, 6) end
+  local ph, st = e.anim*math.pi, e.stun > 0
+  local bob = st and 0 or abs(sin(ph))*.6
+  local F1, F2, FD, LT = '#b98058', '#744630', '#4c2c26', '#f0d2a6'
+  if A.dogSkin == 'guard' then F1, F2, FD, LT = '#6a6478', '#3a3648', '#24202e', '#b8b0c0'
+  elseif A.dogSkin == 'jackal' then F1, F2, FD, LT = '#d8a860', '#9a6a34', '#5a3a1c', '#f8e4b8' end
+  local function lg(x0, p, far) local fx = x0+(st and 0 or sin(ph+p)*2.6); limb(far and FD or F2, far and FD or F1, x0, -5, fx, -1.2-(st and 0 or max(0, cos(ph+p))*1.4), 2.8, far and '#a98a72' or LT) end
+  outlined(function()
+    local w = sin(t*(e.chasing and 22 or 7))*.5
+    limb(F2, F1, -8.4, -9, -11.6, -12.4+w*2, 1.7)
+    lg(-4.6, 3.14, true); lg(5, 0, true)
+    shape(F1, F2, {-9,-7.4-bob, -7,-10.6-bob, 0,-10.8-bob, 6,-11.8-bob, 8,-8-bob, 6,-3.8, 0,-3.4, -7,-3.8}, 0, -11.5, 0, -3)
+    if not out then col(hex(LT, .8)); D.blob{5.6,-9, 7,-7, 5,-4.2, 0,-3.7, 3,-5.4}; col(hex(FD, .6)); D.blob{-4,-10.6-bob, 1,-10.7-bob, 1.4,-8, -1.6,-7, -4.4,-8.4} end
+    lg(-6.6, 0, false); lg(3.4, 3.14, false)
+    shape('#f2545b', '#b02a3c', {4.4,-11.4-bob, 8.6,-9-bob, 7.8,-7.2-bob, 3.8,-9.2-bob}, 0, -11, 0, -7)
+  end)
+  g.push(); g.translate(8, -12.2-bob+(st and 1.4 or 0)); g.rotate(st and .2 or e.chasing and -.08 or 0)
+  local jaw = e.chasing and not st and 1.2+abs(sin(t*18))*1.2 or 0
+  outlined(function()
+    if jaw > 0 then shape('#8a4a44', '#6a2c34', {1,2, 7,1.8, 6.4,3+jaw, 2,3.2+jaw}, 0, 1, 0, 5) end
+    shape(F1, F2, {-4.2,0, -3,-4, 1,-4.8, 4,-3, 4.4,1, 1,3.6, -3,3}, 0, -5, 0, 3.6)
+    shape(LT, '#c99a70', {2.4,-1.2, 6.4,-1.4, 8.4,0, 8,2, 4,2.9, 1.6,1.8}, 0, -1.6, 0, 3)
+  end)
+  if jaw > 0 then col('#ffffff'); g.polygon('fill', 5.8,2, 7.2,1.9, 6.5,3.5); g.polygon('fill', 3,2.6, 4.2,2.6, 3.6,3.9) end
+  col('#241430'); D.blob({6.8,-1.8, 8.7,-1.4, 8.3,.2, 7,0}, 4)
+  if st then col(INK); g.setLineWidth(.6); g.line(1.4,-2.6, 3.2,-.9); g.line(3.2,-2.6, 1.4,-.9)
+  else col('#ffffff'); g.ellipse('fill', 2.3, -1.8, 1.25, 1.35, 18); col('#1a1026'); g.circle('fill', 2.8, -1.7, .75, 12); col(INK); g.setLineWidth(.75); g.line(.8, e.chasing and -3.9 or -3.6, 3.6, e.chasing and -2.7 or -3.7) end
+  outlined(function() shape(FD, '#2f1a20', {-3.6,-4, -.8,-4.4, -.4,-.6, -2.2,2.4, -4.4,1}, 0, -4, 0, 2) end)
+  g.pop()
+  if st and not e.dead then for i = 0, 2 do A.star(6+cos(t*5+i*2.1)*7, -20+sin(t*5+i*2.1)*2, 1.8, '#ffe27a') end end
+  g.pop()
+end
+function A.star(x, y, s, c, a)
+  local p = {}
+  for i = 0, 9 do local rr = i%2 == 0 and s or s*.45; local k = -math.pi/2+i*math.pi/5+(a or 0); p[#p+1] = x+cos(k)*rr; p[#p+1] = y+sin(k)*rr end
+  col(c); D.fill(p)
+end
+---------------------------------------------------------------- rata
+function A.rat(e, x, y, t)
+  if A.ratSkin == 'crab' then return A.crab(e, x, y, t) elseif A.ratSkin == 'scarab' then return A.scarab(e, x, y, t) end
+  g.push(); g.translate(x+e.w/2, y+e.h); g.scale(e.dir*1.2, 1.2)
+  if e.dead then g.translate(0, -3); g.scale(1, -1); g.translate(0, 3) end
+  local ph = e.anim*math.pi
+  local tail = {}
+  for i = 0, 8 do tail[#tail+1] = -4.5-i*.95; tail[#tail+1] = -2.2-sin(i*.7-t*9)*(i*.16) end
+  col(INK); g.setLineWidth(1.7); g.line(tail); col('#f0a0b0'); g.setLineWidth(.85); g.line(tail)
+  outlined(function()
+    for i, lx in ipairs{-2.8, 2.2} do limb('#8a88a8', '#6a6888', lx, -2, lx+sin(ph+i*3)*1.5, -.6, 1.2, '#f0a0b0') end
+    shape('#b5b4cf', '#69678a', {-5,-2.6, -3,-5.4, 1,-5.6, 4.4,-4.2, 7,-2, 4,-.9, -3,-.8}, 0, -5.6, 0, -.8)
+    ell('#f4b6c0', '#c98a9c', 2.2, -5.6, 1.35, 1.45)
+  end)
+  col('#1a1026'); g.circle('fill', 4.4, -3.4, .62, 10); col('#ffffff'); g.circle('fill', 4.6, -3.6, .22, 8)
+  col('#f0708a'); g.circle('fill', 7, -2.1, .65, 10)
+  col(hex('#ffffff', .7)); g.setLineWidth(.25); g.line(5.8,-2, 8,-3.2); g.line(5.8,-1.8, 8.2,-1.6)
+  g.pop()
+end
+function A.crab(e, x, y, t)
+  g.push(); g.translate(x+e.w/2, y+e.h); g.scale(1.2, 1.2)
+  if e.dead then g.translate(0, -3); g.scale(1, -1); g.translate(0, 3) end
+  local ph = e.anim*math.pi
+  col(INK); g.setLineWidth(1.6)
+  for i = -1, 1, 2 do for k = 0, 2 do local lx = i*(2+k*1.6); g.line(lx, -2.4, lx+i*2.4, -.2+math.sin(ph+k)*.6*i) end end
+  col('#e05a3a'); g.setLineWidth(.8)
+  for i = -1, 1, 2 do for k = 0, 2 do local lx = i*(2+k*1.6); g.line(lx, -2.4, lx+i*2.4, -.2+math.sin(ph+k)*.6*i) end end
+  outlined(function()
+    ell('#ff7a50', '#b0301c', 0, -3.6, 5.4, 3)
+    for i = -1, 1, 2 do local cy = -6.4+math.sin(t*6+i)*.5; ell('#ff8a5a', '#c0402a', i*6.4, cy, 2, 1.6); limb('#e05a3a', '#c0402a', i*4, -4, i*6, cy+.6, 1) end
+  end)
+  for i = -1, 1, 2 do r(INK, i*1.6-.3, -8.2, .6, 2.4); col('#ffffff'); g.circle('fill', i*1.6, -8.4, .9, 10); col('#1a1026'); g.circle('fill', i*1.6, -8.4, .45, 8) end
+  g.pop()
+end
+function A.scarab(e, x, y, t)
+  g.push(); g.translate(x+e.w/2, y+e.h); g.scale(e.dir*1.2, 1.2)
+  if e.dead then g.translate(0, -3); g.scale(1, -1); g.translate(0, 3) end
+  local ph = e.anim*math.pi
+  col(INK); g.setLineWidth(.9)
+  for k = 0, 2 do local lx = -3+k*2.6; g.line(lx, -2, lx-1+math.sin(ph+k*2)*1.2, 0) end
+  outlined(function()
+    ell('#3a8a7a', '#123a40', -.6, -3.6, 4.8, 3.2)
+    ell('#2a6a6a', '#0e2a30', 4.4, -3.2, 1.9, 1.7)
+  end)
+  col(hex('#9af0d0', .6)); g.ellipse('fill', -1.8, -5.2, 2, .7); col(INK); g.setLineWidth(.4); g.line(-.6, -6.6, -.6, -.6)
+  col('#ffd860'); g.circle('fill', 5, -3.6, .5, 8)
+  g.pop()
+end
+---------------------------------------------------------------- vecina y maceta
+function A.pot(x, y, rot)
+  g.push(); g.translate(x, y); g.rotate(rot or 0)
+  outlined(function()
+    for i = -1, 1 do ell('#7fd080', '#2f7a4a', i*2, -5.2+abs(i), 1.5, 2.6) end
+    shape('#e8834e', '#9c4326', {-3.4,-2.6, 3.4,-2.6, 2.6,4, -2.6,4}, 0, -2.6, 0, 4)
+    if out then r(INK, -4.9, -4.2, 9.8, 3.6, .8) else vr('#ffa268', '#c25e34', -4.2, -3.5, 8.4, 2.2, .6) end
+  end)
+  col('#ff7f9e'); g.circle('fill', 0, -7.6, 1.5, 14); col('#ffe27a'); g.circle('fill', 0, -7.6, .6, 10)
+  g.pop()
+end
+function A.neighbour(e, x, y, t)
+  if e.dead then -- persiana cerrada
+    vr('#4f9a78', '#234f48', x, y, 14, 21, .4); col(hex('#12302e', .6)); g.setLineWidth(.6); for i = 1.5, 20, 2 do g.line(x+.6, y+i, x+13.4, y+i) end
+    return
+  end
+  if e.show <= 0 then return end
+  vr('#fff0b4', '#f6a545', x, y, 14, 21); D.glow('#ffb04e', x+7, y+10, 34, .4)
+  local a = min(1, (40-e.show)/6, e.show/6)
+  g.stencil(function() g.rectangle('fill', x-8, y-14, 30, 35) end, 'replace', 1); g.setStencilTest('greater', 0)
+  g.push(); g.translate(x+7, y+21+(1-a)*14)
+  outlined(function()
+    shape('#a86ad0', '#5a3490', {-6,2, -5.6,-6, -2,-8.6, 2,-8.6, 5.6,-6, 6,2}, 0, -8, 0, 2)
+    if e.show > 18 then limb('#a86ad0', '#ffd0a8', -5, -5.6, -4.2, -19, 2, '#ffd0a8'); limb('#a86ad0', '#ffd0a8', 5, -5.6, 4.2, -19, 2, '#ffd0a8')
+    else limb('#a86ad0', '#ffd0a8', -5, -5.6, -6, 1, 2); limb('#a86ad0', '#ffd0a8', 5, -5.6, 6, 1, 2) end
+    ell('#d9daf0', '#9a9cc4', 0, -14.6, 5, 4.4)
+    ell('#ffdcb8', '#e8a880', 0, -12, 4, 4.2)
+    for i = -1, 1 do ell('#ff9ac0', '#d05a90', i*2.9, -17.4+abs(i)*1.1, 1.6, 1.3) end
+  end)
+  col(INK); g.setLineWidth(.6); g.line(-2.8,-13.6, -.8,-12.8); g.line(2.8,-13.6, .8,-12.8)
+  g.circle('fill', -1.6, -12, .55, 10); g.circle('fill', 1.6, -12, .55, 10); col('#a83048'); g.ellipse('fill', 0, -9.8, 1.3, e.show > 18 and 1 or .5, 14)
+  g.pop()
+  if e.show > 18 then A.pot(x+7, y+21+(1-a)*14-23, 0) end
+  g.setStencilTest()
+  vr('#f1e3c3', '#9d8a6c', x-3.4, y+21, 20.8, 2.6, .6)
+end
+---------------------------------------------------------------- objetos
+function A.crate(x, y, rot, carried)
+  g.push(); g.translate(x+7, y+7); g.rotate(rot or 0); g.translate(-7, -7)
+  r(INK, -.7, -.7, 15.4, 15.4, 1.8)
+  vr('#e6a862', '#9c6234', 0, 0, 14, 14, 1.2)
+  col(hex('#5a3018', .5)); g.setLineWidth(.5); for i = 1, 3 do g.line(1, i*3.5, 13, i*3.5) end
+  grad('#f4c07c', '#a86a38', 0, 2, 0, 12); g.polygon('fill', 2, 9.6, 9.6, 2, 12, 2, 12, 4.4, 4.4, 12, 2, 12); grad()
+  for _, b in ipairs{{0,0,14,2.4},{0,11.6,14,2.4},{0,0,2.4,14},{11.6,0,2.4,14}} do vr('#ffcf8e', '#b0713c', b[1], b[2], b[3], b[4], .8) end
+  col('#5a3a2c'); for _, p in ipairs{{1.2,1.2},{12.8,1.2},{1.2,12.8},{12.8,12.8}} do g.circle('fill', p[1], p[2], .5, 8) end
+  r(hex('#e6ecff', .55), .6, .1, 12.8, .6, .3)
+  g.pop()
+end
+function A.fish(x, y, t)
+  local by = sin(t*3+x)*1.4
+  D.glow('#7fc8ff', x+6, y+4+by, 15, .45)
+  g.push(); g.translate(x+6, y+4+by); g.rotate(sin(t*2+x)*.12)
+  outlined(function()
+    shape('#9adcff', '#4a8ee0', {3.6,0, 7,-3.4, 6.2,0, 7,3.4}, 0, -3, 0, 3)
+    shape('#d8f4ff', '#4f9ae8', {-6.4,.2, -3.6,-2.7, .6,-3, 4.4,0, .6,3, -3.6,2.8}, 0, -3, 0, 3)
+  end)
+  col(hex('#2f6fc0', .5)); g.setLineWidth(.45); for i = 0, 2 do g.arc('line', 'open', -1.2+i*1.7, 0, 1.6, -1, 1) end
+  col('#1a1026'); g.circle('fill', -4, -.5, .75, 12); col('#ffffff'); g.circle('fill', -4.2, -.8, .28, 8); r(hex('#ffffff', .6), -3, -2.1, 4, .7, .3)
+  g.pop()
+end
+function A.milk(x, y, t)
+  local by = sin(t*3+x)*1.4
+  D.glow('#ffffff', x+3, y+5+by, 16, .4)
+  g.push(); g.translate(x+3, y+5+by); g.rotate(sin(t*1.8)*.08); g.scale(1.1)
+  outlined(function() shape('#ffffff', '#c6cfee', {-1.6,-5, 1.6,-5, 1.7,-3, 3.4,-.8, 3.4,5, -3.4,5, -3.4,-.8, -1.7,-3}, 0, -5, 0, 5); if out then r(INK, -2.7, -7.2, 5.4, 2.9, .7) else vr('#6fb4ff', '#2f68c8', -2, -6.5, 4, 1.8, .5) end end)
+  vr('#6fb4ff', '#3a78d8', -3.3, .4, 6.6, 2.8); r(hex('#ffffff', .9), -2.5, -1.2, .8, 5.6, .4)
+  g.pop()
+end
+function A.lamp(x, b, on, t, kind)
+  if kind == 'torch' or kind == 'lantern' or kind == 'bulb' then
+    local hy = b-40
+    if on then
+      D.glow(kind == 'bulb' and '#d0f0ff' or '#ff9a3c', x, hy, 80, .4); D.glow('#ffd070', x, hy, 18, .5); D.glow('#ffa040', x, b+1, 40, .35, 7)
+    end
+    vr('#5a4a3a', '#2a1e18', x-1.6, hy, 3.2, b-hy); vr('#4a3a2a', '#221810', x-4.5, b-4, 9, 4, 1)
+    if kind == 'torch' then
+      vr('#8a6a40', '#3a2a18', x-4, hy-3, 8, 5, 1.5)
+      if on then local fl = 1+.15*sin(t*21+x); grad('#fff4b0', '#ff6a20', 0, hy-14*fl, 0, hy); g.polygon('fill', x-4, hy-2, x+4, hy-2, x+sin(t*9+x)*1.5, hy-14*fl); grad()
+      else col('#3a3040'); g.circle('fill', x, hy-4, 2.4) end
+    elseif kind == 'lantern' then
+      col('#3a2a30'); g.polygon('fill', x-5, hy-14, x, hy-20, x+5, hy-14)
+      vr(on and '#fff0b0' or '#6a6080', on and '#f09040' or '#3a3450', x-4, hy-14, 8, 12, 2)
+      col('#3a2a30'); g.setLineWidth(.7); g.line(x, hy-14, x, hy-2); g.rectangle('fill', x-5, hy-2.5, 10, 2)
+    else
+      col('#3a4a50'); g.circle('fill', x, hy-6, 5.4)
+      col(on and '#f0fbff' or '#6a7a88'); g.circle('fill', x, hy-6, 4)
+      col('#2a3a40'); g.setLineWidth(.8); g.line(x-5, hy-6, x+5, hy-6); g.line(x, hy-11, x, hy-1)
+    end
+    return
+  end
+  if on then
+    grad(hex('#ffb44a', .30), hex('#ff9a3a', .03), 0, b-46, 0, b+1); g.setBlendMode('add'); g.polygon('fill', x-4, b-47, x+4, b-47, x+32, b+1, x-32, b+1); g.setBlendMode('alpha'); grad()
+    D.glow('#ff9a3c', x, b-52, 88, .42); D.glow('#ffb654', x, b-52, 20, .45); D.glow('#ffa040', x, b+1, 44, .4, 7)
+  end
+  D.hr('#5a668e', '#1a2040', x-1.4, b-46, 2.8, 46); vr('#4a5680', '#161b38', x-4.5, b-5, 9, 5, 1.2); vr('#4a5680', '#222a50', x-2.4, b-18, 4.8, 2.4, .8)
+  col('#222a50'); g.setLineWidth(1.2); g.line(x-5, b-45, x+5, b-45)
+  grad(on and '#fffbe0' or '#7f88b8', on and '#ffd070' or '#3c4470', 0, b-58, 0, b-46); g.polygon('fill', x-5, b-58, x+5, b-58, x+3.4, b-46, x-3.4, b-46); grad()
+  col('#222a50'); g.setLineWidth(.8); g.line(x, b-58, x, b-46); g.polygon('fill', x-6.4, b-57.6, x, b-64, x+6.4, b-57.6); g.circle('fill', x, b-64.6, 1.1, 12)
+end
+function A.heart(x, y, s, full)
+  g.push(); g.translate(x, y); g.scale(s)
+  outlined(function() shape(full and '#ff8a94' or '#4a3f78', full and '#e0304e' or '#2c2456', {0,-2.4, 2.4,-4.2, 4.9,-2.4, 4.2,.8, 0,4.4, -4.2,.8, -4.9,-2.4, -2.4,-4.2}, 0, -4, 0, 4.4) end)
+  if full then col(hex('#ffffff', .75)); g.ellipse('fill', -2.4, -2.2, 1.1, .75, 12) end
+  g.pop()
+end
+function A.part(p)
+  local a = min(1, p.l/18)
+  if p.kind == 'dust' then col(hex('#c9c6ee', .4*p.l/24)); g.circle('fill', p.x, p.y, (2.2-p.l/24)*p.s*1.3, 14)
+  elseif p.kind == 'star' then A.star(p.x, p.y, 2.2*p.s, hex('#ffe27a', a), p.r)
+  elseif p.kind == 'spark' then D.glow('#bfe8ff', p.x, p.y, 4*p.s, a); col(hex('#ffffff', a)); g.circle('fill', p.x, p.y, .6*p.s, 8)
+  else g.push(); g.translate(p.x, p.y); g.rotate(p.r*2); col(hex('#d0693c', a)); g.polygon('fill', -1.6*p.s, -1, 1.5*p.s, -1.3, .6, 1.6*p.s); g.pop() end
+end
+return A
