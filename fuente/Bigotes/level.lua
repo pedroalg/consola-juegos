@@ -53,8 +53,9 @@ function B.lamp(x, y) spawn{t='cp', x=x, y=y or GY} end
 function B.crate(x, y) spawn{t='crate', x=x*TS+1, y=(y or GY)*TS-14} end
 function B.fish(x, y) spawn{t='fish', x=x*TS+2, y=y*TS+6, w=12, h=8} end
 function B.milk(x, y) spawn{t='milk', x=x*TS+5, y=y*TS+5, w=6, h=10} end
-function B.dog(a, b, y) spawn{t='dog', x=(a+1)*TS, y=(y or GY)*TS-12, w=20, h=12, x1=a*TS, x2=b*TS} end
-function B.rat(a, b, y) spawn{t='rat', x=(a+1)*TS, y=(y or GY)*TS-7, w=12, h=7, x1=a*TS, x2=b*TS} end
+-- vecinos animales de pie: el perro mide 24 de alto y la rata 19
+function B.dog(a, b, y) spawn{t='dog', x=(a+1)*TS, y=(y or GY)*TS-24, w=12, h=24, x1=a*TS, x2=b*TS} end
+function B.rat(a, b, y) spawn{t='rat', x=(a+1)*TS, y=(y or GY)*TS-19, w=10, h=19, x1=a*TS, x2=b*TS} end
 -- n pescados desde x, cada 'step' casillas, en la fila y
 function B.fishes(x, y, n, step) for i = 0, n-1 do B.fish(x+i*(step or 2), y) end end
 

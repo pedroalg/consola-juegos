@@ -307,4 +307,119 @@ function A.part(p)
   elseif p.kind == 'spark' then D.glow('#bfe8ff', p.x, p.y, 4*p.s, a); col(hex('#ffffff', a)); g.circle('fill', p.x, p.y, .6*p.s, 8)
   else g.push(); g.translate(p.x, p.y); g.rotate(p.r*2); col(hex('#d0693c', a)); g.polygon('fill', -1.6*p.s, -1, 1.5*p.s, -1.3, .6, 1.6*p.s); g.pop() end
 end
+
+---------------------------------------------------------------- vecinos animales, de pie y vestidos
+-- Cada tipo: pelo (claro, oscuro), ropa de arriba, pantalón, zapatos y cabeza.
+local KINDS = {
+  dog    = {fur={'#c08a5e', '#7a4a30'}, top={'#e0504a', '#9a2a30'}, legs={'#4a6ab0', '#2a3a70'}, shoe='#3a2a2a', head='dog', big=true},
+  guard  = {fur={'#8a8494', '#4a4458'}, top={'#34447a', '#1a2246'}, legs={'#5a5a68', '#33333e'}, shoe='#1a1a22', head='dog', cap=true, badge=true, big=true},
+  jackal = {fur={'#e0b06a', '#9a6a34'}, top={'#f0e0c0', '#b8a07a'}, legs={'#f0e0c0', '#b8a07a'}, shoe='#7a4a2a', head='jackal', robe=true, scarf='#3a8ad0', big=true},
+  rat    = {fur={'#b8b6d0', '#6a688a'}, top={'#5aa060', '#2a6a3a'}, legs={'#8a6040', '#5a3a24'}, shoe='#3a2a2a', head='rat'},
+  crab   = {fur={'#ff7a50', '#b0301c'}, top={'#f4f4ff', '#c0c4e0'}, legs={'#e05050', '#a02a30'}, shoe='#2a2a3a', head='crab', stripes=true},
+  scarab = {fur={'#3a9a8a', '#123a40'}, top={'#8a4ac0', '#4a2270'}, legs={'#3a3048', '#1a1424'}, shoe='#d8b048', head='scarab'},
+}
+local function head(k, sp, hx, hy, t, st, mad, jaw)
+  local F1, F2 = sp.fur[1], sp.fur[2]
+  g.push(); g.translate(hx, hy)
+  if sp.head == 'dog' or sp.head == 'jackal' then
+    local j = sp.head == 'jackal'
+    outlined(function()
+      if j then shape(F1, F2, {-3.4,-2.4, -2.2,-9.6, .2,-3.4}, 0, -9, 0, -2); shape(F1, F2, {-.4,-3, 1.6,-9.2, 2.6,-2.6}, 0, -9, 0, -2)
+      elseif not sp.cap then shape(F2, '#3a2418', {-3.6,-2.6, -1,-3.8, -.6,1, -2.6,3.8, -4.6,1.4}, 0, -3, 0, 3) end
+      if jaw > 0 then shape('#8a4a44', '#6a2c34', {1.4,2, 6.6,1.8, 6,3+jaw, 2,3.2+jaw}, 0, 1, 0, 5) end
+      ell(F1, F2, 0, -.4, 4.2, 4)
+      shape(sp.head == 'jackal' and '#f8e4b8' or '#f0d2a6', '#c99a70', {1.6,-1.4, j and 7.6 or 6.2,-.8, j and 8.2 or 7,.8, 6,2.4, 2.4,2.6, 1,1}, 0, -1.4, 0, 2.6)
+      if sp.cap then shape('#34447a', '#1a2246', {-4.4,-1.6, -3.6,-5, 0,-5.8, 3.6,-4.6, 4.2,-2, 7.4,-1.6, 7.2,-.8, -4.4,-.8}, 0, -6, 0, -1) end
+    end)
+    col('#241430'); D.blob({j and 7.4 or 6.2,-1.2, j and 8.8 or 7.6,-.8, j and 8.4 or 7.3,.6, j and 7.2 or 6.2,.4}, 4)
+    if sp.cap then col('#ffd860'); g.circle('fill', 0, -4, .8, 10) end
+  elseif sp.head == 'rat' then
+    outlined(function()
+      ell(F1, F2, -1.8, -3.2, 2.4, 2.4)
+      shape(F1, F2, {-3,-1.6, -1,-3.4, 2,-3, 5.6,.2, 2.4,2, -2.4,2}, 0, -3, 0, 2)
+    end)
+    col('#f4b6c0'); g.ellipse('fill', -1.8, -3.2, 1.4, 1.4)
+    col('#f0708a'); g.circle('fill', 5.6, .1, .7, 10)
+    col(hex('#ffffff', .7)); g.setLineWidth(.25); g.line(4.4,.4, 6.8,-.8); g.line(4.4,.6, 7,.8)
+  elseif sp.head == 'crab' then
+    outlined(function()
+      for _, i in ipairs{-1.4, 1.6} do limb(F1, F2, i, -1, i*1.2, -4.6, .9) end
+      ell(F1, F2, 0, 0, 5.2, 3.2)
+    end)
+    for _, i in ipairs{-1.4, 1.6} do col('#ffffff'); g.circle('fill', i*1.2, -5.2, 1.1, 12); col('#1a1026'); g.circle('fill', i*1.2+.3, -5.2, .55, 8) end
+    if st then col('#241430'); g.setLineWidth(.5); g.line(-1.4, .6, 1.6, .6) else col('#241430'); g.setLineWidth(.5); g.arc('line', 'open', .4, .4, 1.6, .3, 2.8) end
+    g.pop(); return
+  elseif sp.head == 'scarab' then
+    outlined(function()
+      col(INK); g.setLineWidth(out and 1.4 or .7); if not out then col(F2) end
+      g.line(1, -2.4, 2.6, -6, 4.4, -6.6); g.line(-.4, -2.6, -.4, -6.4, 1.4, -7.4)
+      ell(F1, F2, .6, -.4, 3.6, 3.2)
+    end)
+    col(hex('#9af0d0', .6)); g.ellipse('fill', -.4, -2, 1.4, .6)
+  end
+  -- ojos
+  local ex, ey = sp.head == 'rat' and 2.2 or 2, sp.head == 'rat' and -1 or -1.6
+  if st then col(INK); g.setLineWidth(.6); g.line(ex-1, ey-1, ex+1, ey+1); g.line(ex+1, ey-1, ex-1, ey+1)
+  else
+    col(sp.head == 'scarab' and '#ffd860' or '#ffffff'); g.ellipse('fill', ex, ey, 1.2, 1.3, 16)
+    col('#1a1026'); g.circle('fill', ex+.45, ey+.1, .7, 12)
+    if mad then col(INK); g.setLineWidth(.7); g.line(ex-1.6, ey-2.2, ex+1.4, ey-1.2) end
+  end
+  g.pop()
+end
+function A.critter(e, x, y, t, k)
+  local sp = KINDS[k] or KINDS.dog
+  local big = sp.big
+  local s = big and 1.06 or .86
+  g.push(); g.translate(x+e.w/2, y+e.h); g.scale(e.dir*s, s)
+  if e.dead then g.translate(0, -11); g.scale(1, -1); g.translate(0, 11) end
+  local st = e.stun > 0
+  local ph = e.anim*math.pi*.8
+  local walk = st and 0 or 1
+  local bob = abs(sin(ph))*.8*walk
+  local mad = e.chasing and not st
+  -- piernas
+  local function leg(p, far)
+    local fx = sin(ph+p)*3.2*walk
+    local fy = -max(0, cos(ph+p))*1.6*walk
+    limb(far and sp.legs[2] or sp.legs[1], sp.legs[2], 0, -8-bob, fx, fy-1.2, 3.6)
+    outlined(function() ell(sp.shoe, sp.shoe, fx+1, fy-.9, 2.2, 1.3) end)
+  end
+  -- cola (perros y ratas)
+  if sp.head ~= 'crab' and sp.head ~= 'scarab' then
+    local tl = {}
+    if sp.head == 'rat' then for i = 0, 8 do tl[#tl+1] = -3-i*.9; tl[#tl+1] = -8+i*.4-sin(i*.7-t*8)*(i*.18) end
+      col(INK); g.setLineWidth(1.7); g.line(tl); col('#f0a0b0'); g.setLineWidth(.85); g.line(tl)
+    else limb(sp.fur[2], sp.fur[1], -3, -10-bob, -7, -15-bob+sin(t*(mad and 20 or 6))*1.2, 1.8) end
+  end
+  outlined(function() leg(math.pi, true) end)
+  -- brazo de atrás
+  local sw = sin(ph)*2.6*walk
+  local ax, ay = mad and 6 or -sw, mad and -14 or -9.6
+  outlined(function() limb(sp.top[2], sp.top[2], -1, -16-bob, ax-1, ay-bob, 2.6) end)
+  outlined(function() ell(sp.fur[2], sp.fur[2], ax-1, ay-bob, 1.4, 1.4) end)
+  outlined(function() leg(0, false) end)
+  -- cuerpo con ropa
+  outlined(function()
+    if sp.robe then shape(sp.top[1], sp.top[2], {-4,-17-bob, 4,-17-bob, 5.4,-3, -5.2,-3}, 0, -17, 0, -3)
+    else shape(sp.top[1], sp.top[2], {-4.2,-17.4-bob, 4.2,-17.4-bob, 5,-12-bob, 4.4,-7-bob, -4.4,-7-bob, -5,-12-bob}, 0, -17, 0, -7) end
+  end)
+  if sp.stripes then for i = 0, 3 do r('#3a6ad0', -4, -15.6-bob+i*2.2, 8.4, .9) end end
+  if sp.badge then col('#ffd860'); A.star(1.8, -14-bob, 1.1, '#ffd860') end
+  if sp.scarf then shape(sp.scarf, sp.scarf, {-3.6,-17.6-bob, 3.6,-17.6-bob, 3,-15.6-bob, -3,-15.6-bob}, 0, 0, 0, 0); r(sp.scarf, -4.4, -16.4-bob, 1.6, 5) end
+  if not sp.robe and not sp.stripes and sp.head ~= 'scarab' then r(hex('#ffffff', .25), -3.6, -16.4-bob, 1, 8) end
+  if sp.head == 'scarab' then r('#d8b048', -.5, -17-bob, 1, 9.6) end
+  -- cabeza
+  local jaw = mad and 1+abs(sin(t*16))*1.1 or 0
+  head(k, sp, .8, -21.2-bob+(st and 1 or 0), t, st, mad, jaw)
+  -- brazo de delante
+  local bx, by = mad and 7.4 or 2.4+sw*1.3, mad and -13 or -9.2
+  outlined(function() limb(sp.top[1], sp.top[2], .6, -16-bob, bx, by-bob, 2.6) end)
+  if sp.head == 'crab' then outlined(function() shape(sp.fur[1], sp.fur[2], {bx-1.2,by-bob, bx+2,by-2.6-bob, bx+4,by-1-bob, bx+2,by-bob, bx+3.6,by+1.6-bob, bx+.6,by+2-bob}, 0, by-3, 0, by+2) end)
+  else outlined(function() ell(sp.fur[1], sp.fur[2], bx, by-bob, 1.3, 1.3) end) end
+  g.pop()
+  if st and not e.dead then for i = 0, 2 do A.star(x+e.w/2+cos(t*5+i*2.1)*7, y-5+sin(t*5+i*2.1)*2, 1.8, '#ffe27a') end end
+end
+function A.dog(e, x, y, t) return A.critter(e, x, y, t, A.dogSkin or 'dog') end
+function A.rat(e, x, y, t) return A.critter(e, x, y, t, A.ratSkin or 'rat') end
 return A
