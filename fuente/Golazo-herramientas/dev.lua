@@ -1,0 +1,185 @@
+-- Pruebas de Golazo (no va dentro del .love). Lo carga main.lua si existe dev.lua junto a él.
+-- GZ=sim  : partidos CPU contra CPU acelerados con estadísticas
+-- GZ=shots: capturas de pantalla de menús y partido
+-- GZ=human: un jugador "humano" automático que regatea y chuta
+return function(app, ctx)
+  local M, Teams = ctx.M, ctx.Teams
+  local mode = os.getenv('GZ') or 'shots'
+  local function sim(m, secs, script)
+    local st = {}
+    local still, lastPhase, phaseT = 0, m.phase, 0
+    for i = 1, secs*60 do
+      local inp = script and script(m, i) or nil
+      M.update(m, 1/60, inp)
+      for _, e in ipairs(m.events) do
+        local k = e[1] == 'whistle' and e[2] or e[1]
+        st[k] = (st[k] or 0) + 1
+        if st._shot and k ~= 'kick' and k ~= 'shot' and k ~= 'bounce' and k ~= 'dive' then
+          local kk = 'tiro' .. st._shot .. '>' .. k .. ((k == 'control' or k == 'header') and (e[2] == st._shot and 'Propio' or 'Rival') or '')
+          st[kk] = (st[kk] or 0) + 1; st._shot = nil
+        end
+        if k == 'shot' then st._shot = e[2] end
+      end
+      for k in pairs(m.events) do m.events[k] = nil end
+      if m.phase == lastPhase then phaseT = phaseT + 1/60 else lastPhase, phaseT = m.phase, 0 end
+      if m.phase == 'restart' and phaseT > 8 then st.stuckRestart = (st.stuckRestart or 0) + 1; phaseT = 0 end
+      local b = m.ball
+      if m.phase == 'play' and not b.owner and b.vx*b.vx + b.vy*b.vy < .01 then still = still + 1/60 else still = 0 end
+      if still > 5 then st.stuckBall = (st.stuckBall or 0) + 1; still = 0 end
+      if m.phase == 'end' then break end
+    end
+    return st
+  end
+  local hold = 0
+  local function bot(m, i)
+        local tm = m.teams[1]
+        local p = tm.ctrl
+        local b = m.ball
+        local inp = {mx=0, my=0}
+        if not p then return {inp} end
+        if b.owner == p then
+          local gx = M.HL*tm.dir
+          local dx, dy = M.norm(gx - p.x, -p.y)
+          inp.mx, inp.my = dx, dy
+          local d = M.len(gx - p.x, p.y)
+          if b.hold then if i % 40 == 0 then inp.a, inp.aP = true, true end
+          elseif d < 21 then
+            hold = hold + 1; inp.a = hold < 22; inp.aP = hold == 1
+            inp.my = (p.y > 0 and -1 or 1)*.7; inp.mx = tm.dir*.7
+          elseif i % 200 == 0 then inp.aP, inp.a = true, true end
+        else
+          hold = 0
+          local o = b.owner
+          local tx, ty = b.x + b.vx*.3, b.y + b.vy*.3
+          local dx, dy, d = M.norm(tx - p.x, ty - p.y)
+          inp.mx, inp.my = dx, dy
+          if o and o.team ~= tm and d < 2 and i % 30 == 0 then inp.bP = true end
+          if i % 120 == 0 and d > 15 then inp.aP, inp.a = true, true end
+        end
+        return {inp}
+  end
+  if mode == 'cover' then
+    local R, g = ctx.R, love.graphics
+    local c = g.newCanvas(512, 512, {msaa=8})
+    g.setCanvas(c)
+    g.clear(.13, .42, .2)
+    -- césped con franjas diagonales
+    for i = -8, 16 do
+      g.setColor(i % 2 == 0 and {.24, .6, .28} or {.2, .54, .25})
+      g.polygon('fill', i*48, 512, i*48 + 48, 512, i*48 + 48 + 300, 0, i*48 + 300, 0)
+    end
+    -- luz de estadio
+    for r = 300, 20, -20 do g.setColor(1, 1, .9, .02); g.circle('fill', 256, -40, r) end
+    -- red de la portería al fondo a la derecha
+    g.setColor(1, 1, 1, .18); g.rectangle('fill', 330, 150, 182, 150)
+    g.setColor(1, 1, 1, .5); g.setLineWidth(1.5)
+    for x = 330, 512, 16 do g.line(x, 150, x, 300) end
+    for y = 150, 300, 16 do g.line(330, y, 512, y) end
+    g.setColor(.05, .05, .08); g.setLineWidth(12); g.line(330, 310, 330, 142, 520, 142)
+    g.setColor(1, 1, 1); g.setLineWidth(8); g.line(330, 310, 330, 142, 520, 142)
+    -- estela y balón
+    for i = 1, 10 do
+      g.setColor(1, 1, 1, .05 + i*.03)
+      g.setLineWidth(4 + i*2)
+      g.line(240 + (i - 1)*17, 330 - (i - 1)*11, 240 + i*17, 330 - i*11)
+    end
+    local bx, by, br = 420, 212, 26
+    g.setColor(.05, .05, .08); g.circle('fill', bx, by, br + 4)
+    g.setColor(1, 1, 1); g.circle('fill', bx, by, br)
+    g.setColor(.12, .12, .16); g.circle('fill', bx + 6, by - 4, 8); g.circle('fill', bx - 10, by + 9, 6); g.circle('fill', bx - 8, by - 12, 5)
+    g.setColor(1, 1, 1, .6); g.circle('fill', bx - 9, by - 9, 6)
+    -- jugador grande
+    local T = ctx.Teams[16]
+    g.setColor(0, 0, 0, .25); g.ellipse('fill', 170, 372, 90, 20)
+    R.figure(165, 370, 4.6, ctx.Teams[4].home, {fx=.9, fy=.3, anim=.55, skin={.85, .64, .48}, hair={.12, .08, .06}}, {moving=true})
+    -- título
+    local f = g.newFont('font/baloo2-bold.ttf', 120)
+    g.setFont(f)
+    local s = 'GOLAZO'
+    local w = f:getWidth(s)
+    local x, y = 256 - w/2, -8
+    g.setColor(.05, .06, .1)
+    for dx = -6, 6, 3 do for dy = -6, 6, 3 do g.print(s, x + dx, y + dy + 4) end end
+    g.setColor(1, .84, .2); g.print(s, x, y)
+    g.setCanvas()
+    c:newImageData():encode('png', 'cover.png')
+    love.event.quit()
+    return
+  end
+  if mode == 'film' then
+    local orig = M.update
+    local i = 0
+    M.update = function(m, dt, inp) if m == ctx.getMatch() then i = i + 1; inp = bot(m, i) end return orig(m, dt, inp) end
+    app.mode = 1; ctx.startMatch()
+    local od, fr, n = love.draw, 0, 0
+    local skip = tonumber(os.getenv('SKIP') or 600)
+    love.draw = function() od(); fr = fr + 1
+      if fr > skip and fr % 15 == 0 then n = n + 1; love.graphics.captureScreenshot(function(d) d:encode('png', ('film%03d.png'):format(n)) end) end
+      if n >= 24 then love.event.quit() end end
+    return
+  end
+  if mode == 'sim' then
+    local tot, n = {}, tonumber(os.getenv('N') or 6)
+    for k = 1, n do
+      local a = love.math.random(#Teams); local b = a % #Teams + 1
+      local m = M.new{home=Teams[a], away=Teams[b], humans={}, diff=(k % 3) + 1, halfLen=150, teamsMod=Teams}
+      local st = sim(m, 400)
+      local line = {}
+      st._shot = nil
+      for key, v in pairs(st) do tot[key] = (tot[key] or 0) + v; line[#line+1] = key .. '=' .. v end
+      table.sort(line)
+      print(('partido %d dif %d  %s %d-%d %s  | %s'):format(k, m.diff, m.teams[1].def.short, m.score[1], m.score[2], m.teams[2].def.short, table.concat(line, ' ')))
+    end
+    local line = {}
+    for key, v in pairs(tot) do line[#line+1] = key .. '=' .. string.format('%.1f', v/n) end
+    table.sort(line)
+    print('MEDIA por partido: ' .. table.concat(line, ' '))
+    love.event.quit()
+    return
+  end
+  if mode == 'human' then
+    -- humano: regatea hacia la portería rival y chuta manteniendo; sin balón pulsa A para cambiar
+    local n, tot = tonumber(os.getenv('N') or 4), {}
+    for k = 1, n do
+      local m = M.new{home=Teams[16], away=Teams[(k*3) % 20 + 1], humans={true}, diff=k % 3 + 1, halfLen=150, teamsMod=Teams}
+      local st = sim(m, 400, bot)
+      local line = {}
+      st._shot = nil
+      for key, v in pairs(st) do tot[key] = (tot[key] or 0) + v; line[#line+1] = key .. '=' .. v end
+      table.sort(line)
+      print(('humano %d dif %d  %d-%d | %s'):format(k, m.diff, m.score[1], m.score[2], table.concat(line, ' ')))
+    end
+    love.event.quit()
+    return
+  end
+  -- capturas
+  local frame, step = 0, 0
+  local plan = {
+    {60, 'titulo', function() end},
+    {5, 'titulo-tactil', function() ctx.setInput('touch') end},
+    {5, 'equipos', function() ctx.setInput('kb'); app.screen = 'teams'; app.step = 1; app.cursor = 16 end},
+    {5, 'saque', function() app.mode = 1; app.home, app.away = 16, 4; ctx.startMatch() end},
+    {200, 'juego1', function() end},
+    {240, 'juego2', function() end},
+    {300, 'juego3', function() end},
+    {300, 'juego4', function() end},
+    {5, 'pausa', function() app.paused = true end},
+    {5, 'final', function() app.paused = false; local m = ctx.getMatch(); m.score = {2, 1}; M.endHalf(m); m.half = 2; M.endHalf(m) end},
+    {120, 'final2', function() end},
+  }
+  local od = love.draw
+  local outDir = os.getenv('OUT') or ''
+  love.draw = function()
+    od()
+    frame = frame + 1
+    local p = plan[step + 1]
+    if not p then love.event.quit() return end
+    if frame >= p[1] then
+      love.graphics.captureScreenshot(function(d) d:encode('png', p[2] .. '.png') end)
+      frame = 0; step = step + 1
+      local nx = plan[step + 1]
+      if nx then nx[3]() end
+    end
+  end
+  plan[1][3]()
+end

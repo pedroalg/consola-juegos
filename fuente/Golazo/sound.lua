@@ -92,6 +92,7 @@ function Snd.events(m)
     elseif n == 'tackle' or n == 'slide' or n == 'save' or n == 'catch' or n == 'dive' then
       if n ~= 'dive' and n ~= 'slide' then Snd.play('tackle', .7) end
       if n == 'save' then Snd.play('kick', .8) end
+    elseif n == 'whistle' then Snd.play('whistle1', .5)
     elseif n == 'whistle1' or n == 'whistle2' or n == 'whistle3' then Snd.play(n, .55)
     end
   end
