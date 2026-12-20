@@ -740,6 +740,86 @@ function K.solid.tower(s, i)
 end
 K.solid.arch = K.solid.tower
 
+-- tabla de madera sobre ménsulas
+function K.solid.plank(s, i)
+  col('wood', 0.6)
+  lg.polygon('fill', s.x+8, s.y+s.h, s.x+26, s.y+s.h, s.x+8, s.y+s.h+22)
+  lg.polygon('fill', s.x+s.w-8, s.y+s.h, s.x+s.w-26, s.y+s.h, s.x+s.w-8, s.y+s.h+22)
+  col('wood', 1.25); rect(s.x, s.y, s.w, s.h)
+  col('wood', 0.75)
+  for k = 1, floor(s.w/38) do rect(s.x+k*38, s.y, 1.2, s.h) end
+  rect(s.x, s.y+s.h-3, s.w, 3)
+  rim(0.6); rect(s.x, s.y, s.w, 2)
+end
+
+-- andamio colgado de sogas
+function K.solid.scaffold(s, i)
+  col('wood', 0.5); lg.setLineWidth(2.2)
+  lg.line(s.x+12, s.y, s.x+12, s.y-900); lg.line(s.x+s.w-12, s.y, s.x+s.w-12, s.y-900)
+  col('wood', 1.3); rect(s.x, s.y, s.w, s.h)
+  col('wood', 0.75)
+  for k = 1, 3 do rect(s.x+k*s.w/4, s.y, 1.2, s.h) end
+  rect(s.x+4, s.y+s.h, 10, 7); rect(s.x+s.w-14, s.y+s.h, 10, 7)
+  col('iron', 2); rect(s.x+8, s.y-3, 8, 5); rect(s.x+s.w-16, s.y-3, 8, 5)
+  rim(0.65); rect(s.x, s.y, s.w, 2)
+end
+
+-- tejas sueltas: tiemblan antes de hundirse
+function K.solid.crumble(s, i)
+  local ox, oy = 0, 0
+  if s.ct then ox = sin(K.t*70)*2.2; oy = (0.5-s.ct)*8 end
+  col('wood', 0.55); rect(s.x+6+ox, s.y+10+oy, s.w-12, 7)
+  local n = floor(s.w/14)
+  for k = 0, n-1 do
+    col('tile', 0.8 + hash(i, k)*0.35)
+    lg.rectangle('fill', s.x+ox+k*(s.w/n)+1, s.y+oy+(k % 2)*1.5, s.w/n-2, 13, 4, 4)
+  end
+  rim(0.7); rect(s.x+ox, s.y+oy, s.w, 2)
+end
+
+function K.spikes(x, y, w, h)
+  if not seen(x, y, w, h) then return end
+  col('iron', 1.6); rect(x, y+h-5, w, 5)
+  local n = floor(w/11)
+  for k = 0, n-1 do
+    local sx = x + k*(w/n)
+    col('iron', 2.4); lg.polygon('fill', sx+1, y+h-4, sx+w/n-1, y+h-4, sx+w/n/2, y)
+    rim(0.7); lg.polygon('fill', sx+w/n/2, y, sx+w/n-1, y+h-4, sx+w/n/2+1.2, y+h-4)
+  end
+end
+
+-- torre vista por dentro: muro en penumbra, vigas, troneras con cielo y escalera de mano
+function K.interior(x, top, w, h)
+  if not seen(x, top, w, h) then return end
+  K.wall(x, top, w, h, 'stone', 77)
+  lg.setColor(0.02, 0.01, 0.05, 0.45); rect(x, top, w, h)
+  for k = 0, floor(h/260) do
+    local y = top + 120 + k*260
+    for s = 0, 1 do
+      local wx = x + (s == 0 and w*0.28 or w*0.72) - 11
+      col('trim', 0.8); rect(wx-4, y-4, 30, 68); lg.arc('fill', 'pie', wx+11, y-4, 15, pi, 2*pi, 10)
+      lg.setColor(0.5, 0.18, 0.22); rect(wx, y, 22, 60); lg.arc('fill', 'pie', wx+11, y, 11, pi, 2*pi, 10)
+      lg.setBlendMode('add'); lg.setColor(1, 0.4, 0.25, 0.16); lg.draw(K.glow, wx+11-70, y+30-70, 0, 140/64); lg.setBlendMode('alpha')
+    end
+    col('wood', 0.5); rect(x, y+120, w, 9)                                   -- viga
+    col('wood', 0.38); lg.setLineWidth(5); lg.line(x, y+190, x+70, y+129); lg.line(x+w, y+190, x+w-70, y+129)
+  end
+end
+
+-- campana grande con su yugo, meciéndose
+function K.bell(x, y)
+  if not seen(x-90, y-40, 180, 200) then return end
+  col('wood', 0.8); rect(x-110, y-22, 220, 14)
+  lg.push(); lg.translate(x, y-10); lg.rotate(sin(K.t*1.1)*0.09)
+  col('wood', 1.1); rect(-34, -4, 68, 16)
+  col('bronze', 0.75)
+  lg.polygon('fill', -22, 12, 22, 12, 34, 78, 46, 104, -46, 104, -34, 78)
+  col('bronze', 1.15, 0.7); lg.polygon('fill', 8, 14, 20, 14, 32, 78, 42, 102, 26, 102, 18, 76)
+  col('bronze', 0.5); rect(-46, 100, 92, 6)
+  col('iron', 2); lg.circle('fill', sin(K.t*1.1+0.6)*10, 112, 7)
+  lg.pop()
+end
+
 ---------------------------------------------------------------- atrezo por datos (L.props)
 K.prop = {
   torch = function(p) K.torch(p.x, p.y, p.x) end,
@@ -749,6 +829,8 @@ K.prop = {
   barrel = function(p) K.barrel(p.x, p.y, p.x) end,
   ivy = function(p) K.ivy(p.x, p.y, p.w or 60, p.len or 100, p.x) end,
   stork = function(p) K.stork(p.x, p.y, p.x) end,
+  bell = function(p) K.bell(p.x, p.y) end,
+  spire = function(p) if seen(p.x-p.w, p.y-p.h-60, p.w*2, p.h+80) then K.spire(p.x, p.y, p.w, p.h, p.x) end end,
   chimney = function(p)
     if not seen(p.x-40, p.y-340, 260, 360) then return end
     K.smoke(p.x+13, p.y-(p.h or 48)-16, K.t, hash(p.x, 3), 1)

@@ -35,37 +35,87 @@ end
 local function ring(x, y, r) fx{kind='ring', x=x, y=y, vx=0, vy=0, life=0.28, max=0.28, size=r or 30} end
 
 ---------------------------------------------------------------- colisiones
+-- s.oneway: solo sostiene desde arriba (tablas, andamios, tejas). s.gone: teja hundida.
 local function moveX(e, dx)
   e.x = e.x + dx
   for _, s in ipairs(L.solids) do
-    if overlap(e.x, e.y, e.w, e.h, s.x, s.y, s.w, s.h) then
+    if not s.oneway and overlap(e.x, e.y, e.w, e.h, s.x, s.y, s.w, s.h) then
       if dx > 0 then e.x = s.x - e.w elseif dx < 0 then e.x = s.x + s.w end
       e.vx = 0
     end
   end
 end
 local function onGround(e)
+  local feet = e.y+e.h
   for _, s in ipairs(L.solids) do
-    if overlap(e.x, e.y+e.h, e.w, 1, s.x, s.y, s.w, s.h) then return true end
+    if not s.gone then
+      if s.oneway then
+        if abs(feet-s.y) < 0.6 and e.x < s.x+s.w and e.x+e.w > s.x then return true, s end
+      elseif overlap(e.x, feet, e.w, 1, s.x, s.y, s.w, s.h) then return true, s end
+    end
   end
   return false
 end
 local function moveY(e, dy)
+  local feet0 = e.y+e.h
   e.y = e.y + dy
   for _, s in ipairs(L.solids) do
-    if overlap(e.x, e.y, e.w, e.h, s.x, s.y, s.w, s.h) then
-      if dy > 0 then e.y = s.y - e.h elseif dy < 0 then e.y = s.y + s.h end
-      e.vy = 0
+    if not s.gone and overlap(e.x, e.y, e.w, e.h, s.x, s.y, s.w, s.h) then
+      if s.oneway then
+        if dy > 0 and feet0 <= s.y + 3 then e.y = s.y - e.h; e.vy = 0 end
+      else
+        if dy > 0 then e.y = s.y - e.h elseif dy < 0 then e.y = s.y + s.h end
+        e.vy = 0
+      end
     end
   end
-  e.ground = e.vy >= 0 and onGround(e)
+  local on
+  on, e.support = false, nil
+  if e.vy >= 0 then on, e.support = onGround(e) end
+  e.ground = on
 end
 local function touching(e, dir)
   local px = dir > 0 and e.x+e.w or e.x-2
   for _, s in ipairs(L.solids) do
-    if overlap(px, e.y+16, 2, e.h-36, s.x, s.y, s.w, s.h) then return true end
+    if not s.oneway and overlap(px, e.y+16, 2, e.h-36, s.x, s.y, s.w, s.h) then return true end
   end
   return false
+end
+
+local function updatePlatforms(dt)
+  local p = G.p
+  for _, s in ipairs(L.solids) do
+    if s.move then
+      local m = s.move
+      local u = 0.5 - 0.5*math.cos(2*math.pi*(G.t/m.T + (m.ph or 0)))
+      local nx, ny = s.bx + m.dx*u, s.by + m.dy*u
+      local rider = p.support == s and p.ground and not p.dead
+      local ox = s.x
+      s.x, s.y = nx, ny
+      if rider then
+        p.y = ny - p.h
+        moveX(p, nx-ox)
+      elseif ny < s.by + m.dy*u + 1 and p.vy >= 0 and not p.dead and overlap(p.x, p.y, p.w, p.h, nx, ny, s.w, s.h) and p.y+p.h-ny < 16 then
+        p.y = ny - p.h; p.vy = 0; p.ground = true; p.support = s
+      end
+    end
+    if s.crumble then
+      if s.gone then
+        s.rt = s.rt - dt
+        if s.rt <= 0 then s.gone = false; s.ct = nil end
+      elseif s.ct then
+        s.ct = s.ct - dt
+        if s.ct <= 0 then
+          s.gone = true; s.rt = 2.6
+          for i = 1, 8 do fx{kind='tile', x=s.x+rnd()*s.w, y=s.y+4, vx=(rnd()-0.5)*120, vy=rnd()*60, life=0.7, max=0.7, grav=1600, size=5+rnd()*5} end
+          S.play('land', 0.5, 0.7)
+        end
+      elseif p.support == s and p.ground then
+        s.ct = 0.5
+        S.play('hit', 0.25, 1.6)
+      end
+    end
+  end
 end
 
 ---------------------------------------------------------------- creación
@@ -79,12 +129,13 @@ end
 local function newEnemy(d)
   local elite = d.kind == 'elite'
   local e = {kind=d.kind, w=28, h=elite and 97 or 90, vx=0, vy=0, face=-1, hp=elite and 9 or 3, state='patrol', t=0,
-    home=d.x, animT=rnd()*3, runPh=0, flash=0, cool=0, chain=0, ground=true, alert=0}
+    home=d.x, animT=rnd()*3, runPh=0, flash=0, cool=0, chain=0, ground=true, alert=0, aimL=0}
+  if d.kind == 'archer' then e.hp = 2; e.cool = 0.6 end
   e.maxhp = e.hp
   e.x = d.x - e.w/2; e.y = d.y - e.h
   e.minX, e.maxX = d.x-200, d.x+200
   for _, s in ipairs(L.solids) do
-    if s.y == d.y and d.x >= s.x and d.x <= s.x+s.w then e.minX = s.x+12; e.maxX = s.x+s.w-12-e.w end
+    if s.y == d.y and not s.oneway and d.x >= s.x and d.x <= s.x+s.w then e.minX = s.x+12; e.maxX = s.x+s.w-12-e.w end
   end
   return e
 end
@@ -96,7 +147,11 @@ function G.reset()
   G.coins = {}
   for _, c in ipairs(L.coins) do G.coins[#G.coins+1] = {x=c.x, y=c.y, got=false} end
   G.gold, G.goldMax = 0, #G.coins
-  G.fx, G.ghosts = {}, {}
+  G.fx, G.ghosts, G.bolts = {}, {}, {}
+  for _, s in ipairs(L.solids) do
+    s.bx, s.by = s.bx or s.x, s.by or s.y
+    s.x, s.y = s.bx, s.by; s.gone = false; s.ct = nil
+  end
   G.cp = 1; G.cpFlash = 0
   G.cam = {x=0, y=120}; G.look = 0
   G.shake, G.hitstop, G.flash, G.fade, G.red = 0, 0, 0, 0, 0
@@ -110,6 +165,8 @@ function G.respawn(full)
   p.dead = false; p.inv = 1.5; p.hurtT = 0; p.atk = nil; p.dashT = 0; p.parryT = 0; p.ground = true
   p.jumps = 1; p.airDash = true; p.cape = nil; p.P = nil; p.face = 1
   G.fade = 1
+  G.bolts = {}
+  for _, s in ipairs(L.solids) do if s.crumble then s.gone = false; s.ct = nil end end
   if full then
     p.hp = p.maxhp
     for _, e in ipairs(G.enemies) do
@@ -339,7 +396,31 @@ local function updateEnemy(e, dt)
   local sees = not p.dead and abs(dx) < 560 and abs(dy) < 150
   local st = e.state
 
-  if st == 'dead' then
+  if e.kind == 'archer' and st ~= 'dead' and st ~= 'hurt' and st ~= 'stun' then
+    -- ballestero: apunta (avisa con una línea), dispara y recarga
+    e.vx = approach(e.vx, 0, 2000*dt)
+    local seesA = not p.dead and abs(dx) < 780 and abs(dy) < 300
+    if st == 'aim' then
+      if e.t < 0.62 then
+        if dx ~= 0 then e.face = sign(dx) end
+        e.aimL = max(-1.1, min(1.1, math.atan2((p.y+p.h*0.45)-(e.y+26), abs(dx))))
+        if not seesA then setState(e, 'patrol') end
+      end
+      if e.t >= 0.95 and e.state == 'aim' then
+        local a = e.aimL
+        G.bolts[#G.bolts+1] = {x=cx+e.face*30, y=e.y+26, vx=e.face*math.cos(a)*640, vy=math.sin(a)*640, life=2.2, from='enemy'}
+        setState(e, 'reload')
+        S.play('swish', 0.5, 1.9)
+      end
+    elseif st == 'reload' then
+      if e.t >= 1.4 then setState(e, 'patrol') end
+    else
+      if seesA then
+        if dx ~= 0 then e.face = sign(dx) end
+        if e.cool <= 0 then setState(e, 'aim'); e.alert = 0.5 end
+      end
+    end
+  elseif st == 'dead' then
     e.vx = approach(e.vx, 0, (e.ground and 1200 or 100)*dt)
     if e.t > 0.9 then e.gone = true end
   elseif st == 'hurt' then
@@ -421,11 +502,60 @@ function G.step(dt, I)
   G.t = G.t + dt
   local p = G.p
 
+  updatePlatforms(dt)
   updatePlayer(dt, I)
   for i = #G.enemies, 1, -1 do
     local e = G.enemies[i]
-    updateEnemy(e, dt)
+    if abs(e.x-p.x) < 1700 then updateEnemy(e, dt) end
     if e.gone then table.remove(G.enemies, i) end
+  end
+
+  -- virotes: hieren, se cortan con la espada o se devuelven con la parada
+  for i = #G.bolts, 1, -1 do
+    local b = G.bolts[i]
+    b.life = b.life - dt
+    b.x = b.x + b.vx*dt; b.y = b.y + b.vy*dt
+    local dead = b.life <= 0
+    for _, s in ipairs(L.solids) do
+      if not s.oneway and b.x > s.x and b.x < s.x+s.w and b.y > s.y and b.y < s.y+s.h then dead = true; sparks(b.x, b.y, 4, -sign(b.vx)); break end
+    end
+    if not dead and b.from == 'enemy' and not p.dead then
+      if p.atk and p.atk.t/p.atk.dur > 0.1 and p.atk.t/p.atk.dur < 0.65 then
+        local bx, by, bw, bh = attackBox(p)
+        if b.x > bx and b.x < bx+bw and b.y > by and b.y < by+bh then
+          dead = true; sparks(b.x, b.y, 8, p.face); S.play('clang', 0.4, 1.5); G.hitstop = max(G.hitstop, 0.04)
+        end
+      end
+      if not dead and b.x > p.x-6 and b.x < p.x+p.w+6 and b.y > p.y and b.y < p.y+p.h then
+        if p.parryT > PARRY_T-PARRY_WIN then
+          b.vx, b.vy = -b.vx*1.35, -b.vy*1.35; b.from = 'player'; b.life = 2
+          p.parryT = 0.16; p.parryCD = 0; p.parryOk = 0.5; p.face = sign(b.vx)
+          sparks(b.x, b.y, 12, p.face); ring(b.x, b.y, 36)
+          G.hitstop = 0.1; G.flash = 0.22; G.shake = max(G.shake, 6)
+          S.play('clang', 0.8)
+        elseif p.dashT <= 0 and p.inv <= 0 then
+          hurtPlayer(sign(b.vx)); dead = true
+        end
+      end
+    elseif not dead and b.from == 'player' then
+      for _, e in ipairs(G.enemies) do
+        if e.state ~= 'dead' and b.x > e.x-4 and b.x < e.x+e.w+4 and b.y > e.y and b.y < e.y+e.h then
+          hitEnemy(e, 3, sign(b.vx), true); dead = true; break
+        end
+      end
+    end
+    if dead then table.remove(G.bolts, i) end
+  end
+
+  -- púas de forja
+  if not p.dead and p.inv <= 0 then
+    for _, h in ipairs(L.hazards or {}) do
+      if overlap(p.x+4, p.y, p.w-8, p.h, h.x, h.y, h.w, h.h) then
+        hurtPlayer(p.x+p.w/2 < h.x+h.w/2 and -1 or 1)
+        if not p.dead then p.vy = -520 end
+        break
+      end
+    end
   end
 
   local pcx, pcy = p.x+p.w/2, p.y+p.h/2
@@ -480,13 +610,13 @@ function G.step(dt, I)
   c.x = c.x + (tx-c.x)*min(1, dt*6)
   c.y = c.y + (ty-c.y)*min(1, dt*4.5)
   c.x = max(0, min(L.width-G.W, c.x))
-  c.y = max(-700, min(130, c.y))
+  c.y = max(-1500, min(130, c.y))
 end
 
 function G.snapCamera()
   local p = G.p
   G.cam.x = max(0, min(L.width-G.W, p.x+p.w/2-G.W/2))
-  G.cam.y = max(-700, min(130, (p.y+p.h)-440))
+  G.cam.y = max(-1500, min(130, (p.y+p.h)-440))
 end
 
 G.reset()
