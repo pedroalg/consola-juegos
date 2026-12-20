@@ -70,7 +70,7 @@ for f = 1, 120*240 do
   if G.cp ~= lastCp then lastCp = G.cp; log[#log+1] = string.format('  t=%.1f farol %d', G.t, G.cp) end
   maxX = math.max(maxX, p.x)
   if f % 12 == 0 then love.draw() end
-  if f % 2 == 0 then require('art').updateCape(p, 1/60, f/120) end
+  if f % 2 == 0 then local A = require('art'); A.animate(p, 1/60); A.updateCape(p, 1/60, f/120); for _, e in ipairs(G.enemies) do A.animate(e, 1/60) end end
   if G.st == 'end' then done = true; break end
 end
 for _, l in ipairs(log) do print(l) end

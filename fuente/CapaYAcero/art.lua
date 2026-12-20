@@ -12,15 +12,20 @@ local T = 0 -- tiempo de la escena, para parpadeos
 ---------------------------------------------------------------- paletas
 local RIM = {1, 0.55, 0.3, 0.9}
 local PAL = {
-  hero  = {body={0.10,0.07,0.13}, boots={0.06,0.04,0.08}, skin={0.86,0.64,0.49}, cape={0.68,0.11,0.15}, capeHi={0.95,0.34,0.26},
-           feather={0.97,0.93,0.85}, sash={0.78,0.16,0.18}, steel={0.93,0.96,1}, gold={0.9,0.68,0.26}, hair={0.08,0.05,0.06}},
-  guard = {body={0.17,0.22,0.31}, boots={0.08,0.09,0.13}, skin={0.8,0.6,0.47}, sash={0.82,0.66,0.2}, steel={0.85,0.88,0.95},
-           gold={0.6,0.5,0.3}, helmet={0.5,0.55,0.66}, hair={0.1,0.07,0.06}},
-  elite = {body={0.06,0.06,0.09}, boots={0.03,0.03,0.05}, skin={0.78,0.6,0.5}, cape={0.16,0.19,0.33}, capeHi={0.4,0.47,0.68},
-           feather={0.75,0.12,0.12}, sash={0.85,0.68,0.2}, steel={0.9,0.92,1}, gold={0.85,0.65,0.25}, hair={0.05,0.04,0.05}},
+  hero  = {body={0.15,0.10,0.15}, breeches={0.12,0.08,0.12}, boots={0.13,0.075,0.06}, leather={0.2,0.12,0.08}, hat={0.09,0.06,0.1},
+           skin={0.84,0.62,0.48}, cape={0.66,0.10,0.14}, capeHi={0.95,0.34,0.26}, feather={0.97,0.93,0.85}, sash={0.78,0.16,0.18},
+           steel={0.93,0.96,1}, gold={0.9,0.68,0.26}, hair={0.1,0.06,0.06}},
+  guard = {body={0.2,0.25,0.34}, breeches={0.26,0.13,0.12}, boots={0.11,0.08,0.08}, leather={0.24,0.16,0.1}, hat={0.1,0.1,0.1},
+           skin={0.8,0.6,0.47}, sash={0.82,0.66,0.2}, steel={0.85,0.88,0.95}, gold={0.62,0.52,0.32}, helmet={0.52,0.57,0.68}, hair={0.12,0.08,0.06}},
+  elite = {body={0.075,0.075,0.105}, breeches={0.06,0.06,0.085}, boots={0.045,0.04,0.055}, leather={0.14,0.1,0.09}, hat={0.05,0.05,0.07},
+           skin={0.78,0.6,0.5}, cape={0.16,0.19,0.33}, capeHi={0.4,0.47,0.68}, feather={0.75,0.12,0.12}, sash={0.85,0.68,0.2},
+           steel={0.9,0.92,1}, gold={0.85,0.65,0.25}, hair={0.82,0.8,0.78}},
 }
 
+
 ---------------------------------------------------------------- poses
+local HIP, THIGH, SHIN, TORSO = 50, 25, 25, 29
+
 local function ik(ax, ay, bx, by, l1, l2, bend)
   local dx, dy = bx-ax, by-ay
   local d = sqrt(dx*dx+dy*dy)
@@ -32,94 +37,124 @@ local function ik(ax, ay, bx, by, l1, l2, bend)
   return ax + dx/d*a - dy/d*h*bend, ay + dy/d*a + dx/d*h*bend, bx, by
 end
 
-local function runLegs(P, ph, amp)
-  P.f1x = cos(ph)*amp;     P.f1y = -max(0, -sin(ph))*15
-  P.f2x = cos(ph+pi)*amp;  P.f2y = -max(0, sin(ph))*15
-  P.hy = -39 - abs(sin(ph))*2
+local function runLegs(P, ph, amp, lift)
+  -- el pie apoya plano mientras va hacia atrás y se recoge al volver hacia delante
+  local s1, s2 = -sin(ph), sin(ph)
+  P.f1x = cos(ph)*amp;     P.f1y = -max(0, s1)^0.8*lift - max(0, -cos(ph))*max(0, s1)*6
+  P.f2x = -cos(ph)*amp;    P.f2y = -max(0, s2)^0.8*lift - max(0, cos(ph))*max(0, s2)*6
+  P.hy = -HIP + 1.5 - cos(ph*2)*2.2
 end
 
-function A.pose(e)
-  local P = {hx=0, hy=-40, lean=0.04, f1x=9, f1y=0, f2x=-8, f2y=0, armA=1.15, armL=18, swA=0.75, ox=-9, oy=-42, rot=0}
+-- postura objetivo según el estado; A.animate se acerca a ella con suavidad
+function A.target(e)
+  local P = {hx=0, hy=-HIP, lean=0.03, head=0, f1x=10, f1y=0, f2x=-9, f2y=0, armA=1.25, armL=24, swA=0.85, ox=-8, oy=-50, rot=0, rate=13}
   local t = e.animT or 0
   if e.kind == 'hero' then
     if e.dead then
-      P.rot = -min(1, (1.3-e.deadT)/0.45)*1.45; P.lean = -0.2; P.armA = 2.4; P.swA = 2.7; P.f1x = 14; P.f1y = -6
+      P.rot = -min(1, (1.3-e.deadT)/0.45)*1.45; P.lean = -0.2; P.armA = 2.4; P.swA = 2.7; P.f1x = 16; P.f1y = -8; P.rate = 40
     elseif e.hurtT > 0 then
-      P.lean = -0.35; P.armA = -0.7; P.swA = -1.1; P.f1x = 14; P.f1y = -8; P.f2x = -10; P.f2y = -2; P.ox = -16; P.oy = -60
+      P.lean = -0.35; P.head = -0.25; P.armA = -0.7; P.swA = -1.1; P.f1x = 17; P.f1y = -10; P.f2x = -12; P.f2y = -2; P.ox = -20; P.oy = -76; P.rate = 40
     elseif e.dashT > 0 then
-      P.hy = -30; P.lean = 1.05; P.f1x = -8; P.f1y = -2; P.f2x = -30; P.f2y = -8
-      P.armA = 0.05; P.armL = 24; P.swA = 0; P.ox = -16; P.oy = -30; P.thrust = 1
+      P.hy = -36; P.lean = 1.08; P.head = -0.5; P.f1x = -4; P.f1y = -2; P.f2x = -38; P.f2y = -10
+      P.armA = 0.02; P.armL = 28; P.swA = 0; P.ox = -20; P.oy = -38; P.thrust = 1; P.rate = 55
     elseif e.parryT > 0 then
-      P.lean = -0.07; P.f1x = 15; P.f2x = -12; P.armA = -0.3; P.armL = 20; P.swA = -1.5; P.ox = -13; P.oy = -40
-      P.guard = true
+      P.lean = -0.07; P.hy = -47; P.f1x = 18; P.f2x = -15; P.armA = -0.35; P.armL = 24; P.swA = -1.5; P.ox = -14; P.oy = -50
+      P.guard = true; P.rate = 50
     elseif e.atk then
       local a = e.atk
       local k = min(1, a.t/(a.dur*0.5)); k = 1-(1-k)^3
       local fade = 1 - max(0, (a.t-a.dur*0.5)/(a.dur*0.5))
+      P.hy = -47
       if a.n == 1 then
-        P.swA = -2.3 + k*3.3; P.armA = P.swA*0.7; P.armL = 21; P.lean = 0.1+0.2*k; P.f1x = 16; P.f2x = -14
+        P.swA = -2.3 + k*3.3; P.armA = P.swA*0.7; P.armL = 26; P.lean = 0.1+0.2*k; P.f1x = 19; P.f2x = -17
         P.trail = {from=-2.3, to=P.swA, fade=fade}
       elseif a.n == 2 then
-        P.swA = 1.3 - k*3.3; P.armA = P.swA*0.7; P.armL = 21; P.lean = 0.2; P.f1x = 20; P.f2x = -14
+        P.swA = 1.3 - k*3.3; P.armA = P.swA*0.7; P.armL = 26; P.lean = 0.2-0.08*k; P.f1x = 23; P.f2x = -17
         P.trail = {from=1.3, to=P.swA, fade=fade}
       elseif a.n == 3 then
-        P.swA = 0; P.armA = -0.05; P.armL = 8+17*k; P.lean = 0.25+0.3*k; P.hy = -34; P.f1x = 14+16*k; P.f2x = -22
-        P.thrust = fade*k
+        P.swA = 0; P.armA = -0.05; P.armL = 10+19*k; P.lean = 0.25+0.32*k; P.hy = -41; P.f1x = 17+20*k; P.f2x = -27
+        P.head = -0.2*k; P.thrust = fade*k
       else
-        P.swA = -2.8 + k*5.2; P.armA = P.swA*0.75; P.armL = 21; P.lean = 0.3
-        P.f1x = 10; P.f1y = -22; P.f2x = -12; P.f2y = -10
+        P.swA = -2.8 + k*5.2; P.armA = P.swA*0.75; P.armL = 26; P.lean = 0.3; P.hy = -HIP
+        P.f1x = 12; P.f1y = -28; P.f2x = -14; P.f2y = -12
         P.trail = {from=-2.8, to=P.swA, fade=fade}
       end
-      P.ox = -14; P.oy = -52
+      P.ox = -17; P.oy = -64; P.rate = 50; P.exact = true
     elseif e.sliding then
-      P.lean = -0.1; P.f1x = 11; P.f1y = -8; P.f2x = 10; P.f2y = -34; P.armA = 2.0; P.swA = 2.3; P.ox = 13; P.oy = -72
+      P.lean = -0.1; P.f1x = 13; P.f1y = -10; P.f2x = 12; P.f2y = -42; P.armA = 2.0; P.swA = 2.3; P.ox = 16; P.oy = -90; P.rate = 22
     elseif not e.ground then
-      if e.vy < 0 then
-        P.lean = 0.14; P.f1x = 10; P.f1y = -24; P.f2x = -10; P.f2y = -6; P.armA = 2.2; P.swA = 2.2; P.ox = 12; P.oy = -64
-      else
-        P.lean = 0.02; P.f1x = 12; P.f1y = -10; P.f2x = -12; P.f2y = -2; P.armA = -2.3; P.swA = -1.9; P.ox = 15; P.oy = -72
-      end
+      -- del impulso a la caída, de forma continua según la velocidad vertical
+      local k = clamp01((e.vy+350)/900)
+      local function mix(a, b) return a + (b-a)*k end
+      P.lean = mix(0.18, 0.0); P.head = mix(-0.1, 0.12)
+      P.f1x = mix(13, 14); P.f1y = mix(-32, -12); P.f2x = mix(-13, -13); P.f2y = mix(-6, -3)
+      P.armA = mix(2.2, 3.6); P.swA = mix(2.3, 4.2); P.ox = mix(14, 17); P.oy = mix(-80, -94); P.rate = 16
     elseif abs(e.vx) > 40 then
-      runLegs(P, e.runPh, 20)
-      P.lean = 0.24; P.armA = 2.3 + sin(e.runPh)*0.15; P.swA = 2.78; P.ox = 9 + cos(e.runPh)*9; P.oy = -47
+      local k = clamp01(abs(e.vx)/430)
+      runLegs(P, e.runPh, 14+10*k, 10+9*k)
+      P.lean = 0.08 + 0.2*k; P.head = -0.1*k
+      P.armA = 2.25 + sin(e.runPh)*0.2; P.swA = 2.78 + sin(e.runPh)*0.06
+      P.ox = 5 + cos(e.runPh)*13; P.oy = -57 - abs(cos(e.runPh))*3; P.rate = 34
     else
-      P.hy = -40 + sin(t*2.2)*0.8
+      P.hy = -HIP + sin(t*2.1)*0.9; P.lean = 0.03 + sin(t*1.05)*0.012; P.swA = 0.85 + sin(t*2.1)*0.02
+      P.oy = -50 + sin(t*2.1)*0.7
     end
-    if e.landT and e.landT > 0 and e.ground then P.hy = P.hy + 9*(e.landT/0.13) end
+    if e.landT and e.landT > 0 and e.ground then P.hy = P.hy + 11*(e.landT/0.13); P.lean = P.lean + 0.1 end
   else
     local st = e.state
     if st == 'dead' then
-      P.rot = -min(1, e.t/0.4)*1.5; P.lean = -0.2; P.armA = 2.4; P.swA = 2.8; P.f1x = 14; P.f1y = -6
+      P.rot = -min(1, e.t/0.4)*1.5; P.lean = -0.2; P.armA = 2.4; P.swA = 2.8; P.f1x = 16; P.f1y = -8; P.rate = 40
     elseif st == 'hurt' then
-      P.lean = -0.35; P.armA = -0.7; P.swA = -1.1; P.f1x = 14; P.f1y = -8; P.f2x = -10; P.ox = -16; P.oy = -60
+      P.lean = -0.35; P.head = -0.25; P.armA = -0.7; P.swA = -1.1; P.f1x = 17; P.f1y = -10; P.f2x = -12; P.ox = -20; P.oy = -76; P.rate = 40
     elseif st == 'stun' then
-      P.lean = -0.22 + sin(t*9)*0.05; P.armA = 1.5; P.swA = 1.45; P.ox = -14; P.oy = -34; P.stars = true
+      P.lean = -0.22 + sin(t*9)*0.05; P.head = 0.3; P.armA = 1.5; P.swA = 1.45; P.ox = -17; P.oy = -44; P.stars = true; P.hy = -46; P.rate = 20
     elseif st == 'windup' then
       local k = min(1, e.t/(e.wind or 0.5))
-      P.lean = -0.12*k; P.armA = -2.0*k; P.swA = 0.2 - 2.7*k + sin(t*40)*0.03; P.armL = 20; P.f1x = 13; P.f2x = -13
-      P.glint = k
+      P.lean = -0.12*k; P.armA = -2.0*k; P.swA = 0.2 - 2.7*k + sin(t*40)*0.03; P.armL = 25; P.f1x = 16; P.f2x = -16; P.hy = -48
+      P.glint = k; P.rate = 40
     elseif st == 'strike' or st == 'recover' then
       local k = st == 'strike' and min(1, e.t/0.08) or max(0, 1-e.t/0.3)
-      P.swA = 0; P.armA = -0.05; P.armL = 9+17*k; P.lean = 0.1+0.4*k; P.hy = -40+6*k; P.f1x = 12+17*k; P.f2x = -12-9*k
-      P.thrust = st == 'strike' and max(0, 1-e.t/0.2) or 0
+      P.swA = 0; P.armA = -0.05; P.armL = 11+18*k; P.lean = 0.1+0.4*k; P.hy = -HIP+8*k; P.f1x = 15+20*k; P.f2x = -15-11*k
+      P.thrust = st == 'strike' and max(0, 1-e.t/0.2) or 0; P.rate = 50; P.exact = st == 'strike'
     elseif abs(e.vx) > 20 then
-      runLegs(P, e.runPh, st == 'chase' and 18 or 11)
-      P.lean = st == 'chase' and 0.2 or 0.06
-      P.armA = 0.45; P.swA = -0.25; P.armL = 19
+      local chase = st == 'chase'
+      runLegs(P, e.runPh, chase and 21 or 12, chase and 15 or 8)
+      P.lean = chase and 0.2 or 0.05
+      P.armA = 0.45; P.swA = -0.25 + sin(e.runPh)*0.05; P.armL = 23; P.ox = -6 + cos(e.runPh)*8; P.oy = -54; P.rate = 30
     else
-      P.hy = -40 + sin(t*2.2)*0.8; P.armA = 0.45; P.swA = -0.3; P.armL = 19
+      P.hy = -HIP + sin(t*2.2)*0.9; P.armA = 0.45; P.swA = -0.3 + sin(t*2.2)*0.03; P.armL = 23
     end
   end
   return P
 end
 
+local NUM = {'hx', 'hy', 'lean', 'head', 'f1x', 'f1y', 'f2x', 'f2y', 'armL', 'ox', 'oy', 'rot'}
+function A.animate(e, dt)
+  local Tg = A.target(e)
+  local P = e.P
+  if not P then e.P = Tg; return end
+  local k = 1 - math.exp(-Tg.rate*min(dt, 1/20))
+  local N = {}
+  for _, key in ipairs(NUM) do N[key] = P[key] + (Tg[key]-P[key])*k end
+  for _, key in ipairs{'armA', 'swA'} do
+    if Tg.exact then N[key] = Tg[key]
+    else
+      local d = (Tg[key]-P[key]+pi) % (2*pi) - pi -- por el camino corto: la espada arma el golpe por detrás
+      N[key] = P[key] + d*k
+    end
+  end
+  N.trail, N.thrust, N.glint, N.guard, N.stars, N.rate = Tg.trail, Tg.thrust, Tg.glint, Tg.guard, Tg.stars, Tg.rate
+  e.P = N -- tabla nueva en cada fotograma: las imágenes fantasma conservan la suya
+end
+function A.pose(e) return e.P or A.target(e) end
+
 ---------------------------------------------------------------- capa (cuerda de Verlet)
-local CAPE_N, CAPE_SEG = 7, 9
+local CAPE_N, CAPE_SEG = 8, 9.5
 local function capeAnchor(e, P)
-  local sc = e.kind == 'elite' and 1.1 or 1
+  local sc = e.kind == 'elite' and 1.08 or 1
   local ux, uy = sin(P.lean), -cos(P.lean)
-  local lx = P.hx + ux*23 - cos(P.lean)*7
-  local ly = P.hy + uy*23 - sin(P.lean)*7
+  local lx = P.hx + ux*(TORSO-2) - cos(P.lean)*6
+  local ly = P.hy + uy*(TORSO-2) - sin(P.lean)*6
   return e.x+e.w/2 + e.face*sc*lx, e.y+e.h + sc*ly
 end
 
@@ -164,167 +199,244 @@ local function drawCape(e, pal, alpha)
     local dx, dy = b.x-a.x, b.y-a.y
     local d = sqrt(dx*dx+dy*dy); if d < 0.001 then d = 1; dx, dy = 0, 1 end
     local nx, ny = -dy/d, dx/d
-    local hw = 4 + (i-1)*2.1
+    local hw = 5 + (i-1)*1.9
     L1x[i], L1y[i] = c[i].x+nx*hw, c[i].y+ny*hw
     R1x[i], R1y[i] = c[i].x-nx*hw, c[i].y-ny*hw
   end
-  lg.setColor(pal.cape[1], pal.cape[2], pal.cape[3], alpha)
   for i = 1, CAPE_N-1 do
+    lg.setColor(pal.cape[1], pal.cape[2], pal.cape[3], alpha)
     lg.polygon('fill', L1x[i], L1y[i], L1x[i+1], L1y[i+1], R1x[i+1], R1y[i+1], R1x[i], R1y[i])
+    -- pliegue en sombra por el centro
+    lg.setColor(pal.cape[1]*0.55, pal.cape[2]*0.55, pal.cape[3]*0.55, alpha*0.8)
+    lg.polygon('fill', c[i].x, c[i].y, c[i+1].x, c[i+1].y, (c[i+1].x+L1x[i+1])/2, (c[i+1].y+L1y[i+1])/2, (c[i].x+L1x[i])/2, (c[i].y+L1y[i])/2)
   end
-  -- borde iluminado por el sol (el lado que mira a la derecha)
   lg.setColor(pal.capeHi[1], pal.capeHi[2], pal.capeHi[3], alpha*0.9)
-  lg.setLineWidth(2)
+  lg.setLineWidth(1.8)
   local Sx, Sy = R1x, R1y
   if L1x[CAPE_N] > R1x[CAPE_N] then Sx, Sy = L1x, L1y end
   local pts = {}
   for i = 1, CAPE_N do pts[#pts+1] = Sx[i]; pts[#pts+1] = Sy[i] end
   lg.line(pts)
+  lg.line(L1x[CAPE_N], L1y[CAPE_N], R1x[CAPE_N], R1y[CAPE_N])
 end
 
 ---------------------------------------------------------------- espadachines
-local function limb(x1, y1, x2, y2, x3, y3, w)
-  lg.setLineWidth(w)
-  lg.line(x1, y1, x2, y2, x3, y3)
-  lg.circle('fill', x1, y1, w/2); lg.circle('fill', x2, y2, w/2); lg.circle('fill', x3, y3, w/2)
-end
-
-local function seg(x1, y1, x2, y2, w)
-  lg.setLineWidth(w)
-  lg.line(x1, y1, x2, y2)
-  lg.circle('fill', x1, y1, w/2); lg.circle('fill', x2, y2, w/2)
+-- miembro que se afina de un extremo al otro, con las articulaciones redondeadas
+local function taper(x1, y1, x2, y2, w1, w2)
+  local dx, dy = x2-x1, y2-y1
+  local d = sqrt(dx*dx+dy*dy)
+  lg.circle('fill', x1, y1, w1/2)
+  if d < 0.05 then return end
+  local nx, ny = -dy/d*0.5, dx/d*0.5
+  lg.polygon('fill', x1+nx*w1, y1+ny*w1, x2+nx*w2, y2+ny*w2, x2-nx*w2, y2-ny*w2, x1-nx*w1, y1-ny*w1)
+  lg.circle('fill', x2, y2, w2/2)
 end
 
 -- mode: nil normal, 'rim' contraluz, 'flat' color plano (fantasmas y destellos)
 local function body(e, P, pal, mode, flat)
-  local function col(c, a)
-    if mode then lg.setColor(flat) else lg.setColor(c[1], c[2], c[3], a or 1) end
+  local function col(c, m, a)
+    if mode then lg.setColor(flat) else m = m or 1; lg.setColor(c[1]*m, c[2]*m, c[3]*m, a or 1) end
   end
   local t = e.animT or 0
   local ux, uy = sin(P.lean), -cos(P.lean)
   local px, py = cos(P.lean), sin(P.lean)
   local hx, hy = P.hx, P.hy
-  local shx, shy = hx+ux*23, hy+uy*23
-  local nx, ny = hx+ux*27, hy+uy*27
-  local hdx, hdy = nx+ux*9+1.5, ny+uy*9
+  local function at(up, fwd) return hx+ux*up+px*fwd, hy+uy*up+py*fwd end
+  local shx, shy = at(TORSO, 0)
   local hero, elite, guard = e.kind == 'hero', e.kind == 'elite', e.kind == 'guard'
+  local detail = not mode
 
   -- brazo de atrás
-  local bsx, bsy = shx-px*4, shy-py*4
-  local ex, ey, ox, oy = ik(bsx, bsy, P.ox, P.oy, 13, 13, 1)
-  col(pal.body); limb(bsx, bsy, ex, ey, ox, oy, 6)
-  col(pal.boots); lg.circle('fill', ox, oy, 3.2)
+  local bsx, bsy = at(TORSO-2, -5)
+  local ex, ey, ox, oy = ik(bsx, bsy, P.ox, P.oy, 15, 14, 1)
+  col(pal.body, 0.72); taper(bsx, bsy, ex, ey, 6.8, 5.6); taper(ex, ey, ox, oy, 5.6, 4.4)
+  col(pal.leather, 0.8); taper(ex+(ox-ex)*0.62, ey+(oy-ey)*0.62, ox, oy, 5.8, 5); lg.circle('fill', ox, oy, 3)
 
-  -- piernas (la de atrás primero)
-  for i = 2, 1, -1 do
-    local fx, fy = (i == 1 and P.f1x or P.f2x), (i == 1 and P.f1y or P.f2y) - 3
-    local lx, ly = hx + (i == 1 and 3 or -3), hy
-    local kx, ky, ax, ay = ik(lx, ly, fx, fy, 20, 20, -1)
-    col(pal.body); seg(lx, ly, kx, ky, 8)
-    col(pal.boots); seg(kx, ky, ax, ay, 7.5)
-    lg.ellipse('fill', ax+3.5, ay+0.5, 7, 3.4)
-    if not mode then col(pal.body); lg.setLineWidth(2.5); lg.line(kx-4, ky+1, kx+4, ky+2) end -- vuelta de la bota
+  -- vaina vacía colgando del tahalí
+  if mode ~= 'rim' then
+    local vx, vy = at(4, -5)
+    col(pal.leather, 0.7); lg.setLineWidth(3)
+    lg.line(vx, vy, vx-px*26-ux*24+2, vy-py*26-uy*24+3)
   end
+
+  local function leg(i, m)
+    local fx, fy = (i == 1 and P.f1x or P.f2x), (i == 1 and P.f1y or P.f2y) - 4
+    local lx, ly = hx + (i == 1 and 2.5 or -2.5), hy
+    local kx, ky, ax, ay = ik(lx, ly, fx, fy, THIGH, SHIN, -1)
+    col(pal.breeches, m); taper(lx, ly, kx, ky, 11.5, 8.2)             -- gregüescos
+    col(pal.boots, m); taper(kx, ky, ax, ay, 7.6, 5.4)                 -- caña de la bota
+    local cx, cy = kx+(ax-kx)*0.3, ky+(ay-ky)*0.3
+    taper(kx, ky, cx, cy, 10.5, 9.4)                                   -- vuelta de la bota
+    -- pie: plano en el suelo, de puntillas al levantarlo
+    local lift = clamp01((-fy-5)/12)
+    local a = lift*0.75
+    local c, s = cos(a), sin(a)
+    local function fp(x, y) return ax + x*c - y*s, ay + x*s + y*c end
+    local x1, y1 = fp(-3.6, 4); local x2, y2 = fp(10, 4); local x3, y3 = fp(8.5, 1); local x4, y4 = fp(2, -2.4); local x5, y5 = fp(-3.6, -1.5)
+    lg.polygon('fill', x1, y1, x2, y2, x3, y3, x4, y4, x5, y5)
+    if detail then
+      col(pal.boots, m*1.7); lg.setLineWidth(1.2)
+      local nx, ny = -(cy-ky), cx-kx; local d = sqrt(nx*nx+ny*ny)+0.001
+      lg.line(kx+nx/d*5, ky+ny/d*5, kx-nx/d*5, ky-ny/d*5)
+    end
+  end
+  leg(2, 0.7)
 
   -- capa sobre los hombros
   if pal.cape and mode ~= 'rim' then
-    col(pal.cape)
-    lg.polygon('fill', shx-px*11+ux*3, shy-py*11+uy*3, shx+px*5+ux*5, shy+py*5+uy*5, shx+px*3-ux*5, shy+py*3-uy*5, shx-px*12-ux*10, shy-py*12-uy*10)
-  end
-  -- jubón
-  col(pal.body)
-  lg.polygon('fill', hx-px*7, hy-py*7, hx+px*7, hy+py*7, shx+px*9.5, shy+py*9.5, shx-px*9.5, shy-py*9.5)
-  lg.circle('fill', shx, shy, 9.5)
-  lg.circle('fill', hx, hy, 7)
-  if not mode then
-    col(pal.sash); lg.setLineWidth(4)
-    lg.line(hx-px*7+ux*3, hy-py*7+uy*3, hx+px*7+ux*3, hy+py*7+uy*3)
-    lg.setLineWidth(2.5)
-    lg.line(shx-px*8, shy-py*8, hx+px*6+ux*5, hy+py*6+uy*5) -- tahalí
-    lg.setColor(0.95, 0.93, 0.88); lg.ellipse('fill', nx+1, ny+1, 7, 2.6) -- golilla
+    col(pal.cape, 0.9)
+    local x1, y1 = at(TORSO+3, -10); local x2, y2 = at(TORSO+4, 5); local x3, y3 = at(TORSO-7, 4); local x4, y4 = at(TORSO-13, -11)
+    lg.polygon('fill', x1, y1, x2, y2, x3, y3, x4, y4)
   end
 
-  -- cabeza
-  col(pal.skin); lg.circle('fill', hdx, hdy, 8.5)
-  if not mode then
-    col(pal.hair)
-    lg.arc('fill', 'closed', hdx, hdy, 9, 1.5, 4.5, 10)
-    lg.setLineWidth(2); lg.line(hdx+3, hdy+2.6, hdx+9.5, hdy+3.6)
-    lg.polygon('fill', hdx+3.5, hdy+5.5, hdx+8, hdy+5.5, hdx+6.5, hdy+11)
-    lg.circle('fill', hdx+4.8, hdy-1.6, 1)
+  -- jubón: faldones, talle y pecho
+  local wx, wy = at(9, 0)
+  local cx, cy = at(21, 0.6)
+  local bx, by = at(-5, 0)
+  col(pal.body, 0.9); taper(bx, by, wx, wy, 18.5, 13)
+  col(pal.body); taper(wx, wy, cx, cy, 13, 18.6); taper(cx, cy, shx, shy, 18.6, 16)
+  if guard then
+    -- peto de acero
+    local ax, ay = at(11, 1); local bx2, by2 = at(24, 1.2)
+    col(pal.helmet, 0.62); taper(ax, ay, bx2, by2, 13.5, 18.4)
+    if detail then local gx, gy = at(21, 4); lg.setColor(1, 1, 1, 0.22); lg.ellipse('fill', gx, gy, 2.6, 6) end
   end
+  if detail then
+    local x1, y1 = at(9, -6.6); local x2, y2 = at(9, 6.8)
+    col(pal.sash); lg.setLineWidth(3.6); lg.line(x1, y1, x2, y2)
+    local sx1, sy1 = at(TORSO-1, -6); local sx2, sy2 = at(7, 6.5)
+    col(pal.leather, 1.5); lg.setLineWidth(2.6); lg.line(sx1, sy1, sx2, sy2)   -- tahalí
+    if not guard then
+      col(pal.gold)
+      for i = 0, 3 do local qx, qy = at(12+i*4.3, 6.2+i*0.6); lg.circle('fill', qx, qy, 0.95) end
+    end
+  end
+
+  leg(1, 1)
+
+  -- cuello, valona y cabeza
+  local n1x, n1y = at(TORSO+1, 0.5); local n2x, n2y = at(TORSO+7, 1.5)
+  col(pal.skin, 0.85); taper(n1x, n1y, n2x, n2y, 5.2, 4.6)
+  if detail then
+    lg.push(); lg.translate(n1x+px*0.5, n1y+py*0.5); lg.rotate(P.lean+0.12)
+    lg.setColor(0.93, 0.91, 0.86); lg.ellipse('fill', 0, 0, 7.2, 2.4)
+    lg.pop()
+  end
+  local hdx, hdy = at(TORSO+12.5, 1.8)
   lg.push()
-  lg.translate(hdx, hdy); lg.rotate(P.lean*0.5 - 0.1)
+  lg.translate(hdx, hdy); lg.rotate(P.lean*0.45 + P.head)
+  col(pal.hair); lg.ellipse('fill', -2.3, 1.6, 5.7, 8.3)
+  col(pal.skin); lg.ellipse('fill', 0.8, 0, 5.2, 6.6)
+  lg.polygon('fill', 5.2, -1.2, 8.4, 1.5, 5.2, 2.6)
+  if detail then
+    col(pal.skin, 0.72); lg.ellipse('fill', -0.6, 2.2, 3.2, 4.2)      -- sombra de la mejilla
+    col(pal.hair)
+    lg.polygon('fill', 0.4, 4.4, 6.3, 4.1, 5.7, 10.6, 2.4, 7.6)        -- perilla
+    lg.setLineWidth(1.6); lg.line(4.2, 3.3, 7.6, 3.1, 10.2, 1.5)       -- mostacho
+    lg.setLineWidth(1.3); lg.line(3.0, -1.3, 5.3, -1.3)
+    lg.setLineWidth(1); lg.line(2.5, -3.0, 5.9, -3.4)
+  end
   if guard then
     col(pal.helmet)
-    lg.arc('fill', 'pie', 0, -3, 10.5, pi, 2*pi, 12)
-    lg.ellipse('fill', 0, -3, 16.5, 3)
-    lg.polygon('fill', 11, -4, 20, -9.5, 15, -1.5)
-    lg.polygon('fill', -11, -4, -20, -9.5, -15, -1.5)
-    lg.setLineWidth(2.6); lg.arc('line', 'open', 0, -3, 12, pi*1.12, pi*1.88, 10)
-    if not mode then lg.setColor(1, 1, 1, 0.35); lg.arc('fill', 'pie', 3, -5, 5, pi*1.4, pi*1.95, 6) end
+    lg.arc('fill', 'pie', 0.5, -2.8, 7.6, pi, 2*pi, 14)
+    lg.ellipse('fill', 0.5, -2.8, 12.8, 2.5)
+    lg.polygon('fill', 9, -3.6, 16, -8.6, 12.4, -1.6)
+    lg.polygon('fill', -8, -3.6, -15, -8.6, -11.4, -1.6)
+    lg.setLineWidth(2.3); lg.arc('line', 'open', 0.5, -2.8, 8.8, pi*1.1, pi*1.9, 12)
+    if detail then
+      lg.setColor(1, 1, 1, 0.4); lg.arc('fill', 'pie', 3, -4.4, 4, pi*1.4, pi*1.95, 6)
+      col(pal.helmet, 0.6); lg.setLineWidth(1.2); lg.line(-11, -2.4, 12, -2.4)
+    end
   else
-    col(pal.body)
-    lg.ellipse('fill', -1, -6, 21, 4.8)
-    lg.polygon('fill', -8.5, -6, 8.5, -6, 6.8, -15.5, -6.8, -15.5)
-    lg.ellipse('fill', 0, -15.5, 6.8, 2.2)
-    if not mode then
-      col(pal.sash); lg.setLineWidth(2.4); lg.line(-8, -8.5, 8, -8.5)
-      col(pal.feather)
-      local pts = {}
-      for i = 0, 7 do
-        local k = i/7
-        pts[#pts+1] = -3 - k*27
-        pts[#pts+1] = -13 - sin(k*pi)*11 + k*7 + sin(t*3.2 + k*3)*1.6*k
+    lg.rotate(-0.1)
+    col(pal.hat, 0.8); lg.ellipse('fill', -0.5, -4.6, 17.5, 3.9)       -- ala por debajo
+    col(pal.hat); lg.ellipse('fill', -0.5, -5.6, 17.5, 3.3)
+    lg.polygon('fill', -6.6, -5.5, 6.6, -5.5, 5.6, -13.6, -5.6, -13.6)
+    lg.ellipse('fill', 0, -13.6, 5.6, 1.9)
+    if detail then
+      col(pal.sash); lg.setLineWidth(2.1); lg.line(-6.4, -7.4, 6.4, -7.4)
+      col(pal.gold); lg.rectangle('fill', 2.6, -8.6, 2.6, 2.6)
+      -- pluma de avestruz: raquis, barbas y punta rizada, con vaivén
+      local pts, low = {}, {}
+      for i = 0, 9 do
+        local k = i/9
+        local sway = sin(t*3.1 + k*3)*2*k
+        local x = -4 - k*31
+        local y = -11.5 - sin(k*pi*0.9)*13 + k*k*15 + sway
+        pts[#pts+1] = x; pts[#pts+1] = y
+        low[#low+1] = x+1.5; low[#low+1] = y+3.2-k*1.5
       end
-      lg.setLineWidth(5.5); lg.line(pts)
-      lg.circle('fill', pts[1], pts[2], 2.7)
-      lg.setLineWidth(3); lg.line(pts[11], pts[12], pts[15]-3, pts[16]+3)
+      col(pal.feather, 0.78); lg.setLineWidth(5); lg.line(low)
+      col(pal.feather); lg.setLineWidth(6); lg.line(pts)
+      lg.circle('fill', pts[1], pts[2], 3)
+      lg.setLineWidth(3.4); lg.line(pts[17], pts[18], pts[19], pts[20], pts[19]+2.5, pts[20]+4.5)
+      col(pal.feather, 0.62); lg.setLineWidth(1)
+      for i = 2, 9 do local x, y = pts[i*2-1], pts[i*2]; lg.line(x, y-1, x+2.2, y+5) end
     end
   end
   lg.pop()
 
   -- brazo de la espada
-  local fsx, fsy = shx+px*3, shy+py*3
-  local hxx, hyy = fsx + cos(P.armA)*P.armL, fsy + sin(P.armA)*P.armL
-  local e2x, e2y = ik(fsx, fsy, hxx, hyy, 13.5, 13.5, 1)
-  col(pal.body); limb(fsx, fsy, e2x, e2y, hxx, hyy, 6.5)
-  if mode ~= 'rim' then
-    local sl = elite and 66 or 60
-    local cx, cy = cos(P.swA), sin(P.swA)
-    local tx, ty = hxx+cx*sl, hyy+cy*sl
-    col(pal.steel); lg.setLineWidth(2.8); lg.line(hxx, hyy, tx, ty)
-    if not mode then lg.setColor(1, 1, 1, 0.9); lg.setLineWidth(1); lg.line(hxx+cx*8, hyy+cy*8, tx, ty) end
-    col(pal.gold); lg.setLineWidth(2.6)
-    lg.line(hxx+cx*3-cy*7.5, hyy+cy*3+cx*7.5, hxx+cx*3+cy*7.5, hyy+cy*3-cx*7.5)
-    lg.circle('fill', hxx+cx*1, hyy+cy*1, 4.6)
-    lg.circle('fill', hxx-cx*6, hyy-cy*6, 2.2)
+  local fsx, fsy = at(TORSO-2, 4)
+  local reach = min(P.armL, 28.6)
+  local hxx, hyy = fsx + cos(P.armA)*reach, fsy + sin(P.armA)*reach
+  local e2x, e2y = ik(fsx, fsy, hxx, hyy, 15, 14, 1)
+  col(pal.body); lg.circle('fill', fsx, fsy, 5.4)
+  taper(fsx, fsy, e2x, e2y, 7.6, 6); taper(e2x, e2y, hxx, hyy, 6, 4.6)
+  if detail and not guard then
+    col(pal.sash, 0.9); lg.setLineWidth(1.2)
+    lg.line(fsx-2, fsy-3.5, fsx+(e2x-fsx)*0.45-2, fsy+(e2y-fsy)*0.45-1.5)   -- acuchillado de la manga
+    lg.line(fsx+1.5, fsy-4, fsx+(e2x-fsx)*0.45+1.5, fsy+(e2y-fsy)*0.45-2)
+  end
+  local gx0, gy0 = e2x+(hxx-e2x)*0.55, e2y+(hyy-e2y)*0.55
+  col(pal.leather); taper(gx0, gy0, hxx, hyy, 6.6, 5.2); lg.circle('fill', hxx, hyy, 3.1)   -- guante de manopla
+  if detail then lg.setColor(0.93, 0.91, 0.86); lg.circle('fill', gx0, gy0, 1.3) end
 
-    if not mode then
-      -- estela del tajo
+  if mode ~= 'rim' then
+    local sl = elite and 68 or 64
+    local dx, dy = cos(P.swA), sin(P.swA)
+    local nx, ny = -dy, dx
+    local gx, gy = hxx+dx*3.6, hyy+dy*3.6           -- cruz
+    local tx, ty = gx+dx*sl, gy+dy*sl               -- punta
+    local qx, qy = hxx-dx*5.6, hyy-dy*5.6           -- pomo
+    col(pal.steel)
+    lg.polygon('fill', gx+nx*1.5, gy+ny*1.5, tx, ty, gx-nx*1.5, gy-ny*1.5)
+    if detail then
+      lg.setColor(1, 1, 1, 0.9); lg.setLineWidth(0.9); lg.line(gx+dx*4, gy+dy*4, tx-dx*6, ty-dy*6)
+      lg.setColor(0.12, 0.08, 0.08); lg.setLineWidth(2.6); lg.line(gx, gy, qx, qy)        -- puño
+    end
+    col(pal.gold)
+    lg.arc('fill', 'pie', gx, gy, 5.4, P.swA+pi*0.5, P.swA+pi*1.5, 10)                    -- cazoleta
+    lg.setLineWidth(1.6); lg.line(gx+nx*9, gy+ny*9, gx-nx*9, gy-ny*9)                    -- gavilanes
+    lg.circle('fill', gx+nx*9, gy+ny*9, 1.4); lg.circle('fill', gx-nx*9, gy-ny*9, 1.4)
+    lg.setLineWidth(1.3); lg.line(gx+nx*7, gy+ny*7, (gx+qx)/2+nx*7, (gy+qy)/2+ny*7, qx+nx*1.5, qy+ny*1.5)  -- guardamano
+    lg.circle('fill', qx, qy, 2.3)
+    if detail then lg.setColor(1, 1, 1, 0.5); lg.circle('fill', gx-dx*2+nx*1.5, gy-dy*2+ny*1.5, 1.2) end
+
+    if detail then
       if P.trail and P.trail.fade > 0 then
         local a1, a0 = P.trail.to, P.trail.from
         local dir = a1 >= a0 and 1 or -1
         local span = min(abs(a1-a0), 2.3)
-        local N = 10
-        local r2 = P.armL + sl + 4
+        local N = 14
+        local r2 = reach + sl + 8
         for i = 1, N do
           local k0, k1 = (i-1)/N, i/N
           local b0, b1 = a1 - dir*span*(1-k0), a1 - dir*span*(1-k1)
-          local in0, in1 = r2 - (r2-34)*k0*0.85, r2 - (r2-34)*k1*0.85
-          lg.setColor(1, 0.95, 0.85, (k1^1.6)*0.8*P.trail.fade)
+          local in0, in1 = r2 - (r2-38)*k0*0.85, r2 - (r2-38)*k1*0.85
+          lg.setColor(1, 0.95, 0.85, (k1^1.8)*0.75*P.trail.fade)
           lg.polygon('fill', fsx+cos(b0)*in0, fsy+sin(b0)*in0, fsx+cos(b0)*r2, fsy+sin(b0)*r2,
                              fsx+cos(b1)*r2, fsy+sin(b1)*r2, fsx+cos(b1)*in1, fsy+sin(b1)*in1)
         end
       end
       if P.thrust and P.thrust > 0 then
         lg.setColor(1, 0.95, 0.85, 0.55*P.thrust)
-        lg.polygon('fill', hxx-46, hyy-1, tx+10, ty-2.5, tx+26, ty, tx+10, ty+2.5, hxx-46, hyy+1)
+        lg.polygon('fill', hxx-50, hyy-1, tx+10, ty-2.5, tx+28, ty, tx+10, ty+2.5, hxx-50, hyy+1)
       end
       if P.guard then
         local k = e.parryOk and e.parryOk > 0 and 1 or 0.45
         lg.setColor(1, 0.95, 0.8, k)
-        lg.setLineWidth(2); lg.arc('line', 'open', hxx-6, hyy-22, 40, -1.1, 1.1, 14)
+        lg.setLineWidth(2); lg.arc('line', 'open', hxx-8, hyy-26, 46, -1.1, 1.1, 14)
       end
       if P.glint then
         local g = P.glint
@@ -335,11 +447,11 @@ local function body(e, P, pal, mode, flat)
       end
     end
   end
-  if P.stars and not mode then
+  if P.stars and detail then
     for i = 0, 2 do
       local a = t*5 + i*2.094
       lg.setColor(1, 0.9, 0.4, 0.95)
-      lg.circle('fill', hdx + cos(a)*17, hdy - 22 + sin(a)*5, 2.6)
+      lg.circle('fill', hdx + cos(a)*17, hdy - 20 + sin(a)*5, 2.4)
     end
   end
 end
@@ -347,15 +459,15 @@ end
 function A.fighter(e, mode, flat, alpha)
   local pal = PAL[e.kind]
   local P = A.pose(e)
-  local sc = e.kind == 'elite' and 1.1 or 1
+  local sc = e.kind == 'elite' and 1.08 or 1
   local cx, fy = e.x+e.w/2, e.y+e.h
-  if e.ground and not mode then lg.setColor(0, 0, 0, 0.4); lg.ellipse('fill', cx, fy+1.5, 22*sc, 4.5) end
+  if e.ground and not mode then lg.setColor(0, 0, 0, 0.4); lg.ellipse('fill', cx, fy+1.5, 24*sc, 4.5) end
   if pal.cape and not mode then drawCape(e, pal, alpha or 1) end
   lg.setLineJoin('bevel')
   local passes = mode and {mode} or {'rim', false}
   for _, m in ipairs(passes) do
     lg.push()
-    if m == 'rim' then lg.translate(cx+1.7, fy-1.3) else lg.translate(cx, fy) end
+    if m == 'rim' then lg.translate(cx+1.5, fy-1.2) else lg.translate(cx, fy) end
     lg.scale(e.face*sc, sc)
     lg.rotate(P.rot)
     body(e, P, pal, m or nil, m == 'rim' and RIM or flat)
@@ -766,7 +878,7 @@ function A.drawWorld(G, ui, t)
   lg.push()
   local shx, shy = 0, 0
   if G.shake > 0 then shx = (hash(t*91, 1)-0.5)*G.shake*1.6; shy = (hash(t*77, 2)-0.5)*G.shake*1.6 end
-  lg.translate(floor(-cam.x+shx+0.5), floor(-cam.y+shy+0.5))
+  lg.translate(-cam.x+shx, -cam.y+shy)
   local x0, x1 = cam.x-60, cam.x+W+60
 
   if 5950 > x0 and 3080 < x1 then drawDecor(G) end
@@ -815,7 +927,7 @@ function A.drawWorld(G, ui, t)
         A.fighter(e)
       end
       if e.alert > 0 then
-        shadowText(A.fBig, '!', e.x+e.w/2-20, e.y-78-(0.6-e.alert)*30, 40, 'center', 1, 0.85, 0.3, clamp01(e.alert*3))
+        shadowText(A.fBig, '!', e.x+e.w/2-20, e.y-74-(0.6-e.alert)*30, 40, 'center', 1, 0.85, 0.3, clamp01(e.alert*3))
       end
     end
   end

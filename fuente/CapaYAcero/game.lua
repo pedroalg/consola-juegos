@@ -70,7 +70,7 @@ end
 
 ---------------------------------------------------------------- creación
 local function newPlayer()
-  return {kind='hero', x=L.start.x-14, y=L.start.y-78, w=28, h=78, vx=0, vy=0, face=1, ground=true, hp=5, maxhp=5,
+  return {kind='hero', x=L.start.x-14, y=L.start.y-90, w=28, h=90, vx=0, vy=0, face=1, ground=true, hp=5, maxhp=5,
     coyote=0, buf=0, jumps=1, airDash=true, dashT=0, dashCD=0, dashDir=1, lockT=0, wall=0, wallT=0, wallDir=0,
     sliding=false, atk=nil, atkQ=false, comboN=0, comboT=0, parryT=0, parryCD=0, parryOk=0, inv=0, hurtT=0,
     dead=false, deadT=0, runPh=0, animT=0, landT=0, ghostT=0}
@@ -78,7 +78,7 @@ end
 
 local function newEnemy(d)
   local elite = d.kind == 'elite'
-  local e = {kind=d.kind, w=28, h=elite and 86 or 78, vx=0, vy=0, face=-1, hp=elite and 9 or 3, state='patrol', t=0,
+  local e = {kind=d.kind, w=28, h=elite and 97 or 90, vx=0, vy=0, face=-1, hp=elite and 9 or 3, state='patrol', t=0,
     home=d.x, animT=rnd()*3, runPh=0, flash=0, cool=0, chain=0, ground=true, alert=0}
   e.maxhp = e.hp
   e.x = d.x - e.w/2; e.y = d.y - e.h
@@ -108,7 +108,7 @@ function G.respawn(full)
   local p, c = G.p, L.checkpoints[G.cp]
   p.x = c.x - p.w/2; p.y = c.y - p.h; p.vx, p.vy = 0, 0
   p.dead = false; p.inv = 1.5; p.hurtT = 0; p.atk = nil; p.dashT = 0; p.parryT = 0; p.ground = true
-  p.jumps = 1; p.airDash = true; p.cape = nil; p.face = 1
+  p.jumps = 1; p.airDash = true; p.cape = nil; p.P = nil; p.face = 1
   G.fade = 1
   if full then
     p.hp = p.maxhp
@@ -252,7 +252,7 @@ local function updatePlayer(dt, I)
     if p.ghostT <= 0 then
       p.ghostT = 0.028
       local g = {}
-      for k, v in pairs(p) do if k ~= 'cape' then g[k] = v end end
+      for k, v in pairs(p) do if k ~= 'cape' then g[k] = v end end -- incluye la postura P de este instante
       g.life = 0.26
       G.ghosts[#G.ghosts+1] = g
     end

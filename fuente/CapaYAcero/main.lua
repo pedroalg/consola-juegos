@@ -145,7 +145,11 @@ function love.update(dt)
   G.W = viewport()
   S.setMusic(G.st == 'play' or G.st == 'title')
   if G.st == 'end' then G.endT = G.endT + dt end
-  if G.st ~= 'play' then pressed = {}; acc = 0; A.updateCape(G.p, dt, time); return end
+  if G.st ~= 'play' then
+    pressed = {}; acc = 0
+    if G.st ~= 'pause' then G.p.animT = G.p.animT + dt; A.animate(G.p, dt); A.updateCape(G.p, dt, time) end
+    return
+  end
 
   local I = {}
   local mx = 0
@@ -169,8 +173,11 @@ function love.update(dt)
     acc = acc - STEP; n = n + 1
   end
   if n == 14 then acc = 0 end
-  A.updateCape(G.p, dt, time)
-  for _, e in ipairs(G.enemies) do if e.kind == 'elite' then A.updateCape(e, dt, time) end end
+  A.animate(G.p, dt); A.updateCape(G.p, dt, time)
+  for _, e in ipairs(G.enemies) do
+    A.animate(e, dt)
+    if e.kind == 'elite' then A.updateCape(e, dt, time) end
+  end
 end
 
 ---------------------------------------------------------------- botones táctiles

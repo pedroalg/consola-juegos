@@ -4,16 +4,16 @@ PY.resize(512, 512, 1)
 local lg = love.graphics
 local p = G.p
 G.st = 'title'; G.W = 720; G.cam.x = 150; G.cam.y = 66
-p.x = -14; p.y = -78; p.face = 1; p.ground = true
+p.x = -14; p.y = -p.h; p.P = nil; p.face = 1; p.ground = true
 p.atk = {n=1, t=0.105, dur=0.27, hit={}}
 for i = 1, 90 do p.vx = 0; A.updateCape(p, 1/60, i/60 + 0.4) end
 local hero = p
-G.p = {x=-9000, y=0, w=28, h=78, inv=0, hurtT=0, dead=false, kind='hero', face=1, animT=0, dashT=0, parryT=0, ground=true, vx=0, vy=0}
+G.p = {x=-9000, y=0, w=28, h=90, deadT=0, inv=0, hurtT=0, dead=false, kind='hero', face=1, animT=0, dashT=0, parryT=0, ground=true, vx=0, vy=0}
 G.coins = {}
 PY.begin()
 lg.push(); lg.scale(512/720)
 A.drawWorld(G, {mode='kb', hudX=84}, 2.0)
-lg.translate(290, 500); lg.scale(3.05)
+lg.translate(290, 500); lg.scale(2.7)
 A.fighter(hero)
 lg.pop()
 lg.setFont(A.fCover)
