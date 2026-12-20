@@ -90,8 +90,8 @@ return function(app, ctx)
     g.setColor(1, 1, 1, .6); g.circle('fill', bx - 9, by - 9, 6)
     -- jugador grande
     local T = ctx.Teams[16]
-    g.setColor(0, 0, 0, .25); g.ellipse('fill', 170, 372, 90, 20)
-    R.figure(165, 370, 4.6, ctx.Teams[4].home, {fx=.9, fy=.3, anim=.55, skin={.85, .64, .48}, hair={.12, .08, .06}}, {moving=true})
+    g.setColor(0, 0, 0, .25); g.ellipse('fill', 200, 352, 95, 20)
+    if false then R.sprite(175, 365, 6.2, ctx.Teams[4].home, 2, 9, {.85, .64, .48}, {.12, .08, .06}, false) end
     -- título
     local f = g.newFont('font/baloo2-bold.ttf', 120)
     g.setFont(f)

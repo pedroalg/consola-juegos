@@ -149,7 +149,8 @@ local function readCtrl(c)
   local l = math.sqrt(mx*mx + my*my)
   if l > 1 then mx, my = mx/l, my/l end
   local pv, lt = prev[c], latched[c]
-  local inp = {mx=mx, my=my, a=a or lt.a ~= nil, b=b,
+  -- pantalla -> campo: arriba en pantalla es +x del campo, derecha es +y
+  local inp = {mx=-my, my=mx, a=a or lt.a ~= nil, b=b,
     aP=(a and not pv.a) or lt.a ~= nil, bP=(b and not pv.b) or lt.b ~= nil}
   pv.a, pv.b = a, b
   latched[c] = {}
@@ -512,7 +513,8 @@ local function drawTeamCard(i, x, y, w, h, selected, taken)
   -- franja con los colores
   g.setColor(t.home.shirt); g.rectangle('fill', x + 8, y + 8, w - 16, 8, 4)
   g.setColor(t.home.second); g.rectangle('fill', x + w/2, y + 8, (w - 16)/2 - 0, 8, 4)
-  R.figure(x + 44, y + h - 14, 1.45, t.home, {fx=0, fy=1, anim=selected and app.t*6 or 0, skin={.9, .7, .55}, hair={.15, .1, .07}}, {moving=selected})
+  local fr = selected and (1 + floor(app.t*10) % 8) or 0
+  R.sprite(x + 44, y + h - 20, 2.1, t.home, 4, fr, {.88, .68, .52}, {.15, .1, .07}, false)
   txt(t.short, x + 82, y + 22, 34, taken and MUTED or WHITE)
   local name = t.name
   if tw(name, 18) > w - 90 then name = name:sub(1, 13) .. '.' end
@@ -587,13 +589,13 @@ local function drawScoreboard(m)
 end
 
 local function drawRadar(m)
-  local w, h = 170, 108
-  local x, y = W/2 - w/2, H - h - 12
+  local w, h = 92, 140
+  local x, y = W - w - 14, H/2 - h/2 - 40
   panel(x, y, w, h, 10, .5, {.05, .2, .1})
   g.setColor(1, 1, 1, .3); g.setLineWidth(1)
   g.rectangle('line', x + 6, y + 6, w - 12, h - 12)
-  g.line(x + w/2, y + 6, x + w/2, y + h - 6)
-  local function rp(px, py) return x + 6 + (px + M.HL)/(2*M.HL)*(w - 12), y + 6 + (py + M.HW)/(2*M.HW)*(h - 12) end
+  g.line(x + 6, y + h/2, x + w - 6, y + h/2)
+  local function rp(px, py) return x + 6 + (py + M.HW)/(2*M.HW)*(w - 12), y + 6 + (M.HL - px)/(2*M.HL)*(h - 12) end
   for _, p in ipairs(m.all) do
     local kx, ky = rp(p.x, p.y)
     local c = p.team.kit.shirt
