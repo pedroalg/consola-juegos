@@ -617,48 +617,107 @@ function A.init()
 end
 
 ---------------------------------------------------------------- puerta y faroles
+-- portón de iglesia: dovelas de piedra, tablones claveteados, herrajes de forja y aldaba
 local function drawDoor(G, t)
   local d = L.door
   local x, y = d.x, d.y
-  K.col('trim', 0.7)
-  lg.rectangle('fill', x-46, y-110, 92, 110); lg.arc('fill', 'pie', x, y-110, 46, pi, 2*pi, 18)
+  local top = y-108
+  -- jambas y arco de dovelas
+  for k = 0, 4 do
+    K.col('trim', 0.62 + (k % 2)*0.14)
+    lg.rectangle('fill', x-52, top+k*21.6, 15, 21); lg.rectangle('fill', x+37, top+k*21.6, 15, 21)
+  end
+  for k = 0, 8 do
+    local a0, a1 = pi + k*pi/9, pi + (k+1)*pi/9
+    K.col('trim', 0.62 + (k % 2)*0.14)
+    lg.polygon('fill', x+cos(a0)*37, top+sin(a0)*37, x+cos(a0)*52, top+sin(a0)*52, x+cos(a1)*52, top+sin(a1)*52, x+cos(a1)*37, top+sin(a1)*37)
+  end
+  K.col('trim', 0.95); lg.polygon('fill', x-6, top-36, x+6, top-36, x+8, top-56, x-8, top-56)   -- clave
+  K.rim(0.5); lg.setLineWidth(1.4); lg.arc('line', 'open', x, top, 52, pi*1.5, pi*1.95, 10)
+  K.col('trim', 0.8); lg.rectangle('fill', x-58, y-5, 116, 5)                                     -- umbral
   if G.doorOpen then
     local k = G.doorT
-    lg.setColor(1, 0.8, 0.45, 0.95*k)
-    lg.rectangle('fill', x-36, y-108, 72, 108); lg.arc('fill', 'pie', x, y-108, 36, pi, 2*pi, 18)
+    lg.setColor(0.2, 0.1, 0.08); lg.rectangle('fill', x-37, top, 74, 108); lg.arc('fill', 'pie', x, top, 37, pi, 2*pi, 18)
+    -- interior a la luz de las velas: fondo cálido, resplandor suave y los peldaños a contraluz
+    lg.setColor(0.78, 0.46, 0.18, 0.95*k)
+    lg.rectangle('fill', x-37, top, 74, 108); lg.arc('fill', 'pie', x, top, 37, pi, 2*pi, 18)
+    lg.setBlendMode('add')
+    lg.setColor(1, 0.8, 0.45, 0.9*k); lg.draw(A.glow, x-48, y-150, 0, 96/64, 170/64)
+    lg.setBlendMode('alpha')
+    lg.setColor(0.3, 0.14, 0.08, 0.9*k)
+    for st = 0, 2 do lg.rectangle('fill', x-37+st*9, y-9-st*9, 74-st*18, 9) end
+    lg.setColor(1, 0.85, 0.55, 0.5*k)
+    for st = 0, 2 do lg.rectangle('fill', x-37+st*9, y-9-st*9, 74-st*18, 1.5) end
+    K.col('wood', 0.55)                                                                           -- hojas abiertas, de canto
+    lg.polygon('fill', x-37, top-20, x-27, top-8, x-27, y, x-37, y); lg.polygon('fill', x+37, top-20, x+27, top-8, x+27, y, x+37, y)
     lg.setBlendMode('add')
     local gr = 300 + sin(t*2)*10
     lg.setColor(1, 0.65, 0.28, 0.6*k); lg.draw(A.glow, x-gr, y-70-gr, 0, gr*2/64)
     lg.setColor(1, 0.6, 0.25, 0.35*k); lg.draw(A.glow, x-260, y-16, 0, 300/64, 34/64)
     lg.setBlendMode('alpha')
   else
-    K.col('wood', 0.8)
-    lg.rectangle('fill', x-36, y-108, 72, 108); lg.arc('fill', 'pie', x, y-108, 36, pi, 2*pi, 18)
-    K.col('wood', 0.5); lg.setLineWidth(2)
-    for k = -2, 2 do lg.line(x+k*14, y-136, x+k*14, y) end
-    K.col('iron'); lg.rectangle('fill', x-38, y-78, 76, 7); lg.rectangle('fill', x-38, y-34, 76, 7)
-    K.col('bronze'); lg.circle('fill', x+22, y-56, 4)
+    for k = 0, 5 do
+      K.col('wood', 0.7 + hash(k, 5)*0.3)
+      local px = x-37 + k*12.34
+      lg.rectangle('fill', px, top-34, 12.4, 142)
+    end
+    -- recortar los tablones al arco: la piedra tapa las esquinas
+    K.col('wood', 0.45); lg.setLineWidth(1)
+    for k = 1, 5 do lg.line(x-37+k*12.34, top-30, x-37+k*12.34, y-5) end
+    lg.rectangle('fill', x-1, top-36, 2, 140)
+    for _, hy in ipairs{top+8, y-34} do                                                          -- herrajes
+      K.col('iron', 1.8); lg.rectangle('fill', x-37, hy, 30, 5); lg.rectangle('fill', x+7, hy, 30, 5)
+      lg.polygon('fill', x-7, hy-3, x-1, hy+2.5, x-7, hy+8); lg.polygon('fill', x+7, hy-3, x+1, hy+2.5, x+7, hy+8)
+    end
+    K.col('bronze', 0.9)
+    for r = 0, 3 do for k = 0, 5 do lg.circle('fill', x-31+k*12.34, top+30+r*20, 1.3) end end     -- clavos
+    lg.setLineWidth(1.8); lg.circle('line', x+10, y-58, 5); lg.circle('fill', x+10, y-64, 2)      -- aldaba
+    -- esquinas de piedra sobre el arco
+    for sgn = -1, 1, 2 do
+      for k = 0, 5 do
+        local a0, a1 = pi*1.5 + sgn*k*pi/12, pi*1.5 + sgn*(k+1)*pi/12
+        K.col('trim', 0.66)
+        lg.polygon('fill', x+cos(a0)*37, top+sin(a0)*37, x+cos(a1)*37, top+sin(a1)*37, x+cos(a1)*37, top-40, x+cos(a0)*37, top-40)
+      end
+    end
   end
 end
 
+-- farol de forja sobre poste: brazo en voluta, cuerpo de vidrio emplomado y llama
 local function drawLantern(c, lit, t)
   local x, y = c.x, c.y
-  lg.setColor(0.03, 0.02, 0.045); lg.setLineWidth(4)
-  lg.line(x-22, y, x-22, y-86, x-4, y-92)
-  lg.rectangle('fill', x-28, y-6, 12, 6)
-  lg.rectangle('fill', x-11, y-94, 16, 4); lg.rectangle('fill', x-9, y-70, 12, 3)
+  local px, lx, ly = x-22, x-2, y-92
+  local function iron(m) lg.setColor(0.035*m, 0.025*m, 0.05*m) end
+  iron(1)
+  lg.rectangle('fill', px-9, y-4, 18, 4); lg.rectangle('fill', px-6, y-9, 12, 5)
+  lg.polygon('fill', px-3.2, y-9, px+3.2, y-9, px+1.8, y-100, px-1.8, y-100)
+  lg.rectangle('fill', px-3.6, y-40, 7.2, 3); lg.rectangle('fill', px-3, y-88, 6, 2.5)
+  lg.setLineWidth(2.6); lg.line(px, y-98, px+3, y-110, px+12, y-115, px+19, y-111, lx, ly-12)
+  lg.setLineWidth(1.6)
+  lg.arc('line', 'open', px+9, y-101, 5.5, -0.3, pi*1.4, 10)                                     -- voluta
+  lg.line(lx, ly-12, lx, ly-8)
   if lit then
     local fl = 0.8 + 0.12*sin(t*11 + x) + 0.08*sin(t*27 + x*2)
-    lg.setColor(1, 0.82, 0.45, fl); lg.rectangle('fill', x-8, y-90, 10, 20)
     lg.setBlendMode('add')
-    lg.setColor(1, 0.6, 0.24, 0.7*fl); lg.draw(A.glow, x-3-210, y-80-210, 0, 420/64)
-    lg.setColor(1, 0.7, 0.3, 0.8*fl); lg.draw(A.glow, x-3-60, y-80-60, 0, 120/64)
-    lg.setColor(1, 0.6, 0.25, 0.6*fl); lg.draw(A.glow, x-3-170, y-12, 0, 340/64, 30/64)
+    lg.setColor(1, 0.6, 0.24, 0.7*fl); lg.draw(A.glow, lx-210, ly+11-210, 0, 420/64)
+    lg.setColor(1, 0.7, 0.3, 0.8*fl); lg.draw(A.glow, lx-60, ly+11-60, 0, 120/64)
+    lg.setColor(1, 0.6, 0.25, 0.6*fl); lg.draw(A.glow, lx-170, y-12, 0, 340/64, 30/64)             -- claro sobre las tejas
     lg.setBlendMode('alpha')
+    lg.setColor(0.95, 0.6, 0.22, 0.95); lg.polygon('fill', lx-8, ly, lx+8, ly, lx+5.2, ly+22, lx-5.2, ly+22)
+    lg.setColor(1, 0.85, 0.5, 0.9*fl); lg.ellipse('fill', lx, ly+12, 4.6, 8.5)
+    local sw = sin(t*9 + x)*0.9
+    lg.setColor(1, 0.97, 0.8); lg.polygon('fill', lx-2.2, ly+17, lx+2.2, ly+17, lx+1.4+sw*0.4, ly+11, lx+sw, ly+5.5, lx-1.4+sw*0.4, ly+11)
   else
-    lg.setColor(0.08, 0.065, 0.1); lg.rectangle('fill', x-8, y-90, 10, 20)
+    lg.setColor(0.1, 0.1, 0.16); lg.polygon('fill', lx-8, ly, lx+8, ly, lx+5.2, ly+22, lx-5.2, ly+22)
+    lg.setColor(0.4, 0.42, 0.55, 0.35); lg.polygon('fill', lx-6, ly+2, lx-3.5, ly+2, lx-3, ly+19, lx-4.6, ly+19)
   end
-  lg.setColor(0.06, 0.04, 0.08); lg.setLineWidth(1.5); lg.rectangle('line', x-8, y-90, 10, 20)
+  iron(1.4)
+  lg.setLineWidth(1.3)
+  lg.line(lx-8, ly, lx-5.2, ly+22); lg.line(lx+8, ly, lx+5.2, ly+22); lg.line(lx, ly, lx, ly+22); lg.line(lx-6.8, ly+10, lx+6.8, ly+10)
+  lg.polygon('fill', lx-10.5, ly, lx+10.5, ly, lx+3, ly-8, lx-3, ly-8)                            -- tejadillo
+  lg.rectangle('fill', lx-1, ly-11, 2, 4); lg.circle('fill', lx, ly-12, 1.6)
+  lg.rectangle('fill', lx-6.4, ly+22, 12.8, 2.6); lg.circle('fill', lx, ly+27, 1.8)
+  if lit then lg.setColor(1, 0.6, 0.3, 0.6); lg.setLineWidth(1); lg.line(lx+10.5, ly, lx+3, ly-8); lg.line(px+1.8, y-100, px+3.2, y-9) end
 end
 
 ---------------------------------------------------------------- textos de ayuda
@@ -674,6 +733,8 @@ local HINT = {
   archer = {kb='El ballestero avisa antes de tirar:\nesquiva, corta el virote o devuélvelo con la parada', pad='El ballestero avisa antes de tirar:\nesquiva, corta el virote o devuélvelo con la parada', touch='El ballestero avisa antes de tirar:\nesquiva, corta el virote o devuélvelo con la parada'},
   scaffold = {kb='Los andamios van y vienen: espera tu momento', pad='Los andamios van y vienen: espera tu momento', touch='Los andamios van y vienen: espera tu momento'},
   crumble = {kb='Tejas sueltas: no te pares sobre ellas', pad='Tejas sueltas: no te pares sobre ellas', touch='Tejas sueltas: no te pares sobre ellas'},
+  gate = {kb='La reja se abre cuando cae el último guardia', pad='La reja se abre cuando cae el último guardia', touch='La reja se abre cuando cae el último guardia'},
+  spikes = {kb='Ojo con las púas de los muros', pad='Ojo con las púas de los muros', touch='Ojo con las púas de los muros'},
   belfry = {kb='Sube por dentro del campanario', pad='Sube por dentro del campanario', touch='Sube por dentro del campanario'},
 }
 
@@ -709,10 +770,10 @@ function A.drawWorld(G, ui, t)
   K.shade, K.depth = 0.6, 0
   for _, p in ipairs(L.props or {}) do if p.back then K.prop[p.kind](p) end end
   for i, s in ipairs(L.solids) do
-    if s.x+s.w > x0-20 and s.x < x1+20 and not s.gone then K.solid[s.kind](s, i) end
+    if s.x+s.w > x0-20 and s.x < x1+20 and (not s.gone or (s.kind == 'gate' and s.openT < 1)) then K.solid[s.kind](s, i) end
   end
   for _, p in ipairs(L.props or {}) do if not p.back then K.prop[p.kind](p) end end
-  for _, h in ipairs(L.hazards or {}) do K.spikes(h.x, h.y, h.w, h.h) end
+  for _, h in ipairs(L.hazards or {}) do K.spikes(h.x, h.y, h.w, h.h, h.side) end
   K.shade = 1
   drawDoor(G, t)
   for i, c in ipairs(L.checkpoints) do
@@ -736,7 +797,11 @@ function A.drawWorld(G, ui, t)
       lg.setBlendMode('add'); lg.setColor(1, 0.65, 0.25, 0.4); lg.draw(A.glow, c.x-34, y-34, 0, 68/64); lg.setBlendMode('alpha')
       lg.setColor(0.6, 0.4, 0.1); lg.ellipse('fill', c.x, y, rx+1.5, 10.5)
       lg.setColor(0.98, 0.78, 0.3); lg.ellipse('fill', c.x, y, rx, 9)
-      lg.setColor(1, 0.95, 0.7); lg.ellipse('fill', c.x-rx*0.25, y-2.5, rx*0.4, 3.5)
+      if rx > 5 then -- canto y cruz acuñada
+        lg.setColor(0.72, 0.5, 0.14); lg.setLineWidth(1.1); lg.ellipse('line', c.x, y, rx*0.72, 6.5)
+        lg.line(c.x, y-4, c.x, y+4); lg.line(c.x-rx*0.4, y, c.x+rx*0.4, y)
+      end
+      lg.setColor(1, 0.95, 0.7, 0.9); lg.ellipse('fill', c.x-rx*0.3, y-3.2, rx*0.32, 2.6)
     end
   end
 

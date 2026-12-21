@@ -2,12 +2,13 @@
 -- Un nivel es solo datos: tema de fondo, sólidos, decorado, atrezo, peligros, enemigos y carteles.
 local L = {}
 L.theme = 'villa'   -- ambiente de fondo (temas.lua)
-L.width = 15000
+L.width = 23750
 L.killY = 1050
 local D = 1500 -- profundidad de los edificios (se pierden bajo la pantalla)
 
 -- kind: roof (casa con tejado; wall = plaster1..3, brick, stone), chimney, tower/arch (torre de piedra),
---       balcony, plank (tabla; oneway), scaffold (andamio colgante; move = vaivén), crumble (tejas sueltas)
+--       balcony, plank (tabla; oneway), scaffold (andamio colgante; move = vaivén), crumble (tejas sueltas),
+--       block (cuerpo de edificio macizo), gate (reja: se abre al caer los enemigos de su misma zone)
 -- oneway = solo sostiene desde arriba.  move = {dx, dy, T [, ph]}: va y vuelve en T segundos.
 L.solids = {
   {x=-300, y=-400, w=300, h=D+400, kind='tower', spire=true},                 -- límite izquierdo
@@ -49,15 +50,45 @@ L.solids = {
   {x=12300, y=-200, w=600, h=D+600, kind='roof', wall='plaster2', name='M'},
   {x=13100, y=0,    w=500, h=D+400, kind='roof', wall='plaster3', name='N'},
   {x=13690, y=130,  w=110, h=16, kind='crumble', oneway=true, crumble=true, name='c5'},
-  -- 6. La plazuela del Alguacil
-  {x=13900, y=300, w=1100, h=D, kind='roof', wall='stone', name='P'},
-  {x=15000, y=-900, w=400, h=D+900, kind='tower', spire=true},                -- límite derecho
+  -- 6. La corrala: primera reja
+  {x=13900, y=300, w=1020, h=D, kind='roof', wall='stone', name='Q'},
+  {x=14760, y=-400, w=160, h=580, kind='arch'},
+  {x=14830, y=180, w=40, h=120, kind='gate', zone='a1', name='g1'},
+  -- 7. Los andamios de la obra
+  {x=15020, y=320, w=150, h=18, kind='scaffold', oneway=true, move={dx=300, dy=0, T=4.4}, name='q1'},
+  {x=15560, y=260, w=140, h=18, kind='scaffold', oneway=true, name='r1'},
+  {x=15790, y=300, w=150, h=18, kind='scaffold', oneway=true, move={dx=0, dy=-250, T=4.2}, name='q2'},
+  {x=16040, y=40,  w=140, h=18, kind='scaffold', oneway=true, name='r2'},
+  {x=16400, y=-60, w=120, h=D+200, kind='tower', name='T2'},
+  {x=16600, y=0,   w=150, h=18, kind='scaffold', oneway=true, move={dx=230, dy=0, T=4.0}, name='q4'},
+  -- 8. El pozo de las púas
+  {x=17060, y=100, w=720, h=D, kind='roof', wall='plaster1', name='R'},
+  {x=17400, y=-640, w=160, h=620, kind='arch'},
+  {x=17780, y=-560, w=820, h=D+800, kind='roof', wall='brick', name='S'},
+  {x=18440, y=-1240, w=160, h=560, kind='arch'},
+  {x=18510, y=-680, w=40, h=120, kind='gate', zone='a2', name='g2'},
+  -- 9. Descenso por tejas sueltas
+  {x=18720, y=-500, w=110, h=16, kind='crumble', oneway=true, crumble=true, name='c6'},
+  {x=18960, y=-420, w=110, h=16, kind='crumble', oneway=true, crumble=true, name='c7'},
+  {x=19290, y=-340, w=110, h=16, kind='crumble', oneway=true, crumble=true, name='c8'},
+  {x=19540, y=-240, w=110, h=16, kind='crumble', oneway=true, crumble=true, name='c9'},
+  {x=19790, y=-140, w=110, h=16, kind='crumble', oneway=true, crumble=true, name='c10'},
+  {x=20000, y=-40, w=700, h=D+300, kind='roof', wall='plaster2', name='U'},
+  -- 10. El corredor: pelea bajo techo
+  {x=20900, y=120, w=1400, h=D, kind='roof', wall='stone', ivy=false, name='F'},
+  {x=21000, y=-700, w=1200, h=690, kind='block', wall='brick'},
+  {x=22400, y=120, w=150, h=18, kind='scaffold', oneway=true, move={dx=0, dy=-230, T=4.2}, name='q5'},
+  -- 11. La plazuela del Alguacil
+  {x=22650, y=-100, w=1100, h=D+400, kind='roof', wall='stone', name='P'},
+  {x=23750, y=-1300, w=400, h=D+1300, kind='tower', spire=true},              -- límite derecho
 }
 
 -- Púas de forja: hieren al tocarlas
 L.hazards = {
   {x=8960,  y=356, w=110, h=24},
   {x=13290, y=-24, w=110, h=24},
+  {x=17756, y=-200, w=24, h=90, side=-1},   -- en los muros del pozo
+  {x=17560, y=-390, w=24, h=90, side=1},
 }
 
 -- Decorado sin colisión detrás del plano de juego: cualquier edificio del kit
@@ -70,7 +101,14 @@ L.back = {
   {kind='house',  x=9000, top=120, w=300, h=1500, wall='plaster2'},
   {kind='interior', x=10740, top=-760, w=520, h=1180},
   {kind='domed',  x=12420, top=-470, w=300, h=1600},
-  {kind='church', x=14250, top=-85, w=470, h=1500},
+  {kind='void',   x=14760, top=180, w=160, h=120},
+  {kind='house',  x=14080, top=-40, w=380, h=1500, wall='plaster1'},
+  {kind='void',   x=17400, top=-20, w=160, h=120},
+  {kind='tower',  x=18100, top=-900, w=120, h=1700, wall='stone'},
+  {kind='void',   x=18440, top=-680, w=160, h=120},
+  {kind='house',  x=20180, top=-330, w=340, h=1500, wall='brick'},
+  {kind='interior', x=21000, top=-10, w=1200, h=130},
+  {kind='church', x=23000, top=-485, w=470, h=1500},
 }
 
 -- Atrezo: piezas sueltas del kit colocadas por datos (back=true las pinta tras los edificios)
@@ -81,6 +119,18 @@ L.props = {
   {kind='chimney', x=7080, y=500, back=true}, {kind='chimney', x=9150, y=380, back=true, h=60},
   {kind='chimney', x=10300, y=420, back=true}, {kind='chimney', x=12050, y=-380, back=true},
   {kind='chimney', x=12480, y=-200, back=true, h=58}, {kind='chimney', x=14120, y=300, back=true},
+  {kind='chimney', x=17180, y=100, back=true}, {kind='chimney', x=18000, y=-560, back=true, h=60},
+  {kind='chimney', x=20560, y=-40, back=true}, {kind='chimney', x=22900, y=-100, back=true},
+  {kind='torch', x=14776, y=230}, {kind='torch', x=17416, y=30}, {kind='torch', x=17796, y=-60}, {kind='torch', x=17796, y=-330},
+  {kind='torch', x=18456, y=-630},
+  {kind='torch', x=21100, y=30}, {kind='torch', x=21400, y=30}, {kind='torch', x=21700, y=30}, {kind='torch', x=22000, y=30},
+  {kind='torch', x=23596, y=-210},
+  {kind='pots', x=17120, y=100}, {kind='barrel', x=17880, y=-560}, {kind='pots', x=20090, y=-40}, {kind='barrel', x=20150, y=-40},
+  {kind='barrel', x=21180, y=120}, {kind='pots', x=21860, y=120}, {kind='barrel', x=22760, y=-100},
+  {kind='banner', x=18180, y=-524, cloth='cloth3'}, {kind='banner', x=20300, y=-4, cloth='cloth4'},
+  {kind='banner', x=23130, y=-64, cloth='cloth1', h=130, w=54}, {kind='banner', x=23390, y=-64, cloth='cloth3', h=130, w=54},
+  {kind='clothesline', x=20692, y=40, x2=20908, y2=200, back=true},
+  {kind='ivy', x=14760, y=168, w=160, len=60}, {kind='ivy', x=17400, y=-32, w=160, len=70},
   {kind='clothesline', x=892, y=640, x2=1088, y2=655, back=true},
   {kind='clothesline', x=2492, y=570, x2=2928, y2=600, back=true},
   {kind='clothesline', x=4192, y=300, x2=4808, y2=400, back=true},
@@ -92,12 +142,12 @@ L.props = {
   {kind='torch', x=3106, y=452}, {kind='torch', x=3476, y=360}, {kind='torch', x=3476, y=560},
   {kind='torch', x=5486, y=330},
   {kind='torch', x=10744, y=240}, {kind='torch', x=11220, y=110}, {kind='torch', x=10744, y=-20}, {kind='torch', x=11220, y=-190},
-  {kind='torch', x=10744, y=-420}, {kind='torch', x=14846, y=190},
+  {kind='torch', x=10744, y=-420},
   {kind='bell', x=11000, y=-640},
   {kind='spire', x=11000, y=-760, w=600, h=520, back=true},
   {kind='banner', x=3760, y=196, cloth='cloth1'}, {kind='banner', x=4020, y=196, cloth='cloth3'},
   {kind='banner', x=8830, y=416, cloth='cloth4'}, {kind='banner', x=11760, y=-344, cloth='cloth1'},
-  {kind='banner', x=14380, y=336, cloth='cloth1', h=130, w=54}, {kind='banner', x=14640, y=336, cloth='cloth3', h=130, w=54},
+  {kind='banner', x=14180, y=336, cloth='cloth4'},
   {kind='ivy', x=3080, y=388, w=160, len=70},
   {kind='stork', x=3215, y=28},
 }
@@ -115,6 +165,11 @@ L.checkpoints = {
   {x=11390, y=-380},
   {x=13170, y=0},
   {x=13990, y=300},
+  {x=17140, y=100},
+  {x=17870, y=-560},
+  {x=20080, y=-40},
+  {x=20990, y=120},
+  {x=22740, y=-100},
 }
 L.enemies = {
   {x=2300, y=480, kind='guard'},
@@ -129,11 +184,22 @@ L.enemies = {
   {x=11820, y=-380, kind='guard'},
   {x=12600, y=-200, kind='guard'},
   {x=12830, y=-200, kind='archer'},
-  {x=14350, y=300, kind='guard'},
-  {x=14540, y=300, kind='guard'},
-  {x=14760, y=300, kind='elite'},
+  {x=14300, y=300, kind='guard', zone='a1'},
+  {x=14480, y=300, kind='guard', zone='a1'},
+  {x=14700, y=300, kind='archer', zone='a1'},
+  {x=16460, y=-60, kind='archer'},
+  {x=17300, y=100, kind='guard'},
+  {x=18060, y=-560, kind='guard', zone='a2'},
+  {x=18280, y=-560, kind='guard', zone='a2'},
+  {x=18400, y=-560, kind='archer', zone='a2'},
+  {x=21350, y=120, kind='guard'},
+  {x=21650, y=120, kind='guard'},
+  {x=22080, y=120, kind='archer'},
+  {x=23080, y=-100, kind='guard'},
+  {x=23290, y=-100, kind='guard'},
+  {x=23500, y=-100, kind='elite'},
 }
-L.door = {x=14930, y=300}
+L.door = {x=23680, y=-100}
 
 L.coins = {}
 local function row(x, y, n, dx, dy) for i = 0, n-1 do L.coins[#L.coins+1] = {x=x+i*dx, y=y+i*(dy or 0)} end end
@@ -160,7 +226,16 @@ arc(12100, 12300, -330, 60, 4)
 arc(12900, 13100, -120, 60, 4)
 arc(13270, 13420, -90, 40, 3)
 row(13745, 80, 1, 0)
-row(14050, 260, 4, 60)
+row(14030, 260, 3, 60)
+row(15150, 270, 4, 90); row(15630, 210, 1, 0); row(15865, 240, 4, 0, -60); row(16110, -10, 1, 0)
+arc(16190, 16400, -80, 50, 4); row(16700, -50, 4, 80)
+row(17200, 60, 3, 60); row(17670, 40, 6, 0, -100)
+row(17960, -600, 3, 60)
+row(18775, -550, 1, 0); row(19015, -470, 1, 0); arc(19080, 19290, -420, 50, 3); row(19345, -390, 1, 0); row(19595, -290, 1, 0); row(19845, -190, 1, 0)
+row(20200, -80, 5, 60)
+row(21150, 80, 3, 60); row(21500, 80, 3, 60); row(21850, 80, 3, 60)
+row(22475, 60, 4, 0, -55)
+row(22800, -140, 4, 60)
 
 -- Carteles de ayuda: la clave se traduce según el modo de control (textos en art.lua)
 L.hints = {
@@ -175,6 +250,9 @@ L.hints = {
   {x=7440, y=370, id='scaffold'},
   {x=9300, y=230, id='crumble'},
   {x=10600, y=270, id='belfry'},
-  {x=14080, y=140, id='boss'},
+  {x=14180, y=120, id='gate'},
+  {x=15000, y=150, id='scaffold'},
+  {x=17250, y=-40, id='spikes'},
+  {x=22900, y=-270, id='boss'},
 }
 return L

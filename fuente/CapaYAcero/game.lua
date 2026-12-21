@@ -39,7 +39,7 @@ local function ring(x, y, r) fx{kind='ring', x=x, y=y, vx=0, vy=0, life=0.28, ma
 local function moveX(e, dx)
   e.x = e.x + dx
   for _, s in ipairs(L.solids) do
-    if not s.oneway and overlap(e.x, e.y, e.w, e.h, s.x, s.y, s.w, s.h) then
+    if not s.oneway and not s.gone and overlap(e.x, e.y, e.w, e.h, s.x, s.y, s.w, s.h) then
       if dx > 0 then e.x = s.x - e.w elseif dx < 0 then e.x = s.x + s.w end
       e.vx = 0
     end
@@ -77,7 +77,7 @@ end
 local function touching(e, dir)
   local px = dir > 0 and e.x+e.w or e.x-2
   for _, s in ipairs(L.solids) do
-    if not s.oneway and overlap(px, e.y+16, 2, e.h-36, s.x, s.y, s.w, s.h) then return true end
+    if not s.oneway and not s.gone and overlap(px, e.y+16, 2, e.h-36, s.x, s.y, s.w, s.h) then return true end
   end
   return false
 end
@@ -98,6 +98,13 @@ local function updatePlatforms(dt)
       elseif ny < s.by + m.dy*u + 1 and p.vy >= 0 and not p.dead and overlap(p.x, p.y, p.w, p.h, nx, ny, s.w, s.h) and p.y+p.h-ny < 16 then
         p.y = ny - p.h; p.vy = 0; p.ground = true; p.support = s
       end
+    end
+    if s.kind == 'gate' and not s.open then
+      local alive = false
+      for _, e in ipairs(G.enemies) do if e.zone == s.zone and e.state ~= 'dead' then alive = true; break end end
+      if not alive then s.open = true; s.gone = true; s.openT = 0; G.shake = max(G.shake, 6); S.play('check', 0.6, 0.7) end
+    elseif s.openT then
+      s.openT = min(1, s.openT + dt*1.4)
     end
     if s.crumble then
       if s.gone then
@@ -129,7 +136,7 @@ end
 local function newEnemy(d)
   local elite = d.kind == 'elite'
   local e = {kind=d.kind, w=28, h=elite and 97 or 90, vx=0, vy=0, face=-1, hp=elite and 9 or 3, state='patrol', t=0,
-    home=d.x, animT=rnd()*3, runPh=0, flash=0, cool=0, chain=0, ground=true, alert=0, aimL=0}
+    home=d.x, zone=d.zone, animT=rnd()*3, runPh=0, flash=0, cool=0, chain=0, ground=true, alert=0, aimL=0}
   if d.kind == 'archer' then e.hp = 2; e.cool = 0.6 end
   e.maxhp = e.hp
   e.x = d.x - e.w/2; e.y = d.y - e.h
@@ -150,7 +157,7 @@ function G.reset()
   G.fx, G.ghosts, G.bolts = {}, {}, {}
   for _, s in ipairs(L.solids) do
     s.bx, s.by = s.bx or s.x, s.by or s.y
-    s.x, s.y = s.bx, s.by; s.gone = false; s.ct = nil
+    s.x, s.y = s.bx, s.by; s.gone = false; s.ct = nil; s.open = nil; s.openT = nil
   end
   G.cp = 1; G.cpFlash = 0
   G.cam = {x=0, y=120}; G.look = 0
@@ -336,7 +343,7 @@ local function updatePlayer(dt, I)
       if p.wall ~= 0 then p.wallT = 0.11; p.wallDir = p.wall end
       if p.wall ~= 0 and p.vy > 0 and mx == p.wall and not p.atk and can then
         p.sliding = true; p.vy = min(p.vy, 150); p.face = p.wall
-        p.airDash = true; p.jumps = 1
+        if not (p.wjDir == p.wall and abs(p.x-(p.wjX or -1e9)) < 12) then p.airDash = true; p.jumps = 1 end
         if rnd() < dt*14 then dust(p.x+(p.wall > 0 and p.w or 0), p.y+20, 1, -p.wall) end
       end
     end
@@ -351,9 +358,10 @@ local function updatePlayer(dt, I)
       p.parryT = 0
       dust(p.x+p.w/2, p.y+p.h, 5)
       S.play('jump', 0.4)
-    elseif p.wallT > 0 and p.dashT <= 0 then
+    elseif p.wallT > 0 and p.dashT <= 0 and not (p.wjDir == p.wallDir and abs(p.x-(p.wjX or -1e9)) < 12) then
       p.vx = -p.wallDir*470; p.vy = -880; p.lockT = 0.15; p.face = -p.wallDir
       p.wallT = 0; p.buf = 0; p.jumps = 1; p.airDash = true; p.sliding = false
+      p.wjDir, p.wjX = p.wallDir, p.x
       dust(p.x+(p.wallDir > 0 and p.w or 0), p.y+p.h-10, 5, -p.wallDir)
       S.play('jump', 0.45, 1.15)
     elseif p.jumps > 0 then
@@ -367,7 +375,7 @@ local function updatePlayer(dt, I)
   moveX(p, p.vx*dt)
   moveY(p, p.vy*dt)
   if p.ground then
-    p.coyote = 0.1; p.jumps = 1; p.airDash = true; p.lockT = 0
+    p.coyote = 0.1; p.jumps = 1; p.airDash = true; p.lockT = 0; p.wjDir = nil
     if not wasGround then
       p.landT = 0.13
       if vy0 > 500 then dust(p.x+p.w/2, p.y+p.h, 7); S.play('land', min(0.6, vy0/2200)) end
@@ -517,7 +525,7 @@ function G.step(dt, I)
     b.x = b.x + b.vx*dt; b.y = b.y + b.vy*dt
     local dead = b.life <= 0
     for _, s in ipairs(L.solids) do
-      if not s.oneway and b.x > s.x and b.x < s.x+s.w and b.y > s.y and b.y < s.y+s.h then dead = true; sparks(b.x, b.y, 4, -sign(b.vx)); break end
+      if not s.oneway and not s.gone and b.x > s.x and b.x < s.x+s.w and b.y > s.y and b.y < s.y+s.h then dead = true; sparks(b.x, b.y, 4, -sign(b.vx)); break end
     end
     if not dead and b.from == 'enemy' and not p.dead then
       if p.atk and p.atk.t/p.atk.dur > 0.1 and p.atk.t/p.atk.dur < 0.65 then
