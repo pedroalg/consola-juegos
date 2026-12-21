@@ -32,6 +32,8 @@ local ROLE = {'gk', 'fb', 'cb', 'cb', 'fb', 'wing', 'cm', 'cm', 'wing', 'st', 's
 M.ROLE = ROLE
 local NUMS = {1, 2, 4, 5, 3, 7, 6, 8, 11, 9, 10}
 local SKINS = {{.98, .82, .68}, {.93, .73, .57}, {.80, .58, .42}, {.60, .40, .28}, {.42, .28, .20}}
+local LSKIN = {{.97, .80, .66}, {.85, .64, .46}, {.62, .42, .28}, {.40, .27, .19}}
+local LHAIR = {n={.08, .07, .07}, c={.30, .19, .11}, r={.86, .70, .36}, p={.72, .34, .16}, g={.62, .62, .62}, b={.93, .88, .68}, z={.25, .5, .85}}
 local HAIRS = {{.14, .09, .06}, {.32, .2, .1}, {.07, .07, .08}, {.78, .6, .3}, {.5, .32, .16}}
 
 ---------------------------------------------------------------- creación
@@ -60,6 +62,11 @@ function M.new(o)
       local p = {team=tm, idx=j, gk=(j == 1), num=NUMS[j], x=0, y=0, vx=0, vy=0, tvx=0, tvy=0,
         fx=tm.dir, fy=0, anim=rnd()*6, kcd=0, stun=0, slide=0, down=0, dive=0, diveDir=0, holdT=0, decide=rnd()*.3,
         skin=SKINS[h % #SKINS + 1], hair=HAIRS[(h*7) % #HAIRS + 1], aimx=0, aimy=0}
+      local lk = def.looks and def.looks[j]
+      if lk and LSKIN[lk.skin] then
+        p.skin = LSKIN[lk.skin]
+        if lk.hair == 'k' then p.hair = {p.skin[1]*.72, p.skin[2]*.7, p.skin[3]*.7} else p.hair = LHAIR[lk.hair] or LHAIR.c end
+      end
       p.speed = RUN*(human and 1 or cpuMul)*(.95 + def.stars*.012)*(({gk=1, cb=.97, fb=1.01, cm=1, wing=1.04, st=1.03})[ROLE[j]])
       p.name = def.players and def.players[j] or ('Nº ' .. NUMS[j])
       p.role = ROLE[j]

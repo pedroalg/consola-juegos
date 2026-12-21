@@ -2,8 +2,10 @@
 -- Este fichero es opcional: si lo borras, el juego inventa los nombres. Puedes cambiarlo por otro con tus propios nombres.
 -- Orden de cada equipo: portero, lateral izquierdo, central, central, lateral derecho,
 --                       extremo izquierdo, medio, medio, extremo derecho, delantero, delantero.
--- Escudos: el juego dibuja uno propio con los colores del club. Si existe escudos/<SIGLAS>.png (por ejemplo escudos/RMA.png,
--- cuadrado, fondo transparente) dentro del .love o en su carpeta de guardado, usa esa imagen en su lugar.
+-- Escudos: están en la carpeta escudos/ (un PNG por equipo, con sus siglas). Si borras esa carpeta, el juego dibuja uno propio
+-- con los colores del club.
+-- aspecto: un código por jugador, en el mismo orden. Número = piel (1 clara, 2 morena, 3 oscura, 4 muy oscura).
+-- Letra = pelo (n negro, c castaño, r rubio, p pelirrojo, g canoso, b decolorado, z azul, k rapado).
 return {
   jugadores = {
     ALA = {'Sivera', 'Yusi', 'Garcés', 'Tenaglia', 'Jonny Otto', 'Rebbach', 'A. Blanco', 'Guevara', 'Denis Suárez', 'Toni Martínez', 'Boyé'},
@@ -26,5 +28,27 @@ return {
     SEV = {'Odysseas', 'Suazo', 'Kike Salas', 'Marcao', 'Carmona', 'Ejuke', 'Agoumé', 'Kochorashvili', 'Rubén Vargas', 'Isaac Romero', 'Stassin'},
     VAL = {'Dimitrievski', 'Gayá', 'Tárrega', 'Diakhaby', 'Foulquier', 'Luis Rioja', 'Javi Guerra', 'Pepelu', 'Diego López', 'Hugo Duro', 'Danjuma'},
     VIL = {'Luiz Júnior', 'S. Cardona', 'Renato Veiga', 'Foyth', 'Mouriño', 'Moleiro', 'Pape Gueye', 'Comesaña', 'Buchanan', 'Gerard Moreno', 'Mikautadze'},
+  },
+  aspecto = {
+    ALA = '1c 2n 2n 1c 1c 2n 1c 1n 1c 1c 1c',
+    ATH = '1c 1c 1c 1c 1c 4n 1c 1c 4n 1c 1c',
+    ATM = '1c 1n 1r 1c 1r 1c 1c 1c 1c 1c 1r',
+    BAR = '1c 4n 1c 1c 4n 2n 1n 1r 3n 1c 3n',
+    CEL = '1n 1c 1r 1c 1c 1r 4n 1c 1c 1c 1c',
+    DEP = '1c 1c 1c 1c 1c 2n 1c 1c 1c 3n 2n',
+    ELC = '1c 1c 1r 1c 4n 1c 1c 1c 1c 1c 1c',
+    ESP = '1c 4n 1n 1r 2n 2n 1c 1c 1c 1c 1c',
+    GET = '1c 4n 4k 2n 1c 1c 1c 4n 1c 1c 4n',
+    LEV = '1c 1c 1c 2n 2n 1c 1c 1c 1c 1c 4n',
+    MAL = '1c 2n 3n 1c 1c 1c 1c 3n 1c 1c 1c',
+    OSA = '1c 1c 1c 4n 4n 1c 1r 1c 1c 1c 1c',
+    RAC = '1c 1c 1c 1c 4n 1c 4n 1c 1c 1c 1c',
+    RAY = '1c 1c 1c 2n 1z 1c 4n 1c 1c 1c 1c',
+    BET = '1c 3n 3n 1c 1c 2n 1c 1c 3n 1c 2n',
+    RMA = '1c 1c 1r 3n 3n 4n 4n 1c 3n 3n 3n',
+    RSO = '1c 1c 1c 1c 2n 1c 1c 1c 1n 1c 1r',
+    SEV = '1n 2n 1c 3n 1c 4n 4n 1c 2n 1c 1r',
+    VAL = '1c 1c 1c 4n 3n 1c 1c 1c 1c 1c 4n',
+    VIL = '3n 1c 3n 1c 1c 1c 4n 1c 4n 1c 1c',
   },
 }

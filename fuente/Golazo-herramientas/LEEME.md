@@ -22,6 +22,12 @@ Para publicar: `cd fuente/Golazo && zip -9 -r -X ../../juegos/Golazo.love . -x '
   Con `rapido` como segundo argumento solo rehace balón y césped.
 - `python3 portada.py fondo.png ../Golazo/cover.png`: pega un jugador en alta resolución sobre el fondo de `GZ=cover`.
 
-## Nombres y escudos
-- `Golazo/liga.lua` tiene los nombres reales de los jugadores (11 por equipo, orden: portero, LI, DFC, DFC, LD, MI, MC, MC, MD, DC, DC). Es opcional: si se borra, el juego usa nombres inventados.
-- Los escudos se dibujan por código con los colores del club. Para usar uno propio, añade `Golazo/escudos/<SIGLAS>.png` (por ejemplo `escudos/RMA.png`); no se incluyen escudos oficiales en el repositorio.
+## Nombres, aspecto y escudos
+- `Golazo/liga.lua` tiene los nombres reales de los jugadores (11 por equipo, orden: portero, LI, DFC, DFC, LD, MI, MC, MC, MD, DC, DC) y su aspecto (piel y pelo, tabla `aspecto`). Es opcional: si se borra, el juego usa nombres y aspectos inventados.
+- `Golazo/escudos/<SIGLAS>.png` son los escudos de los clubes (uso personal, bajados de github.com/luukhopman/football-logos). Si se borra la carpeta, el juego dibuja escudos propios con los colores del club.
+
+## Competiciones
+- `Golazo/comp.lua`: liga a una vuelta (19 jornadas) y copa de 16 equipos. Se guardan en `competicion_liga.txt` y `competicion_copa.txt` de la carpeta de guardado. Prueba: `GZ=comp sh probar.sh`.
+
+## Música y sonidos
+- `python3 sonidos.py` genera por síntesis todos los `.ogg` de `Golazo/snd` (necesita numpy, scipy y ffmpeg).

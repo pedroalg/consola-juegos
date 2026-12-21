@@ -192,6 +192,44 @@ return function(app, ctx)
     {5, 'final', function() app.paused = false; local m = ctx.getMatch(); m.score = {2, 1}; M.endHalf(m); m.half = 2; M.endHalf(m) end},
     {120, 'final2', function() end},
   }
+  if mode == 'comp' then
+    local Comp = require 'comp'
+    -- lógica: 30 ligas y 200 copas enteras con resultados al azar
+    for k = 1, 30 do
+      local c = Comp.new('liga', k % 20 + 1, Teams)
+      local seen = {}
+      for r = 1, 19 do for _, pr in ipairs(c.sched[r]) do
+        local key = math.min(pr[1], pr[2])*100 + math.max(pr[1], pr[2]); assert(not seen[key], 'partido repetido'); seen[key] = true end end
+      while Comp.nextRival(c) do Comp.report(c, love.math.random(0, 4), love.math.random(0, 4), Teams) end
+      assert(Comp.finished(c) and c.round == 20)
+      local rows = Comp.standings(c, Teams); local pj = 0
+      for _, r in ipairs(rows) do assert(r.pj == 19); pj = pj + r.g + r.e + r.p end
+      assert(pj == 380)
+    end
+    local champs = 0
+    for k = 1, 200 do
+      local c = Comp.new('copa', k % 20 + 1, Teams)
+      local n = 0
+      while Comp.nextRival(c) do n = n + 1; Comp.report(c, love.math.random(0, 3), love.math.random(0, 3), Teams) end
+      assert(Comp.finished(c) and c.champ and n <= 4 and #c.rounds == 4, 'copa mal')
+      if c.champ == c.me then champs = champs + 1; assert(n == 4 and not c.out) else assert(c.out) end
+      Comp.save(c); local d = Comp.load('copa', Teams); assert(d and d.champ == c.champ and #d.rounds == 4)
+    end
+    print('comp: lógica bien; copas ganadas al azar ' .. champs .. '/200')
+    Comp.delete('copa'); Comp.delete('liga')
+    plan = {
+      {30, 'comp-titulo', function() app.kind = 2; app.sel = 5 end},
+      {5, 'comp-liga0', function() app.sel = 5; ctx.menuAction('ok'); app.cursor = 16; ctx.menuAction('ok') end},
+      {5, 'comp-liga', function() for i = 1, 7 do Comp.report(app.comp, i % 3 + 1, i % 2, Teams) end end},
+      {5, 'comp-liga-partido', function() ctx.menuAction('ok') end},
+      {130, 'comp-liga-final', function() local m = ctx.getMatch(); m.score = {3, 1}; M.endHalf(m); m.half = 2; M.endHalf(m) end},
+      {5, 'comp-liga2', function() ctx.menuAction('ok') end},
+      {5, 'comp-copa0', function() ctx.menuAction('back'); app.kind = 3; ctx.menuAction('ok'); app.cursor = 4; ctx.menuAction('ok') end},
+      {5, 'comp-copa', function() Comp.report(app.comp, 2, 0, Teams); Comp.report(app.comp, 1, 1, Teams) end},
+      {5, 'comp-copa-fin', function() while Comp.nextRival(app.comp) do Comp.report(app.comp, 2, 1, Teams) end end},
+      {5, 'x', function() end},
+    }
+  end
   local od = love.draw
   local outDir = os.getenv('OUT') or ''
   love.draw = function()

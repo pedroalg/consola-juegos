@@ -1,99 +1,116 @@
--- Sonidos generados por código (sin archivos externos)
-local Snd = {}
-local RATE = 22050
+-- Música y sonidos de Golazo. Los archivos de snd/ se generan con Golazo-herramientas/sonidos.py.
+local Snd = {musicOn = true}
 local rnd = love.math.random
-local sin, exp, pi = math.sin, math.exp, math.pi
+local S = {}
+local loops = {}
+local excite, chantT, chantV, chantCur, chantLen = 0, 12, 0, nil, 0
+local crowdOn = false
 
-local function make(dur, fn)
-  local n = math.floor(dur*RATE)
-  local sd = love.sound.newSoundData(n, RATE, 16, 1)
-  local st = {}
-  for i = 0, n - 1 do
-    local v = fn(i/RATE, st)
-    if v > 1 then v = 1 elseif v < -1 then v = -1 end
-    sd:setSample(i, v)
+local function src(name, n, kind)
+  local t = {}
+  for i = 1, n or 1 do
+    local ok, s = pcall(love.audio.newSource, 'snd/' .. name .. '.ogg', kind or 'static')
+    if ok then t[i] = s end
   end
-  return sd
+  return t
 end
 
-local srcs = {}
 function Snd.load()
-  local kick = make(.12, function(t, s)
-    s.lp = (s.lp or 0)*.6 + (rnd()*2 - 1)*.4
-    return (s.lp*.8*exp(-t*55) + sin(2*pi*(95 - t*200)*t)*exp(-t*28)*.9)
-  end)
-  local bounce = make(.08, function(t, s)
-    s.lp = (s.lp or 0)*.7 + (rnd()*2 - 1)*.3
-    return (s.lp*.5 + sin(2*pi*140*t)*.6)*exp(-t*50)
-  end)
-  local whistle = function(d, gaps)
-    return make(d, function(t)
-      local on = 1
-      if gaps then for _, gp in ipairs(gaps) do if t > gp[1] and t < gp[2] then on = 0 end end end
-      local f = 2900 + sin(2*pi*38*t)*120
-      local env = math.min(1, t*60, (d - t)*30)
-      return (sin(2*pi*f*t)*.35 + sin(2*pi*f*2*t)*.08 + (rnd()*2 - 1)*.04)*env*on
-    end)
+  for _, d in ipairs{{'toque', 4}, {'pase', 4}, {'chut', 3}, {'bote', 3}, {'red', 1}, {'palo', 2}, {'choque', 3}, {'plancha', 2},
+    {'parada', 2}, {'pito1', 2}, {'pito2', 1}, {'pito3', 1}, {'gol', 1}, {'uy', 2}, {'aplauso', 2}, {'menu1', 3}, {'menu2', 2},
+    {'menu3', 2}, {'fanfarria', 1}, {'victoria', 1}, {'derrota', 1}} do
+    S[d[1]] = src(d[1], d[2])
   end
-  local crowd = make(4, function(t, s)
-    s.a = (s.a or 0)*.97 + (rnd()*2 - 1)*.03
-    s.b = (s.b or 0)*.9 + (rnd()*2 - 1)*.1
-    local swell = .75 + .25*sin(2*pi*t/4)
-    return (s.a*3.2 + s.b*.5)*swell*.5
-  end)
-  local cheer = make(3.2, function(t, s)
-    s.a = (s.a or 0)*.93 + (rnd()*2 - 1)*.07
-    s.b = (s.b or 0)*.75 + (rnd()*2 - 1)*.25
-    local env = math.min(1, t*3)*math.min(1, (3.2 - t)*1.2)
-    return (s.a*2.4 + s.b*.6)*env*.75
-  end)
-  local post = make(.5, function(t)
-    return (sin(2*pi*880*t)*.5 + sin(2*pi*1320*t)*.3 + sin(2*pi*2010*t)*.15)*exp(-t*9)
-  end)
-  local tackle = make(.15, function(t, s)
-    s.lp = (s.lp or 0)*.85 + (rnd()*2 - 1)*.15
-    return s.lp*2.5*exp(-t*20)
-  end)
-  local function src(sd, n) local t = {} for i = 1, n do t[i] = love.audio.newSource(sd, 'static') end return t end
-  srcs.kick = src(kick, 4); srcs.bounce = src(bounce, 3)
-  srcs.whistle1 = src(whistle(.32), 1)
-  srcs.whistle2 = src(whistle(1.0, {{.3, .45}, {.6, .7}}), 1)
-  srcs.whistle3 = src(whistle(1.5, {{.3, .45}, {.6, .75}}), 1)
-  srcs.cheer = src(cheer, 1); srcs.post = src(post, 2); srcs.tackle = src(tackle, 3)
-  srcs.crowd = love.audio.newSource(crowd, 'static')
-  srcs.crowd:setLooping(true)
-  srcs.crowd:setVolume(.22)
+  for _, n in ipairs{'grada', 'palmas', 'cantico'} do
+    loops[n] = src(n, 1)[1]
+    if loops[n] then loops[n]:setLooping(true); loops[n]:setVolume(0) end
+  end
+  loops.musica = src('musica', 1, 'stream')[1]
+  if loops.musica then loops.musica:setLooping(true); loops.musica:setVolume(.55) end
 end
 
-function Snd.play(name, vol)
-  local list = srcs[name]
-  if not list then return end
-  for _, s in ipairs(list) do
-    if not s:isPlaying() then s:setVolume(vol or 1); s:play() return end
-  end
-  list[1]:stop(); list[1]:setVolume(vol or 1); list[1]:play()
+local ALIAS = {whistle1='pito1', whistle2='pito2', whistle3='pito3'}
+function Snd.play(name, vol, pitch)
+  local list = S[ALIAS[name] or name]
+  if not list or not list[1] then return end
+  local s = list[1]
+  for _, q in ipairs(list) do if not q:isPlaying() then s = q break end end
+  s:stop(); s:setVolume(vol or 1); s:setPitch(pitch or 1); s:play()
 end
 
+function Snd.ui(kind) Snd.play(kind == 'ok' and 'menu2' or (kind == 'back' and 'menu3' or 'menu1'), .5) end
+
+-- música de los menús
+function Snd.music(on)
+  local m = loops.musica
+  if not m then return end
+  on = on and Snd.musicOn
+  if on and not m:isPlaying() then m:play() elseif not on and m:isPlaying() then m:pause() end
+end
+
+-- ambiente de la grada durante el partido
 function Snd.crowd(on)
-  if not srcs.crowd then return end
-  if on and not srcs.crowd:isPlaying() then srcs.crowd:play() elseif not on then srcs.crowd:pause() end
+  crowdOn = on
+  for _, n in ipairs{'grada', 'palmas', 'cantico'} do
+    local s = loops[n]
+    if s then
+      if on and n == 'grada' and not s:isPlaying() then s:play()
+      elseif not on then s:pause() end
+    end
+  end
+  if on and chantCur and loops[chantCur] then loops[chantCur]:play() end
+end
+
+function Snd.update(dt, m)
+  if not crowdOn or not m then return end
+  -- la grada sube cuando el balón ronda un área y tras las ocasiones
+  local b = m.ball
+  local near = math.max(0, (math.abs(b.x) - 26)/24)
+  local target = .34 + .3*math.min(1, near) + excite*.3
+  if m.phase == 'goal' then target = .75 end
+  excite = math.max(0, excite - dt*.35)
+  local g = loops.grada
+  if g then g:setVolume(g:getVolume() + (math.min(1, target) - g:getVolume())*math.min(1, dt*2.5)) end
+  -- cánticos y palmas que van y vienen
+  chantT = chantT - dt
+  if not chantCur and chantT <= 0 and m.phase == 'play' then
+    chantCur = rnd() < .5 and 'palmas' or 'cantico'
+    chantLen = rnd(8, 18)
+    local s = loops[chantCur]
+    if s then s:setVolume(0); s:seek(0); s:play() else chantCur = nil; chantT = 20 end
+  end
+  if chantCur then
+    chantLen = chantLen - dt
+    local goal = chantLen > 0 and .42 or 0
+    chantV = chantV + (goal - chantV)*math.min(1, dt*1.2)
+    local s = loops[chantCur]
+    s:setVolume(chantV)
+    if chantLen <= 0 and chantV < .02 then s:pause(); chantCur = nil; chantV = 0; chantT = rnd(9, 24) end
+  end
 end
 
 function Snd.events(m)
   for _, e in ipairs(m.events) do
     local n, a = e[1], e[2]
-    if n == 'kick' then Snd.play('kick', math.min(1, .35 + (a or 10)/30))
-    elseif n == 'shot' then
-    elseif n == 'bounce' then Snd.play('bounce', .5)
-    elseif n == 'header' then Snd.play('kick', .6)
-    elseif n == 'throw' then
-    elseif n == 'goal' then Snd.play('cheer', 1); Snd.play('whistle1', .6)
-    elseif n == 'post' then Snd.play('post', .7)
-    elseif n == 'tackle' or n == 'slide' or n == 'save' or n == 'catch' or n == 'dive' then
-      if n ~= 'dive' and n ~= 'slide' then Snd.play('tackle', .7) end
-      if n == 'save' then Snd.play('kick', .8) end
-    elseif n == 'whistle' then Snd.play('whistle1', .5)
-    elseif n == 'whistle1' or n == 'whistle2' or n == 'whistle3' then Snd.play(n, .55)
+    local p = .94 + rnd()*.12
+    if n == 'kick' then
+      local v = a or 10
+      if v < 13 then Snd.play('toque', .55, p) elseif v < 23 then Snd.play('pase', .7, p) else Snd.play('chut', .95, p) end
+    elseif n == 'shot' then excite = math.min(1.5, excite + .5)
+    elseif n == 'bounce' then Snd.play('bote', .45, p)
+    elseif n == 'header' then Snd.play('toque', .6, p*1.15)
+    elseif n == 'goal' then
+      Snd.play('red', .9); Snd.play('gol', 1); Snd.play('fanfarria', .45); excite = 1.5
+    elseif n == 'post' then Snd.play('palo', .85, p); Snd.play('uy', .8); excite = 1.2
+    elseif n == 'save' then Snd.play('parada', .9, p); Snd.play('uy', .7); Snd.play('aplauso', .45); excite = 1
+    elseif n == 'catch' then Snd.play('parada', .6, p)
+    elseif n == 'block' then Snd.play('choque', .5, p)
+    elseif n == 'tackle' then Snd.play('choque', .6, p)
+    elseif n == 'slide' then Snd.play('plancha', .55, p)
+    elseif n == 'whistle' then Snd.play('pito1', .5)
+    elseif n == 'whistle1' or n == 'whistle2' or n == 'whistle3' then
+      Snd.play(n, .6)
+      if n ~= 'whistle1' then Snd.play('aplauso', .5) end
     end
   end
   for i = #m.events, 1, -1 do m.events[i] = nil end

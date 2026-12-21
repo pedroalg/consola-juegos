@@ -513,7 +513,7 @@ local SHIELD = {-.5, -.55, .5, -.55, .5, .08, .34, .42, 0, .6, -.34, .42, -.5, .
 function R.badge(x, y, h, team, font)
   if team.crest then
     local iw, ih = team.crest:getDimensions()
-    local k = h/max(iw, ih)
+    local k = h*1.12/max(iw, ih)
     g.setColor(1, 1, 1); g.draw(team.crest, x, y, 0, k, k, iw/2, ih/2)
     return
   end

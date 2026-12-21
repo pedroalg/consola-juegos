@@ -1,4 +1,4 @@
--- Equipos de LaLiga 2026/27 (solo nombres y colores de equipación, sin escudos ni jugadores reales)
+-- Equipos de LaLiga 2026/27 (solo nombres y colores de equipación, nombres y escudos reales opcionales en liga.lua y escudos/)
 local function c(hex)
   return {tonumber(hex:sub(1, 2), 16)/255, tonumber(hex:sub(3, 4), 16)/255, tonumber(hex:sub(5, 6), 16)/255}
 end
@@ -45,10 +45,16 @@ for i, t in ipairs(T) do
   local names = okLiga and type(Liga) == 'table' and Liga.jugadores and Liga.jugadores[t.short]
   t.players = {}
   for j = 1, 11 do t.players[j] = names and names[j] or INV[(i*7 + j*3) % #INV + 1] end
+  -- aspecto (piel y pelo) de cada jugador, si liga.lua lo trae
+  local asp = names and Liga.aspecto and Liga.aspecto[t.short]
+  if type(asp) == 'string' then
+    t.looks = {}
+    for code in asp:gmatch('%S+') do t.looks[#t.looks+1] = {skin=tonumber(code:sub(1, 1)), hair=code:sub(2, 2)} end
+  end
   local p = 'escudos/' .. t.short .. '.png'
   if love.filesystem.getInfo(p) then
-    local ok, img = pcall(love.graphics.newImage, p)
-    if ok then t.crest = img end
+    local ok, img = pcall(love.graphics.newImage, p, {mipmaps=true})
+    if ok then img:setFilter('linear', 'linear'); t.crest = img end
   end
 end
 
