@@ -142,6 +142,7 @@ local function homePos(m, p, kickoffPose)
   elseif role == 'cm' then
     if att then
       if p.idx == 7 then xx = bx - 7; yy = b.y*.6 - 7                            -- pivote: apoyo por detrás
+      elseif bx > HL - 24 and abs(b.y) > 10 then xx, yy = HL - 19, b.y*.15         -- llega a la frontal para el pase atrás
       else xx = bx + 6; yy = b.y*.5 + 8 end                                        -- interior: se ofrece por delante
     else
       xx = bx - 9; yy = b.y*.55 + f[2]*HW*.45                                      -- cierran por dentro delante de la defensa
@@ -149,7 +150,10 @@ local function homePos(m, p, kickoffPose)
   elseif role == 'st' then
     if att then
       xx = max(bx + 9, defLine(tm) - 1)                                           -- al hombro del último defensa
-      yy = b.y*.3 + (p.idx == 10 and -7 or 7)
+      yy = b.y*.3 + (p.idx == 10 and -7 or 7) + sin((m.t or 0)*.8 + p.idx*2.3)*2.5
+      if bx > HL - 24 and abs(b.y) > 10 then                                      -- balón en banda arriba: a rematar
+        if p.idx == 10 then xx, yy = HL - 7, sgn(b.y)*3.5 else xx, yy = HL - 10.5, -sgn(b.y)*2.5 end
+      end
     else
       xx = clamp(bx + 15, -8, 18); yy = b.y*.4 + (p.idx == 10 and -8 or 8)         -- esperan la contra
     end
@@ -245,6 +249,7 @@ local function passTo(m, p, q, lob, human, err)
   local lead = clamp(d0/22, .15, .9)
   local tx, ty = q.x + q.vx*lead, q.y + q.vy*lead
   if not human and ROLE[q.idx] == 'st' and (q.x - p.x)*tm.dir > 6 then tx = tx + tm.dir*min(5, d0*.2) end   -- pase al hueco
+  if q.run and q.run.kind == 'behind' then tx, ty = tx + (q.run.x - tx)*.3, ty + (q.run.y - ty)*.3 end   -- al espacio
   tx, ty = clamp(tx, -HL + .5, HL - .5), clamp(ty, -HW + .5, HW - .5)
   local dx, dy, d = norm(tx - p.x, ty - p.y)
   local e = (rnd() - .5)*(err or 0)*.06
@@ -274,6 +279,7 @@ local function bestPassAI(m, p, forwardOnly)
         local s = gain*.09 + min(open, 8)*.3 - laneBlocked(tm, p.x, p.y, q.x, q.y)*2.2 - d*.015
         local rq = ROLE[q.idx]
         if gain > 3 and (rq == 'st' or rq == 'wing') then s = s + .9 end          -- mejor a los de arriba
+        if q.run then s = s + (q.run.kind == 'behind' and gain > 4 and .8 or .5) end -- y al que se desmarca
         if gain < -6 and (rq == 'cb' or rq == 'fb') and p.x*tm.dir < -15 then s = s - 1 end
         if forwardOnly and gain < 4 then s = s - 5 end
         if not bs or s > bs then best, bs = q, s end
@@ -564,6 +570,11 @@ local function carrierAI(m, p, dt)
       return
     end
     local pressed = nod < 3.4 and inFront
+    if own > 28 then
+      -- pase al compañero que tira el desmarque
+      local q, s = bestPassAI(m, p, true)
+      if q and q.run and q.run.kind == 'behind' and s > 1.0 and rnd() < .45 then give(q, 30) return end
+    end
     if role == 'cb' or role == 'fb' then
       -- defensas: nada de regates atrás; pase fácil o balón largo
       local q, s = bestPassAI(m, p, not pressed)
@@ -708,8 +719,69 @@ local function teamAI(m, tm, dt)
     end
   end
 
+  -- desmarques: con el balón controlado, uno o dos compañeros rompen al espacio o se ofrecen en corto
+  local hctrl0 = tm.human and not m.demo and tm.ctrl or nil
+  tm.runT = (tm.runT or 0) - dt
+  if hasBall and not rs and not b.hold and tm.runT <= 0 then
+    tm.runT = .3 + rnd()*.35
+    local active = 0
+    for _, q in ipairs(tm.players) do if q.run then active = active + 1 end end
+    if active < 2 then
+      local cx = owner.x*tm.dir
+      local dl = defLine(tm)
+      local press = minOppDist(tm, owner.x, owner.y) < 4.5
+      local best, bs, kind
+      for _, q in ipairs(tm.players) do
+        if q ~= owner and q ~= hctrl0 and not q.gk and not q.run and (q.runCd or 0) <= 0 and not busy(q) then
+          local role = ROLE[q.idx]
+          local qx = q.x*tm.dir
+          local d = len(q.x - owner.x, q.y - owner.y)
+          if (role == 'st' or role == 'wing' or q.idx == 8) and d < 36 and qx > cx - 5 and qx < HL - 11 then
+            local sc = rnd() + (role == 'st' and .55 or .3) - d*.012 + (cx > -12 and .3 or 0)
+            if not bs or sc > bs then best, bs, kind = q, sc, 'behind' end
+          end
+          if press and (role == 'cm' or role == 'st' or role == 'wing') and d > 9 and d < 26 then
+            local sc = 1.5 + rnd()*.5 - d*.02
+            if not bs or sc > bs then best, bs, kind = q, sc, 'short' end
+          end
+        end
+      end
+      if best and bs > .95 then
+        local rx, ry
+        if kind == 'behind' then
+          local tx = clamp(max(dl + 6, best.x*tm.dir + 11), -HL + 10, HL - 7)*tm.dir
+          local by2, bo
+          for _, off in ipairs{-9, -4, 0, 4, 9} do
+            local yy = clamp(best.y + off, -HW + 3, HW - 3)
+            local o = minOppDist(tm, tx, yy) - abs(yy)*.08 - abs(off)*.05
+            if not bo or o > bo then by2, bo = yy, o end
+          end
+          rx, ry = tx, by2
+          best.run = {kind=kind, x=rx, y=ry, t=2.2 + rnd()*.9}
+        else
+          local dx, dy = norm(best.x - owner.x, best.y - owner.y)
+          local bo
+          for _, ang in ipairs{0, .6, -.6, 1.1, -1.1} do
+            local ex, ey = dx*cos(ang) - dy*sin(ang), dx*sin(ang) + dy*cos(ang)
+            local tx, ty = owner.x + ex*9, clamp(owner.y + ey*9, -HW + 2, HW - 2)
+            local o = minOppDist(tm, tx, ty) - laneBlocked(tm, owner.x, owner.y, tx, ty)*4 - abs(ang)
+            if not bo or o > bo then rx, ry, bo = tx, ty, o end
+          end
+          best.run = {kind=kind, x=rx, y=ry, t=1.5 + rnd()*.5}
+        end
+      end
+    end
+  end
+
   for _, p in ipairs(tm.players) do
     p.kcd = max(0, p.kcd - dt)
+    if p.runCd then p.runCd = p.runCd - dt end
+    if p.run then
+      p.run.t = p.run.t - dt
+      if p.run.t <= 0 or m.poss ~= tm or rs or owner == p or p == hctrl0 or tm.passTo == p then
+        p.run = nil; p.runCd = 2 + rnd()*3
+      end
+    end
     if p == tm.ctrl and tm.human and not m.demo and not (rs and rs.taker == p and not rs.ready) then
       -- lo mueve el jugador humano
     elseif rs and rs.taker == p and rs.ready then
@@ -766,9 +838,15 @@ local function teamAI(m, tm, dt)
           if d < 7 then hx, hy = rs.x + dx*7, rs.y + dy*7 end
         end
       end
-      local d = len(hx - p.x, hy - p.y)
-      moveTo(p, hx, hy, d > 8 and .95 or .6, .8)
-      if d < 1.5 then faceTo(p, b.x, b.y) end
+      if p.run and not rs then
+        -- desmarque: a tope hasta el hueco y allí pide el balón
+        if moveTo(p, p.run.x, p.run.y, 1, .7) < 1 then p.run.t = min(p.run.t, .5); faceTo(p, b.x, b.y) end
+      else
+        -- acompaña la jugada: corre de verdad si su sitio se le escapa, trota si está cerca
+        local d = len(hx - p.x, hy - p.y)
+        moveTo(p, hx, hy, d > 6 and 1 or (d > 2.5 and .82 or .55), .8)
+        if d < 1.5 then faceTo(p, b.x, b.y) end
+      end
     end
   end
 end
