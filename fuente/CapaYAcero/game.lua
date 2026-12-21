@@ -91,6 +91,9 @@ local function updatePlatforms(dt)
       local nx, ny = s.bx + m.dx*u, s.by + m.dy*u
       local rider = p.support == s and p.ground and not p.dead
       local ox = s.x
+      for _, e in ipairs(G.enemies) do
+        if e.support == s and e.ground then e.y = ny - e.h; e.x = e.x + nx-ox; e.minX = e.minX + nx-ox; e.maxX = e.maxX + nx-ox end
+      end
       s.x, s.y = nx, ny
       if rider then
         p.y = ny - p.h
@@ -101,7 +104,8 @@ local function updatePlatforms(dt)
     end
     if s.kind == 'gate' and not s.open then
       local alive = false
-      for _, e in ipairs(G.enemies) do if e.zone == s.zone and e.state ~= 'dead' then alive = true; break end end
+      if s.lever then alive = not G.flags[s.lever]
+      else for _, e in ipairs(G.enemies) do if e.zone == s.zone and e.state ~= 'dead' then alive = true; break end end end
       if not alive then s.open = true; s.gone = true; s.openT = 0; G.shake = max(G.shake, 6); S.play('check', 0.6, 0.7) end
     elseif s.openT then
       s.openT = min(1, s.openT + dt*1.4)
@@ -137,7 +141,7 @@ local function newEnemy(d)
   local elite = d.kind == 'elite'
   local e = {kind=d.kind, w=28, h=elite and 97 or 90, vx=0, vy=0, face=-1, hp=elite and 9 or 3, state='patrol', t=0,
     home=d.x, zone=d.zone, animT=rnd()*3, runPh=0, flash=0, cool=0, chain=0, ground=true, alert=0, aimL=0}
-  if d.kind == 'archer' then e.hp = 2; e.cool = 0.6 end
+  if d.kind == 'archer' or d.kind == 'sailor' then e.hp = 2; e.cool = 0.6 end
   e.maxhp = e.hp
   e.x = d.x - e.w/2; e.y = d.y - e.h
   e.minX, e.maxX = d.x-200, d.x+200
@@ -148,21 +152,23 @@ local function newEnemy(d)
 end
 
 function G.reset()
-  G.p = newPlayer()
-  G.enemies = {}
-  for _, d in ipairs(L.enemies) do G.enemies[#G.enemies+1] = newEnemy(d) end
-  G.coins = {}
-  for _, c in ipairs(L.coins) do G.coins[#G.coins+1] = {x=c.x, y=c.y, got=false} end
-  G.gold, G.goldMax = 0, #G.coins
-  G.fx, G.ghosts, G.bolts = {}, {}, {}
   for _, s in ipairs(L.solids) do
     s.bx, s.by = s.bx or s.x, s.by or s.y
     s.x, s.y = s.bx, s.by; s.gone = false; s.ct = nil; s.open = nil; s.openT = nil
   end
+  G.p = newPlayer()
+  G.enemies = {}
+  G.flags = {}
+  local boss = false
+  for _, d in ipairs(L.enemies) do G.enemies[#G.enemies+1] = newEnemy(d); if d.kind == 'elite' then boss = true end end
+  G.coins = {}
+  for _, c in ipairs(L.coins) do G.coins[#G.coins+1] = {x=c.x, y=c.y, got=false} end
+  G.gold, G.goldMax = 0, #G.coins
+  G.fx, G.ghosts, G.bolts = {}, {}, {}
   G.cp = 1; G.cpFlash = 0
   G.cam = {x=0, y=120}; G.look = 0
   G.shake, G.hitstop, G.flash, G.fade, G.red = 0, 0, 0, 0, 0
-  G.t = 0; G.doorOpen = false; G.doorT = 0; G.endT = 0
+  G.t = 0; G.doorOpen = not boss; G.doorT = boss and 0 or 1; G.endT = 0; G.windNow = 0
   G.hintSeen = {}
 end
 
@@ -170,7 +176,8 @@ function G.respawn(full)
   local p, c = G.p, L.checkpoints[G.cp]
   p.x = c.x - p.w/2; p.y = c.y - p.h; p.vx, p.vy = 0, 0
   p.dead = false; p.inv = 1.5; p.hurtT = 0; p.atk = nil; p.dashT = 0; p.parryT = 0; p.ground = true
-  p.jumps = 1; p.airDash = true; p.cape = nil; p.P = nil; p.face = 1
+  p.jumps = 1; p.airDash = true; p.cape = nil; p.P = nil; p.face = 1; p.rope = nil; p.splashed = nil
+  if c.ride then for _, s in ipairs(L.solids) do if s.name == c.ride then p.y = c.y + (s.y-s.by) - p.h end end end
   G.fade = 1
   G.bolts = {}
   for _, s in ipairs(L.solids) do if s.crumble then s.gone = false; s.ct = nil end end
@@ -257,6 +264,30 @@ local function updatePlayer(dt, I)
     moveX(p, p.vx*dt); moveY(p, p.vy*dt)
     if p.deadT <= 0 or p.y > L.killY then G.respawn(true) end
     return
+  end
+
+  p.ropeCD = max(0, (p.ropeCD or 0)-dt)
+  if p.rope then
+    -- colgado de una soga: resbala cuesta abajo cada vez más rápido; saltar o la carrera lo sueltan
+    local r = p.rope
+    r.sp = min(r.sp + 520*dt, 700)
+    r.u = r.u + r.sp*dt/r.len
+    local px, py = r.x1+(r.x2-r.x1)*r.u, r.y1+(r.y2-r.y1)*r.u
+    p.x = px - p.w/2; p.y = py + 2
+    p.face = r.dir; p.ground = false; p.support = nil; p.jumps = 1; p.airDash = true; p.atk = nil; p.sliding = false
+    p.vx = r.dir*r.sp*abs(r.x2-r.x1)/r.len; p.vy = r.sp*(r.y2-r.y1)/r.len
+    local blocked = false
+    for _, s in ipairs(L.solids) do
+      if not s.oneway and not s.gone and overlap(p.x, p.y, p.w, p.h, s.x, s.y, s.w, s.h) then blocked = true; break end
+    end
+    if I.jumpP or I.dashP or r.u >= 1 or blocked then
+      p.rope = nil; p.ropeCD = 0.35; p.buf = 0
+      if I.jumpP then p.vy = -JUMP*0.8; S.play('jump', 0.4) end
+      if blocked then p.x = p.x - r.dir*6; p.vx = 0 end
+    else
+      if rnd() < dt*20 then fx{kind='spark', x=px, y=py, vx=-r.dir*120, vy=-40, life=0.2, max=0.2, grav=300, size=1.5} end
+      return
+    end
   end
 
   local mx = I.mx or 0
@@ -374,6 +405,24 @@ local function updatePlayer(dt, I)
   local wasGround, vy0 = p.ground, p.vy
   moveX(p, p.vx*dt)
   moveY(p, p.vy*dt)
+  -- agarrarse a una soga al pasar con las manos cerca
+  if not p.ground and p.ropeCD <= 0 and p.dashT <= 0 and p.vy > -350 and can then
+    local hx, hy = p.x+p.w/2, p.y+6
+    for _, r in ipairs(L.ropes or {}) do
+      local dx, dy = r.x2-r.x1, r.y2-r.y1
+      local len2 = dx*dx+dy*dy
+      local u = ((hx-r.x1)*dx + (hy-r.y1)*dy)/len2
+      if u > 0.01 and u < 0.96 then
+        local qx, qy = r.x1+dx*u, r.y1+dy*u
+        if (hx-qx)^2 + (hy-qy)^2 < 20*20 then
+          p.rope = {x1=r.x1, y1=r.y1, x2=r.x2, y2=r.y2, u=u, len=sqrt(len2), sp=max(360, abs(p.vx)), dir=sign(dx)}
+          p.atk = nil; p.dashT = 0; p.parryT = 0
+          S.play('swish', 0.4, 0.6)
+          break
+        end
+      end
+    end
+  end
   if p.ground then
     p.coyote = 0.1; p.jumps = 1; p.airDash = true; p.lockT = 0; p.wjDir = nil
     if not wasGround then
@@ -386,7 +435,13 @@ local function updatePlayer(dt, I)
     p.coyote = max(0, p.coyote-dt)
   end
 
+  if L.water and p.y+p.h > L.water+34 and p.y+p.h < L.water+80 and not p.splashed then
+    p.splashed = true
+    for i = 1, 14 do fx{kind='drop', x=p.x+p.w/2+(rnd()-0.5)*30, y=L.water, vx=(rnd()-0.5)*260, vy=-200-rnd()*320, life=0.6, max=0.6, grav=1300, size=2+rnd()*2} end
+    S.play('splash', 0.7)
+  end
   if p.y > L.killY then
+    p.splashed = nil
     p.hp = p.hp - 1
     S.play('hurt', 0.6)
     G.respawn(p.hp <= 0)
@@ -404,24 +459,31 @@ local function updateEnemy(e, dt)
   local sees = not p.dead and abs(dx) < 560 and abs(dy) < 150
   local st = e.state
 
-  if e.kind == 'archer' and st ~= 'dead' and st ~= 'hurt' and st ~= 'stun' then
+  local sailor = e.kind == 'sailor'
+  if (e.kind == 'archer' or sailor) and st ~= 'dead' and st ~= 'hurt' and st ~= 'stun' then
     -- ballestero: apunta (avisa con una línea), dispara y recarga
     e.vx = approach(e.vx, 0, 2000*dt)
-    local seesA = not p.dead and abs(dx) < 780 and abs(dy) < 300
+    local seesA = not p.dead and abs(dx) < (sailor and 560 or 780) and abs(dy) < 300
     if st == 'aim' then
       if e.t < 0.62 then
         if dx ~= 0 then e.face = sign(dx) end
         e.aimL = max(-1.1, min(1.1, math.atan2((p.y+p.h*0.45)-(e.y+26), abs(dx))))
         if not seesA then setState(e, 'patrol') end
       end
-      if e.t >= 0.95 and e.state == 'aim' then
+      if sailor and e.t >= 0.6 and e.state == 'aim' then
+        -- cuchillo en arco: cae más o menos donde está el jugador
+        local tof = 0.8
+        G.bolts[#G.bolts+1] = {x=cx+e.face*16, y=e.y+14, vx=e.face*max(200, min(640, abs(dx)/tof)), vy=-360 + dy/tof*0.9, grav=900, life=2.4, from='enemy', knife=true}
+        setState(e, 'reload')
+        S.play('swish', 0.5, 1.5)
+      elseif not sailor and e.t >= 0.95 and e.state == 'aim' then
         local a = e.aimL
         G.bolts[#G.bolts+1] = {x=cx+e.face*30, y=e.y+26, vx=e.face*math.cos(a)*640, vy=math.sin(a)*640, life=2.2, from='enemy'}
         setState(e, 'reload')
         S.play('swish', 0.5, 1.9)
       end
     elseif st == 'reload' then
-      if e.t >= 1.4 then setState(e, 'patrol') end
+      if e.t >= (sailor and 1.0 or 1.4) then setState(e, 'patrol') end
     else
       if seesA then
         if dx ~= 0 then e.face = sign(dx) end
@@ -522,6 +584,7 @@ function G.step(dt, I)
   for i = #G.bolts, 1, -1 do
     local b = G.bolts[i]
     b.life = b.life - dt
+    b.vy = b.vy + (b.grav or 0)*dt
     b.x = b.x + b.vx*dt; b.y = b.y + b.vy*dt
     local dead = b.life <= 0
     for _, s in ipairs(L.solids) do
@@ -536,7 +599,7 @@ function G.step(dt, I)
       end
       if not dead and b.x > p.x-6 and b.x < p.x+p.w+6 and b.y > p.y and b.y < p.y+p.h then
         if p.parryT > PARRY_T-PARRY_WIN then
-          b.vx, b.vy = -b.vx*1.35, -b.vy*1.35; b.from = 'player'; b.life = 2
+          b.vx, b.vy = -b.vx*1.35, b.grav and -abs(b.vy)*0.25 or -b.vy*1.35; b.grav = b.grav and 250 or nil; b.from = 'player'; b.life = 2
           p.parryT = 0.16; p.parryCD = 0; p.parryOk = 0.5; p.face = sign(b.vx)
           sparks(b.x, b.y, 12, p.face); ring(b.x, b.y, 36)
           G.hitstop = 0.1; G.flash = 0.22; G.shake = max(G.shake, 6)
@@ -578,7 +641,7 @@ function G.step(dt, I)
   -- faroles (puntos de control)
   for i = G.cp+1, #L.checkpoints do
     local c = L.checkpoints[i]
-    if pcx > c.x-70 and p.ground and not p.dead then
+    if pcx > c.x-70 and p.ground and not p.dead and (not c.ride or (p.support and p.support.name == c.ride)) then
       G.cp = i; p.hp = p.maxhp; G.cpFlash = 1.2
       ring(c.x, c.y-70, 50)
       S.play('check', 0.5)
@@ -618,14 +681,13 @@ function G.step(dt, I)
   c.x = c.x + (tx-c.x)*min(1, dt*6)
   c.y = c.y + (ty-c.y)*min(1, dt*4.5)
   c.x = max(0, min(L.width-G.W, c.x))
-  c.y = max(-1500, min(130, c.y))
+  c.y = max(L.camMinY or -1500, min(L.camMaxY or 130, c.y))
 end
 
 function G.snapCamera()
   local p = G.p
   G.cam.x = max(0, min(L.width-G.W, p.x+p.w/2-G.W/2))
-  G.cam.y = max(-1500, min(130, (p.y+p.h)-440))
+  G.cam.y = max(L.camMinY or -1500, min(L.camMaxY or 130, (p.y+p.h)-440))
 end
 
-G.reset()
 return G

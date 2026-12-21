@@ -14,11 +14,25 @@ local C = {
   plaster1={0.50, 0.38, 0.38}, plaster2={0.56, 0.42, 0.36}, plaster3={0.44, 0.36, 0.42},
   brick={0.52, 0.25, 0.20}, stone={0.48, 0.43, 0.46}, trim={0.60, 0.53, 0.52},
   wood={0.30, 0.18, 0.13}, iron={0.07, 0.06, 0.09}, tile={0.62, 0.27, 0.18}, slate={0.19, 0.21, 0.31},
+  hull={0.34, 0.2, 0.13}, sail={0.86, 0.8, 0.68}, water={0.13, 0.27, 0.33}, rock={0.36, 0.35, 0.4}, marble={0.7, 0.66, 0.62},
   glass={0.07, 0.06, 0.12}, void={0.05, 0.035, 0.07}, clay={0.60, 0.33, 0.22}, leaf={0.16, 0.26, 0.17},
   leafRed={0.56, 0.17, 0.14}, bark={0.2, 0.14, 0.12}, bronze={0.62, 0.46, 0.2},
   cloth1={0.62, 0.14, 0.16}, cloth2={0.78, 0.72, 0.62}, cloth3={0.2, 0.3, 0.5}, cloth4={0.7, 0.55, 0.2},
 }
 K.C = C
+local C0 = {}
+for n, c in pairs(C) do C0[n] = {c[1], c[2], c[3]} end
+local RIMC = {1, 0.56, 0.3}
+K.sizes = {} -- tamaño de las piezas propias de cada ambiente al componer un fondo
+
+-- aplica un tema: colores propios, color del contraluz y nieve
+function K.theme(th)
+  for n, c in pairs(C0) do C[n] = {c[1], c[2], c[3]} end
+  for n, c in pairs(th.colors or {}) do C[n] = {c[1], c[2], c[3]} end
+  local r = th.rim or {1, 0.56, 0.3}
+  RIMC[1], RIMC[2], RIMC[3] = r[1], r[2], r[3]
+  K.snow = th.snow
+end
 local function col(name, m, a)
   local c = type(name) == 'table' and name or C[name]
   m = (m or 1)*K.shade
@@ -30,13 +44,14 @@ local function lightc(m, a)
   m = m or 1
   lg.setColor(0.98*m*(1-d)+h[1]*d, 0.62*m*(1-d)+h[2]*d, 0.26*m*(1-d)+h[3]*d, a or 1)
 end
-local function rim(a) lg.setColor(1, 0.56, 0.3, a*(1-K.depth*0.55)) end
+local function rim(a) lg.setColor(RIMC[1], RIMC[2], RIMC[3], a*(1-K.depth*0.55)) end
 K.col, K.lightc, K.rim = col, lightc, rim
 local function rect(x, y, w, h) lg.rectangle('fill', x, y, w, h) end
 local function seen(x, y, w, h)
   local v = K.view
   return x < v.x1 and x+w > v.x0 and y < v.y1 and y+h > v.y0
 end
+K.seen = seen
 
 function K.gradient(stops, h)
   local id = love.image.newImageData(1, h)
@@ -210,6 +225,19 @@ function K.roof(x, y, w, seed)
     if v > 0.9 then col('leaf', 0.9, 0.8); lg.circle('fill', x-9+k*tw+tw/2, y+3, 4) end -- musgo
   end
   rim(0.75); rect(x-9, y, w+18, 2)
+  if K.snow then K.snowcap(x-9, y, w+18, seed) end
+end
+
+-- manto de nieve sobre un borde horizontal
+function K.snowcap(x, y, w, seed)
+  lg.setColor(0.86*(1-K.depth)+K.haze[1]*K.depth, 0.9*(1-K.depth)+K.haze[2]*K.depth, 0.98*(1-K.depth)+K.haze[3]*K.depth)
+  lg.rectangle('fill', x, y-6, w, 9, 4, 4)
+  if K.lod >= 1 then
+    for k = 0, floor(w/26) do
+      local hv = hash(seed or x, k, 77)
+      if hv > 0.4 then lg.ellipse('fill', x+8+k*26, y+2, 7+hv*5, 4+hv*4) end
+    end
+  end
 end
 
 ---------------------------------------------------------------- huecos
@@ -712,6 +740,7 @@ local function shade(x, y, w, hgt)
   rim(0.2); rect(x+w-3, y, 3, hgt)
   lg.setColor(0, 0, 0, 0.3); rect(x, y, 5, hgt)
 end
+K.shadeDown = shade
 
 function K.solid.roof(s, i)
   local hgt = min(s.h, 1300)

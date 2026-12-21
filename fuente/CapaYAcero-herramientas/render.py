@@ -114,6 +114,6 @@ class Gfx:
 
 gfx = Gfx()
 lua = lupa.LuaRuntime(unpack_returned_tuples=True)
-g = lua.globals(); g.HERE = here; g.DIR = game; g.OUT = out; g.PY = lupa.as_attrgetter(gfx)
+g = lua.globals(); g.ACT = int(os.environ.get('ACT', '1')); g.HERE = here; g.DIR = game; g.OUT = out; g.PY = lupa.as_attrgetter(gfx)
 lua.execute(open(here + '/render.lua').read())
 lua.execute(open(here + "/" + (sys.argv[4] if len(sys.argv) > 4 else "fotos.lua")).read())

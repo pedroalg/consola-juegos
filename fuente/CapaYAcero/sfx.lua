@@ -104,6 +104,12 @@ function S.init()
       end
       return v
     end)
+    local nt = noise(0.02)
+    S.src.thunder = make(2.2, function(t, u) return nt(0.015+0.05*exp(-t*3))*exp(-t*1.6)*7 + sin(2*pi*42*t)*exp(-t*2.5)*0.25 end)
+    local ns = noise(0.5)
+    S.src.splash = make(0.5, function(t, u) return ns(0.15+0.5*(1-u))*sin(pi*u)^0.6*exp(-t*4)*1.2 end)
+    local nw = noise(0.05)
+    S.src.wind = make(1.8, function(t, u) return nw(0.03+0.06*sin(pi*u))*sin(pi*u)^1.5*2.2 end)
     S.music = guitarLoop()
     S.music:setVolume(0.32)
   end)
