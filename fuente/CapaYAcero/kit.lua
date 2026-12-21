@@ -777,7 +777,42 @@ function K.solid.crumble(s, i)
   rim(0.7); rect(s.x+ox, s.y+oy, s.w, 2)
 end
 
-function K.spikes(x, y, w, h)
+-- cuerpo macizo de un edificio (techo de un corredor, por ejemplo)
+function K.solid.block(s, i)
+  K.facade(s.x, s.y, s.w, s.h-40, s.wall or 'brick', i*13)
+  shade(s.x, s.y, s.w, s.h)
+  col('wood', 0.5); rect(s.x-4, s.y+s.h-14, s.w+8, 14)
+  col('wood', 0.8)
+  for k = 0, floor(s.w/60) do rect(s.x+10+k*60, s.y+s.h-14, 12, 20) end
+  K.cornice(s.x, s.y-10, s.w)
+end
+
+-- reja de forja: sube cuando cae el último enemigo de su zona
+function K.solid.gate(s, i)
+  local up = (s.openT or 0)
+  up = up*up*(3-2*up)*(s.h-14)
+  col('iron', 2.2)
+  for k = 0, 3 do
+    local bx = s.x + 3 + k*(s.w-9)/3
+    rect(bx, s.y-up, 3, s.h-up*0)
+    lg.polygon('fill', bx-2, s.y+s.h-up-0, bx+5, s.y+s.h-up, bx+1.5, s.y+s.h-up+9)
+  end
+  for k = 0, 3 do rect(s.x, s.y+14+k*30-up, s.w, 3) end
+end
+
+function K.spikes(x, y, w, h, side)
+  if side then -- púas que salen de un muro
+    if not seen(x, y, w, h) then return end
+    local n = floor(h/11)
+    for k = 0, n-1 do
+      local sy = y + k*(h/n)
+      local bx, tx = side > 0 and x or x+w, side > 0 and x+w or x
+      col('iron', 3.2); lg.polygon('fill', bx, sy+1, bx, sy+h/n-1, tx, sy+h/n/2)
+      rim(0.85); lg.polygon('fill', bx, sy+1, bx, sy+3.5, tx, sy+h/n/2)
+    end
+    return
+  end
+  if not seen(x, y, w, h) then return end
   if not seen(x, y, w, h) then return end
   col('iron', 1.6); rect(x, y+h-5, w, 5)
   local n = floor(w/11)

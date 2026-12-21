@@ -31,7 +31,19 @@ local R = {
   [N.p1]  = {to=N.p2}, [N.p2] = {to=N.p3}, [N.p3] = {to=N.p4},
   [N.p4]  = {to=N.lift, cond=function() return N.lift.y > -128 end},
   [N.lift] = {to=N.p5, cond=function() return N.lift.y < -350 end},
-  [N.Lr]  = {to=N.M, tx=12370}, [N.M] = {to=N.N, tx=13170}, [N.N] = {to=N.c5}, [N.c5] = {to=N.P, tx=13980},
+  [N.Lr]  = {to=N.M, tx=12370}, [N.M] = {to=N.N, tx=13170}, [N.N] = {to=N.c5}, [N.c5] = {to=N.Q, tx=13980},
+  [N.Q]   = {to=N.q1, cond=function() return N.g1.gone and N.q1.x < 15060 end},
+  [N.q1]  = {to=N.r1, cond=function() return N.q1.x > 15295 end},
+  [N.r1]  = {to=N.q2, cond=function() return N.q2.y > 215 end},
+  [N.q2]  = {to=N.r2, cond=function() return N.q2.y < 85 end},
+  [N.r2]  = {to=N.T2},
+  [N.T2]  = {to=N.q4, cond=function() return N.q4.x < 16640 end},
+  [N.q4]  = {to=N.R, tx=17130, cond=function() return N.q4.x > 16800 end},
+  [N.S]   = {to=N.c6, cond=function() return N.g2.gone end},
+  [N.c6]  = {to=N.c7}, [N.c7] = {to=N.c8}, [N.c8] = {to=N.c9}, [N.c9] = {to=N.c10}, [N.c10] = {to=N.U, tx=20070},
+  [N.U]   = {to=N.F, tx=20950},
+  [N.F]   = {to=N.q5, cond=function() return N.q5.y > 95 end},
+  [N.q5]  = {to=N.P, tx=22730, cond=function() return N.q5.y < -75 end},
 }
 local frames, I, log, lastCp, maxX = 0, {}, {}, 1, 0
 local atkT, lastHp, target = 0, 5, nil
@@ -61,7 +73,7 @@ local function bot()
     return
   end
   -- pozo de muros
-  if cx > 3240 and cx < 3460 and feet > 165 and feet < 600 then
+  if (cx > 3240 and cx < 3460 and feet > 165 and feet < 600) or (cx > 17560 and cx < 17780 and feet > -555 and feet < 200) then
     if p.ground then I.jumpP = true; I.jump = true; I.mx = 1; return end
     I.jump = true
     if p.wall ~= 0 then I.mx = p.wall; I.jumpP = true else I.mx = p.face end
@@ -112,7 +124,7 @@ local function bot()
 end
 
 local done = false
-for f = 1, 120*300 do
+for f = 1, 120*500 do
   bot()
   G.step(1/120, I)
   local p = G.p

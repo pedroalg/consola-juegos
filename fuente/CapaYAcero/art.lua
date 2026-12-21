@@ -674,6 +674,8 @@ local HINT = {
   archer = {kb='El ballestero avisa antes de tirar:\nesquiva, corta el virote o devuélvelo con la parada', pad='El ballestero avisa antes de tirar:\nesquiva, corta el virote o devuélvelo con la parada', touch='El ballestero avisa antes de tirar:\nesquiva, corta el virote o devuélvelo con la parada'},
   scaffold = {kb='Los andamios van y vienen: espera tu momento', pad='Los andamios van y vienen: espera tu momento', touch='Los andamios van y vienen: espera tu momento'},
   crumble = {kb='Tejas sueltas: no te pares sobre ellas', pad='Tejas sueltas: no te pares sobre ellas', touch='Tejas sueltas: no te pares sobre ellas'},
+  gate = {kb='La reja se abre cuando cae el último guardia', pad='La reja se abre cuando cae el último guardia', touch='La reja se abre cuando cae el último guardia'},
+  spikes = {kb='Ojo con las púas de los muros', pad='Ojo con las púas de los muros', touch='Ojo con las púas de los muros'},
   belfry = {kb='Sube por dentro del campanario', pad='Sube por dentro del campanario', touch='Sube por dentro del campanario'},
 }
 
@@ -709,10 +711,10 @@ function A.drawWorld(G, ui, t)
   K.shade, K.depth = 0.6, 0
   for _, p in ipairs(L.props or {}) do if p.back then K.prop[p.kind](p) end end
   for i, s in ipairs(L.solids) do
-    if s.x+s.w > x0-20 and s.x < x1+20 and not s.gone then K.solid[s.kind](s, i) end
+    if s.x+s.w > x0-20 and s.x < x1+20 and (not s.gone or (s.kind == 'gate' and s.openT < 1)) then K.solid[s.kind](s, i) end
   end
   for _, p in ipairs(L.props or {}) do if not p.back then K.prop[p.kind](p) end end
-  for _, h in ipairs(L.hazards or {}) do K.spikes(h.x, h.y, h.w, h.h) end
+  for _, h in ipairs(L.hazards or {}) do K.spikes(h.x, h.y, h.w, h.h, h.side) end
   K.shade = 1
   drawDoor(G, t)
   for i, c in ipairs(L.checkpoints) do
