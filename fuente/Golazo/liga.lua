@@ -5,6 +5,7 @@
 -- Escudos: están en la carpeta escudos/ (un PNG por equipo, con sus siglas). Si borras esa carpeta, el juego dibuja uno propio
 -- con los colores del club.
 -- aspecto: un código por jugador, en el mismo orden. Número = piel (1 clara, 2 morena, 3 oscura, 4 muy oscura).
+-- ritmo: velocidad de cada jugador, del 1 (lento) al 5 (muy rápido), en el mismo orden.
 -- Letra = pelo (n negro, c castaño, r rubio, p pelirrojo, g canoso, b decolorado, z azul, k rapado).
 return {
   jugadores = {
@@ -28,6 +29,12 @@ return {
     SEV = {'Odysseas', 'Suazo', 'Kike Salas', 'Marcao', 'Carmona', 'Ejuke', 'Agoumé', 'Kochorashvili', 'Rubén Vargas', 'Isaac Romero', 'Stassin'},
     VAL = {'Dimitrievski', 'Gayá', 'Tárrega', 'Diakhaby', 'Foulquier', 'Luis Rioja', 'Javi Guerra', 'Pepelu', 'Diego López', 'Hugo Duro', 'Danjuma'},
     VIL = {'Luiz Júnior', 'S. Cardona', 'Renato Veiga', 'Foyth', 'Mouriño', 'Moleiro', 'Pape Gueye', 'Comesaña', 'Buchanan', 'Gerard Moreno', 'Mikautadze'},
+  },
+  ritmo = {
+    ALA = '23333433333', ATH = '24234533533', ATM = '24325332444', BAR = '25334433534', CEL = '22334433423',
+    DEP = '24333533543', ELC = '22334433434', ESP = '24234433443', GET = '24334333434', LEV = '23323433435',
+    MAL = '24334433534', OSA = '24344432423', RAC = '24334433433', RAY = '23235433433', BET = '24324533424',
+    RMA = '24343535455', RSO = '24334433434', SEV = '24324533443', VAL = '24333442434', VIL = '24333433523',
   },
   aspecto = {
     ALA = '1c 2n 2n 1c 1c 2n 1c 1n 1c 1c 1c',

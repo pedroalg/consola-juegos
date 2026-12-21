@@ -67,10 +67,13 @@ function M.new(o)
         p.skin = LSKIN[lk.skin]
         if lk.hair == 'k' then p.hair = {p.skin[1]*.72, p.skin[2]*.7, p.skin[3]*.7} else p.hair = LHAIR[lk.hair] or LHAIR.c end
       end
-      p.speed = RUN*(human and 1 or cpuMul)*(.95 + def.stars*.012)*(({gk=1, cb=.97, fb=1.01, cm=1, wing=1.04, st=1.03})[ROLE[j]])
+      -- ritmo propio (1..5): de liga.lua, o según el puesto con algo de variación
+      p.pace = def.pace and def.pace[j] or clamp(({gk=2, cb=3, fb=4, cm=3, wing=4, st=4})[ROLE[j]] + (h % 3 - 1), 1, 5)
+      p.base = RUN*(human and 1 or cpuMul)*(.95 + def.stars*.012)*(.895 + p.pace*.035)
+      p.speed, p.acc, p.sta, p.dist, p.tired = p.base, 34 + p.pace*7, 1, 0, 0
       p.name = def.players and def.players[j] or ('Nº ' .. NUMS[j])
       p.role = ROLE[j]
-      if p.gk then p.speed = p.speed*.92 end
+      if p.gk then p.base = p.base*.96; p.speed = p.base end
       tm.players[j] = p
     end
     m.teams[i] = tm
@@ -385,7 +388,7 @@ local function humanControl(m, tm, inp, dt)
 
   if not busy(p) and not (hasBall and b.hold) then
     if il > .15 then
-      local s = p.speed*min(1, il*1.15)*(hasBall and .93 or 1)
+      local s = p.speed*min(1, il*1.15)*(hasBall and .9 or 1)
       p.tvx, p.tvy = mx/il*s, my/il*s
       p.fx, p.fy = mx/il, my/il
     else p.tvx, p.tvy = 0, 0 end
@@ -871,7 +874,7 @@ local function updatePlayers(m, dt)
       p.down = p.down - dt
       p.vx, p.vy = p.vx*(1 - dt*8), p.vy*(1 - dt*8)
     else
-      local acc = 55*dt
+      local acc = p.acc*(.8 + .2*p.sta)*dt
       local ddx, ddy = p.tvx - p.vx, p.tvy - p.vy
       local dl = len(ddx, ddy)
       if dl > acc then ddx, ddy = ddx/dl*acc, ddy/dl*acc end
@@ -881,6 +884,16 @@ local function updatePlayers(m, dt)
     p.x, p.y = p.x + p.vx*dt, p.y + p.vy*dt
     p.x, p.y = clamp(p.x, -HL - 4, HL + 4), clamp(p.y, -HW - 3, HW + 3)
     local sp = len(p.vx, p.vy)
+    -- fuelle: correr a tope lo gasta y baja la punta; trotando se recupera. Cansancio: lo corrido en el partido
+    if not p.gk then
+      local effort = sp/p.base
+      if effort > .8 then p.sta = max(0, p.sta - dt*.05*(effort - .6)/.4)
+      elseif effort < .45 then p.sta = min(1, p.sta + dt*.1)
+      else p.sta = min(1, p.sta + dt*.035) end
+      p.dist = p.dist + sp*dt
+      p.tired = min(1, p.dist/(m.halfLen*2*5.5))
+      p.speed = p.base*(.85 + .15*p.sta)*(1 - .05*p.tired)
+    end
     p.anim = p.anim + (sp > .3 and (1.3 + .17*sp) or 0)*dt*(12/2.2)     -- cadencia: pasos más cortos al trote, no a cámara lenta
     if sp < .3 then p.anim = p.anim*.9 end
   end
@@ -1156,6 +1169,7 @@ function M.update(m, dt, inputs)
   if m.phase == 'half' then
     if m.phaseT > 2.6 then
       m.half = 2; m.clock = 0
+      for _, q in ipairs(m.all) do q.dist, q.sta = q.dist*.6, 1 end     -- el descanso recupera
       for _, tm in ipairs(m.teams) do tm.dir = -tm.dir end
       M.kickoff(m, 2)
     end

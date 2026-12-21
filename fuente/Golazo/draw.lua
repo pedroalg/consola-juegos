@@ -361,6 +361,13 @@ local function drawPlayer(m, p, ctrlOf)
     g.setFont(f)
     if ctrlOf then local c = ctrlOf == 1 and R.P1 or R.P2; g.setColor(c[1]*.6 + .4, c[2]*.6 + .4, c[3]*.6 + .4) else g.setColor(1, 1, 1, .9) end
     g.print(p.name, x - w/2, ny + 1, 0, sc, sc)
+    if ctrlOf and p.sta then
+      -- barrita de fuelle
+      local bw = 34
+      g.setColor(0, 0, 0, .55); g.rectangle('fill', x - bw/2 - 1, ny + 21, bw + 2, 6, 3)
+      local s = p.sta*(1 - .25*(p.tired or 0))
+      g.setColor(1 - s*.8, .35 + s*.55, .25); g.rectangle('fill', x - bw/2, ny + 22, bw*s, 4, 2)
+    end
   end
   if ctrlOf then
     local c = ctrlOf == 1 and R.P1 or R.P2

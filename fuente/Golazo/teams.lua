@@ -45,6 +45,8 @@ for i, t in ipairs(T) do
   local names = okLiga and type(Liga) == 'table' and Liga.jugadores and Liga.jugadores[t.short]
   t.players = {}
   for j = 1, 11 do t.players[j] = names and names[j] or INV[(i*7 + j*3) % #INV + 1] end
+  local rit = names and Liga.ritmo and Liga.ritmo[t.short]
+  if type(rit) == 'string' and #rit >= 11 then t.pace = {}; for j = 1, 11 do t.pace[j] = tonumber(rit:sub(j, j)) or 3 end end
   -- aspecto (piel y pelo) de cada jugador, si liga.lua lo trae
   local asp = names and Liga.aspecto and Liga.aspecto[t.short]
   if type(asp) == 'string' then
