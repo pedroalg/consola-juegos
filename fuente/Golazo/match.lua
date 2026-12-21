@@ -8,7 +8,7 @@ local BOXL, BOXW = 16.5, 20.2
 local SMALLL, SMALLW = 5.5, 9.2
 M.HL, M.HW, M.GOAL, M.GH, M.BOXL, M.BOXW, M.SMALLL, M.SMALLW = HL, HW, GOAL, GH, BOXL, BOXW, SMALLL, SMALLW
 
-local RUN = 8.4          -- velocidad de carrera (m/s)
+local RUN = 9.0          -- velocidad de carrera (m/s)
 local GRAV = 11          -- algo más que la real: balones vivos
 local sqrt, abs, min, max, floor = math.sqrt, math.abs, math.min, math.max, math.floor
 local cos, sin, atan2 = math.cos, math.sin, math.atan2 or math.atan
@@ -27,6 +27,9 @@ local FORM = {
   {.42, -.76}, {.37, -.22}, {.37, .22}, {.42, .76},
   {.62, -.20}, {.60, .24},
 }
+-- papel de cada puesto del 4-4-2
+local ROLE = {'gk', 'fb', 'cb', 'cb', 'fb', 'wing', 'cm', 'cm', 'wing', 'st', 'st'}
+M.ROLE = ROLE
 local NUMS = {1, 2, 4, 5, 3, 7, 6, 8, 11, 9, 10}
 local SKINS = {{.98, .82, .68}, {.93, .73, .57}, {.80, .58, .42}, {.60, .40, .28}, {.42, .28, .20}}
 local HAIRS = {{.14, .09, .06}, {.32, .2, .1}, {.07, .07, .08}, {.78, .6, .3}, {.5, .32, .16}}
@@ -57,7 +60,9 @@ function M.new(o)
       local p = {team=tm, idx=j, gk=(j == 1), num=NUMS[j], x=0, y=0, vx=0, vy=0, tvx=0, tvy=0,
         fx=tm.dir, fy=0, anim=rnd()*6, kcd=0, stun=0, slide=0, down=0, dive=0, diveDir=0, holdT=0, decide=rnd()*.3,
         skin=SKINS[h % #SKINS + 1], hair=HAIRS[(h*7) % #HAIRS + 1], aimx=0, aimy=0}
-      p.speed = RUN*(human and 1 or cpuMul)*(.95 + def.stars*.012)
+      p.speed = RUN*(human and 1 or cpuMul)*(.95 + def.stars*.012)*(({gk=1, cb=.97, fb=1.01, cm=1, wing=1.04, st=1.03})[ROLE[j]])
+      p.name = def.players and def.players[j] or ('Nº ' .. NUMS[j])
+      p.role = ROLE[j]
       if p.gk then p.speed = p.speed*.92 end
       tm.players[j] = p
     end
@@ -76,6 +81,19 @@ local function oppGoalX(tm) return HL*tm.dir end
 local function ownGoalX(tm) return -HL*tm.dir end
 local function inOwnBox(tm, x, y) return abs(y) < BOXW and (x - ownGoalX(tm))*tm.dir < BOXL and (x - ownGoalX(tm))*tm.dir > -2 end
 
+
+-- línea de la defensa rival (segundo jugador de campo más retrasado), en coordenadas del equipo que ataca
+local function defLine(tm)
+  local a, b2 = -99, -99
+  for _, o in ipairs(tm.opp.players) do
+    if not o.gk then
+      local x = o.x*tm.dir
+      if x > a then a, b2 = x, a elseif x > b2 then b2 = x end
+    end
+  end
+  return b2
+end
+
 local function homePos(m, p, kickoffPose)
   local tm = p.team
   local f = FORM[p.idx]
@@ -88,15 +106,74 @@ local function homePos(m, p, kickoffPose)
     if m.kickTeam ~= tm and xx > -9.8 and abs(f[2]) < .5 then xx = -9.8 end
     yy = f[2]*HW*.75
     if p.idx >= 10 and m.kickTeam == tm then yy = p.idx == 11 and .1 or -6 end
-  else
-    local bx = b.x*tm.dir
-    local att = m.poss == tm
-    xx = depth + bx*.52 + (att and 7 or -4)
-    if p.idx <= 5 then xx = min(xx, bx + (att and 4 or -3)) end -- la defensa no se queda descolgada
-    xx = clamp(xx, -HL + 3, HL - (p.idx >= 10 and 6 or 12))
-    yy = f[2]*HW*.8 + b.y*.28
+    return xx*tm.dir, clamp(yy, -HW + 1.5, HW - 1.5)
   end
-  return xx*tm.dir, clamp(yy, -HW + 1.5, HW - 1.5)
+  local bx = b.x*tm.dir
+  local att = m.poss == tm
+  local role = ROLE[p.idx]
+  local side = sgn(f[2])
+  xx = depth + bx*.52 + (att and 7 or -4)
+  yy = f[2]*HW*.8 + b.y*.28
+  if role == 'cb' then
+    -- centrales: siempre por detrás del balón, juntos, sin pasar mucho del centro del campo
+    xx = min(xx, bx - (att and 13 or 5), 6)
+    yy = f[2]*HW*.5 + b.y*.35
+  elseif role == 'fb' then
+    if att and bx > -5 and b.y*side > -4 then
+      xx = min(bx + 5, HL - 14); yy = side*(HW - 3)            -- el lateral del lado del balón dobla por fuera
+    else
+      xx = min(xx, bx + (att and 2 or -4)); yy = side*HW*.62 + b.y*.3
+    end
+  elseif role == 'wing' then
+    if att then
+      xx = max(xx, bx + 7)
+      if b.y*side < -6 and bx > HL - 30 then yy = side*7; xx = max(xx, HL - 13)     -- balón en la otra banda: llega al segundo palo
+      else yy = side*(HW - 4.5) end                                                -- si no, bien abierto
+    else
+      xx = xx - 2; yy = side*HW*.6 + b.y*.3
+    end
+  elseif role == 'cm' then
+    if att then
+      if p.idx == 7 then xx = bx - 7; yy = b.y*.6 - 7                            -- pivote: apoyo por detrás
+      else xx = bx + 6; yy = b.y*.5 + 8 end                                        -- interior: se ofrece por delante
+    else
+      xx = bx - 9; yy = b.y*.55 + f[2]*HW*.45                                      -- cierran por dentro delante de la defensa
+    end
+  elseif role == 'st' then
+    if att then
+      xx = max(bx + 9, defLine(tm) - 1)                                           -- al hombro del último defensa
+      yy = b.y*.3 + (p.idx == 10 and -7 or 7)
+    else
+      xx = clamp(bx + 15, -8, 18); yy = b.y*.4 + (p.idx == 10 and -8 or 8)         -- esperan la contra
+    end
+  end
+  xx = clamp(xx, -HL + 3, HL - (role == 'st' and 6 or 10))
+  xx, yy = xx*tm.dir, clamp(yy, -HW + 1.5, HW - 1.5)
+  -- sin balón, defensas y medios marcan al rival más cercano a su zona, por el lado de la portería
+  if not att and (role == 'cb' or role == 'fb' or role == 'cm') and bx < 10 then
+    local best, bd
+    for _, o in ipairs(tm.opp.players) do
+      if not o.gk and o ~= b.owner then
+        local d = len(o.x - xx, o.y - yy)
+        if d < 13 and (not bd or d < bd) then best, bd = o, d end
+      end
+    end
+    if best then
+      local gx = ownGoalX(tm)
+      local dx, dy = norm(gx - best.x, -best.y)
+      local w = role == 'cm' and .45 or .7
+      xx, yy = xx*(1 - w) + (best.x + dx*1.8)*w, yy*(1 - w) + (best.y + dy*1.8)*w
+    end
+  end
+  -- los atacantes se desmarcan: se apartan del defensa que tengan encima
+  if att and (role == 'st' or role == 'wing') then
+    for _, o in ipairs(tm.opp.players) do
+      local dx, dy, d = norm(xx - o.x, yy - o.y)
+      if d < 3 then yy = yy + (dy >= 0 and 1 or -1)*(3 - d) end
+    end
+    yy = clamp(yy, -HW + 1.5, HW - 1.5)
+  end
+  return xx, yy
 end
 M.homePos = homePos
 
@@ -160,6 +237,7 @@ local function passTo(m, p, q, lob, human, err)
   local d0 = len(q.x - p.x, q.y - p.y)
   local lead = clamp(d0/22, .15, .9)
   local tx, ty = q.x + q.vx*lead, q.y + q.vy*lead
+  if not human and ROLE[q.idx] == 'st' and (q.x - p.x)*tm.dir > 6 then tx = tx + tm.dir*min(5, d0*.2) end   -- pase al hueco
   tx, ty = clamp(tx, -HL + .5, HL - .5), clamp(ty, -HW + .5, HW - .5)
   local dx, dy, d = norm(tx - p.x, ty - p.y)
   local e = (rnd() - .5)*(err or 0)*.06
@@ -187,6 +265,9 @@ local function bestPassAI(m, p, forwardOnly)
         local gain = (q.x - p.x)*tm.dir
         local open = minOppDist(tm, q.x, q.y)
         local s = gain*.09 + min(open, 8)*.3 - laneBlocked(tm, p.x, p.y, q.x, q.y)*2.2 - d*.015
+        local rq = ROLE[q.idx]
+        if gain > 3 and (rq == 'st' or rq == 'wing') then s = s + .9 end          -- mejor a los de arriba
+        if gain < -6 and (rq == 'cb' or rq == 'fb') and p.x*tm.dir < -15 then s = s - 1 end
         if forwardOnly and gain < 4 then s = s - 5 end
         if not bs or s > bs then best, bs = q, s end
       end
@@ -444,30 +525,72 @@ local function carrierAI(m, p, dt)
   end
   if p.decide <= 0 then
     p.decide = tm.react + rnd()*.12
+    local role = ROLE[p.idx]
     local inFront = nearOpp and ((nearOpp.x - p.x)*tm.dir > -.5)
-    local ax = (p.x - gx)*-tm.dir
-    if toGoal < 25 and (abs(p.y) < 17 or toGoal < 14) and rnd() < .35 + (25 - toGoal)/22 then
-      local dx, dy = norm(gx - p.x, -p.y)
-      shoot(m, p, dx, dy, .55 + rnd()*.45, false, rnd() < .5 and -1 or 1)
-      return
+    local ax = (p.x - gx)*-tm.dir                 -- metros hasta la línea de fondo rival
+    local own = (p.x*tm.dir + HL)                 -- metros desde la línea de fondo propia
+    local function give(q, lobFar)
+      local d = len(q.x - p.x, q.y - p.y)
+      passTo(m, p, q, d > (lobFar or 27) and rnd() < .7, false, tm.aimErr)
     end
+    local function longBall()
+      local T = 1.5
+      kick(m, p, tm.dir*21, (p.y > 0 and -1 or 1)*rnd()*9, .5*GRAV*T)
+    end
+    -- disparo: los delanteros tiran antes y más a menudo
+    local range = role == 'st' and 21 or (role == 'cb' and 13 or 18)
+    local will = role == 'st' and .09 or (role == 'wing' and .05 or .03)
+    if toGoal < range and (abs(p.y) < 17 or toGoal < 14) then
+      local free = laneBlocked(tm, p.x, p.y, gx, 0) <= 1
+      if rnd() < will + (range - toGoal)/range*.3 + (free and .08 or -.2) then
+        local dx, dy = norm(gx - p.x, -p.y)
+        shoot(m, p, dx, dy, .55 + rnd()*.45, false, rnd() < .5 and -1 or 1)
+        return
+      end
+    end
+    -- centro desde la banda
     if ax < 15 and abs(p.y) > 13 then
-      -- centro al área
       local tx, ty = gx - tm.dir*(7 + rnd()*6), (rnd() - .5)*12
       local dx, dy, d = norm(tx - p.x, ty - p.y)
       local T = .85 + d*.018
       kick(m, p, dx*d/T, dy*d/T, .5*GRAV*T)
       return
     end
-    if nod < 3.2 and inFront then
-      local q, s = bestPassAI(m, p, false)
-      if q and s > -.5 then passTo(m, p, q, len(q.x - p.x, q.y - p.y) > 26 and rnd() < .6, false, tm.aimErr) return end
-    elseif rnd() < .16 then
-      local q, s = bestPassAI(m, p, true)
-      if q and s > 1.4 then passTo(m, p, q, len(q.x - p.x, q.y - p.y) > 28, false, tm.aimErr) return end
+    local pressed = nod < 3.4 and inFront
+    if role == 'cb' or role == 'fb' then
+      -- defensas: nada de regates atrás; pase fácil o balón largo
+      local q, s = bestPassAI(m, p, not pressed)
+      if pressed or own < 30 then
+        if nod < 5 or rnd() < .5 then
+          if q and s > -.3 then give(q) return end
+          q, s = bestPassAI(m, p, false)
+          if q and s > -.3 then give(q) return end
+          if nod < 4 then longBall() return end
+        end
+      elseif q and s > .8 and rnd() < .4 then give(q) return end
+    elseif role == 'cm' then
+      -- medios: distribuyen; buscan a los de arriba
+      local q, s = bestPassAI(m, p, not pressed)
+      if q and (pressed and s > -.5 or (s > 1.0 and rnd() < .45)) then give(q, 30) return end
+      if pressed then q, s = bestPassAI(m, p, false); if q and s > -.5 then give(q) return end end
+    elseif role == 'wing' then
+      -- extremos: encaran por fuera; sueltan si se ven encerrados
+      if pressed and rnd() < .55 then
+        local q, s = bestPassAI(m, p, false)
+        if q and s > -.2 then give(q) return end
+      end
+    else
+      -- delanteros: si no hay tiro, descargan cuando los tapan
+      if pressed and toGoal > 16 then
+        local q, s = bestPassAI(m, p, false)
+        if q and s > -.6 then give(q) return end
+      end
     end
-    -- dirección de regate: hacia la portería esquivando rivales
-    local ax2, ay2 = norm(gx - p.x, (-p.y)*.6)
+    -- conducción: hacia la portería (los extremos por la banda), esquivando rivales
+    local tgy = (-p.y)*.6
+    if role == 'wing' and ax > 16 then tgy = (sgn(FORM[p.idx][2])*(HW - 5) - p.y)*1.2 end
+    if (role == 'cb' or role == 'fb') and own < 35 then tgy = tgy*.2 end
+    local ax2, ay2 = norm(gx - p.x, tgy)
     local sx, sy = 0, 0
     for _, o in ipairs(tm.opp.players) do
       local ox, oy = o.x - p.x, o.y - p.y
@@ -726,7 +849,7 @@ local function goalScored(m, tm)
   m.phase, m.phaseT, m.scorer = 'goal', 0, tm
   m.goalsList = m.goalsList or {}
   local who = m.ball.lastP
-  m.goalsList[#m.goalsList+1] = {team=tm.id, min=M.minute(m), num=who and who.num, own=who and who.team ~= tm}
+  m.goalsList[#m.goalsList+1] = {team=tm.id, min=M.minute(m), num=who and who.num, name=who and who.name, own=who and who.team ~= tm}
   m.shake = .6
   ev(m, 'goal', tm.id)
 end
@@ -798,7 +921,7 @@ local function contacts(m, dt)
           local d = len(b.x - q.x, b.y - q.y)
           local isCtrl = q.team.human and q == q.team.ctrl
           if d < (isCtrl and 1.25 or .95) then
-            local rate = q.team.steal
+            local rate = q.team.steal*(q.role == 'cb' and 1.3 or (q.role == 'st' and .7 or 1))
             if q.team.human and not isCtrl then rate = rate*.3 end
             if d > .8 and not isCtrl then rate = rate*.4 end
             if rnd() < rate*dt then
@@ -915,7 +1038,10 @@ function M.minute(m)
 end
 
 -- inputs[teamId] = {mx, my, a, aP, b, bP}
+local SPEED = 1.14      -- ritmo general del juego
 function M.update(m, dt, inputs)
+  local real = dt
+  dt = dt*SPEED
   m.t = m.t + dt
   m.phaseT = m.phaseT + dt
   m.shake = max(0, m.shake - dt)
@@ -952,7 +1078,7 @@ function M.update(m, dt, inputs)
   end
   if m.phase == 'end' then return end
 
-  m.clock = m.clock + dt
+  m.clock = m.clock + real
   if m.clock >= m.halfLen and m.phase == 'play' and not (b.owner == nil and abs(b.x) > HL - 20 and len(b.vx, b.vy) > 12) then
     M.endHalf(m) return
   end

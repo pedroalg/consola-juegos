@@ -36,6 +36,22 @@ for _, t in ipairs(T) do
   t.gkit = {shirt=g, second={g[1]*.75, g[2]*.75, g[3]*.75}, pattern='solid', shorts=c('202028'), socks=g, gloves=true}
 end
 
+-- nombres de los jugadores: de liga.lua si existe; si no, inventados
+local okLiga, Liga = pcall(require, 'liga')
+local INV = {'Arrieta', 'Bolaño', 'Cifuentes', 'Durán', 'Elorza', 'Figueras', 'Galdós', 'Hermida', 'Ibarra', 'Juncal', 'Lasarte', 'Mirabal',
+  'Noguera', 'Olmedo', 'Peralta', 'Quiroga', 'Robledo', 'Sagasti', 'Tejero', 'Uriarte', 'Varela', 'Yáñez', 'Zabala', 'Montiel', 'Carrasco',
+  'Bermejo', 'Lozoya', 'Pinedo', 'Sarabia', 'Tovar', 'Urrutia', 'Villalba', 'Aranda', 'Cuesta', 'Espina'}
+for i, t in ipairs(T) do
+  local names = okLiga and type(Liga) == 'table' and Liga.jugadores and Liga.jugadores[t.short]
+  t.players = {}
+  for j = 1, 11 do t.players[j] = names and names[j] or INV[(i*7 + j*3) % #INV + 1] end
+  local p = 'escudos/' .. t.short .. '.png'
+  if love.filesystem.getInfo(p) then
+    local ok, img = pcall(love.graphics.newImage, p)
+    if ok then t.crest = img end
+  end
+end
+
 -- distancia de color entre dos equipaciones (camiseta, segundo color y pantalón)
 local function cd(a, b) return math.abs(a[1]-b[1]) + math.abs(a[2]-b[2]) + math.abs(a[3]-b[3]) end
 local function mix(k)

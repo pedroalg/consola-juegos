@@ -16,8 +16,12 @@ Para publicar: `cd fuente/Golazo && zip -9 -r -X ../../juegos/Golazo.love . -x '
 ## Gráficos renderizados
 - `python3 sprites.py ../Golazo/sprites` (unos 5 minutos): modela a los futbolistas en 3D, los ilumina y guarda por capas
   (piel, pelo, camiseta, segundo color según el patrón, pantalón, medias, botas, contorno, brillo y sombra proyectada)
-  en 8 direcciones y 16 poses: quieto, 8 de carrera, armar el chut, chut, plancha, caído, estirada, celebración y saque de banda.
+  en 8 direcciones y 20 poses: quieto, 8 de carrera, armar el chut, chut, plancha, caído, estirada, celebración y saque de banda.
   Cada `jugN.png` lleva dos capas (R,G y B,A) y el juego las tiñe con los colores del equipo mediante un shader.
   También genera el balón que rueda (`balon.png`, `balon_luz.png`) y la textura del césped (`cesped.png`).
   Con `rapido` como segundo argumento solo rehace balón y césped.
 - `python3 portada.py fondo.png ../Golazo/cover.png`: pega un jugador en alta resolución sobre el fondo de `GZ=cover`.
+
+## Nombres y escudos
+- `Golazo/liga.lua` tiene los nombres reales de los jugadores (11 por equipo, orden: portero, LI, DFC, DFC, LD, MI, MC, MC, MD, DC, DC). Es opcional: si se borra, el juego usa nombres inventados.
+- Los escudos se dibujan por código con los colores del club. Para usar uno propio, añade `Golazo/escudos/<SIGLAS>.png` (por ejemplo `escudos/RMA.png`); no se incluyen escudos oficiales en el repositorio.

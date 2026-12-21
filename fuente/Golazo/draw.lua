@@ -40,10 +40,11 @@ local LAYER = {shadow={0, 0}, outline={0, 1}, boots={1, 0}, socks={1, 1}, skin={
   shirt2_solid={3, 1}, shirt2_stripes={4, 0}, shirt2_band={4, 1}, shirt2_sash={5, 0}, hands={5, 1}, hair={6, 0}, spec={6, 1}}
 local shader
 local quads = {}          -- quads[dir][frame]
-local CELL, NF, ND = 128, 16, 8
+local CELL, NF, ND = 128, 20, 8
 local PXM = 48
 local ANCX, ANCY = 64, 64 + .22*PXM
-local F_IDLE, F_RUN, F_WINDUP, F_STRIKE, F_SLIDE, F_DOWN, F_DIVE, F_CELEB, F_THROW = 0, 1, 9, 10, 11, 12, 13, 14, 15
+local F_IDLE, F_RUN, F_WINDUP, F_STRIKE, F_SLIDE, F_DOWN, F_DIVE, F_CELEB, F_THROW = 0, 1, 13, 14, 15, 16, 17, 18, 19
+local curFonts
 local ballImg, ballLight, ballQ, ballLQ = nil, nil, {}, {}
 local grassImg, grassQ
 local parts, confetti = {}, {}
@@ -325,7 +326,7 @@ local function poseOf(m, p)
   elseif m.phase == 'goal' and p.team == m.scorer and not p.gk and sp2 < 4 then
     frame = F_CELEB
     lift = abs(sin(m.phaseT*9 + p.idx))*.35*S*KZ
-  elseif sp2 > .6 then frame = F_RUN + floor(p.anim*1.9) % 8 end
+  elseif sp2 > .6 then frame = F_RUN + floor(p.anim*2.2) % 12 end
   return d, frame, flip, lift
 end
 
@@ -350,6 +351,17 @@ local function drawPlayer(m, p, ctrlOf)
   end
   local d, frame, flip, lift = p.dr[1], p.dr[2], p.dr[3], p.dr[4]
   R.sprite(x, y - lift, 1, kit, d, frame, p.skin, p.hair, p.gk, flip)
+  if (ctrlOf or m.ball.owner == p) and p.name and curFonts and m.phase ~= 'goal' then
+    -- nombre del jugador (el que controlas y el que lleva el balón)
+    local f = curFonts[17]
+    local sc = 17/f:getHeight()
+    local w = f:getWidth(p.name)*sc
+    local ny = y + 9
+    g.setColor(0, 0, 0, .5); g.rectangle('fill', x - w/2 - 6, ny, w + 12, 19, 6)
+    g.setFont(f)
+    if ctrlOf then local c = ctrlOf == 1 and R.P1 or R.P2; g.setColor(c[1]*.6 + .4, c[2]*.6 + .4, c[3]*.6 + .4) else g.setColor(1, 1, 1, .9) end
+    g.print(p.name, x - w/2, ny + 1, 0, sc, sc)
+  end
   if ctrlOf then
     local c = ctrlOf == 1 and R.P1 or R.P2
     local hy = y - 2*S*A*KZ - 12 - lift
@@ -447,6 +459,7 @@ function R.clearFx() parts, confetti = {}, {} end
 local items = {}
 function R.drawMatch(m, fonts, ctrl1, ctrl2)
   camX, camY = m.camX or 0, m.camY or 0
+  curFonts = fonts
   local shx, shy = 0, 0
   if m.shake > 0 then shx, shy = (love.math.random() - .5)*m.shake*16, (love.math.random() - .5)*m.shake*16 end
   g.push()
@@ -493,6 +506,50 @@ function R.drawMatch(m, fonts, ctrl1, ctrl2)
     g.setColor(q.c[1], q.c[2], q.c[3], min(1, q.life*2))
     g.push(); g.translate(q.x, q.y); g.rotate(q.r); g.rectangle('fill', -q.w/2, -q.w/4*abs(cos(q.r*2)) - 1, q.w, q.w/2*abs(cos(q.r*2)) + 2); g.pop()
   end
+end
+
+-- escudo: la imagen de escudos/<SIGLAS>.png si existe; si no, uno propio con los colores del club
+local SHIELD = {-.5, -.55, .5, -.55, .5, .08, .34, .42, 0, .6, -.34, .42, -.5, .08}
+function R.badge(x, y, h, team, font)
+  if team.crest then
+    local iw, ih = team.crest:getDimensions()
+    local k = h/max(iw, ih)
+    g.setColor(1, 1, 1); g.draw(team.crest, x, y, 0, k, k, iw/2, ih/2)
+    return
+  end
+  local kit = team.home
+  local w = h*.86
+  local pts = {}
+  for i = 1, #SHIELD, 2 do pts[i] = x + SHIELD[i]*w; pts[i + 1] = y + SHIELD[i + 1]*h*.87 end
+  g.setColor(0, 0, 0, .35); g.push(); g.translate(1.5, 2.5); g.polygon('fill', pts); g.pop()
+  local hh = h*.87
+  local function bot(u)       -- borde inferior del escudo para una posición lateral u (-.5 .. .5)
+    u = abs(u)
+    if u >= .34 then return .08 + (.5 - u)/.16*.34 end
+    return .42 + (.34 - u)/.34*.18
+  end
+  local function strip(u0, u1, v0)    -- franja vertical recortada a la forma del escudo
+    local p2 = {x + u0*w, y + v0*hh, x + u1*w, y + v0*hh, x + u1*w, y + bot(u1)*hh}
+    for _, bp in ipairs{.34, 0, -.34} do
+      if bp > u0 and bp < u1 then p2[#p2+1] = x + bp*w; p2[#p2+1] = y + bot(bp)*hh end
+    end
+    p2[#p2+1] = x + u0*w; p2[#p2+1] = y + bot(u0)*hh
+    if love.math.isConvex(p2) then g.polygon('fill', p2)
+    else for _, t in ipairs(love.math.triangulate(p2)) do g.polygon('fill', t) end end
+  end
+  g.setColor(kit.shirt); strip(-.5, .5, -.55)
+  g.setColor(kit.second)
+  if kit.pattern == 'stripes' then
+    strip(-.3, -.1, -.55); strip(.1, .3, -.55)
+  elseif kit.pattern == 'band' then g.rectangle('fill', x - w/2, y - hh*.3, w, hh*.26)
+  elseif kit.pattern == 'sash' then g.polygon('fill', x - w*.5, y - hh*.55, x - w*.2, y - hh*.55, x + w*.5, y - hh*.02, x + w*.5, y + hh*.08, x + w*.44, y + hh*.2, x - w*.5, y - hh*.3)
+  else
+    g.rectangle('fill', x - w/2, y - hh*.55, w, hh*.2)
+    g.polygon('fill', x - w*.3, y - hh*.1, x, y + hh*.12, x + w*.3, y - hh*.1, x + w*.3, y + hh*.06, x, y + hh*.28, x - w*.3, y + hh*.06)
+  end
+  g.setColor(1, 1, 1, .15); strip(-.5, -.16, -.55)
+  g.setLineJoin('bevel')
+  g.setColor(OL); g.setLineWidth(max(1.5, h*.07)); g.polygon('line', pts)
 end
 
 function R.power(p, v, col)

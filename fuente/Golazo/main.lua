@@ -513,14 +513,13 @@ local function drawTeamCard(i, x, y, w, h, selected, taken)
   local t = Teams[i]
   panel(x, y, w, h, 14, taken and .5 or .85, selected and {.12, .22, .38} or nil)
   -- franja con los colores
-  g.setColor(t.home.shirt); g.rectangle('fill', x + 8, y + 8, w - 16, 8, 4)
-  g.setColor(t.home.second); g.rectangle('fill', x + w/2, y + 8, (w - 16)/2 - 0, 8, 4)
+  R.badge(x + w - 34, y + 40, 50, t, fonts[30])
   local fr = selected and (1 + floor(app.t*10) % 8) or 0
   R.sprite(x + 44, y + h - 22, 1.9, t.home, 4, fr, {.88, .68, .52}, {.15, .1, .07}, false)
-  txt(t.short, x + 82, y + 22, 34, taken and MUTED or WHITE)
+  txt(t.short, x + 82, y + 14, 34, taken and MUTED or WHITE)
   local name = t.name
   if tw(name, 18) > w - 90 then name = name:sub(1, 13) .. '.' end
-  txt(name, x + 82, y + 60, 18, MUTED)
+  txt(name, x + 82, y + 52, 18, MUTED)
   for s = 1, 5 do
     g.setColor(s <= t.stars and 1 or .3, s <= t.stars and .8 or .3, s <= t.stars and .2 or .35)
     local sx, sy = x + 86 + (s - 1)*18, y + h - 22
@@ -577,9 +576,9 @@ local function drawScoreboard(m)
   local w, h = 400, 54
   local x, y = W/2 - w/2, 12
   panel(x, y, w, h, 16, .82)
-  chip(x + 16, y + 15, t1.kit)
+  R.badge(x + 28, y + 28, 36, t1.def)
   txt(t1.def.short, x + 50, y + 8, 30, WHITE)
-  chip(x + w - 40, y + 15, t2.kit)
+  R.badge(x + w - 28, y + 28, 36, t2.def)
   txt(t2.def.short, x + w - 50, y + 8, 30, WHITE, 'right')
   g.setColor(1, 1, 1, .1); g.rectangle('fill', W/2 - 60, y + 6, 120, h - 12, 10)
   txt(m.score[1] .. '  -  ' .. m.score[2], W/2, y + 4, 36, WHITE, 'center')
@@ -677,20 +676,22 @@ local function drawMatchScreen()
     local sc = m.scorer
     local k = 1 + .08*sin(m.phaseT*10)
     g.push(); g.translate(W/2, 300); g.scale(k, k); g.translate(-W/2, -300)
-    drawBanner('¡GOOOL!', sc.def.name, max(0, a), true)
+    local gl = m.goalsList and m.goalsList[#m.goalsList]
+    local who = gl and gl.name and (gl.name .. (gl.own and ' (p.p.)' or '') .. "  " .. gl.min .. "'  ·  " .. sc.def.name) or sc.def.name
+    drawBanner('¡GOOOL!', who, max(0, a), true)
     g.pop()
   elseif m.phase == 'half' then
     drawBanner('Descanso', m.teams[1].def.short .. ' ' .. m.score[1] .. ' - ' .. m.score[2] .. ' ' .. m.teams[2].def.short, 1, true)
   elseif m.phase == 'end' then
     local a = min(1, m.phaseT*2)
     g.setColor(.02, .04, .08, .6*a); g.rectangle('fill', 0, 0, W, H)
-    local w, h = 620, 330
-    local x, y = W/2 - w/2, 170
+    local w, h = 660, 340
+    local x, y = W/2 - w/2, 165
     panel(x, y, w, h, 24, .92*a)
     txt('Final del partido', W/2, y + 18, 40, GOLD, 'center', a)
     local t1, t2 = m.teams[1], m.teams[2]
-    chip(x + 50, y + 100, t1.kit); txt(t1.def.name, x + 86, y + 92, 32, WHITE, nil, a)
-    chip(x + 50, y + 150, t2.kit); txt(t2.def.name, x + 86, y + 142, 32, WHITE, nil, a)
+    R.badge(x + 60, y + 112, 40, t1.def, fonts[28]); txt(t1.def.name, x + 92, y + 92, 32, WHITE, nil, a)
+    R.badge(x + 60, y + 162, 40, t2.def, fonts[28]); txt(t2.def.name, x + 92, y + 142, 32, WHITE, nil, a)
     txt(tostring(m.score[1]), x + w - 60, y + 88, 42, WHITE, 'center', a)
     txt(tostring(m.score[2]), x + w - 60, y + 138, 42, WHITE, 'center', a)
     local res
@@ -699,10 +700,20 @@ local function drawMatchScreen()
     else
       res = m.score[1] == m.score[2] and 'Empate' or ('Gana ' .. (m.score[1] > m.score[2] and t1 or t2).def.name)
     end
-    txt(res, W/2, y + 200, 36, GOLD, 'center', a)
+    txt(res, W/2, y + 232, 36, GOLD, 'center', a)
+    local names = {{}, {}}
+    for _, gl in ipairs(m.goalsList or {}) do local l = names[gl.team]; if #l < 5 then l[#l+1] = (gl.name or '?') .. " " .. gl.min .. "'" end end
+    local line = table.concat(names[1], ', ')
+    if #names[1] > 0 and #names[2] > 0 then line = line .. '   ·   ' end
+    line = line .. table.concat(names[2], ', ')
+    if line ~= '' then
+      local sz = 20
+      while sz > 12 and tw(line, sz) > w - 40 do sz = sz - 1 end
+      txt(line, W/2, y + 196, sz, MUTED, 'center', a)
+    end
     if matchOver() then
       local s = inputMode == 'touch' and 'Toca para continuar' or (inputMode == 'pad' and 'Pulsa A para continuar' or 'Pulsa Intro para continuar')
-      txt(s, W/2, y + 264, 24, MUTED, 'center', a*(.6 + .4*sin(app.t*4)))
+      txt(s, W/2, y + 286, 24, MUTED, 'center', a*(.6 + .4*sin(app.t*4)))
       hit(0, 0, W, H, function() menuAction('ok') end)
     end
   end

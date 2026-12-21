@@ -2,7 +2,7 @@
 
 Cada futbolista se modela en 3D (cápsulas y elipsoides), se ilumina con una luz de estadio y se
 guarda por capas de material (piel, pelo, camiseta, pantalón, medias, botas, contorno, brillo y
-sombra proyectada) en 8 direcciones y 16 poses. El juego tiñe cada capa con los colores del equipo.
+sombra proyectada) en 8 direcciones y 20 poses. El juego tiñe cada capa con los colores del equipo.
 Para ahorrar memoria, cada PNG lleva dos capas: (R = luz, G = alfa) y (B = luz, A = alfa).
 
    python3 sprites.py ../Golazo/sprites"""
@@ -64,12 +64,15 @@ def pose(legs, arms, lean=0.0, twist=0.0, pelz=.94, stance=.1, armsAbs=None):
     return J
 
 def run(ph):
+    """Zancada larga: el muslo sube al frente, la pierna de atrás se recoge y los brazos van pegados al cuerpo."""
     legs, arms = {}, {}
     for side, off in (('R', 0), ('L', math.pi)):
         p = ph + off
-        legs[side] = (.8*math.sin(p), .25 + 1.05*max(0, math.cos(p)))
-        arms[side] = (-.85*math.sin(p), 1.3, .12)
-    return pose(legs, arms, lean=.28, twist=-.25*math.sin(ph), pelz=.92 + .045*abs(math.sin(ph)))
+        th = .2 + .95*math.sin(p)                       # el muslo va más adelante que atrás
+        kn = .18 + 1.25*max(0, math.cos(p))**1.3 + .25*max(0, math.sin(p))   # se recoge al pasar, algo flexionada al frente
+        legs[side] = (th, kn)
+        arms[side] = (-.75*math.sin(p) + .1, 1.45, .04)
+    return pose(legs, arms, lean=.3, twist=-.1*math.sin(ph), pelz=.93 + .035*abs(math.sin(ph)), stance=.075)
 
 def idle():
     return pose({'L': (.04, .12), 'R': (-.04, .12)}, {'L': (.08, .4, .28), 'R': (.08, .4, .28)}, lean=.04, stance=.13)
@@ -103,7 +106,7 @@ def frameJoints(kind, ph=0.0):
         return tilt(J, lambda p: roty(p, 1.4), .45)
     raise ValueError(kind)
 
-FRAMES = [('idle', 0)] + [('run', i/8*2*math.pi) for i in range(8)] + \
+FRAMES = [('idle', 0)] + [('run', i/12*2*math.pi) for i in range(12)] + \
          [('windup', 0), ('strike', 0), ('slide', 0), ('down', 0), ('dive', 0), ('celebrate', 0), ('throw', 0)]
 
 def heading(J, ang):
