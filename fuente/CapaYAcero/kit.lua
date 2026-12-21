@@ -425,17 +425,30 @@ function K.tree(x, base, kind, s, seed)
   end
 end
 
--- hiedra colgando de una cornisa
+-- hiedra colgando de una cornisa: tallos con hojas de varios verdes y algún brote claro
 function K.ivy(x, y, w, len, seed)
   if not seen(x-10, y-10, w+20, len+30) then return end
-  for k = 0, floor(w/9) do
-    local l = len*(0.25 + hash(seed, k)*0.75)*(0.5+0.5*sin(k/(w/9)*pi))
-    local sx = x + k*9
-    local sway = sin(K.t*1.3 + k)*1.5
-    for j = 0, floor(l/7) do
-      local u = j*7
-      col('leaf', 0.7 + hash(seed, k, j)*0.6)
-      lg.circle('fill', sx + sin(u*0.11+k)*4 + sway*u/len, y+u, 3.2 + hash(k, j)*2.4)
+  for k = 0, floor(w/10) do
+    local l = len*(0.25 + hash(seed, k)*0.75)*(0.5+0.5*sin(k/(w/10)*pi))
+    local sx = x + k*10 + (hash(seed, k, 9)-0.5)*5
+    local sway = sin(K.t*1.3 + k)*1.6
+    local n = floor(l/6.5)
+    if K.lod >= 1 and n > 1 then
+      col('leaf', 0.45); lg.setLineWidth(1)
+      local pts = {}
+      for j = 0, n do local u = j*6.5; pts[#pts+1] = sx + sin(u*0.11+k)*4 + sway*u/len; pts[#pts+1] = y+u end
+      lg.line(pts)
+    end
+    for j = 0, n do
+      local u = j*6.5
+      local lx, ly = sx + sin(u*0.11+k)*4 + sway*u/len, y+u
+      local hv = hash(seed, k, j)
+      local a = 0.6 + hv*2.0 + ((j % 2 == 0) and 0 or 1.6)
+      local s = 3.6 + hash(k, j, 3)*3.2
+      lx = lx + cos(a)*2.5
+      if hv > 0.9 then col({0.42, 0.5, 0.22}, 1.1) else col('leaf', 0.62 + hv*0.75) end
+      lg.polygon('fill', lx+cos(a)*s, ly+sin(a)*s, lx+cos(a+1.9)*s*0.62, ly+sin(a+1.9)*s*0.62,
+                         lx-cos(a)*s*0.45, ly-sin(a)*s*0.45, lx+cos(a-1.9)*s*0.62, ly+sin(a-1.9)*s*0.62)
     end
   end
 end
@@ -445,9 +458,14 @@ end
 function K.torch(x, y, seed)
   if not seen(x-200, y-200, 400, 400) then return end
   local t = K.t
-  col('iron'); lg.setLineWidth(3); lg.line(x, y+16, x, y+4, x+9, y)
-  lg.polygon('fill', x+2, y-2, x+18, y-2, x+15, y+6, x+5, y+6)
-  col('bronze', 0.7); rect(x+1, y-4, 18, 3)
+  col('iron', 1.3); rect(x-2.5, y-2, 5, 26); rect(x-4, y+2, 8, 2.5); rect(x-4, y+18, 8, 2.5)       -- placa de pared
+  lg.setLineWidth(2.6); lg.line(x, y+18, x+6, y+13, x+10, y+6)
+  lg.setLineWidth(1.4); lg.arc('line', 'open', x+4.5, y+17.5, 4, 0.4, pi*1.5, 8)
+  lg.polygon('fill', x+2, y-2, x+18, y-2, x+15, y+7, x+5, y+7)                                     -- cazoleta
+  lg.setLineWidth(1.2)
+  for k = 0, 3 do lg.line(x+2.5+k*5, y-2, x+3.5+k*4.3, y-9) end                                    -- cestillo
+  rect(x+2, y-10, 16, 1.4)
+  col('bronze', 0.7); rect(x+1, y-4, 18, 2.5)
   local fx, fy = x+10, y-4
   if K.lights ~= nil then
     lightc(1.1); lg.polygon('fill', fx-5, fy, fx+5, fy, fx, fy-16)
