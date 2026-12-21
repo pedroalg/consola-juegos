@@ -117,6 +117,32 @@ return function(app, ctx)
       if n >= 24 then love.event.quit() end end
     return
   end
+  if mode == 'throw' then
+    -- fuerza saques de banda (CPU y humano) y cuenta cuántos se encadenan
+    for _, hum in ipairs{false, true} do
+      local m = M.new{home=Teams[16], away=Teams[4], humans=hum and {true} or {}, diff=2, halfLen=999, teamsMod=Teams}
+      local n, log = 0, {}
+      for k = 1, 6 do
+        local b = m.ball
+        m.phase, m.rs = 'play', nil
+        b.owner, b.hold = nil, false
+        b.x, b.y, b.z, b.vx, b.vy, b.vz = (k - 3)*10, (k % 2 == 0 and 1 or -1)*(M.HW - 1), 0, 0, (k % 2 == 0 and 1 or -1)*12, 0
+        b.lastTeam = m.teams[k % 2 + 1]
+        local throws, last = 0, nil
+        for i = 1, 60*10 do
+          local inp = {mx=0, my=0}
+          if hum and i % 50 == 0 then inp.a, inp.aP = true, true end
+          M.update(m, 1/60, {inp})
+          for _, e in ipairs(m.events) do if e[1] == 'whistle' then throws = throws + 1; last = e[2] end end
+          for q in pairs(m.events) do m.events[q] = nil end
+        end
+        log[#log+1] = throws .. (last or '')
+      end
+      print((hum and 'humano: ' or 'cpu: ') .. table.concat(log, ' '))
+    end
+    love.event.quit()
+    return
+  end
   if mode == 'sim' then
     local tot, n = {}, tonumber(os.getenv('N') or 6)
     for k = 1, n do

@@ -118,6 +118,7 @@ local function clearPass(m) for _, tm in ipairs(m.teams) do tm.passTo = nil end 
 local function kick(m, p, vx, vy, vz, human)
   local b = m.ball
   if b.owner and b.owner ~= p then b.owner.kcd = .25 end
+  b.thrown = m.phase == 'restart' and m.rs and m.rs.kind == 'throw' or nil
   b.owner, b.hold = nil, false
   b.vx, b.vy, b.vz = vx, vy, vz or 0
   b.curl = 0
@@ -274,7 +275,8 @@ local function restartSpot(m)
   if rs.kind == 'throw' then ix, iy = 0, -sgn(rs.y)
   elseif rs.kind == 'corner' then ix, iy = norm(-rs.x*.15, -rs.y)
   else ix, iy = tm.dir, 0 end
-  return rs.x - ix*.65, rs.y - iy*.65, ix, iy
+  local off = rs.kind == 'throw' and .3 or .65
+  return rs.x - ix*off, rs.y - iy*off, ix, iy
 end
 
 ---------------------------------------------------------------- entrada humana
@@ -869,7 +871,7 @@ local function contacts(m, dt)
     p.kcd = .35
     return
   end
-  if b.z > 1.15 then
+  if b.z > 1.15 and not b.thrown then
     -- cabezazo
     local dx, dy
     if tm.human and tm.ctrl == p then dx, dy = p.fx, p.fy
@@ -997,7 +999,7 @@ function M.update(m, dt, inputs)
   if b.owner then
     local p = b.owner
     if m.phase == 'restart' and m.rs and m.rs.kind == 'throw' and b.hold then
-      b.x, b.y, b.z = p.x - p.fx*.1, p.y - p.fy*.1, 2.0     -- saque de banda: balón sobre la cabeza
+      b.x, b.y, b.z = m.rs.x, m.rs.y, 1.9                    -- saque de banda: balón sobre la cabeza, dentro de la línea
     elseif p.gk and b.hold then
       b.x, b.y, b.z = p.x + p.fx*.35, p.y + p.fy*.35, 1.0
     else
