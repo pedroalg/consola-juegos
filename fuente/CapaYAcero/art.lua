@@ -4,6 +4,7 @@ local L = require 'level'
 local K = require 'kit'
 local F = require 'fondo'
 local THEMES = require 'temas'
+require 'kit_puerto'
 local lg
 local sin, cos, pi, abs, min, max, floor, sqrt = math.sin, math.cos, math.pi, math.abs, math.min, math.max, math.floor, math.sqrt
 
@@ -21,6 +22,8 @@ local PAL = {
            skin={0.8,0.6,0.47}, sash={0.82,0.66,0.2}, steel={0.85,0.88,0.95}, gold={0.62,0.52,0.32}, helmet={0.52,0.57,0.68}, hair={0.12,0.08,0.06}},
   archer = {body={0.2,0.25,0.17}, breeches={0.2,0.14,0.1}, boots={0.1,0.07,0.06}, leather={0.26,0.17,0.1}, hat={0.3,0.12,0.1},
            skin={0.8,0.6,0.47}, sash={0.6,0.45,0.2}, steel={0.8,0.82,0.9}, gold={0.55,0.45,0.28}, feather={0.9,0.85,0.7}, hair={0.14,0.09,0.06}},
+  sailor = {body={0.78,0.74,0.66}, breeches={0.2,0.24,0.34}, boots={0.62,0.46,0.36}, leather={0.3,0.2,0.12}, hat={0.62,0.14,0.14},
+           skin={0.72,0.52,0.4}, sash={0.25,0.3,0.48}, steel={0.85,0.88,0.95}, gold={0.6,0.5,0.3}, feather={0.9,0.85,0.7}, hair={0.12,0.08,0.06}},
   elite = {body={0.075,0.075,0.105}, breeches={0.06,0.06,0.085}, boots={0.045,0.04,0.055}, leather={0.14,0.1,0.09}, hat={0.05,0.05,0.07},
            skin={0.78,0.6,0.5}, cape={0.16,0.19,0.33}, capeHi={0.4,0.47,0.68}, feather={0.75,0.12,0.12}, sash={0.85,0.68,0.2},
            steel={0.9,0.92,1}, gold={0.85,0.65,0.25}, hair={0.82,0.8,0.78}},
@@ -84,6 +87,10 @@ function A.target(e)
         P.trail = {from=-2.8, to=P.swA, fade=fade}
       end
       P.ox = -17; P.oy = -64; P.rate = 50; P.exact = true
+    elseif e.rope then
+      -- colgado de la soga con la mano libre, piernas recogidas hacia atrás
+      P.hy = -52; P.lean = 0.22; P.head = -0.15; P.f1x = 2; P.f1y = -10; P.f2x = -20; P.f2y = -16
+      P.armA = 2.3; P.swA = 2.75; P.armL = 22; P.ox = 5; P.oy = -HIP-46 + sin(t*30)*0.8; P.rate = 30
     elseif e.sliding then
       P.lean = -0.1; P.f1x = 13; P.f1y = -10; P.f2x = 12; P.f2y = -42; P.armA = 2.0; P.swA = 2.3; P.ox = 16; P.oy = -90; P.rate = 22
     elseif not e.ground then
@@ -112,6 +119,15 @@ function A.target(e)
       P.lean = -0.35; P.head = -0.25; P.armA = -0.7; P.swA = -1.1; P.f1x = 17; P.f1y = -10; P.f2x = -12; P.ox = -20; P.oy = -76; P.rate = 40
     elseif st == 'stun' then
       P.lean = -0.22 + sin(t*9)*0.05; P.head = 0.3; P.armA = 1.5; P.swA = 1.45; P.ox = -17; P.oy = -44; P.stars = true; P.hy = -46; P.rate = 20
+    elseif e.kind == 'sailor' then
+      if st == 'aim' then
+        local k = min(1, e.t/0.6)
+        P.armA = -2.4*k; P.swA = -2.2*k; P.armL = 24; P.lean = -0.14*k; P.f1x = 15; P.f2x = -14; P.glint = k; P.rate = 40
+      elseif st == 'reload' then
+        P.armA = 0.7; P.swA = 0.4; P.armL = 24; P.lean = 0.3; P.hy = -47; P.rate = 40
+      else
+        P.armA = 0.9; P.swA = 0.6; P.armL = 20; P.hy = -HIP + sin(t*2.2)*0.9
+      end
     elseif e.kind == 'archer' then
       if st == 'aim' then
         P.armA = e.aimL; P.swA = e.aimL; P.armL = 25; P.lean = -0.04; P.f1x = 15; P.f2x = -13; P.ox = 14; P.oy = -74 + e.aimL*14
@@ -301,7 +317,8 @@ local function body(e, P, pal, mode, flat)
   local function at(up, fwd) return hx+ux*up+px*fwd, hy+uy*up+py*fwd end
   local shx, shy = at(TORSO, 0)
   local hero, elite, helm, archer = e.kind == 'hero', e.kind == 'elite', e.kind == 'guard', e.kind == 'archer'
-  local guard = helm or archer -- tropa: sin galas de caballero
+  local sailor = e.kind == 'sailor'
+  local guard = helm or archer or sailor -- tropa: sin galas de caballero
   local detail = not mode
 
   -- brazo de atrás
@@ -379,6 +396,10 @@ local function body(e, P, pal, mode, flat)
     col(pal.sash); lg.setLineWidth(3.6); lg.line(x1, y1, x2, y2)
     local sx1, sy1 = at(TORSO-1, -6); local sx2, sy2 = at(7, 6.5)
     col(pal.leather, 1.5); lg.setLineWidth(2.6); lg.line(sx1, sy1, sx2, sy2)   -- tahalí
+    if sailor then
+      col(pal.sash); lg.setLineWidth(1.6)
+      for q = 0, 3 do local q1x, q1y = at(12+q*4.4, -6.4-q*0.5); local q2x, q2y = at(12+q*4.4, 6.6+q*0.5); lg.line(q1x, q1y, q2x, q2y) end
+    end
     local hx1, hy1 = at(10.5, 3.6); local hx2, hy2 = at(24, 5)
     col(pal.body, 1.55, 0.6); taper(hx1, hy1, hx2, hy2, 4.5, 6.5)             -- pecho a la luz
     local dx1, dy1 = at(10.5, -4); local dx2, dy2 = at(24, -5.4)
@@ -437,7 +458,12 @@ local function body(e, P, pal, mode, flat)
     lg.setLineWidth(1.3); lg.line(3.0, -1.3, 5.3, -1.3)
     lg.setLineWidth(1); lg.line(2.5, -3.0, 5.9, -3.4)
   end
-  if archer then
+  if sailor then
+    -- pañuelo anudado a la cabeza
+    col(pal.hat); lg.arc('fill', 'pie', 0.3, -1.6, 7.2, pi*0.95, pi*2.05, 12)
+    lg.polygon('fill', -6, -2, -12, 1, -11, 5, -6.5, 1.5)
+    if detail then col(pal.hat, 0.65); lg.setLineWidth(1); lg.line(-6.6, -1.6, 7.4, -1.6) end
+  elseif archer then
     -- gorra de paño con pluma corta
     col(pal.hat); lg.ellipse('fill', -0.5, -5.2, 8.6, 4.6); lg.polygon('fill', 3, -4.4, 11.5, -2.6, 3, -1.6)
     if detail then col(pal.hat, 0.7); lg.setLineWidth(1.2); lg.line(-8, -3, 7.5, -3); col(pal.feather); lg.setLineWidth(2); lg.line(-3, -7, -9, -13, -13, -12) end
@@ -498,7 +524,18 @@ local function body(e, P, pal, mode, flat)
     end
   end
 
-  if archer and mode ~= 'rim' then
+  if sailor and mode ~= 'rim' then
+    -- cuchillo de lanzar (lo lleva en la mano salvo cuando acaba de tirarlo)
+    if e.state ~= 'reload' then
+      local dx, dy = cos(P.swA), sin(P.swA)
+      col(pal.steel); lg.polygon('fill', hxx-dy*1.8, hyy+dx*1.8, hxx+dx*20, hyy+dy*20, hxx+dy*1.8, hyy-dx*1.8)
+      col(pal.leather); lg.setLineWidth(3); lg.line(hxx-dx*5, hyy-dy*5, hxx, hyy)
+      if P.glint and detail then
+        local r = 3 + 8*P.glint
+        lg.setColor(1, 0.9, 0.6, 0.9); lg.polygon('fill', hxx+dx*20-r, hyy+dy*20, hxx+dx*20, hyy+dy*20-r*0.25, hxx+dx*20+r, hyy+dy*20, hxx+dx*20, hyy+dy*20+r*0.25)
+      end
+    end
+  elseif archer and mode ~= 'rim' then
     -- ballesta: tablero, arco de acero, cuerda y virote montado
     local dx, dy = cos(P.swA), sin(P.swA)
     local nx, ny = -dy, dx
@@ -613,7 +650,14 @@ function A.init()
     id:setPixel(x, y, 0.02, 0.005, 0.05, a*0.72)
   end end
   A.vignette = lg.newImage(id); A.vignette:setFilter('linear', 'linear')
-  F.init(THEMES[L.theme or 'villa'])
+end
+
+-- al cambiar de acto: recompone el fondo con el tema del nivel
+function A.loadLevel()
+  local th = THEMES[L.theme or 'villa']
+  F.init(th)
+  local r = th.rim or {1, 0.55, 0.3}
+  RIM[1], RIM[2], RIM[3] = r[1], r[2], r[3]
 end
 
 ---------------------------------------------------------------- puerta y faroles
@@ -756,6 +800,7 @@ function A.drawWorld(G, ui, t)
   lg.translate(-cam.x+shx, -cam.y+shy)
   local x0, x1 = cam.x-60, cam.x+W+60
   K.view = {x0=x0-40, x1=x1+40, y0=cam.y-80, y1=cam.y+800}
+  K.waterY = L.water
 
   -- decorado tras el plano de juego: arquitectura sin colisión, más oscura y algo velada
   K.shade, K.depth, K.haze = 0.36, 0.14, {0.2, 0.1, 0.24}
@@ -767,7 +812,7 @@ function A.drawWorld(G, ui, t)
     end
   end
   -- plano de juego
-  K.shade, K.depth = 0.6, 0
+  K.shade, K.depth = F.th.shade or 0.6, 0
   for _, p in ipairs(L.props or {}) do if p.back then K.prop[p.kind](p) end end
   for i, s in ipairs(L.solids) do
     if s.x+s.w > x0-20 and s.x < x1+20 and (not s.gone or (s.kind == 'gate' and s.openT < 1)) then K.solid[s.kind](s, i) end
@@ -777,7 +822,22 @@ function A.drawWorld(G, ui, t)
   K.shade = 1
   drawDoor(G, t)
   for i, c in ipairs(L.checkpoints) do
-    if i > 1 and c.x > x0 and c.x < x1 then drawLantern(c, i <= G.cp, t) end
+    if i > 1 and c.x > x0 and c.x < x1 then
+      local cc = c
+      if c.ride then for _, s in ipairs(L.solids) do if s.name == c.ride then cc = {x=c.x, y=c.y + (s.y-s.by)} end end end
+      drawLantern(cc, i <= G.cp, t)
+    end
+  end
+  -- sogas para deslizarse
+  for _, r in ipairs(L.ropes or {}) do
+    if max(r.x1, r.x2) > x0 and min(r.x1, r.x2) < x1 then
+      lg.setColor(0.05, 0.03, 0.04); lg.setLineWidth(4.5); lg.line(r.x1, r.y1, r.x2, r.y2)
+      lg.setColor(0.62, 0.5, 0.34); lg.setLineWidth(2.4); lg.line(r.x1, r.y1, r.x2, r.y2)
+      local n = floor(abs(r.x2-r.x1)/26)
+      lg.setColor(0.4, 0.3, 0.2); lg.setLineWidth(1)
+      for k = 1, n-1 do local u = k/n; local px, py = r.x1+(r.x2-r.x1)*u, r.y1+(r.y2-r.y1)*u; lg.line(px-2, py-2, px+2, py+2) end
+      lg.setColor(RIM[1], RIM[2], RIM[3], 0.5); lg.setLineWidth(1); lg.line(r.x1, r.y1-1.5, r.x2, r.y2-1.5)
+    end
   end
 
   -- carteles de ayuda
@@ -785,7 +845,7 @@ function A.drawWorld(G, ui, t)
     local d = abs(h.x - (p.x+p.w/2))
     if d < 240 and G.st == 'play' then
       local a = clamp01((240-d)/90)
-      shadowText(A.fText, HINT[h.id][ui.mode], h.x-300, h.y, 600, 'center', 1, 0.93, 0.8, a)
+      shadowText(A.fText, h.txt or HINT[h.id][ui.mode], h.x-300, h.y, 600, 'center', 1, 0.93, 0.8, a)
     end
   end
 
@@ -836,6 +896,7 @@ function A.drawWorld(G, ui, t)
     local d = sqrt(b.vx*b.vx+b.vy*b.vy)
     local dx, dy = b.vx/d, b.vy/d
     lg.setColor(1, 0.9, 0.7, 0.35); lg.setLineWidth(3); lg.line(b.x-dx*46, b.y-dy*46, b.x-dx*14, b.y-dy*14)
+    if b.knife then local a = t*22; dx, dy = cos(a), sin(a) end
     if b.from == 'player' then lg.setColor(1, 0.85, 0.4) else lg.setColor(0.9, 0.86, 0.8) end
     lg.setLineWidth(2.2); lg.line(b.x-dx*22, b.y-dy*22, b.x, b.y)
     lg.polygon('fill', b.x+dx*5, b.y+dy*5, b.x-dy*3, b.y+dx*3, b.x+dy*3, b.y-dx*3)
@@ -852,6 +913,8 @@ function A.drawWorld(G, ui, t)
     local k = f.life/f.max
     if f.kind == 'dust' then
       lg.setColor(0.95, 0.78, 0.72, k*0.4); lg.circle('fill', f.x, f.y, f.size*(1.6-k*0.6))
+    elseif f.kind == 'drop' then
+      lg.setColor(0.8, 0.9, 1, k*0.8); lg.setLineWidth(f.size); lg.line(f.x, f.y, f.x-f.vx*0.03, f.y-f.vy*0.03)
     elseif f.kind == 'tile' then
       K.col('tile', 0.6, k); lg.rectangle('fill', f.x-f.size/2, f.y-f.size/2, f.size, f.size*0.8, 2, 2)
     elseif f.kind == 'ring' then
@@ -863,18 +926,11 @@ function A.drawWorld(G, ui, t)
       lg.line(f.x, f.y, f.x-f.vx*0.035, f.y-f.vy*0.035)
     end
   end
+  if L.water then K.water(x0, x1, L.water, t) end
   lg.pop()
 
   F.drawFront(G, t)
-  -- pavesas en primer plano
-  lg.setBlendMode('add')
-  for i = 1, 34 do
-    local x = (hash(i, 1)*W*2 + t*(12+hash(i, 2)*30) - cam.x*1.25) % (W+80) - 40
-    local y = 740 - ((hash(i, 3)*800 + t*(20+hash(i, 4)*40) - cam.y*1.1) % 800)
-    lg.setColor(1, 0.55, 0.2, 0.25 + 0.25*sin(t*3+i))
-    lg.circle('fill', x + sin(t*1.3+i)*10, y, 1.6+hash(i, 5)*1.6)
-  end
-  lg.setBlendMode('alpha')
+  F.particles(G, t)
   lg.setColor(1, 1, 1); lg.draw(A.vignette, 0, 0, 0, W/96, 720/54)
   if G.red > 0 then lg.setColor(0.8, 0.05, 0.05, G.red*0.5); lg.draw(A.vignette, 0, 0, 0, W/96, 720/54) end
   if G.flash > 0 then lg.setColor(1, 0.95, 0.85, G.flash*0.6); lg.rectangle('fill', 0, 0, W, 720) end
@@ -905,12 +961,12 @@ function A.drawHud(G, ui, t)
   for _, e in ipairs(G.enemies) do
     if e.kind == 'elite' and e.state ~= 'dead' and abs(e.x-p.x) < 900 and abs(e.y-p.y) < 320 then
       local bw = 380
-      shadowText(A.fHud, 'EL ALGUACIL', 0, 62, W, 'center', 1, 0.9, 0.75)
+      shadowText(A.fHud, L.bossName or 'EL ALGUACIL', 0, 62, W, 'center', 1, 0.9, 0.75)
       lg.setColor(0.05, 0.02, 0.1, 0.8); lg.rectangle('fill', W/2-bw/2-3, 97, bw+6, 16, 4, 4)
       lg.setColor(0.82, 0.13, 0.16); lg.rectangle('fill', W/2-bw/2, 100, bw*max(0, e.hp)/e.maxhp, 10, 3, 3)
     end
   end
-  if G.doorOpen and G.st == 'play' then
+  if G.doorOpen and G.st == 'play' and G.doorT < 1 then
     shadowText(A.fText, 'La puerta está abierta', 0, 62, W, 'center', 1, 0.9, 0.7, 0.6+0.4*sin(t*4))
   end
 end
@@ -928,9 +984,17 @@ function A.drawTitle(G, ui, t)
   shadowText(A.fTitle, 'CAPA Y ACERO', 4, 124, W, 'center', 0.05, 0.02, 0.1, 0.6)
   shadowText(A.fTitle, 'CAPA Y ACERO', 0, 118, W, 'center', 1, 0.86, 0.5)
   ornament(W/2, 246, 520)
-  shadowText(A.fText, 'Acto I · Los tejados de la Villa', 0, 262, W, 'center', 1, 0.93, 0.82)
-  local msg = ui.mode == 'touch' and 'Toca la pantalla' or 'Pulsa Intro o A'
-  shadowText(A.fBig, msg, 0, 326, W, 'center', 1, 0.95, 0.85, 0.55+0.45*sin(t*3.5))
+  shadowText(A.fText, 'Acto '..L.num..' · '..L.name, 0, 262, W, 'center', 1, 0.93, 0.82)
+  if ui.acts > 1 then
+    -- flechas para elegir acto
+    local a = 0.6 + 0.4*sin(t*4)
+    lg.setColor(1, 0.86, 0.5, L.index > 1 and a or 0.15); lg.polygon('fill', W/2-330, 278, W/2-306, 264, W/2-306, 292)
+    lg.setColor(1, 0.86, 0.5, L.index < ui.acts and a or 0.15); lg.polygon('fill', W/2+330, 278, W/2+306, 264, W/2+306, 292)
+    local hint = ui.mode == 'touch' and 'Toca a los lados para cambiar de acto' or 'Izquierda / derecha: cambiar de acto'
+    shadowText(A.fSmall, hint, 0, 300, W, 'center', 1, 0.93, 0.82, 0.7)
+  end
+  local msg = ui.mode == 'touch' and 'Toca en el centro' or 'Pulsa Intro o A'
+  shadowText(A.fBig, msg, 0, 344, W, 'center', 1, 0.95, 0.85, 0.55+0.45*sin(t*3.5))
 end
 
 function A.drawPause(G, ui, t)
@@ -953,13 +1017,13 @@ function A.drawEnd(G, ui, t)
   local W = G.W
   lg.setColor(0.04, 0.01, 0.08, min(0.78, G.endT*1.2)); lg.rectangle('fill', 0, 0, W, 720)
   local a = clamp01(G.endT-0.3)
-  shadowText(A.fTitle, 'Fin del Acto I', 0, 130, W, 'center', 1, 0.86, 0.5, a)
+  shadowText(A.fTitle, 'Fin del Acto '..L.num, 0, 130, W, 'center', 1, 0.86, 0.5, a)
   local s = floor(G.t)
   local txt = string.format('Doblones: %d de %d      Tiempo: %d:%02d', G.gold, G.goldMax, floor(s/60), s % 60)
   shadowText(A.fText, txt, 0, 290, W, 'center', 1, 0.93, 0.82, a)
-  shadowText(A.fText, 'La noche cae sobre la Villa. Continuará…', 0, 340, W, 'center', 1, 0.93, 0.82, a)
+  shadowText(A.fText, L.outro or 'Continuará…', 0, 340, W, 'center', 1, 0.93, 0.82, a)
   if G.endT > 1.5 then
-    local msg = ui.mode == 'touch' and 'Toca para volver a jugar' or 'Pulsa Intro o A para volver a jugar'
+    local msg = ui.mode == 'touch' and 'Toca para seguir' or 'Pulsa Intro o A para seguir'
     shadowText(A.fBig, msg, 0, 450, W, 'center', 1, 0.95, 0.85, 0.55+0.45*sin(t*3.5))
   end
 end

@@ -30,5 +30,6 @@ love = {graphics=lg,
   image={newImageData=function(w, h) return {setPixel=function(self, x, y, r, g, b, a) check('setPixel', x, y, r, g, b, a); assert(x >= 0 and x < w and y >= 0 and y < h) end} end},
   sound={newSoundData=function(n) local c = 0; return {setSample=function(self, i, v) check('setSample', i, v); assert(i >= 0 and i < n and v >= -1 and v <= 1); c = c + math.abs(v); SAMPLESUM = c end} end},
   audio={newSource=function() return obj end},
+  filesystem={write=function() end, read=function() return nil end},
 }
 KEYS = keysDown

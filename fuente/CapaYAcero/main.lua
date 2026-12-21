@@ -2,6 +2,7 @@
 local G = require 'game'
 local A = require 'art'
 local S = require 'sfx'
+local N = require 'niveles'
 local lg = love.graphics
 
 local osName = love.system.getOS()
@@ -80,13 +81,31 @@ local function touchMove()
   return v
 end
 
+local function loadAct(i)
+  G.act = i
+  N.load(i)
+  G.reset()
+  A.loadLevel()
+  G.W = (function() local w, h = lg.getDimensions(); return math.max(960, math.min(1560, w/h*720)) end)()
+  G.snapCamera()
+  pcall(function() love.filesystem.write('acto.txt', tostring(i)) end)
+end
+G.loadAct = loadAct
+local function changeAct(d)
+  local i = math.max(1, math.min(#N.list, G.act + d))
+  if i ~= G.act then loadAct(i); S.play('coin', 0.4) end
+end
+
 local function togglePause()
   if G.st == 'play' then G.st = 'pause' elseif G.st == 'pause' then G.st = 'play' end
 end
 local function startOrContinue()
   if G.st == 'title' then G.st = 'play'; pressed = {}
   elseif G.st == 'pause' then G.st = 'play'; pressed = {}
-  elseif G.st == 'end' and G.endT > 1.5 then G.reset(); G.snapCamera(); G.st = 'play'; pressed = {} end
+  elseif G.st == 'end' and G.endT > 1.5 then
+    if G.act < #N.list then loadAct(G.act+1); G.st = 'play' else loadAct(1); G.st = 'title' end
+    pressed = {}
+  end
 end
 
 function love.keypressed(k)
@@ -96,6 +115,8 @@ function love.keypressed(k)
   for a, list in pairs(bind) do for _, q in ipairs(list) do if q == k then pressed[a] = true end end end
   if G.st ~= 'play' then
     if pressed.pause and G.st == 'pause' then togglePause(); pressed = {}
+    elseif G.st == 'title' and (k == 'left' or k == 'a') then changeAct(-1)
+    elseif G.st == 'title' and (k == 'right' or k == 'd') then changeAct(1)
     elseif pressed.start or pressed.jump then startOrContinue() end
   elseif pressed.pause then togglePause(); pressed = {} end
 end
@@ -104,14 +125,23 @@ function love.gamepadpressed(_, b)
   showPad = false; mode = 'pad'
   for a, list in pairs(padBind) do for _, q in ipairs(list) do if q == b then pressed[a] = true end end end
   if G.st ~= 'play' then
-    if pressed.start then startOrContinue() end
+    if G.st == 'title' and b == 'dpleft' then changeAct(-1)
+    elseif G.st == 'title' and b == 'dpright' then changeAct(1)
+    elseif pressed.start then startOrContinue() end
     pressed = {}
   elseif pressed.pause then togglePause(); pressed = {} end
 end
 
 function love.touchpressed(id, x, y)
   showPad = true; mode = 'touch'
-  if G.st ~= 'play' then touches[id] = {a='none', x=x, y=y}; startOrContinue(); return end
+  if G.st ~= 'play' then
+    touches[id] = {a='none', x=x, y=y}
+    local w = lg.getDimensions()
+    if G.st == 'title' and x < w*0.25 then changeAct(-1)
+    elseif G.st == 'title' and x > w*0.75 then changeAct(1)
+    else startOrContinue() end
+    return
+  end
   local a = hitButton(x, y)
   touches[id] = {a=a or 'none', x=x, y=y}
   if a == 'pause' then togglePause() elseif a and a ~= 'move' then pressed[a] = true end
@@ -136,7 +166,9 @@ function love.load()
   A.init()
   S.init()
   G.W = viewport()
-  G.snapCamera()
+  local saved = 1
+  pcall(function() saved = tonumber((love.filesystem.read('acto.txt'))) or 1 end)
+  loadAct(math.max(1, math.min(#N.list, saved)))
 end
 
 function love.update(dt)
@@ -144,6 +176,7 @@ function love.update(dt)
   time = time + dt
   G.W = viewport()
   S.setMusic(G.st == 'play' or G.st == 'title')
+  if G.thunder then G.thunder = nil; S.play('thunder', 0.7) end
   if G.st == 'end' then G.endT = G.endT + dt end
   if G.st ~= 'play' then
     pressed = {}; acc = 0
@@ -216,7 +249,7 @@ end
 function love.draw()
   local LW, sc, ox, oy, w, h = viewport()
   G.W = LW
-  local ui = {mode=mode, hudX=84}
+  local ui = {mode=mode, hudX=84, acts=#N.list}
   if love.window.getSafeArea then
     local sx = love.window.getSafeArea()
     ui.hudX = math.max(84, (sx-ox)/sc + 76)
