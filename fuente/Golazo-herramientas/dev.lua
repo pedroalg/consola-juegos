@@ -230,6 +230,25 @@ return function(app, ctx)
       {5, 'x', function() end},
     }
   end
+  if mode == 'keys' then
+    -- pulsa todas las teclas en cada pantalla, con y sin toques, para cazar errores
+    local KEYS = {'up', 'down', 'left', 'right', 'w', 'a', 's', 'd', 'z', 'x', 'k', 'l', 'space', 'return', 'kpenter', 'escape', 'p', 'm',
+      'backspace', 'lshift', 'rshift', 'tab', 'q', 'lgui', 'unknown', '1', 'f1'}
+    local function mash(tag)
+      for _, k in ipairs(KEYS) do love.keypressed(k, k, false); if love.keyreleased then love.keyreleased(k, k) end end
+      print('teclas bien en ' .. tag .. ' -> pantalla ' .. app.screen)
+    end
+    plan = {
+      {20, 'k1', function() mash('titulo') end},
+      {20, 'k2', function() app.screen = 'title'; app.kind = 1; app.sel = 5; love.touchpressed(1, 300, 300); love.touchreleased(1); mash('titulo tras toque') end},
+      {20, 'k3', function() app.screen = 'teams'; app.step = 1; mash('equipos') end},
+      {60, 'k4', function() app.mode = 1; ctx.startMatch(); love.touchpressed(1, 100, 600); mash('partido con toque') end},
+      {60, 'k5', function() love.touchmoved(1, 120, 580); mash('partido 2'); love.touchreleased(1) end},
+      {60, 'k6', function() app.paused = false; app.screen = 'match'; if not ctx.getMatch() then ctx.startMatch() end; love.keypressed('z', 'z', false) end},
+      {20, 'k7', function() love.keypressed('escape', 'escape', false); mash('pausa') end},
+      {5, 'x', function() end},
+    }
+  end
   local od = love.draw
   local outDir = os.getenv('OUT') or ''
   love.draw = function()
