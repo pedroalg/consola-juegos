@@ -9,11 +9,22 @@ No hace falta LÖVE instalado: usan Python con `lupa` (LuaJIT) y `cairocffi`.
 El nivel está en `../CapaYAcero/level.lua`; el movimiento y la esgrima en `game.lua`; todo el dibujo en `art.lua`.
 Para publicar: `cd fuente/CapaYAcero && zip -9 -r -X ../../juegos/CapaYAcero.love . -x '.*'`
 
-## Cómo se arma un nivel (piezas reutilizables)
+## Cómo se arma un acto (piezas reutilizables)
 
-- `kit.lua` — **piezas**: muros (`wall` con estilos `plaster1..3`, `brick`, `stone`), huecos (`window`: plain, arched, shutter, grille, balcony, oculus), `arcade`, `cornice`, `roof`, remates (`spire`, `dome`, `espadana`, `chimney`, `dormer`), vegetación (`tree`, `ivy`), atrezo (`torch`, `banner`, `clothesline`, `pots`, `barrel`, `stork`) y edificios completos (`house`, `tower`, `church`, `domed`, `palace`, `trees`). Cada pieza se dibuja igual en cualquier plano: el kit aplica profundidad, sombra y nivel de detalle.
-- `temas.lua` — **ambientes**: cielo, sol, sierra y planos de fondo. Cada plano dice qué edificios mezcla (`mix`), su escala, paralaje y calima. Un tema nuevo (un puerto, un palacio, una noche de luna) es una tabla más.
-- `fondo.lua` — compone los planos del tema con el kit y los guarda en lienzos al cargar.
-- `level.lua` — **datos del nivel**: `L.theme`, `L.solids` (con `kind` y `wall`), `L.back` (edificios del kit sin colisión detrás del juego), `L.props` (atrezo por coordenadas), enemigos, doblones, faroles y carteles.
+- `niveles.lua` — la lista de actos. Un acto nuevo es un archivo `nivelN.lua` y una línea aquí.
+- `nivelN.lua` — **datos del nivel**: `theme`, `solids` (con `kind`), `back` (decorado sin colisión), `props` (atrezo),
+  y según el acto `hazards` (púas), `ropes` (sogas), `levers` (palancas), `water`, `wind`; además enemigos, doblones, faroles y carteles.
+- `temas.lua` — **ambientes**: cielo, sol o luna, cordilleras, planos de fondo (`mix` de piezas), agua, niebla, partículas,
+  relámpagos, color del contraluz, nieve, y la `music` y el `ambient` del acto.
+- `kit.lua` — piezas base (muros, huecos, remates, vegetación, atrezo, edificios). Se amplía por ambiente:
+  `kit_puerto.lua` (barcos, muelles, grúa, agua), `kit_palacio.lua` (mármol, lámparas, ventanales, columnas, palancas),
+  `kit_sierra.lua` (roca, nieve, pinos, braseros). Un ambiente nuevo es otro `kit_*.lua` que añade a `K.solid`, `K.prop` y `K.sizes`.
+- `fondo.lua` — compone los planos del tema con el kit y los guarda en lienzos al cargar el acto.
+- `musica.lua` — secuenciador: cada pieza se escribe como texto (una nota por paso) y se compone al cargar. `sfx.lua` tiene los efectos.
+- `game.lua` — reglas: movimiento, esgrima, enemigos (guard, archer, sailor, halberd, monk, elite), andamios, tejas, rejas, sogas, viento.
 
-Para un nivel nuevo basta otro archivo como `level.lua` que elija tema y coloque sólidos, decorado y atrezo.
+## Pruebas
+
+- `python3 run.py . ../CapaYAcero [acto] [v]`: el autómata recorre todos los actos (o uno). Sus rutas están en `rutas/N.lua`.
+- `ACT=2 python3 render.py . ../CapaYAcero salida/ fotos2.lua`: capturas de un acto.
+- `python3 audio.py . ../CapaYAcero salida/`: compone la música a WAV y comprueba pico, volumen y tonalidad.

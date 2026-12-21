@@ -39,6 +39,15 @@ local function runAct(n)
       if b.from == 'enemy' and math.abs(b.x-cx) < 95 and math.abs(b.y-(p.y+40)) < 80 and (b.x-cx)*b.vx < 0 then I.parryP = true end
     end
     for _, lv in ipairs(L.levers or {}) do
+      -- palanca alta: saltar debajo y dar el tajo en el aire
+      if not G.flags[lv.id] and cx > lv.x+36 and cx < lv.x+700 and lv.y < p.y+60 and lv.y > p.y-330 and p.ground then I.mx = -1; return end
+      if not G.flags[lv.id] and math.abs(lv.x-cx) < (p.ground and 50 or 150) and lv.y < p.y+40 and lv.y > p.y-330 then
+        if p.ground then I.mx = 0; I.jumpP = true; I.jump = true; return end
+        I.jump = true; I.mx = math.abs(lv.x-cx) > 14 and (lv.x > cx and 1 or -1) or 0
+        if math.abs(lv.y-(p.y+30)) < 60 and math.abs(lv.x-cx) < 70 then p.face = lv.x >= cx and 1 or -1; I.atkP = true end
+        if p.vy > 0 and p.jumps > 0 and lv.y < p.y-20 then I.jumpP = true end
+        return
+      end
       if not G.flags[lv.id] and math.abs(lv.x-cx) < 60 and math.abs(lv.y-(p.y+40)) < 70 and p.ground then
         p.face = lv.x > cx and 1 or -1; I.mx = 0
         atkT = atkT - 1/120

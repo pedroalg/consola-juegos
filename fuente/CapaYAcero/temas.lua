@@ -9,7 +9,7 @@ return {
            {0.72, 0.55, 0.16, 0.18}, {0.85, 0.88, 0.36, 0.15}, {1, 0.97, 0.56, 0.24}},
     sun = {x=0.7, y=588},
     ridges = {{base=575, par=0.04, vpar=0.03, col={0.3, 0.12, 0.24}, veil={0.85, 0.33, 0.2, 0.4}}},
-    particles = 'embers', rim = {1, 0.55, 0.3}, shade = 0.6,
+    particles = 'embers', rim = {1, 0.55, 0.3}, shade = 0.6, music = 'tejados',
     layers = {
       {par=0.10, base=612, scale=0.30, shade=0.9, depth=0.78, haze={0.64, 0.27, 0.26}, lod=0, seed=11, chunks=3, ch=400, dpi=1,
        h=430, jitter=110, mix={{'house', 5}, {'tower', 1.3}, {'church', 0.9}, {'domed', 0.7}, {'palace', 0.5}, {'trees', 1.1}},
@@ -31,7 +31,7 @@ return {
     cloud = {dark={0.36, 0.38, 0.5, 0.45}, lit={1, 0.7, 0.55, 0.4}},
     ridges = {{base=590, par=0.03, vpar=0.02, col={0.42, 0.47, 0.6}, amp=0.5, edge={1, 0.85, 0.7, 0.25}, veil={1, 0.8, 0.6, 0.3}}},
     water = {after=1, y=612, vpar=0.05, top={0.62, 0.6, 0.6}, bottom={0.13, 0.25, 0.34}, spark={1, 0.92, 0.75}},
-    rim = {1, 0.84, 0.58}, shade = 0.78, particles = 'mist',
+    rim = {1, 0.84, 0.58}, shade = 0.78, particles = 'mist', music = 'arenal', ambient = 'waves',
     front = {fog={0.8, 0.82, 0.9, 0.22}, silhouettes=false},
     layers = {
       {par=0.08, base=606, scale=0.26, shade=0.95, depth=0.8, haze={0.6, 0.6, 0.7}, lod=0, seed=41, chunks=3, ch=330, dpi=1,
@@ -43,6 +43,44 @@ return {
       {par=0.45, base=700, scale=0.72, shade=0.5, depth=0.2, haze={0.3, 0.36, 0.48}, lod=1, seed=63, chunks=3, ch=640, dpi=1.5,
        h=560, jitter=16, mix={{'ship', 1}}, mass=false,
        veil={0.5, 0.56, 0.66, 0.16}, fog={0.8, 0.82, 0.9, 0.3}, glow=0.6},
+    },
+  },
+  -- Palacio de noche: muros oscuros, ventanales con luna, columnas y polvo en la luz de las velas
+  alcazar = {
+    sky = {{0, 0.03, 0.02, 0.05}, {0.6, 0.07, 0.04, 0.07}, {1, 0.12, 0.07, 0.07}},
+    stars = false, birds = false, cloud = false,
+    rim = {1, 0.78, 0.45}, shade = 0.74, particles = 'dust', music = 'alcazar',
+    front = {fog={0.3, 0.2, 0.2, 0.12}, silhouettes=false},
+    colors = {stone={0.44, 0.38, 0.38}, trim={0.62, 0.55, 0.5}},
+    layers = {
+      {par=0.2, vpar=0.06, base=640, scale=0.7, shade=0.5, depth=0.22, haze={0.07, 0.05, 0.11}, lod=1, seed=71, chunks=3, ch=780, dpi=1.25,
+       h=560, jitter=0, mix={{'gwindow', 2}, {'drape', 1}}, mass='damask', massY=-3000,
+       veil={0.05, 0.03, 0.08, 0.3}, fog={0.25, 0.2, 0.32, 0.14}, glow=0.9},
+      {par=0.5, vpar=0.1, base=700, scale=0.85, shade=0.4, depth=0.08, haze={0.06, 0.04, 0.09}, lod=1, seed=82, chunks=3, ch=800, dpi=1.5,
+       h=860, jitter=0, mix={{'pcolumn', 1}}, mass=false,
+       veil={0.05, 0.03, 0.08, 0.2}, fog={0.3, 0.2, 0.2, 0.12}, glow=1},
+    },
+  },
+  -- Sierra en ventisca: cielo plomizo, cumbres nevadas, pinares, relámpagos y nieve al viento
+  sierra = {
+    sky = {{0, 0.04, 0.06, 0.11}, {0.4, 0.11, 0.15, 0.23}, {0.75, 0.24, 0.29, 0.38}, {1, 0.36, 0.4, 0.48}},
+    stars = false, birds = false,
+    cloud = {dark={0.06, 0.08, 0.13, 0.7}, lit={0.5, 0.56, 0.68, 0.3}},
+    ridges = {
+      {base=560, par=0.02, vpar=0.012, col={0.2, 0.25, 0.36}, amp=2.6, snow=150, seed=3, edge={0.8, 0.88, 1, 0.3}, veil={0.4, 0.46, 0.58, 0.35}},
+      {base=660, par=0.05, vpar=0.03, col={0.12, 0.16, 0.25}, amp=1.7, snow=120, seed=8, edge={0.7, 0.8, 1, 0.25}, veil={0.3, 0.36, 0.48, 0.3}},
+    },
+    lightning = true, snow = true, particles = 'snow',
+    rim = {0.75, 0.86, 1}, shade = 0.62, music = 'monasterio', ambient = 'wind',
+    colors = {leaf={0.1, 0.19, 0.17}, tile={0.36, 0.33, 0.38}, stone={0.42, 0.43, 0.5}, plaster2={0.46, 0.44, 0.46}},
+    front = {fog={0.7, 0.76, 0.88, 0.22}, silhouettes=false},
+    layers = {
+      {par=0.14, vpar=0.05, base=690, scale=0.42, shade=0.8, depth=0.6, haze={0.3, 0.36, 0.48}, lod=0, seed=91, chunks=3, ch=420, dpi=1,
+       h=520, jitter=40, mix={{'pines', 5}, {'crag', 2}, {'church', 0.5}}, mass='rock', massY=-14,
+       veil={0.5, 0.56, 0.68, 0.3}, fog={0.7, 0.76, 0.88, 0.3}, glow=0.5},
+      {par=0.4, vpar=0.13, base=800, scale=0.85, shade=0.42, depth=0.2, haze={0.16, 0.2, 0.3}, lod=1, seed=102, chunks=3, ch=640, dpi=1.25,
+       h=520, jitter=30, mix={{'pines', 5}, {'crag', 1.6}}, mass='rock', massY=-14,
+       veil={0.3, 0.36, 0.48, 0.25}, fog={0.6, 0.66, 0.8, 0.3}, glow=0.8},
     },
   },
 }

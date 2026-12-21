@@ -3,6 +3,8 @@ local N = {}
 N.list = {
   {file='nivel1', num='I',   name='Los tejados de la Villa'},
   {file='nivel2', num='II',  name='El Arenal'},
+  {file='nivel3', num='III', name='El Alcázar'},
+  {file='nivel4', num='IV',  name='El monasterio'},
 }
 function N.load(i)
   local L = require 'level'

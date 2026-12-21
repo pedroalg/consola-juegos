@@ -208,7 +208,7 @@ function F.draw(G, t)
     if sn.moon then lg.setColor(c1[1]*0.8, c1[2]*0.8, c1[3]*0.85); lg.circle('fill', sx-r*0.3, sy-r*0.2, r*0.16); lg.circle('fill', sx+r*0.25, sy+r*0.3, r*0.11); lg.circle('fill', sx+r*0.1, sy-r*0.45, r*0.08) end
   end
   local cd, cl = (th.cloud or {}).dark or {0.10, 0.05, 0.14, 0.6}, (th.cloud or {}).lit or {0.75, 0.3, 0.18, 0.22}
-  for _, c in ipairs(F.clouds) do
+  for _, c in ipairs(th.cloud == false and {} or F.clouds) do
     local x = (c.x + t*c.v - cam.x*0.04) % (W+700) - 350
     local y = c.y - cam.y*0.04
     lg.setColor(cd); lg.ellipse('fill', x, y, c.w, c.h)
