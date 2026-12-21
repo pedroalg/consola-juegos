@@ -6,18 +6,20 @@ from PIL import Image
 import sprites as S
 S.CELL, S.SS, S.PXM = 380, 2, 140.0
 S.N = S.CELL*S.SS
-J = S.heading(S.frameJoints('kick', 0), -2*2*math.pi/8 + .35)
+J = S.heading(S.frameJoints('strike'), -2*2*math.pi/8 + .35)
 P, F = S.build(J)
 geo = S.render(P, F)
-hit, m, shade, spec = S.materials(P, F, geo, 'stripes')
-L = S.layers(hit, m, shade, spec)
+L = S.layers(geo, S.materials(P, F, geo, 'stripes'))
+L.update(S.common(geo))
 cols = {'skin': (.85, .64, .48), 'hair': (.12, .08, .06), 'hands': (.85, .64, .48), 'shirt': (.1, .3, .62),
         'shirt2': (.66, .07, .29), 'shorts': (.1, .3, .62), 'socks': (.1, .3, .62), 'boots': (.08, .08, .1)}
 bg = np.asarray(Image.open(sys.argv[1]).convert('RGB')).astype(float)/255
 C = S.CELL
 img = np.zeros((C, C, 3)); alpha = np.zeros((C, C, 1))
+sd = L['shadow'][1][..., None]
+alpha = sd*.38
 o = L['outline'][1][..., None]
-img = img*(1 - o*.7); alpha = np.maximum(alpha, o*.7)
+img = img*(1 - o*.7); alpha = alpha + o*.7*(1 - alpha)
 for n in ['boots', 'socks', 'skin', 'shorts', 'shirt', 'shirt2', 'hands', 'hair']:
     sh, a = L[n]; a = a[..., None]
     img = img*(1 - a) + sh[..., None]*np.array(cols[n])*a

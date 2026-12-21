@@ -1,127 +1,156 @@
-"""Genera los sprites de los futbolistas de Golazo vistos desde arriba (cenital).
-Cada jugador se modela en 3D con esferas, se ilumina y se guarda por capas de material
-(piel, pelo, camiseta, pantalón, medias, botas...). En el juego cada capa se tiñe con los
-colores del equipo y la figura se gira hacia donde corre.
+"""Genera los gráficos renderizados de Golazo: futbolistas, balón y textura de césped.
+
+Cada futbolista se modela en 3D (cápsulas y elipsoides), se ilumina con una luz de estadio y se
+guarda por capas de material (piel, pelo, camiseta, pantalón, medias, botas, contorno, brillo y
+sombra proyectada) en 8 direcciones y 16 poses. El juego tiñe cada capa con los colores del equipo.
+Para ahorrar memoria, cada PNG lleva dos capas: (R = luz, G = alfa) y (B = luz, A = alfa).
+
    python3 sprites.py ../Golazo/sprites"""
 import sys, os, math
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
-CELL = 96             # píxeles del sprite final
-SS = 4                # supermuestreo
-PXM = 36.0            # píxeles por metro (en el sprite final)
+CELL = 128            # píxeles de cada celda
+SS = 3                # supermuestreo
+PXM = 48.0            # píxeles por metro
 N = CELL*SS
-LIGHT = np.array([-.35, .45, 1.0]); LIGHT /= np.linalg.norm(LIGHT)
-HALF = LIGHT + np.array([0, 0, 1.0]); HALF /= np.linalg.norm(HALF)
+ELEV = math.radians(62)
+DIR = np.array([0, math.cos(ELEV), -math.sin(ELEV)])      # rayos de cámara: hacia el norte y hacia abajo
+SUP = np.array([0, math.sin(ELEV), math.cos(ELEV)])       # "arriba" de la pantalla
+GROUND_OFF = .22      # los pies caen 0,22 m por debajo del centro de la celda
+LIGHT = np.array([-.45, -.25, 1.0]); LIGHT /= np.linalg.norm(LIGHT)
+HALF = LIGHT - DIR; HALF /= np.linalg.norm(HALF)
 MATS = ['skin', 'hair', 'hands', 'shirt', 'shirt2', 'shorts', 'socks', 'boots']
 PATTERNS = ['solid', 'stripes', 'band', 'sash']
+NDIR = 8
+PACK = [('shadow', 'outline'), ('boots', 'socks'), ('skin', 'shorts'), ('shirt', 'shirt2_solid'),
+        ('shirt2_stripes', 'shirt2_band'), ('shirt2_sash', 'hands'), ('hair', 'spec')]
 
 def v(*a): return np.array(a, dtype=float)
-def rotx(p, a):  # giro alrededor del eje x (adelante/atrás)
+def rotx(p, a):
     c, s = math.cos(a), math.sin(a); return v(p[0], p[1]*c - p[2]*s, p[1]*s + p[2]*c)
 def roty(p, a):
     c, s = math.cos(a), math.sin(a); return v(p[0]*c + p[2]*s, p[1], -p[0]*s + p[2]*c)
+def rotz(p, a):
+    c, s = math.cos(a), math.sin(a); return v(p[0]*c - p[1]*s, p[0]*s + p[1]*c, p[2])
 
 # ---------------------------------------------------------------- poses
-def pose(kind, ph=0.0):
-    """Devuelve articulaciones en metros. y = hacia delante, x = derecha, z = arriba."""
+def pose(legs, arms, lean=0.0, twist=0.0, pelz=.94, stance=.1, armsAbs=None):
+    """legs = {'L': (muslo, rodilla), 'R': ...}; arms = {'L': (hombro, codo, apertura), ...}. Ángulos en radianes.
+    y = hacia delante, x = derecha, z = arriba."""
     J = {}
-    run = kind in ('run', 'kick')
-    s = math.sin(ph) if kind == 'run' else 0
-    c = math.cos(ph) if kind == 'run' else 0
-    lean = .22 if kind == 'run' else (.1 if kind == 'kick' else 0)
-    bob = abs(c)*.03 if kind == 'run' else 0
-    pel = v(0, 0, .95 + bob)
-    J['pelvis'] = pel
+    pel = v(0, 0, pelz)
     up = rotx(v(0, 0, 1), lean)
+    J['pelvis'] = pel
     J['chest'] = pel + up*.42
     J['neck'] = pel + up*.58
-    J['head'] = pel + up*.74
-    lat = v(1, 0, 0)
+    J['head'] = pel + up*.75
     for side, sg in (('L', -1), ('R', 1)):
-        hip = pel + lat*.1*sg
-        sw = s*sg              # balanceo de la pierna
-        if kind == 'kick':
-            sw = -.5 if sg > 0 else .9    # pierna derecha atrás, izquierda apoyo... (patada con la derecha hacia delante)
-            sw = 1.1 if sg > 0 else -.25
-        a_th = sw*.55
-        knee = hip + rotx(v(0, 0, -.45), a_th)
-        bend = (.2 + max(0, -sw)*.7 + max(0, sw)*.15) if kind == 'run' else (.1 if kind != 'kick' else (.05 if sg > 0 else .5))
-        ankle = knee + rotx(v(0, 0, -.44), a_th - bend)
-        toe = ankle + rotx(v(0, .16, -.02), 0)
+        th, kn = legs[side]
+        hip = pel + v(stance*sg, 0, 0)
+        knee = hip + rotx(v(0, 0, -.45), th)
+        ankle = knee + rotx(v(0, 0, -.43), th - kn)
+        toe = ankle + rotx(v(0, .17, -.02), (th - kn)*.55)
         J['hip'+side], J['knee'+side], J['ankle'+side], J['toe'+side] = hip, knee, ankle, toe
-        sh = J['chest'] + lat*.21*sg + up*.03
-        a_arm = -s*sg*.8 if kind == 'run' else (.6*sg if kind == 'kick' else 0)
-        elbow = sh + rotx(v(.04*sg, 0, -.27), a_arm)
-        hand = elbow + rotx(v(.02*sg, .05, -.24), a_arm + (.9 if run else .25))
-        if kind == 'kick': hand = elbow + v(.18*sg, 0, -.12)
+        sh = J['chest'] + rotz(v(.22*sg, 0, 0), twist) + up*.03
+        if armsAbs:
+            e, h = armsAbs[side]
+            elbow, hand = sh + e, sh + e + h
+        else:
+            a, el, ab = arms[side]
+            elbow = sh + rotx(v(.05*sg + .22*sg*ab, 0, -.27*(1 - .5*ab)), a)
+            hand = elbow + rotx(v(.02*sg + .1*sg*ab, 0, -.25), a + el)
         J['sh'+side], J['elbow'+side], J['hand'+side] = sh, elbow, hand
     return J
 
-def lying(J, ang, lift=0.0, armsUp=False):
-    """Tumba la figura hacia delante (ang = pi/2) alrededor de los pies y la sube 'lift' metros."""
-    out = {}
-    pel = J['pelvis']
-    for k, p in J.items():
-        q = rotx(p - pel, -ang)
-        q = q + v(0, 0, .16 + lift)
-        out[k] = q
-    if armsUp:
-        for side, sg in (('L', -1), ('R', 1)):
-            sh = out['sh'+side]
-            fwd = out['head'] - out['pelvis']; fwd /= np.linalg.norm(fwd)
-            out['elbow'+side] = sh + fwd*.27 + v(.08*sg, 0, 0)
-            out['hand'+side] = sh + fwd*.52 + v(.1*sg, 0, 0)
-    return out
+def run(ph):
+    legs, arms = {}, {}
+    for side, off in (('R', 0), ('L', math.pi)):
+        p = ph + off
+        legs[side] = (.8*math.sin(p), .25 + 1.05*max(0, math.cos(p)))
+        arms[side] = (-.85*math.sin(p), 1.3, .12)
+    return pose(legs, arms, lean=.28, twist=-.25*math.sin(ph), pelz=.92 + .045*abs(math.sin(ph)))
 
-# ---------------------------------------------------------------- modelo: cápsulas y elipsoides
+def idle():
+    return pose({'L': (.04, .12), 'R': (-.04, .12)}, {'L': (.08, .4, .28), 'R': (.08, .4, .28)}, lean=.04, stance=.13)
+
+def tilt(J, fn, z):
+    pel = J['pelvis']
+    return {k: fn(p - pel) + v(0, 0, z) for k, p in J.items()}
+
+def frameJoints(kind, ph=0.0):
+    if kind == 'idle': return idle()
+    if kind == 'run': return run(ph)
+    if kind == 'windup':
+        return pose({'R': (-.85, 1.15), 'L': (.25, .3)}, {'L': (.75, .9, .2), 'R': (-.7, .6, .35)}, lean=.1, twist=.3, pelz=.93)
+    if kind == 'strike':
+        return pose({'R': (1.05, .08), 'L': (-.22, .28)}, {'L': (-.5, .5, .75), 'R': (.25, .5, .8)}, lean=-.12, twist=-.3, pelz=.95)
+    if kind == 'celebrate':
+        return pose({'L': (.06, .1), 'R': (-.06, .1)}, None, lean=-.05, pelz=1.04, stance=.14,
+                    armsAbs={'L': (v(-.2, 0, .2), v(-.08, .02, .27)), 'R': (v(.2, 0, .2), v(.08, .02, .27))})
+    if kind == 'throw':
+        return pose({'L': (.2, .15), 'R': (-.25, .2)}, None, lean=-.14, pelz=.94,
+                    armsAbs={'L': (v(-.04, -.05, .27), v(.05, -.1, .2)), 'R': (v(.04, -.05, .27), v(-.05, -.1, .2))})
+    if kind == 'slide':
+        J = pose({'R': (.35, .0), 'L': (1.0, 1.5)}, {'L': (-.9, .5, .5), 'R': (-.7, .4, .6)}, lean=.25)
+        return tilt(J, lambda p: rotx(p, 1.2), .2)
+    if kind == 'down':
+        J = pose({'L': (.1, .3), 'R': (-.15, .1)}, {'L': (2.4, .6, .5), 'R': (2.0, .9, .6)})
+        return tilt(J, lambda p: rotx(p, -1.5), .15)
+    if kind == 'dive':
+        J = pose({'L': (.15, .2), 'R': (-.2, .35)}, None,
+                 armsAbs={'L': (v(-.06, .06, .27), v(0, .04, .25)), 'R': (v(.1, .06, .26), v(.02, .04, .25))})
+        return tilt(J, lambda p: roty(p, 1.4), .45)
+    raise ValueError(kind)
+
+FRAMES = [('idle', 0)] + [('run', i/8*2*math.pi) for i in range(8)] + \
+         [('windup', 0), ('strike', 0), ('slide', 0), ('down', 0), ('dive', 0), ('celebrate', 0), ('throw', 0)]
+
+def heading(J, ang):
+    return {k: rotz(p, ang) for k, p in J.items()}
+
+# ---------------------------------------------------------------- modelo
 def build(J):
-    P = []   # ('cap', a, b, r, mat, kind) / ('ell', c, R(3x3 ejes*radios), mat, kind)
+    P = []   # ('cap', a, b, r, mat, kind) / ('ell', c, R, mat, kind)   kind: 1 tronco, 2 cabeza, 3 manga
     up = J['chest'] - J['pelvis']; up /= np.linalg.norm(up)
     lat = J['hipR'] - J['hipL']; lat /= np.linalg.norm(lat)
     fwd = np.cross(up, lat); fwd /= np.linalg.norm(fwd)
     lat = np.cross(fwd, up)
+    slat = J['shR'] - J['shL']; slat /= np.linalg.norm(slat)
     def cap(a, b, r, mat, kind=0): P.append(('cap', a, b, r, mat, kind))
-    def ell(c, rx, ry, rz, mat, kind=0):
-        R = np.stack([lat*rx, fwd*ry, up*rz], axis=1)
-        P.append(('ell', c, R, mat, kind))
+    def ell(c, ax, ay, az, mat, kind=0): P.append(('ell', c, np.stack([ax, ay, az], axis=1), mat, kind))
     for sd in 'LR':
         h, k, a, t = J['hip'+sd], J['knee'+sd], J['ankle'+sd], J['toe'+sd]
-        cap(h, h*.45 + k*.55, .1, 'shorts')
-        cap(h, k, .085, 'skin')
-        cap(k, k*.8 + a*.2, .075, 'skin')
-        cap(k*.8 + a*.2, a, .072, 'socks')
-        cap(a + (a - t)*.15, t, .06, 'boots')
+        cap(h, h*.42 + k*.58, .105, 'shorts')
+        cap(h, k, .088, 'skin')
+        cap(k, k*.82 + a*.18, .078, 'skin')
+        cap(k*.82 + a*.18, a, .075, 'socks')
+        cap(a + (a - t)*.2, t, .062, 'boots')
     pel = J['pelvis']
-    ell(pel + up*.03, .2, .13, .13, 'shorts')
-    ell(pel + up*.27, .2, .135, .2, 'shirt', 1)
-    ell(J['chest'] - up*.02, .24, .14, .12, 'shirt', 1)
-    cap(J['chest'], J['neck'], .065, 'skin')
+    ell(pel + up*.03, lat*.2, fwd*.135, up*.14, 'shorts')
+    ell(pel + up*.26, lat*.195, fwd*.135, up*.2, 'shirt', 1)
+    ell(J['chest'] - up*.01, slat*.25, np.cross(up, slat)*.145, up*.125, 'shirt', 1)
+    cap(J['chest'] + up*.05, J['neck'] + up*.02, .062, 'skin')
     for sd in 'LR':
         sh, e, hd = J['sh'+sd], J['elbow'+sd], J['hand'+sd]
-        cap(sh, sh*.4 + e*.6, .068, 'shirt', 3)
+        cap(sh, sh*.4 + e*.6, .07, 'shirt', 3)
         cap(sh*.4 + e*.6, e, .056, 'skin')
         cap(e, hd, .05, 'skin')
-        P.append(('ell', hd, np.eye(3)*.058, 'hands', 0))
+        P.append(('ell', hd, np.eye(3)*.06, 'hands', 0))
     h = J['head']
-    P.append(('ell', h, np.stack([lat*.15, fwd*.16, up*.165], axis=1), 'skin', 2))
-    cap(h + fwd*.1 - up*.01, h + fwd*.13 - up*.03, .025, 'skin')
-    for sg in (-1, 1): cap(h + lat*.125*sg, h + lat*.13*sg - up*.02, .028, 'skin')
-    return P, dict(pelvis=pel, up=up, lat=lat, head=h, fwd=fwd)
+    hf = np.cross(up, slat*.5 + lat*.5); hf /= np.linalg.norm(hf)
+    hl = np.cross(hf, up)
+    ell(h, hl*.15, hf*.162, up*.168, 'skin', 2)
+    cap(h + hf*.13 - up*.02, h + hf*.155 - up*.04, .024, 'skin')
+    for sg in (-1, 1): cap(h + hl*.142*sg - up*.01, h + hl*.148*sg - up*.03, .028, 'skin')
+    return P, dict(pelvis=pel, up=up, lat=lat, head=h, fwd=fwd, hf=hf)
 
-ELEV = math.radians(62)
-DIR = np.array([0, math.cos(ELEV), -math.sin(ELEV)])      # rayos: hacia delante (norte) y hacia abajo
-SUP = np.array([0, math.sin(ELEV), math.cos(ELEV)])       # "arriba" de la pantalla
-GROUND_OFF = .22   # metros por debajo del centro de la celda donde caen los pies
-
-def render(P, F):
-    xs = (np.arange(N) + .5)/SS - CELL/2
-    U, V = np.meshgrid(xs/PXM, -xs/PXM)
-    V = V - GROUND_OFF*0   # el origen (pies) en el centro desplazado
-    O = U[..., None]*np.array([1, 0, 0]) + (V + GROUND_OFF)[..., None]*SUP - DIR*20
-    tbuf = np.full((N, N), 1e9)
-    nrm = np.zeros((N, N, 3)); pid = np.full((N, N), -1, dtype=int)
-    D = DIR
+# ---------------------------------------------------------------- trazado de rayos
+def trace(P, O, D, normals=True):
+    shp = O.shape[:-1]
+    tbuf = np.full(shp, 1e9)
+    nrm = np.zeros(shp + (3,)) if normals else None
+    pid = np.full(shp, -1, dtype=int)
     for i, pr in enumerate(P):
         if pr[0] == 'cap':
             _, a, b, r = pr[:4]
@@ -130,25 +159,25 @@ def render(P, F):
             A = baba - bard*bard
             B = baba*rdoa - baoa*bard
             C = baba*oaoa - baoa*baoa - r*r*baba
-            hdis = B*B - A*C
-            t = np.full((N, N), 1e9)
-            ok = hdis >= 0
+            hd = B*B - A*C
             with np.errstate(invalid='ignore', divide='ignore'):
-                tt = (-B - np.sqrt(np.maximum(hdis, 0)))/A
+                tt = (-B - np.sqrt(np.maximum(hd, 0)))/A
                 y = baoa + tt*bard
-                body = ok & (y > 0) & (y < baba)
-                t = np.where(body, tt, t)
+                body = (hd >= 0) & (y > 0) & (y < baba)
+                t = np.where(body, tt, 1e9)
                 for cc in (a, b):
                     oc = O - cc
                     bb = oc @ D
-                    cc2 = (oc*oc).sum(-1) - r*r
-                    h2 = bb*bb - cc2
+                    h2 = bb*bb - ((oc*oc).sum(-1) - r*r)
                     t2 = -bb - np.sqrt(np.maximum(h2, 0))
                     t = np.where((h2 >= 0) & ~body & (t2 < t), t2, t)
-            p = O + t[..., None]*D
-            q = p - a
-            hh = np.clip((q @ ba)/baba, 0, 1)
-            n = (q - hh[..., None]*ba)/r
+            t = np.where(t > 1e-4, t, 1e9)
+            better = t < tbuf
+            if normals:
+                p = O + t[..., None]*D
+                q = p - a
+                hh = np.clip((q @ ba)/baba, 0, 1)
+                n = (q - hh[..., None]*ba)/r
         else:
             _, c, R = pr[:3]
             Ri = np.linalg.inv(R)
@@ -157,151 +186,188 @@ def render(P, F):
             aa = dd @ dd; bb = oc @ dd; cc2 = (oc*oc).sum(-1) - 1
             h2 = bb*bb - aa*cc2
             t = np.where(h2 >= 0, (-bb - np.sqrt(np.maximum(h2, 0)))/aa, 1e9)
-            p = O + t[..., None]*D
-            n = ((p - c) @ Ri.T) @ Ri
-        better = t < tbuf
+            t = np.where(t > 1e-4, t, 1e9)
+            better = t < tbuf
+            if normals:
+                p = O + t[..., None]*D
+                n = ((p - c) @ Ri.T) @ Ri
         tbuf = np.where(better, t, tbuf)
-        nl = np.linalg.norm(n, axis=-1, keepdims=True) + 1e-9
-        nrm = np.where(better[..., None], n/nl, nrm)
+        if normals:
+            nl = np.linalg.norm(n, axis=-1, keepdims=True) + 1e-9
+            nrm = np.where(better[..., None], n/nl, nrm)
         pid = np.where(better, i, pid)
+    return tbuf, nrm, pid
+
+def render(P, F):
+    xs = (np.arange(N) + .5)/SS - CELL/2
+    U, V = np.meshgrid(xs/PXM, -xs/PXM)
+    O = U[..., None]*np.array([1.0, 0, 0]) + (V + GROUND_OFF)[..., None]*SUP - DIR*20
+    t, nrm, pid = trace(P, O, DIR)
     hit = pid >= 0
-    pos = O + np.where(hit, tbuf, 0)[..., None]*D
-    lam = np.clip(nrm @ LIGHT, 0, 1)
-    wrap = np.clip((nrm @ LIGHT + .35)/1.35, 0, 1)
-    rim = np.clip(1 - np.abs(nrm @ (-D)), 0, 1)**3*.25
-    ao = .7 + .3*np.clip(pos[..., 2]/1.7, 0, 1)
-    shade = np.clip((.42 + .78*wrap)*ao + rim, 0, 1)
-    spec = np.clip(nrm @ HALF, 0, 1)**26*.5
-    return (hit, pos, pid, shade, spec)
+    pos = O + np.where(hit, t, 0)[..., None]*DIR
+    # sombras propias (un brazo sobre el cuerpo, la cabeza sobre los hombros)
+    ts, _, ps = trace(P, pos + nrm*.012, LIGHT, normals=False)
+    lit = np.where(ps >= 0, .35, 1.0)
+    wrap = np.clip((nrm @ LIGHT + .3)/1.3, 0, 1)
+    rim = np.clip(1 - np.abs(nrm @ (-DIR)), 0, 1)**3*.22
+    ao = .72 + .28*np.clip(pos[..., 2]/1.7, 0, 1)
+    shade = np.clip((.46 + .74*wrap*lit)*ao + rim, 0, 1)
+    spec = np.clip(nrm @ HALF, 0, 1)**30*.5*lit
+    # sombra proyectada en el suelo
+    G = O + DIR*(O[..., 2:3]/-DIR[2])
+    tg, _, pg = trace(P, G, LIGHT, normals=False)
+    shadow = (pg >= 0) & ~hit
+    return dict(hit=hit, pos=pos, pid=pid, shade=shade, spec=spec, shadow=shadow)
 
 def materials(P, F, geo, pattern):
-    hit, pos, pid, shade, spec = geo
+    pos, pid = geo['pos'], geo['pid']
     mats = np.array([pr[-2] for pr in P] + ['none'])
     kinds = np.array([pr[-1] for pr in P] + [0])
     m = mats[pid]; k = kinds[pid]
-    h, up, lat, fwd = F['head'], F['up'], F['lat'], F['fwd']
-    rel = pos - h
-    a_up = rel @ up; a_fw = rel @ fwd
-    hairm = (k == 2) & ((a_up > .03) | (a_fw < -.02)) & ~((a_fw > .08) & (a_up < .08))
+    rel = pos - F['head']
+    a_up = rel @ F['up']; a_fw = rel @ F['hf']
+    hairm = (k == 2) & ((a_up > .045) | (a_fw < -.03)) & ~((a_fw > .1) & (a_up < .1))
     m = np.where(hairm, 'hair', m)
     rel = pos - F['pelvis']
-    u = rel @ lat; w = rel @ up; fz = rel @ fwd
+    u = rel @ F['lat']; w = rel @ F['up']; fz = rel @ F['fwd']
     tor = (k == 1)
     if pattern == 'stripes': sec = tor & (np.floor((u + .5)/.09).astype(int) % 2 == 1)
     elif pattern == 'band': sec = tor & (np.abs(w - .3) < .07)
     elif pattern == 'sash': sec = tor & (np.abs(u*np.sign(fz + 1e-6) + (w - .3)*.9) < .075)
-    else: sec = tor & (w > .46) & (np.abs(u) < .1)
+    else: sec = (tor & (w > .47) & (np.abs(u) < .1))
     m = np.where(sec, 'shirt2', m)
-    return hit, m, shade, spec
-
-def heading(J, ang):
-    c, s = math.cos(ang), math.sin(ang)
-    return {k: v(p[0]*c - p[1]*s, p[0]*s + p[1]*c, p[2]) for k, p in J.items()}
+    return m
 
 def down(a):
     return a.reshape(CELL, SS, CELL, SS).mean(axis=(1, 3))
 
-def layers(hit, m, shade, spec):
-    from PIL import ImageFilter
+def fill(sh, c):
+    """Extiende la luz a los píxeles vacíos vecinos para que el filtrado no oscurezca los bordes."""
+    im = Image.fromarray((np.clip(sh, 0, 1)*255).astype(np.uint8))
+    for _ in range(2):
+        dil = np.asarray(im.filter(ImageFilter.MaxFilter(3)))
+        cur = np.asarray(im)
+        im = Image.fromarray(np.where(c > 0, (np.clip(sh, 0, 1)*255).astype(np.uint8), np.maximum(cur, dil)))
+    return np.asarray(im)/255.0
+
+def layers(geo, m):
+    hit, shade = geo['hit'], geo['shade']
     out = {}
     for mat in MATS:
         cov = (m == mat) & hit
         c = down(cov.astype(float))
         sh = down(np.where(cov, shade, 0))
         sh = np.where(c > 0, sh/np.maximum(c, 1e-6), 0)
-        out[mat] = (sh, c)
-    tot = down(hit.astype(float))
-    sp = down(np.where(hit, spec, 0))
-    out['spec'] = (np.ones_like(tot), np.clip(sp, 0, 1))
-    sil = Image.fromarray((tot*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(.5))
-    out['outline'] = (np.zeros_like(tot), np.asarray(sil)/255.0)
+        out[mat] = (fill(sh, c), c)
     return out
 
-FRAMES = [('idle', 0)] + [('run', i/8*2*math.pi) for i in range(8)] + [('kick', 0), ('slide', 0), ('down', 0), ('dive', 0)]
-NDIR = 8
+def common(geo):
+    out = {}
+    tot = down(geo['hit'].astype(float))
+    out['spec'] = (np.ones_like(tot), np.clip(down(np.where(geo['hit'], geo['spec'], 0)), 0, 1))
+    sil = Image.fromarray((tot*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(.6))
+    out['outline'] = (np.zeros_like(tot), np.asarray(sil)/255.0)
+    shd = Image.fromarray((down(geo['shadow'].astype(float))*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2))
+    out['shadow'] = (np.zeros_like(tot), np.asarray(shd)/255.0)
+    return out
 
-def frameJoints(kind, ph):
-    if kind == 'slide':
-        J = pose('run', .9)
-        J = lying(J, -1.15, -.05)       # tumbado hacia atrás, pies por delante
-        return J
-    if kind == 'down': return lying(pose('idle'), 1.5, -.1)
-    if kind == 'dive':
-        J0 = pose('idle')
-        pel = J0['pelvis']
-        J = {}
-        for k, p in J0.items():
-            q = roty(p - pel, 1.45) + v(0, 0, .45)
-            J[k] = q
-        for side, sg in (('L', -1), ('R', 1)):
-            sh = J['sh'+side]
-            d = J['head'] - J['pelvis']; d /= np.linalg.norm(d)
-            J['elbow'+side] = sh + d*.27 + v(0, .09*sg, 0)
-            J['hand'+side] = sh + d*.52 + v(0, .12*sg, 0)
-        return J
-    if kind == 'header':
-        J = pose('idle')
-        J = {k: p + v(0, 0, .25) for k, p in J.items()}
-        return J
-    return pose(kind, ph)
+def players(OUT):
+    nF = len(FRAMES)
+    sheets = {}
+    def put(key, di, fi, sh, a):
+        if key not in sheets: sheets[key] = np.zeros((CELL*NDIR, CELL*nF, 2), dtype=np.uint8)
+        cell = sheets[key][di*CELL:(di + 1)*CELL, fi*CELL:(fi + 1)*CELL]
+        cell[..., 0] = (np.clip(sh, 0, 1)*255).astype(np.uint8)
+        cell[..., 1] = (np.clip(a, 0, 1)*255).astype(np.uint8)
+    for di in range(NDIR):
+        for fi, (kind, ph) in enumerate(FRAMES):
+            J = heading(frameJoints(kind, ph), -di*2*math.pi/NDIR)
+            P, F = build(J)
+            geo = render(P, F)
+            for name, (sh, a) in common(geo).items(): put(name, di, fi, sh, a)
+            for pat in PATTERNS:
+                L = layers(geo, materials(P, F, geo, pat))
+                if pat == 'solid':
+                    for name in MATS:
+                        if name in ('shirt', 'shirt2'): continue
+                        put(name, di, fi, *L[name])
+                    # la camiseta entera (incluida la segunda zona) vale para todos los patrones
+                    (s1, a1), (s2, a2) = L['shirt'], L['shirt2']
+                    tot = a1 + a2
+                    put('shirt', di, fi, np.where(tot > 0, (s1*a1 + s2*a2)/np.maximum(tot, 1e-6), np.maximum(s1, s2)), tot)
+                put('shirt2_' + pat, di, fi, *L['shirt2'])
+        print('dir', di, flush=True)
+    for i, (a, b) in enumerate(PACK):
+        img = np.concatenate([sheets[a], sheets[b]], axis=2)
+        Image.fromarray(img, 'RGBA').save(os.path.join(OUT, 'jug%d.png' % i))
+
+# ---------------------------------------------------------------- balón que rueda
+def ball(OUT):
+    size, nf, ss = 48, 16, 4
+    n = size*ss
+    xs = (np.arange(n) + .5)/n*2 - 1
+    X, Y = np.meshgrid(xs*1.06, -xs*1.06)
+    d2 = 1 - X*X - Y*Y
+    hit = d2 > 0
+    Z = np.sqrt(np.maximum(d2, 0))
+    phi = (1 + 5**.5)/2
+    ico = [v(0, a, b*phi) for a in (-1, 1) for b in (-1, 1)] + [v(a, b*phi, 0) for a in (-1, 1) for b in (-1, 1)] + \
+          [v(a*phi, 0, b) for a in (-1, 1) for b in (-1, 1)]
+    ico = [rotx(roty(c/np.linalg.norm(c), .4), .3) for c in ico]
+    def ds(a): return a.reshape(size, ss, size, ss).mean(axis=(1, 3))
+    sheet = np.zeros((size, size*nf, 4), dtype=np.uint8)
+    for f in range(nf):
+        ang = f/nf*2*math.pi
+        dark = np.zeros_like(X, dtype=bool)
+        seam = np.zeros_like(X, dtype=bool)
+        for c in ico:
+            c = rotx(c, -ang)        # rueda hacia "arriba" del sprite
+            dot = X*c[0] + Y*c[1] + Z*c[2]
+            dark |= dot > .925
+            seam |= (dot > .895) & (dot <= .925)
+        col = np.where(dark, .13, np.where(seam, .62, .98))
+        a = ds(hit.astype(float))
+        c = ds(np.where(hit, col, 0)); c = np.where(a > 0, c/np.maximum(a, 1e-6), 1)
+        cell = sheet[:, f*size:(f + 1)*size]
+        for i in range(3): cell[..., i] = (np.clip(c, 0, 1)*255).astype(np.uint8)
+        cell[..., 3] = (a*255).astype(np.uint8)
+    Image.fromarray(sheet, 'RGBA').save(os.path.join(OUT, 'balon.png'))
+    # luz del balón: oscurece (alfa) y brillo aparte
+    L = v(-.5, .28, .82); L /= np.linalg.norm(L)       # en pantalla: arriba a la izquierda
+    lam = np.clip((X*L[0] + Y*L[1] + Z*L[2] + .25)/1.25, 0, 1)
+    darkk = np.clip(1 - (.4 + .65*lam), 0, 1)
+    H = L + v(0, 0, 1); H /= np.linalg.norm(H)
+    sp = np.clip(X*H[0] + Y*H[1] + Z*H[2], 0, 1)**40
+    a = ds(hit.astype(float))
+    img = np.zeros((size, size*2, 4), dtype=np.uint8)
+    img[:, :size, 3] = (ds(np.where(hit, darkk, 0))*255).astype(np.uint8)
+    img[:, size:, :3] = 255
+    img[:, size:, 3] = (ds(np.where(hit, sp, 0))*255*.9).astype(np.uint8)
+    Image.fromarray(img, 'RGBA').save(os.path.join(OUT, 'balon_luz.png'))
+
+# ---------------------------------------------------------------- césped
+def grass(OUT):
+    n = 256
+    rng = np.random.default_rng(3)
+    def noise(scale, stretch=1.0):
+        f = np.fft.fft2(rng.standard_normal((n, n)))
+        fx = np.fft.fftfreq(n)[None, :]*stretch; fy = np.fft.fftfreq(n)[:, None]
+        k = np.exp(-(fx*fx + fy*fy)*(scale*scale)*20)
+        r = np.real(np.fft.ifft2(f*k))
+        return r/np.abs(r).max()
+    t = noise(18)*.55 + noise(5)*.3 + noise(1.2, .35)*.45      # manchas grandes + grano + briznas verticales
+    t = np.clip(t, -1, 1)
+    img = np.zeros((n, n, 4), dtype=np.uint8)
+    img[..., :3] = np.where(t[..., None] > 0, 255, 0)
+    img[..., 3] = (np.abs(t)*255*.16).astype(np.uint8)
+    Image.fromarray(img, 'RGBA').save(os.path.join(OUT, 'cesped.png'))
 
 def main():
     OUT = sys.argv[1] if len(sys.argv) > 1 else 'sprites'
     os.makedirs(OUT, exist_ok=True)
-    nF = len(FRAMES)
-    sheets = {}
-    for di in range(NDIR):
-     for fi, (kind, ph) in enumerate(FRAMES):
-        J = heading(frameJoints(kind, ph), -di*2*math.pi/NDIR)
-        S, F = build(J)
-        geo = render(S, F)
-        for pat in PATTERNS:
-            hit, m, shade, spec = materials(S, F, geo, pat)
-            L = layers(hit, m, shade, spec)
-            for name, (sh, a) in L.items():
-                key = name if name != 'shirt2' else name + '_' + pat
-                if name == 'shirt':
-                    # la camiseta completa (con la segunda zona) es igual para todos los patrones
-                    sh2, a2 = L['shirt2']
-                    tot = a + a2
-                    sh = np.where(tot > 0, (sh*a + sh2*a2)/np.maximum(tot, 1e-6), 0); a = tot
-                if name != 'shirt2' and pat != 'solid': continue
-                if key not in sheets: sheets[key] = np.zeros((CELL*NDIR, CELL*nF, 4), dtype=np.uint8)
-                g = (np.clip(sh, 0, 1)*255).astype(np.uint8)
-                cell = sheets[key][di*CELL:(di + 1)*CELL, fi*CELL:(fi + 1)*CELL]
-                cell[..., 0] = g; cell[..., 1] = g; cell[..., 2] = g
-                cell[..., 3] = (np.clip(a, 0, 1)*255).astype(np.uint8)
-     print('dir', di)
-    for key, arr in sheets.items():
-        Image.fromarray(arr, 'RGBA').save(os.path.join(OUT, key + '.png'))
-    # balón
-    n = 64*SS
-    xs = (np.arange(n) + .5)/n*2 - 1
-    X, Y = np.meshgrid(xs, -xs)
-    d2 = 1 - X*X - Y*Y
-    hit = d2 > 0
-    Z = np.sqrt(np.maximum(d2, 0))
-    lam = np.clip(X*LIGHT[0] + Y*LIGHT[1] + Z*LIGHT[2], 0, 1)
-    sp = np.clip(X*HALF[0] + Y*HALF[1] + Z*HALF[2], 0, 1)**30
-    # paneles: puntos del icosaedro
-    phi = (1 + 5**.5)/2
-    ico = [v(0, a, b*phi) for a in (-1, 1) for b in (-1, 1)] + [v(a, b*phi, 0) for a in (-1, 1) for b in (-1, 1)] + [v(a*phi, 0, b) for a in (-1, 1) for b in (-1, 1)]
-    dark = np.zeros_like(X, dtype=bool)
-    for c in ico:
-        c = c/np.linalg.norm(c)
-        dark |= (X*c[0] + Y*c[1] + Z*c[2]) > .93
-    col = np.where(dark, .16, .97)*(.45 + .6*lam) + sp*.7
-    rgb = np.clip(col, 0, 1)
-    a = down2(hit.astype(float), n)
-    c = down2(np.where(hit, rgb, 0), n)
-    c = np.where(a > 0, c/np.maximum(a, 1e-6), 0)
-    img = np.zeros((64, 64, 4), dtype=np.uint8)
-    for i in range(3): img[..., i] = (c*255).astype(np.uint8)
-    img[..., 3] = (a*255).astype(np.uint8)
-    Image.fromarray(img, 'RGBA').save(os.path.join(OUT, 'ball.png'))
-
-def down2(a, n):
-    return a.reshape(64, n//64, 64, n//64).mean(axis=(1, 3))
+    grass(OUT); ball(OUT)
+    if len(sys.argv) > 2 and sys.argv[2] == 'rapido': return
+    players(OUT)
 
 if __name__ == '__main__':
     main()

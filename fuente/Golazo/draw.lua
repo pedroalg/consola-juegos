@@ -6,7 +6,7 @@ local W, H = 1280, 720
 local S = 21                      -- píxeles por metro
 local KY = .883                   -- sin(62º): inclinación de la cámara, casi cenital
 local KZ = .469                   -- cos(62º): cuánto sube en pantalla un metro de altura
-local A = 1.5                     -- los jugadores se dibujan algo más grandes que la realidad
+local A = 1.45                     -- los jugadores se dibujan algo más grandes que la realidad
 local HL, HW, GOAL, GH = M.HL, M.HW, M.GOAL, M.GH
 local sin, cos, abs, min, max, floor, sqrt = math.sin, math.cos, math.abs, math.min, math.max, math.floor, math.sqrt
 local atan2 = math.atan2 or math.atan
@@ -35,11 +35,18 @@ end
 
 ---------------------------------------------------------------- recursos
 local pixel, crowd, vignette
-local SPR = {}            -- capas de los sprites
+local JUG = {}            -- texturas de los jugadores: dos capas por imagen
+local LAYER = {shadow={0, 0}, outline={0, 1}, boots={1, 0}, socks={1, 1}, skin={2, 0}, shorts={2, 1}, shirt={3, 0},
+  shirt2_solid={3, 1}, shirt2_stripes={4, 0}, shirt2_band={4, 1}, shirt2_sash={5, 0}, hands={5, 1}, hair={6, 0}, spec={6, 1}}
+local shader
 local quads = {}          -- quads[dir][frame]
-local CELL, NF, ND = 96, 13, 8
-local ANCX, ANCY, PXM = 48, 48 + .22*36, 36
-local ballImg
+local CELL, NF, ND = 128, 16, 8
+local PXM = 48
+local ANCX, ANCY = 64, 64 + .22*PXM
+local F_IDLE, F_RUN, F_WINDUP, F_STRIKE, F_SLIDE, F_DOWN, F_DIVE, F_CELEB, F_THROW = 0, 1, 9, 10, 11, 12, 13, 14, 15
+local ballImg, ballLight, ballQ, ballLQ = nil, nil, {}, {}
+local grassImg, grassQ
+local parts, confetti = {}, {}
 local PATS = {solid=true, stripes=true, band=true, sash=true}
 local function rgb(h) return {tonumber(h:sub(1, 2), 16)/255, tonumber(h:sub(3, 4), 16)/255, tonumber(h:sub(5, 6), 16)/255} end
 
@@ -47,18 +54,29 @@ function R.load()
   local id = love.image.newImageData(1, 1)
   id:setPixel(0, 0, 1, 1, 1, 1)
   pixel = g.newImage(id)
-  for _, n in ipairs{'outline', 'skin', 'hair', 'hands', 'shirt', 'shorts', 'socks', 'boots', 'spec',
-    'shirt2_solid', 'shirt2_stripes', 'shirt2_band', 'shirt2_sash'} do
-    SPR[n] = g.newImage('sprites/' .. n .. '.png', {mipmaps=true})
-    SPR[n]:setFilter('linear', 'linear')
-    SPR[n]:setMipmapFilter('linear')
-  end
-  local iw, ih = SPR.skin:getDimensions()
+  shader = g.newShader[[
+    extern number sel;
+    vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) {
+      vec4 c = Texel(tex, uv);
+      vec2 la = mix(c.rg, c.ba, sel);
+      return vec4(la.x, la.x, la.x, la.y)*color;
+    }
+  ]]
+  for i = 0, 6 do JUG[i] = g.newImage('sprites/jug' .. i .. '.png') end
+  local iw, ih = JUG[0]:getDimensions()
   for d = 0, ND - 1 do
     quads[d] = {}
     for f = 0, NF - 1 do quads[d][f] = g.newQuad(f*CELL, d*CELL, CELL, CELL, iw, ih) end
   end
-  ballImg = g.newImage('sprites/ball.png', {mipmaps=true})
+  ballImg = g.newImage('sprites/balon.png')
+  ballLight = g.newImage('sprites/balon_luz.png')
+  for f = 0, 15 do ballQ[f] = g.newQuad(f*48, 0, 48, 48, ballImg:getDimensions()) end
+  ballLQ[1] = g.newQuad(0, 0, 48, 48, ballLight:getDimensions())
+  ballLQ[2] = g.newQuad(48, 0, 48, 48, ballLight:getDimensions())
+  grassImg = g.newImage('sprites/cesped.png')
+  grassImg:setWrap('repeat', 'repeat')
+  local TILE = 12
+  grassQ = g.newQuad(0, 0, (2*HL + 12)/TILE*256, (2*HW + 12)/TILE*256, 256, 256)
   -- público
   crowd = g.newSpriteBatch(pixel, 14000, 'static')
   local rng = love.math.newRandomGenerator(7)
@@ -131,6 +149,11 @@ local function drawPitch(m, fonts)
     g.setColor(i % 2 == 0 and GR1 or GR2)
     g.rectangle('fill', -HL + i*band, -HW - 6, band, 2*HW + 12)
   end
+  for i = 0, 9 do
+    if i % 2 == 0 then g.setColor(0, 0, 0, .035); g.rectangle('fill', -HL, -HW + i*2*HW/10, 2*HL, 2*HW/10) end
+  end
+  g.setColor(1, 1, 1)
+  g.draw(grassImg, grassQ, -HL - 6, -HW - 6, 0, 12/256, 12/256)
   -- vallas
   g.setColor(.04, .05, .08)
   g.rectangle('fill', -HL - 6, HW + 5.5, 2*HL + 12, 1.3)
@@ -188,8 +211,8 @@ local function drawPitch(m, fonts)
 end
 
 -- portería (side = +1 arriba, -1 abajo)
-local function drawGoal(side)
-  local gx, d = side*HL, side*2.2
+local function drawGoal(side, bulge)
+  local gx, d = side*HL, side*2.2*(1 + (bulge or 0))
   local function p(x, y, z) return P(x, y, z) end
   local a1x, a1y = p(gx, -GOAL, 0); local a2x, a2y = p(gx, GOAL, 0)
   local b1x, b1y = p(gx, -GOAL, GH); local b2x, b2y = p(gx, GOAL, GH)
@@ -241,27 +264,36 @@ end
 local BOOTS = {.08, .08, .1}
 local GLOVES = {.96, .96, .9}
 
--- dibuja un sprite con los pies en (x, y) de pantalla
+local function layer(name, q, x, y, sx, sc)
+  local l = LAYER[name]
+  shader:send('sel', l[2])
+  g.draw(JUG[l[1]], q, x, y, 0, sx, sc, ANCX, ANCY)
+end
+
+function R.spriteShadow(x, y, k, dir, frame, flip, alpha)
+  local sc = S*A/PXM*k
+  g.setShader(shader)
+  g.setColor(0, 0, 0, .34*(alpha or 1))
+  layer('shadow', quads[dir][frame], x, y, flip and -sc or sc, sc)
+  g.setShader()
+end
+
+-- dibuja un futbolista con los pies en (x, y) de pantalla
 function R.sprite(x, y, k, kit, dir, frame, skin, hair, gk, flip, alpha)
   local q = quads[dir][frame]
   local sc = S*A/PXM*k
   local sx = flip and -sc or sc
   alpha = alpha or 1
-  g.setColor(0, 0, 0, .55*alpha); g.draw(SPR.outline, q, x, y, 0, sx, sc, ANCX, ANCY)
+  g.setShader(shader)
+  g.setColor(0, 0, 0, .6*alpha); layer('outline', q, x, y, sx, sc)
   local pat = PATS[kit.pattern] and kit.pattern or 'solid'
-  local layers = {
-    {'boots', BOOTS}, {'socks', kit.socks or kit.shirt}, {'skin', skin}, {'shorts', kit.shorts},
-    {'shirt', kit.shirt}, {'shirt2_' .. pat, kit.second}, {'hands', gk and GLOVES or skin}, {'hair', hair},
-  }
-  for _, l in ipairs(layers) do
-    local c = l[2]
-    g.setColor(c[1], c[2], c[3], alpha)
-    g.draw(SPR[l[1]], q, x, y, 0, sx, sc, ANCX, ANCY)
-  end
+  local function put(name, c) g.setColor(c[1], c[2], c[3], alpha); layer(name, q, x, y, sx, sc) end
+  put('boots', BOOTS); put('socks', kit.socks or kit.shirt); put('skin', skin); put('shorts', kit.shorts)
+  put('shirt', kit.shirt); put('shirt2_' .. pat, kit.second); put('hands', gk and GLOVES or skin); put('hair', hair)
   g.setBlendMode('add')
-  g.setColor(1, 1, 1, .45*alpha)
-  g.draw(SPR.spec, q, x, y, 0, sx, sc, ANCX, ANCY)
+  g.setColor(1, 1, 1, .4*alpha); layer('spec', q, x, y, sx, sc)
   g.setBlendMode('alpha')
+  g.setShader()
 end
 
 -- dirección de pantalla (0 = arriba, sentido horario) a partir de la dirección en el mundo
@@ -271,48 +303,60 @@ local function dirOf(fx, fy)
 end
 R.dirOf = dirOf
 
+-- decide dirección y pose de un jugador (con histéresis para que no tiemble al girar)
+local function poseOf(m, p)
+  local a = atan2(p.fy, p.fx)
+  local d = p.dd or floor(a/(math.pi/4) + .5) % 8
+  local diff = (a - d*math.pi/4 + math.pi) % (2*math.pi) - math.pi
+  if abs(diff) > math.pi/8*1.35 then d = floor(a/(math.pi/4) + .5) % 8 end
+  p.dd = d
+  local frame, flip, lift = F_IDLE, false, 0
+  local b = m.ball
+  local sp2 = p.vx*p.vx + p.vy*p.vy
+  if p.slide > 0 then frame = F_SLIDE
+  elseif p.dive > 0 then
+    frame = F_DIVE
+    if p.team.dir > 0 then d = 0; flip = p.vy < 0 else d = 4; flip = p.vy > 0 end
+    lift = sin(min(1, (.55 - p.dive)/.55)*math.pi)*.5*S*KZ
+  elseif p.down > 0 then frame = F_DOWN
+  elseif (p.kickA or 0) > 0 then frame = F_STRIKE
+  elseif p.team.charge and p.team.charge > .17 and p.team.ctrl == p then frame = F_WINDUP
+  elseif m.phase == 'restart' and m.rs and m.rs.ready and m.rs.kind == 'throw' and m.rs.taker == p then frame = F_THROW
+  elseif m.phase == 'goal' and p.team == m.scorer and not p.gk and sp2 < 4 then
+    frame = F_CELEB
+    lift = abs(sin(m.phaseT*9 + p.idx))*.35*S*KZ
+  elseif sp2 > .6 then frame = F_RUN + floor(p.anim*1.9) % 8 end
+  return d, frame, flip, lift
+end
+
 local function drawPlayer(m, p, ctrlOf)
   local x, y = P(p.x, p.y, 0)
-  if x < -60 or x > W + 60 or y < -60 or y > H + 60 then return end
+  if x < -90 or x > W + 90 or y < -90 or y > H + 90 then return end
   local kit = p.gk and p.team.gkit or p.team.kit
-  -- sombra suave
-  g.setColor(0, 0, 0, .22)
-  g.ellipse('fill', x + 4, y + 1, .42*S*A, .2*S*A)
   if ctrlOf then
     local c = ctrlOf == 1 and R.P1 or R.P2
     local pulse = .75 + .25*sin(love.timer.getTime()*8)
     local rx, ry = .62*S*A, .62*S*A*KY*.55
-    g.setColor(c[1], c[2], c[3], .3*pulse)
+    g.setColor(c[1], c[2], c[3], .28*pulse)
     g.ellipse('fill', x, y, rx, ry)
     g.setColor(c[1], c[2], c[3], .95)
     g.setLineWidth(2.5)
     g.ellipse('line', x, y, rx, ry)
-    -- flecha de dirección
     local sx, sy = p.fy, -p.fx*KY
     local l = sqrt(sx*sx + sy*sy) + 1e-6
     sx, sy = sx/l, sy/l
     local ax, ay = x + sx*(rx + 6), y + sy*(ry + 6)
     g.polygon('fill', ax + sx*8, ay + sy*8, ax - sy*5, ay + sx*5, ax + sy*5, ay - sx*5)
   end
-  local dir = dirOf(p.fx, p.fy)
-  local frame, flip = 0, false
-  if p.slide > 0 then frame = 10
-  elseif p.dive > 0 then
-    frame = 12
-    local sdx = p.vy  -- hacia la derecha de la pantalla
-    if p.team.dir > 0 then dir = 0; flip = sdx < 0 else dir = 4; flip = sdx > 0 end
-  elseif p.down > 0 then frame = 11
-  elseif p.kcd > .12 and m.ball.lastP == p then frame = 9
-  elseif (p.vx*p.vx + p.vy*p.vy) > .5 then frame = 1 + floor(p.anim*1.25) % 8 end
-  local lift = 0
-  if p.dive > 0 then lift = sin(min(1, (.55 - p.dive)/.55)*math.pi)*.6*S*KZ end
-  R.sprite(x, y - lift, 1, kit, dir, frame, p.skin, p.hair, p.gk, flip)
+  local d, frame, flip, lift = p.dr[1], p.dr[2], p.dr[3], p.dr[4]
+  R.sprite(x, y - lift, 1, kit, d, frame, p.skin, p.hair, p.gk, flip)
   if ctrlOf then
-    -- número del jugador controlado sobre la cabeza
     local c = ctrlOf == 1 and R.P1 or R.P2
-    local hy = y - 2*S*A*KZ - 10
-    g.setColor(c[1], c[2], c[3], .95)
-    g.polygon('fill', x - 6, hy - 4, x + 6, hy - 4, x, hy + 4)
+    local hy = y - 2*S*A*KZ - 12 - lift
+    g.setColor(0, 0, 0, .5)
+    g.polygon('fill', x - 8, hy - 6, x + 8, hy - 6, x, hy + 6)
+    g.setColor(c[1], c[2], c[3], 1)
+    g.polygon('fill', x - 6, hy - 5, x + 6, hy - 5, x, hy + 4)
   end
 end
 
@@ -325,22 +369,28 @@ local function drawBallShadow(b)
   g.ellipse('fill', x + 2 + b.z*4, y + 1 + b.z*1.5, .3*S*k*1.2, .17*S*k*1.2)
 end
 
+local ballAng = 0
 local function drawBall(b)
   local x, y = P(b.x, b.y, b.z + .2)
-  local r = .24*S*1.25*(1 + b.z*.05)
+  local r = .24*S*1.3*(1 + b.z*.05)
   if #trail > 1 then
     for i = 2, #trail do
       local a, c = trail[i - 1], trail[i]
       local ax, ay = P(a[1], a[2], a[3] + .2); local cx, cy = P(c[1], c[2], c[3] + .2)
-      g.setColor(1, 1, 1, .3*i/#trail)
+      g.setColor(1, 1, 1, .28*i/#trail)
       g.setLineWidth(r*1.5*i/#trail)
       g.line(ax, ay, cx, cy)
     end
   end
+  local sx, sy = b.vy, -b.vx*KY
+  if sx*sx + sy*sy > .2 then ballAng = atan2(sx, -sy) end
+  local f = floor((b.rot or 0)/(2*math.pi)*16) % 16
+  local k = 2*r/48
   g.setColor(OL); g.circle('fill', x, y, r + 1.2)
   g.setColor(1, 1, 1)
-  local iw = ballImg:getWidth()
-  g.draw(ballImg, x, y, b.rot or 0, 2*r/iw, 2*r/iw, iw/2, iw/2)
+  g.draw(ballImg, ballQ[f], x, y, ballAng, k, k, 24, 24)
+  g.draw(ballLight, ballLQ[1], x, y, 0, k, k, 24, 24)
+  g.setBlendMode('add'); g.draw(ballLight, ballLQ[2], x, y, 0, k, k, 24, 24); g.setBlendMode('alpha')
 end
 
 function R.updateTrail(b)
@@ -351,6 +401,48 @@ function R.updateTrail(b)
   elseif #trail > 0 then table.remove(trail, 1) end
 end
 
+---------------------------------------------------------------- partículas: hierba y confeti
+local rndf = love.math.random
+local function bits(x, y, n, sp)
+  for _ = 1, n do
+    local a = rndf()*math.pi*2
+    local v = sp*(.3 + rndf()*.7)
+    parts[#parts+1] = {x=x, y=y, z=.05, vx=cos(a)*v, vy=sin(a)*v, vz=1.5 + rndf()*2.5, life=.5 + rndf()*.3, g=.45 + rndf()*.3}
+  end
+end
+
+function R.update(m, dt)
+  for _, p in ipairs(m.all) do
+    if p.slide > 0 and rndf() < dt*40 then bits(p.x + p.fx*.5, p.y + p.fy*.5, 1, 3) end
+  end
+  for _, e in ipairs(m.events) do
+    if e[1] == 'shot' or e[1] == 'tackle' then bits(m.ball.x, m.ball.y, 7, 4)
+    elseif e[1] == 'bounce' then bits(m.ball.x, m.ball.y, 3, 2)
+    elseif e[1] == 'goal' then
+      local kit = m.teams[e[2]].kit
+      for _ = 1, 130 do
+        local c = rndf() < .5 and kit.shirt or (rndf() < .5 and kit.second or {1, .85, .2})
+        confetti[#confetti+1] = {x=rndf()*W, y=-20 - rndf()*300, vx=(rndf() - .5)*60, vy=140 + rndf()*160, r=rndf()*6, vr=(rndf() - .5)*10,
+          c=c, life=3.2, w=6 + rndf()*6}
+      end
+    end
+  end
+  for i = #parts, 1, -1 do
+    local q = parts[i]
+    q.life = q.life - dt
+    q.vz = q.vz - 11*dt
+    q.x, q.y, q.z = q.x + q.vx*dt, q.y + q.vy*dt, max(0, q.z + q.vz*dt)
+    if q.life <= 0 then table.remove(parts, i) end
+  end
+  for i = #confetti, 1, -1 do
+    local q = confetti[i]
+    q.life = q.life - dt
+    q.x, q.y, q.r = q.x + q.vx*dt + sin(q.r)*30*dt, q.y + q.vy*dt, q.r + q.vr*dt
+    if q.life <= 0 or q.y > H + 20 then table.remove(confetti, i) end
+  end
+end
+function R.clearFx() parts, confetti = {}, {} end
+
 ---------------------------------------------------------------- escena
 local items = {}
 function R.drawMatch(m, fonts, ctrl1, ctrl2)
@@ -360,6 +452,15 @@ function R.drawMatch(m, fonts, ctrl1, ctrl2)
   g.push()
   g.translate(shx, shy)
   drawPitch(m, fonts)
+  -- sombras de todos antes que los cuerpos
+  for _, p in ipairs(m.all) do
+    local d, f, fl, lift = poseOf(m, p)
+    p.dr = p.dr or {}
+    p.dr[1], p.dr[2], p.dr[3], p.dr[4] = d, f, fl, lift
+    local x, y = P(p.x, p.y, 0)
+    if x > -90 and x < W + 90 and y > -90 and y < H + 90 then R.spriteShadow(x + lift*.5, y - lift*.2, 1, d, f, fl) end
+  end
+  drawBallShadow(m.ball)
   for i = #items, 1, -1 do items[i] = nil end
   for _, p in ipairs(m.all) do items[#items+1] = {-p.x, 'p', p} end
   items[#items+1] = {-m.ball.x + .05, 'b'}
@@ -367,18 +468,31 @@ function R.drawMatch(m, fonts, ctrl1, ctrl2)
   items[#items+1] = {HL + .01, 'g', -1}
   for _, sx in ipairs{-1, 1} do for _, sy in ipairs{-1, 1} do items[#items+1] = {-sx*HL, 'f', sx, sy} end end
   table.sort(items, function(a, c) return a[1] < c[1] end)
-  drawBallShadow(m.ball)
+  local bulgeSide, bulge = 0, 0
+  if m.phase == 'goal' and m.scorer then
+    bulgeSide = m.scorer.dir
+    bulge = .35*math.exp(-m.phaseT*2.2)*abs(sin(m.phaseT*16))
+  end
+  for _, q in ipairs(parts) do
+    local x, y = P(q.x, q.y, q.z)
+    g.setColor(.16, q.g, .14, min(1, q.life*4))
+    g.rectangle('fill', x - 1.5, y - 1.5, 3, 3)
+  end
   for _, it in ipairs(items) do
     if it[2] == 'p' then
       local p = it[3]
       drawPlayer(m, p, (p == ctrl1 and 1) or (p == ctrl2 and 2) or nil)
     elseif it[2] == 'b' then drawBall(m.ball)
-    elseif it[2] == 'g' then drawGoal(it[3])
+    elseif it[2] == 'g' then drawGoal(it[3], it[3] == bulgeSide and bulge or 0)
     else drawFlag(it[3]*HL, it[4]*HW) end
   end
   g.pop()
   g.setColor(1, 1, 1)
   g.draw(vignette)
+  for _, q in ipairs(confetti) do
+    g.setColor(q.c[1], q.c[2], q.c[3], min(1, q.life*2))
+    g.push(); g.translate(q.x, q.y); g.rotate(q.r); g.rectangle('fill', -q.w/2, -q.w/4*abs(cos(q.r*2)) - 1, q.w, q.w/2*abs(cos(q.r*2)) + 2); g.pop()
+  end
 end
 
 function R.power(p, v, col)

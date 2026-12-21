@@ -171,6 +171,7 @@ local function startMatch()
   match = M.new{home=Teams[app.home], away=Teams[app.away], humans=hum, diff=app.diff,
     halfLen=DURS[app.dur][2]*60/2, demo=app.mode == 3, teamsMod=Teams}
   R.cam(match, 0, true)
+  R.clearFx()
   app.screen, app.paused = 'match', false
   helpT = app.mode == 3 and 0 or 9
   banner = nil
@@ -395,6 +396,7 @@ function love.update(dt)
   if helpT > 1 and inputs[1] and (inputs[1].aP or inputs[1].mx ~= 0 or inputs[1].my ~= 0) and match.phaseT > 1.5 then helpT = 1 end
   M.update(match, dt, inputs)
   R.updateTrail(match.ball)
+  R.update(match, dt)
   handleEvents(match)
   R.cam(match, dt)
 end
@@ -514,7 +516,7 @@ local function drawTeamCard(i, x, y, w, h, selected, taken)
   g.setColor(t.home.shirt); g.rectangle('fill', x + 8, y + 8, w - 16, 8, 4)
   g.setColor(t.home.second); g.rectangle('fill', x + w/2, y + 8, (w - 16)/2 - 0, 8, 4)
   local fr = selected and (1 + floor(app.t*10) % 8) or 0
-  R.sprite(x + 44, y + h - 20, 2.1, t.home, 4, fr, {.88, .68, .52}, {.15, .1, .07}, false)
+  R.sprite(x + 44, y + h - 22, 1.9, t.home, 4, fr, {.88, .68, .52}, {.15, .1, .07}, false)
   txt(t.short, x + 82, y + 22, 34, taken and MUTED or WHITE)
   local name = t.name
   if tw(name, 18) > w - 90 then name = name:sub(1, 13) .. '.' end

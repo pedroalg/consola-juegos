@@ -13,8 +13,11 @@ Las imágenes quedan en `~/.local/share/love/golazo/`.
 Código: `../Golazo/match.lua` (reglas, física e IA), `draw.lua` (dibujo), `main.lua` (menús, controles, marcador).
 Para publicar: `cd fuente/Golazo && zip -9 -r -X ../../juegos/Golazo.love . -x '.*'`
 
-## Jugadores (vista desde arriba)
-- `python3 sprites.py ../Golazo/sprites`: modela a los futbolistas en 3D (cápsulas y elipsoides), los ilumina y guarda por capas
-  (piel, pelo, camiseta, segundo color según el patrón, pantalón, medias, botas, contorno y brillo) en 8 direcciones
-  con 13 poses (quieto, 8 de carrera, chut, plancha, caído y estirada). El juego tiñe cada capa con los colores del equipo.
+## Gráficos renderizados
+- `python3 sprites.py ../Golazo/sprites` (unos 5 minutos): modela a los futbolistas en 3D, los ilumina y guarda por capas
+  (piel, pelo, camiseta, segundo color según el patrón, pantalón, medias, botas, contorno, brillo y sombra proyectada)
+  en 8 direcciones y 16 poses: quieto, 8 de carrera, armar el chut, chut, plancha, caído, estirada, celebración y saque de banda.
+  Cada `jugN.png` lleva dos capas (R,G y B,A) y el juego las tiñe con los colores del equipo mediante un shader.
+  También genera el balón que rueda (`balon.png`, `balon_luz.png`) y la textura del césped (`cesped.png`).
+  Con `rapido` como segundo argumento solo rehace balón y césped.
 - `python3 portada.py fondo.png ../Golazo/cover.png`: pega un jugador en alta resolución sobre el fondo de `GZ=cover`.

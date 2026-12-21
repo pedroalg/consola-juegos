@@ -123,6 +123,7 @@ local function kick(m, p, vx, vy, vz, human)
   b.curl = 0
   if (vz or 0) > 0 then b.z = max(b.z, .05) end
   p.kcd = .28
+  p.kickA = .24
   b.kickT = m.t
   b.lastTeam, b.lastP = p.team, p
   clearPass(m)
@@ -645,6 +646,7 @@ local function updatePlayers(m, dt)
   for _, p in ipairs(m.all) do
     p.stun = max(0, p.stun - dt)
     if p.protect then p.protect = p.protect - dt end
+    if p.kickA then p.kickA = p.kickA - dt end
     if p.slide > 0 then
       p.slide = p.slide - dt
       local k = 1 - dt*2.2
@@ -994,7 +996,9 @@ function M.update(m, dt, inputs)
   local px, py = b.x, b.y
   if b.owner then
     local p = b.owner
-    if p.gk and b.hold then
+    if m.phase == 'restart' and m.rs and m.rs.kind == 'throw' and b.hold then
+      b.x, b.y, b.z = p.x - p.fx*.1, p.y - p.fy*.1, 2.0     -- saque de banda: balón sobre la cabeza
+    elseif p.gk and b.hold then
       b.x, b.y, b.z = p.x + p.fx*.35, p.y + p.fy*.35, 1.0
     else
       local tx, ty = p.x + p.fx*.75, p.y + p.fy*.75
