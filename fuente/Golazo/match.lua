@@ -881,7 +881,7 @@ local function updatePlayers(m, dt)
     p.x, p.y = p.x + p.vx*dt, p.y + p.vy*dt
     p.x, p.y = clamp(p.x, -HL - 4, HL + 4), clamp(p.y, -HW - 3, HW + 3)
     local sp = len(p.vx, p.vy)
-    p.anim = p.anim + sp*dt*1.6
+    p.anim = p.anim + (sp > .3 and (1.3 + .17*sp) or 0)*dt*(12/2.2)     -- cadencia: pasos más cortos al trote, no a cámara lenta
     if sp < .3 then p.anim = p.anim*.9 end
   end
   -- separación suave

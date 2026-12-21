@@ -105,6 +105,22 @@ return function(app, ctx)
     love.event.quit()
     return
   end
+  if mode == 'anim' then
+    -- hoja de la carrera: 12 fotogramas en 4 direcciones, ampliada
+    local R, g = ctx.R, love.graphics
+    local n = 0
+    love.draw = function()
+      g.clear(.2, .5, .25)
+      local kit = Teams[16].home
+      for row, d in ipairs{0, 1, 2, 4} do
+        for f = 1, 12 do R.sprite(f*100 - 30, row*170, 2.6, kit, d, f, {.9, .7, .55}, {.15, .1, .07}, false) end
+      end
+      n = n + 1
+      if n == 5 then g.captureScreenshot(function(d) d:encode('png', 'anim.png') end) end
+      if n > 8 then love.event.quit() end
+    end
+    return
+  end
   if mode == 'film' then
     local orig = M.update
     local i = 0

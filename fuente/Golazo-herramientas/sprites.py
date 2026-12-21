@@ -63,16 +63,35 @@ def pose(legs, arms, lean=0.0, twist=0.0, pelz=.94, stance=.1, armsAbs=None):
         J['sh'+side], J['elbow'+side], J['hand'+side] = sh, elbow, hand
     return J
 
+# Carrera por fotogramas clave de una pierna: (fase, muslo, rodilla). Fase 0 = el pie toca el suelo por delante.
+RUN_KEYS = [(0.00, .30, .15), (0.12, .06, .40), (0.28, -.32, .22), (0.42, -.12, .80),
+            (0.58, .30, 1.20), (0.75, .66, 1.10), (0.90, .42, .50)]
+# (Desde arriba la zancada se ve entera y el cuerpo acortado: con ángulos reales parece que hacen el spagat.)
+
+def _cyc(keys, col, f):
+    """Interpolación cúbica periódica (Catmull-Rom) de la columna col en la fase f (0..1)."""
+    n = len(keys)
+    f %= 1.0
+    for i in range(n):
+        t0 = keys[i][0]; t1 = keys[(i + 1) % n][0] + (1 if i == n - 1 else 0)
+        if t0 <= f < t1 or (i == n - 1 and f >= t0):
+            u = (f - t0)/(t1 - t0)
+            p0, p1, p2, p3 = (keys[(i + k) % n][col] for k in (-1, 0, 1, 2))
+            return .5*((2*p1) + (-p0 + p2)*u + (2*p0 - 5*p1 + 4*p2 - p3)*u*u + (-p0 + 3*p1 - 3*p2 + p3)*u**3)
+    return keys[0][col]
+
 def run(ph):
-    """Zancada larga: el muslo sube al frente, la pierna de atrás se recoge y los brazos van pegados al cuerpo."""
+    """Carrera: apoyo corto bajo el cuerpo, talón arriba al recoger, rodilla al frente y brazos en contra."""
+    f = ph/(2*math.pi)
     legs, arms = {}, {}
-    for side, off in (('R', 0), ('L', math.pi)):
-        p = ph + off
-        th = .2 + .95*math.sin(p)                       # el muslo va más adelante que atrás
-        kn = .18 + 1.25*max(0, math.cos(p))**1.3 + .25*max(0, math.sin(p))   # se recoge al pasar, algo flexionada al frente
-        legs[side] = (th, kn)
-        arms[side] = (-.75*math.sin(p) + .1, 1.45, .04)
-    return pose(legs, arms, lean=.3, twist=-.1*math.sin(ph), pelz=.93 + .035*abs(math.sin(ph)), stance=.075)
+    for side, off in (('R', 0.0), ('L', .5)):
+        q = f + off
+        legs[side] = (_cyc(RUN_KEYS, 1, q), max(.05, _cyc(RUN_KEYS, 2, q)))
+        sw = -math.cos(2*math.pi*(q - .75))            # el brazo va adelante cuando su pierna va atrás
+        arms[side] = (.05 + (.38 if sw > 0 else .6)*sw, 1.15, .05)
+    twist = -.2*math.cos(2*math.pi*(f - .75))
+    pelz = .93 - .03*math.cos(4*math.pi*(f - .12))
+    return pose(legs, arms, lean=.14, twist=twist, pelz=pelz, stance=.06)
 
 def idle():
     return pose({'L': (.04, .12), 'R': (-.04, .12)}, {'L': (.08, .4, .28), 'R': (.08, .4, .28)}, lean=.04, stance=.13)
