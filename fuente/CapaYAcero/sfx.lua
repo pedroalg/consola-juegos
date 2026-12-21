@@ -1,5 +1,6 @@
--- Sonido generado por código: efectos de esgrima y una guitarra (Karplus-Strong) en bucle.
-local S = {on=false, src={}, muted=false}
+-- Sonido generado por código: efectos, y la música y el ambiente de cada acto (musica.lua).
+local M = require 'musica'
+local S = {on=false, src={}, muted=false, songs={}, ambs={}}
 local RATE = 22050
 local sin, exp, pi, floor, max, min = math.sin, math.exp, math.pi, math.floor, math.max, math.min
 local rnd = math.random
@@ -17,49 +18,6 @@ end
 local function noise(cut) -- ruido con paso bajo simple
   local y = 0
   return function(c) y = y + ((rnd()*2-1) - y)*(c or cut); return y end
-end
-
--- Guitarra: acordes arpegiados en modo frigio, compuesta para el juego
-local function guitarLoop()
-  local step = 0.3
-  local A2, G2, F2, E2 = 110.0, 98.0, 87.31, 82.41
-  local E3, F3, G3, Gs3, A3, B3 = 164.81, 174.61, 196.0, 207.65, 220.0, 246.94
-  local C4, D4, E4, F4 = 261.63, 293.66, 329.63, 349.23
-  local bars = {
-    {A2, A3, C4, E4, C4, A3, C4, E4},
-    {G2, G3, B3, D4, B3, G3, B3, D4},
-    {F2, F3, A3, C4, A3, F3, A3, C4},
-    {E2, E3, Gs3, B3, E4, F4, E4, B3},
-  }
-  local total = floor(step*8*#bars*RATE)
-  local buf = {}
-  for i = 1, total do buf[i] = 0 end
-  local pos = 0
-  for _, bar in ipairs(bars) do
-    for k, f in ipairs(bar) do
-      local N = floor(RATE/f)
-      local ks, prev = {}, 0
-      for i = 1, N do prev = prev + ((rnd()*2-1) - prev)*0.55; ks[i] = prev end
-      local len = floor((k == 1 and 1.8 or 1.1)*RATE)
-      local vol = k == 1 and 0.55 or 0.34
-      local idx = 1
-      local start = floor(pos*step*RATE)
-      for i = 0, len-1 do
-        local nxt = idx % N + 1
-        local v = ks[idx]
-        ks[idx] = 0.4985*(v + ks[nxt])
-        idx = nxt
-        local j = (start+i) % total + 1 -- la cola da la vuelta: bucle sin costura
-        buf[j] = buf[j] + v*vol*min(1, (len-i)/2000)
-      end
-      pos = pos + 1
-    end
-  end
-  local sd = love.sound.newSoundData(total, RATE, 16, 1)
-  for i = 1, total do sd:setSample(i-1, max(-1, min(1, buf[i]*0.8))) end
-  local src = love.audio.newSource(sd, 'static')
-  src:setLooping(true)
-  return src
 end
 
 function S.init()
@@ -110,8 +68,20 @@ function S.init()
     S.src.splash = make(0.5, function(t, u) return ns(0.15+0.5*(1-u))*sin(pi*u)^0.6*exp(-t*4)*1.2 end)
     local nw = noise(0.05)
     S.src.wind = make(1.8, function(t, u) return nw(0.03+0.06*sin(pi*u))*sin(pi*u)^1.5*2.2 end)
-    S.music = guitarLoop()
-    S.music:setVolume(0.32)
+    S.src.step = make(0.05, function(t, u) return nl(0.25)*exp(-t*70)*1.2 end)
+    S.src.thud = make(0.3, function(t, u) return nl(0.06)*exp(-t*14)*2.2 + sin(2*pi*(60+40*exp(-t*20))*t)*exp(-t*12)*0.6 end)
+    local ng = noise(0.3)
+    S.src.gate = make(0.9, function(t, u)
+      return (ng(0.2)*0.5 + sin(2*pi*(70+60*u)*t)*0.3 + sin(2*pi*(141+120*u)*t)*0.15)*sin(pi*u)^0.5*0.7 + (u > 0.9 and sin(2*pi*90*t)*0.5 or 0)
+    end)
+    S.src.lever = make(0.25, function(t, u) return nl(0.3)*exp(-t*30)*1.4 + sin(2*pi*220*t)*exp(-t*30)*0.3 + (t > 0.12 and sin(2*pi*130*t)*exp(-(t-0.12)*40)*0.6 or 0) end)
+    S.src.twang = make(0.25, function(t, u) return sin(2*pi*(320-180*u)*t)*exp(-t*16)*0.6 + nh()*exp(-t*60)*0.5 end)
+    S.src.block = make(0.2, function(t, u) return (sin(2*pi*640*t) + 0.6*sin(2*pi*985*t))*exp(-t*26)*0.3 + nh()*exp(-t*50)*0.5 end)
+    S.src.crumble = make(0.5, function(t, u) return nl(0.12)*sin(pi*u)^0.4*exp(-t*3)*1.6 end)
+    S.src.rope = make(0.5, function(t, u) return nj(0.3+0.4*u)*sin(pi*u)*0.9 end)
+    S.src.bell = make(2.2, function(t, u)
+      return (sin(2*pi*392*t)*exp(-t*1.6) + 0.6*sin(2*pi*392*2.76*t)*exp(-t*2.4) + 0.3*sin(2*pi*392*5.4*t)*exp(-t*4))*0.3
+    end)
   end)
   S.on = ok
 end
@@ -125,18 +95,48 @@ function S.play(name, vol, pitch)
   c:play()
 end
 
+-- música y ambiente del acto: se componen la primera vez y se guardan
+function S.setScene(song, amb)
+  if not S.on then return end
+  pcall(function()
+    if S.music then S.music:stop() end
+    if S.amb then S.amb:stop() end
+    S.music, S.amb = nil, nil
+    if song and M.songs[song] then
+      if not S.songs[song] then
+        local src = love.audio.newSource(M.render(song), 'static')
+        src:setLooping(true); src:setVolume(0.5)
+        S.songs[song] = src
+      end
+      S.music = S.songs[song]
+    end
+    if amb and M.ambients[amb] then
+      if not S.ambs[amb] then
+        local src = love.audio.newSource(M.renderAmbient(amb), 'static')
+        src:setLooping(true); src:setVolume(0.22)
+        S.ambs[amb] = src
+      end
+      S.amb = S.ambs[amb]
+    end
+  end)
+end
+
 function S.setMusic(playing)
-  if not S.on or not S.music then return end
-  if playing and not S.muted then
-    if not S.music:isPlaying() then S.music:play() end
-  else
-    S.music:pause()
+  if not S.on then return end
+  for _, src in ipairs{S.music or false, S.amb or false} do
+    if src then
+      if playing and not S.muted then
+        if not src:isPlaying() then src:play() end
+      else
+        src:pause()
+      end
+    end
   end
 end
 
 function S.toggleMute()
   S.muted = not S.muted
-  if S.muted and S.music then S.music:pause() end
+  if S.muted then S.setMusic(false) end
 end
 
 return S

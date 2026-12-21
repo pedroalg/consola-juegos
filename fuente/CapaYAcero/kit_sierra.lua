@@ -1,0 +1,104 @@
+-- KIT · SIERRA: roca, nieve y pinar para ambientes de montaña.
+local K = require 'kit'
+local lg = love.graphics
+local sin, cos, pi, abs, min, max, floor = math.sin, math.cos, math.pi, math.abs, math.min, math.max, math.floor
+local col, rim, lightc, hash, seen = K.col, K.rim, K.lightc, K.hash, K.seen
+local function rect(x, y, w, h) lg.rectangle('fill', x, y, w, h) end
+local function snowc(m) local d, h = K.depth, K.haze; m = (m or 1)*min(1, K.shade*1.5); lg.setColor(0.86*m*(1-d)+h[1]*d, 0.9*m*(1-d)+h[2]*d, 0.98*m*(1-d)+h[3]*d) end
+
+-- peña: roca facetada con manto de nieve y carámbanos
+function K.solid.rock(s, i)
+  local hgt = min(s.h, 1300)
+  if not seen(s.x-10, s.y-10, s.w+20, hgt+20) then return end
+  col('rock'); rect(s.x, s.y+6, s.w, hgt)
+  local v = K.view
+  local y0, y1 = max(s.y, v.y0), min(s.y+hgt, v.y1)
+  for r = floor((y0-s.y)/70), floor((y1-s.y)/70) do
+    for k = 0, floor(s.w/90) do
+      local hv = hash(i, r, k)
+      local fx, fy = s.x + k*90 + hv*30, s.y + 10 + r*70 + hash(i, k, r)*20
+      local fw, fh = 50 + hv*50, 36 + hash(k, r, i)*34
+      if fx+fw < s.x+s.w then
+        col('rock', 0.72 + hv*0.5)
+        lg.polygon('fill', fx, fy+fh*0.3, fx+fw*0.6, fy, fx+fw, fy+fh*0.5, fx+fw*0.5, fy+fh)
+        col('rock', 0.55); lg.setLineWidth(1.2); lg.line(fx+fw*0.6, fy, fx+fw*0.5, fy+fh)
+      end
+    end
+  end
+  K.shadeDown(s.x, s.y+6, s.w, hgt)
+  snowc(1); lg.rectangle('fill', s.x-5, s.y-5, s.w+10, 13, 6, 6)
+  for k = 0, floor(s.w/34) do
+    local hv = hash(i, k, 9)
+    if hv > 0.35 then lg.ellipse('fill', s.x+10+k*34, s.y+7, 10+hv*8, 5+hv*5) end
+  end
+  snowc(0.8); rect(s.x-5, s.y+4, s.w+10, 2)
+  if s.h < 1000 then -- carámbanos bajo los salientes
+    snowc(1.05)
+    for k = 0, floor(s.w/22) do
+      local hv = hash(i, k, 21)
+      if hv > 0.4 then local ix = s.x+6+k*22; lg.polygon('fill', ix-3, s.y+s.h, ix+3, s.y+s.h, ix, s.y+s.h+8+hv*22) end
+    end
+  end
+  rim(0.5); rect(s.x-5, s.y-5, s.w+10, 1.6)
+end
+
+-- pinos nevados
+function K.pines(x, base, w, h, seed)
+  local n = max(2, floor(w/60))
+  for k = 1, n do
+    local px = x + w*(k-0.5)/n + (hash(seed, k)-0.5)*24
+    local ph = h*(0.6 + hash(seed, k, 2)*0.6)
+    local pw = ph*0.26
+    col('bark'); rect(px-4, base-ph*0.16, 8, ph*0.2+10)
+    for t = 0, 4 do
+      local u = t/5
+      local ty = base - ph*0.12 - u*ph*0.88
+      local tw = pw*(1-u*0.72)
+      col('leaf', 0.7 + hash(seed, k, t)*0.25)
+      lg.polygon('fill', px-tw, ty, px+tw, ty, px, ty-ph*0.3)
+      snowc(0.95)
+      lg.polygon('fill', px-tw*0.55, ty-ph*0.13, px+tw*0.5, ty-ph*0.1, px, ty-ph*0.3)
+    end
+  end
+end
+K.sizes.pines = function(r, h) return 160+r()*200, h*(0.55+r()*0.3), 0.75 end
+
+-- risco: aguja de roca con nieve en lo alto
+function K.crag(x, base, w, h, seed)
+  local cx = x + w*(0.35 + hash(seed, 1)*0.3)
+  col('rock', 0.8); lg.polygon('fill', x, base+40, x+w*0.2, base-h*0.5, cx, base-h, x+w*0.8, base-h*0.45, x+w, base+40)
+  col('rock', 1.1); lg.polygon('fill', cx, base-h, x+w*0.8, base-h*0.45, x+w, base+40, cx+w*0.1, base+40)
+  col('rock', 0.6); lg.setLineWidth(1.4); lg.line(cx, base-h, cx+w*0.08, base-h*0.4, cx-w*0.05, base)
+  snowc(1); lg.polygon('fill', cx, base-h, x+w*0.2+(cx-x-w*0.2)*0.55, base-h*0.78, cx-w*0.02, base-h*0.82, cx+w*0.1, base-h*0.7, x+w*0.8-(x+w*0.8-cx)*0.5, base-h*0.73)
+end
+K.sizes.crag = function(r, h) return 220+r()*200, h*(0.8+r()*0.7), 0.8 end
+
+-- crucero de piedra
+K.prop.cross = function(p)
+  local x, y = p.x, p.y
+  if not seen(x-40, y-150, 80, 150) then return end
+  col('trim', 0.75); rect(x-22, y-10, 44, 10); rect(x-15, y-20, 30, 10)
+  col('trim', 0.9); rect(x-5, y-120, 10, 100); rect(x-24, y-100, 48, 9)
+  rim(0.4); rect(x+2, y-120, 3, 100)
+  snowc(1); lg.ellipse('fill', x, y-121, 8, 4); lg.ellipse('fill', x-14, y-101, 10, 3.5); lg.ellipse('fill', x+14, y-101, 10, 3.5); lg.ellipse('fill', x, y-20, 18, 4)
+end
+
+-- pino suelto en el plano de juego
+K.prop.pine = function(p)
+  if seen(p.x-80, p.y-320, 160, 330) then K.pines(p.x-30, p.y, 60, p.h or 260, p.x) end
+end
+
+-- brasero de hierro
+K.prop.brazier = function(p)
+  local x, y, t = p.x, p.y, K.t
+  if not seen(x-160, y-220, 320, 230) then return end
+  col('iron', 1.8); lg.setLineWidth(3); lg.line(x-12, y, x-6, y-30); lg.line(x+12, y, x+6, y-30); lg.line(x, y, x, y-30)
+  lg.polygon('fill', x-16, y-44, x+16, y-44, x+10, y-28, x-10, y-28)
+  lg.setBlendMode('add'); lg.setColor(1, 0.5, 0.18, 0.55); lg.draw(K.glow, x-160, y-210, 0, 320/64); lg.setBlendMode('alpha')
+  for i = 0, 2 do
+    local w = 9-i*2.6
+    local h = (24-i*6)*(0.85+0.25*sin(t*(11+i*3)+i+x))
+    lg.setColor(1, 0.45+i*0.22, 0.12+i*0.2, 0.95)
+    lg.polygon('fill', x-w, y-44, x-w*0.5, y-44-h*0.45, x+sin(t*9+i*2)*2.5, y-44-h, x+w*0.6, y-44-h*0.4, x+w, y-44)
+  end
+end

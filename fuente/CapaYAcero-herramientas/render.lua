@@ -24,4 +24,4 @@ if ACT then G.loadAct(ACT) end
 if require('fondo').bakeError then error('fondo: '..tostring(require('fondo').bakeError)) end
 function shot(name) PY.begin(); love.draw(); PY.save(OUT..'/'..name..'.png') end
 function sim(sec, I) for i = 1, math.floor(sec*120) do G.step(1/120, I or {mx=0}); if i % 2 == 0 then A.animate(G.p, 1/60); A.updateCape(G.p, 1/60, G.t); for _, e in ipairs(G.enemies) do A.animate(e, 1/60); if e.kind == 'elite' then A.updateCape(e, 1/60, G.t) end end end; I = I and {mx=I.mx, jump=I.jump} end end
-function place(x, y) local p = G.p; p.x = x-14; p.y = y-p.h; p.vx, p.vy = 0, 0; p.cape = nil; p.P = nil; G.st = 'play'; sim(0.05); G.snapCamera(); G.fade = 0 end
+function place(x, y) local p = G.p; p.x = x-14; p.y = y-p.h; p.vx, p.vy = 0, 0; p.cape = nil; p.P = nil; p.dead = false; p.hp = 5; p.inv = 0; p.hurtT = 0; G.st = 'play'; sim(0.05); G.snapCamera(); G.fade = 0 end

@@ -5,6 +5,8 @@ local K = require 'kit'
 local F = require 'fondo'
 local THEMES = require 'temas'
 require 'kit_puerto'
+require 'kit_palacio'
+require 'kit_sierra'
 local lg
 local sin, cos, pi, abs, min, max, floor, sqrt = math.sin, math.cos, math.pi, math.abs, math.min, math.max, math.floor, math.sqrt
 
@@ -24,6 +26,10 @@ local PAL = {
            skin={0.8,0.6,0.47}, sash={0.6,0.45,0.2}, steel={0.8,0.82,0.9}, gold={0.55,0.45,0.28}, feather={0.9,0.85,0.7}, hair={0.14,0.09,0.06}},
   sailor = {body={0.78,0.74,0.66}, breeches={0.2,0.24,0.34}, boots={0.62,0.46,0.36}, leather={0.3,0.2,0.12}, hat={0.62,0.14,0.14},
            skin={0.72,0.52,0.4}, sash={0.25,0.3,0.48}, steel={0.85,0.88,0.95}, gold={0.6,0.5,0.3}, feather={0.9,0.85,0.7}, hair={0.12,0.08,0.06}},
+  halberd = {body={0.62,0.16,0.14}, breeches={0.7,0.55,0.16}, boots={0.1,0.07,0.06}, leather={0.24,0.16,0.1}, hat={0.1,0.1,0.1},
+           skin={0.8,0.6,0.47}, sash={0.8,0.62,0.18}, steel={0.85,0.88,0.95}, gold={0.7,0.56,0.25}, helmet={0.6,0.63,0.7}, hair={0.12,0.08,0.06}},
+  monk = {body={0.3,0.2,0.14}, breeches={0.27,0.18,0.13}, boots={0.16,0.1,0.07}, leather={0.2,0.13,0.09}, hat={0.26,0.17,0.12},
+           skin={0.76,0.58,0.46}, sash={0.78,0.74,0.62}, steel={0.5,0.36,0.22}, gold={0.5,0.4,0.25}, hair={0.3,0.28,0.26}},
   elite = {body={0.075,0.075,0.105}, breeches={0.06,0.06,0.085}, boots={0.045,0.04,0.055}, leather={0.14,0.1,0.09}, hat={0.05,0.05,0.07},
            skin={0.78,0.6,0.5}, cape={0.16,0.19,0.33}, capeHi={0.4,0.47,0.68}, feather={0.75,0.12,0.12}, sash={0.85,0.68,0.2},
            steel={0.9,0.92,1}, gold={0.85,0.65,0.25}, hair={0.82,0.8,0.78}},
@@ -207,7 +213,7 @@ function A.updateCape(e, dt, t)
     local pt = c[i]
     local vx, vy = (pt.x-pt.px)*0.9, (pt.y-pt.py)*0.9
     pt.px, pt.py = pt.x, pt.y
-    local wind = -e.face*260 + sin(t*5.5 + i*0.9)*420
+    local wind = -e.face*260 + sin(t*5.5 + i*0.9)*420 + (A.windNow or 0)*1700
     pt.x = pt.x + vx + wind*dt*dt
     pt.y = pt.y + vy + 1500*dt*dt
   end
@@ -316,9 +322,10 @@ local function body(e, P, pal, mode, flat)
   local hx, hy = P.hx, P.hy
   local function at(up, fwd) return hx+ux*up+px*fwd, hy+uy*up+py*fwd end
   local shx, shy = at(TORSO, 0)
-  local hero, elite, helm, archer = e.kind == 'hero', e.kind == 'elite', e.kind == 'guard', e.kind == 'archer'
+  local hero, elite, helm, archer = e.kind == 'hero', e.kind == 'elite', e.kind == 'guard' or e.kind == 'halberd', e.kind == 'archer'
+  local halb, monk = e.kind == 'halberd', e.kind == 'monk'
   local sailor = e.kind == 'sailor'
-  local guard = helm or archer or sailor -- tropa: sin galas de caballero
+  local guard = helm or archer or sailor or monk -- tropa: sin galas de caballero
   local detail = not mode
 
   -- brazo de atrás
@@ -421,6 +428,13 @@ local function body(e, P, pal, mode, flat)
   end
 
   leg(1, 1)
+  if monk and mode ~= 'rim' then
+    -- hábito hasta los tobillos, con cordón
+    local k1x, k1y = at(10, -7); local k2x, k2y = at(10, 7.5)
+    col(pal.body, 0.9); lg.polygon('fill', k1x, k1y, k2x, k2y, max(P.f1x, P.f2x)+9, -5, min(P.f1x, P.f2x)-9, -5)
+    col(pal.body, 0.65); lg.setLineWidth(1.4); lg.line((k1x+k2x)/2, (k1y+k2y)/2, (P.f1x+P.f2x)/2, -6)
+    col(pal.sash); lg.setLineWidth(2.2); lg.line(k1x, k1y, k2x, k2y); lg.line(k2x-2, k2y, k2x-1, k2y+16)
+  end
 
   -- cuello, valona y cabeza
   local n1x, n1y = at(TORSO+1, 0.5); local n2x, n2y = at(TORSO+7, 1.5)
@@ -458,7 +472,11 @@ local function body(e, P, pal, mode, flat)
     lg.setLineWidth(1.3); lg.line(3.0, -1.3, 5.3, -1.3)
     lg.setLineWidth(1); lg.line(2.5, -3.0, 5.9, -3.4)
   end
-  if sailor then
+  if monk then
+    -- capucha
+    col(pal.hat); lg.arc('fill', 'pie', -0.5, 0, 9.6, pi*0.75, pi*2.1, 14); lg.polygon('fill', -9, 0, -11, 11, -3, 8, 1, -9)
+    if detail then col(pal.hat, 0.6); lg.setLineWidth(1.2); lg.arc('line', 'open', 0.6, 0.4, 7.4, pi*1.2, pi*2.05, 10) end
+  elseif sailor then
     -- pañuelo anudado a la cabeza
     col(pal.hat); lg.arc('fill', 'pie', 0.3, -1.6, 7.2, pi*0.95, pi*2.05, 12)
     lg.polygon('fill', -6, -2, -12, 1, -11, 5, -6.5, 1.5)
@@ -524,7 +542,37 @@ local function body(e, P, pal, mode, flat)
     end
   end
 
-  if sailor and mode ~= 'rim' then
+  if (halb or monk) and mode ~= 'rim' then
+    -- asta larga: alabarda con hacha y pica, o el bastón del monje
+    local dx, dy = cos(P.swA), sin(P.swA)
+    local nx, ny = -dy, dx
+    local b0, b1 = monk and 52 or 44, monk and 62 or 98
+    col(pal.steel == nil and pal.leather or (monk and pal.steel or pal.leather), monk and 1 or 1.2); lg.setLineWidth(monk and 4.2 or 3.4)
+    lg.line(hxx-dx*b0, hyy-dy*b0, hxx+dx*b1, hyy+dy*b1)
+    if halb then
+      local tx, ty = hxx+dx*98, hyy+dy*98
+      col(pal.steel)
+      lg.polygon('fill', tx-dx*4+nx*2, ty-dy*4+ny*2, tx+dx*26, ty+dy*26, tx-dx*4-nx*2, ty-dy*4-ny*2)                     -- pica
+      lg.polygon('fill', tx-dx*18, ty-dy*18, tx-dx*24-nx*20, ty-dy*24-ny*20, tx-dx*8-nx*24, ty-dy*8-ny*24, tx+dx*2-nx*16, ty+dy*2-ny*16, tx, ty)  -- hacha
+      lg.polygon('fill', tx-dx*14, ty-dy*14, tx-dx*10+nx*13, ty-dy*10+ny*13, tx-dx*4, ty-dy*4)                            -- gancho
+      if detail then lg.setColor(1, 1, 1, 0.5); lg.setLineWidth(1); lg.line(tx-dx*24-nx*20, ty-dy*24-ny*20, tx-dx*8-nx*24, ty-dy*8-ny*24) end
+      if P.glint and detail then
+        local r = 5 + 13*P.glint + sin(t*30)*2
+        lg.setColor(1, 0.3 + 0.6*(1-P.glint), 0.25, 0.95)
+        lg.polygon('fill', tx+dx*26-r, ty+dy*26, tx+dx*26, ty+dy*26-r*0.22, tx+dx*26+r, ty+dy*26, tx+dx*26, ty+dy*26+r*0.22)
+        lg.polygon('fill', tx+dx*26, ty+dy*26-r, tx+dx*26+r*0.22, ty+dy*26, tx+dx*26, ty+dy*26+r, tx+dx*26-r*0.22, ty+dy*26)
+      end
+    elseif P.glint and detail then
+      local tx, ty = hxx+dx*62, hyy+dy*62
+      local r = 5 + 11*P.glint
+      lg.setColor(1, 0.5, 0.3, 0.95)
+      lg.polygon('fill', tx-r, ty, tx, ty-r*0.22, tx+r, ty, tx, ty+r*0.22); lg.polygon('fill', tx, ty-r, tx+r*0.22, ty, tx, ty+r, tx-r*0.22, ty)
+    end
+    if P.thrust and P.thrust > 0 and detail then
+      local tx, ty = hxx+dx*(halb and 124 or 62), hyy+dy*(halb and 124 or 62)
+      lg.setColor(1, 0.95, 0.85, 0.5*P.thrust); lg.polygon('fill', hxx-40, hyy-1, tx, ty-3, tx+24, ty, tx, ty+3, hxx-40, hyy+1)
+    end
+  elseif sailor and mode ~= 'rim' then
     -- cuchillo de lanzar (lo lleva en la mano salvo cuando acaba de tirarlo)
     if e.state ~= 'reload' then
       local dx, dy = cos(P.swA), sin(P.swA)
@@ -658,6 +706,7 @@ function A.loadLevel()
   F.init(th)
   local r = th.rim or {1, 0.55, 0.3}
   RIM[1], RIM[2], RIM[3] = r[1], r[2], r[3]
+  return th
 end
 
 ---------------------------------------------------------------- puerta y faroles
@@ -793,6 +842,7 @@ function A.drawWorld(G, ui, t)
   local W, cam, p = G.W, G.cam, G.p
   T = t
   K.t = t
+  A.windNow = G.windNow or 0
   F.draw(G, t)
   lg.push()
   local shx, shy = 0, 0
@@ -819,6 +869,7 @@ function A.drawWorld(G, ui, t)
   end
   for _, p in ipairs(L.props or {}) do if not p.back then K.prop[p.kind](p) end end
   for _, h in ipairs(L.hazards or {}) do K.spikes(h.x, h.y, h.w, h.h, h.side) end
+  for _, lv in ipairs(L.levers or {}) do K.lever(lv.x, lv.y, G.flags and G.flags[lv.id]) end
   K.shade = 1
   drawDoor(G, t)
   for i, c in ipairs(L.checkpoints) do
@@ -954,6 +1005,7 @@ function A.drawHud(G, ui, t)
   lg.setColor(0.98, 0.78, 0.3); lg.circle('fill', gx, y, 10.5)
   lg.setColor(1, 0.95, 0.7); lg.circle('fill', gx-3, y-3, 3.5)
   shadowText(A.fHud, G.gold..' / '..G.goldMax, gx+20, y-15, 200, 'left', 1, 0.92, 0.75)
+  if G.windWarn then shadowText(A.fText, '¡Arrecia el viento!', 0, 150, W, 'center', 0.85, 0.92, 1, 0.6+0.4*sin(t*10)) end
   if G.cpFlash > 0 then
     shadowText(A.fText, 'Farol encendido: aquí volverás', 0, 640, W, 'center', 1, 0.9, 0.7, clamp01(G.cpFlash*2))
   end

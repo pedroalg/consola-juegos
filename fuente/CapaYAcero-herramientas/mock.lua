@@ -28,7 +28,7 @@ love = {graphics=lg,
   joystick={getJoysticks=function() return {} end},
   window={getSafeArea=function() return 0, 0, MOCKW or 1280, MOCKH or 720 end, setFullscreen=function() end, getFullscreen=function() return false end},
   image={newImageData=function(w, h) return {setPixel=function(self, x, y, r, g, b, a) check('setPixel', x, y, r, g, b, a); assert(x >= 0 and x < w and y >= 0 and y < h) end} end},
-  sound={newSoundData=function(n) local c = 0; return {setSample=function(self, i, v) check('setSample', i, v); assert(i >= 0 and i < n and v >= -1 and v <= 1); c = c + math.abs(v); SAMPLESUM = c end} end},
+  sound={newSoundData=function(n) local c = 0; local d = {n=n}; SOUNDS = SOUNDS or {}; SOUNDS[#SOUNDS+1] = d; return {setSample=function(self, i, v) check('setSample', i, v); assert(i >= 0 and i < n and v >= -1 and v <= 1); d[i+1] = v; c = c + math.abs(v); SAMPLESUM = c end} end},
   audio={newSource=function() return obj end},
   filesystem={write=function() end, read=function() return nil end},
 }
