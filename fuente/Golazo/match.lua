@@ -300,7 +300,7 @@ local function coneMate(p, dx, dy, cosMin, dmin, dmax)
       local qx, qy, d = norm(q.x - p.x, q.y - p.y)
       local c = qx*dx + qy*dy
       if c > cosMin and d > dmin and d < dmax then
-        local s = c*2.2 - d/45 + min(minOppDist(p.team, q.x, q.y), 6)*.06
+        local s = c*2.2 - d/45 + min(minOppDist(p.team, q.x, q.y), 6)*.06 - laneBlocked(p.team, p.x, p.y, q.x, q.y)*.35
         if q.gk then s = s - 1.2 end
         if not bs or s > bs then best, bs = q, s end
       end
@@ -377,10 +377,27 @@ local function restartSpot(m)
 end
 
 ---------------------------------------------------------------- entrada humana
+local intercept
+-- a quién iría el pase del jugador humano: primero un cono estrecho hacia donde apunta, luego uno ancho
+local function passMate(p, dx, dy, lob)
+  return coneMate(p, dx, dy, .8, lob and 7 or 3, lob and 55 or 46) or coneMate(p, dx, dy, .35, lob and 7 or 3, lob and 55 or 40)
+end
+
 local function humanControl(m, tm, inp, dt)
   local p = tm.ctrl
   if not p then return end
   local b = m.ball
+  tm.aimMate = nil
+  -- recepción asistida: el que recibe tu pase va solo al balón hasta controlarlo (o hasta que pulses un botón)
+  if tm.passTo == p and not b.owner and not busy(p) and m.phase == 'play' and (tm.passT or 0) < 1.8 and not inp.bP then
+    local ix, iy = intercept(m, p)
+    local d = len(ix - p.x, iy - p.y)
+    local s = min(p.speed, d*3)
+    if d > .2 then p.tvx, p.tvy = (ix - p.x)/d*s, (iy - p.y)/d*s else p.tvx, p.tvy = 0, 0 end
+    local fx, fy, fd = norm(b.x - p.x, b.y - p.y)
+    if fd > .05 then p.fx, p.fy = fx, fy end
+    if not inp.aP then return end
+  end
   local mx, my = inp.mx or 0, inp.my or 0
   local il = len(mx, my)
   local hasBall = b.owner == p
@@ -398,6 +415,7 @@ local function humanControl(m, tm, inp, dt)
 
   local dx, dy = p.fx, p.fy
   if il > .15 then dx, dy = mx/il, my/il end
+  if hasBall and not b.hold then tm.aimMate = passMate(p, dx, dy) end
 
   -- acción A: toque corto = pase, mantener = disparo con potencia
   if hasBall or taking then
@@ -407,19 +425,19 @@ local function humanControl(m, tm, inp, dt)
       if not inp.a or tm.charge > .72 then
         local held = tm.charge
         tm.charge = nil
-        if held < .17 then
-          local q = coneMate(p, dx, dy, .8, 3, 46)
+        if held < .26 then
+          local q = passMate(p, dx, dy)
           if q then passTo(m, p, q, false, true)
           else kick(m, p, dx*19, dy*19, 0, true) end
         else
-          shoot(m, p, dx, dy, clamp((held - .17)/.5, 0, 1), true, my)
+          shoot(m, p, dx, dy, clamp((held - .26)/.46, 0, 1), true, my)
         end
         return
       end
     end
     if inp.bP then
       tm.charge = nil
-      local q = coneMate(p, dx, dy, .7, 7, 55)
+      local q = passMate(p, dx, dy, true)
       if q then passTo(m, p, q, true, true)
       else
         local T = 1.3
@@ -497,7 +515,7 @@ local function predictBall(m)
   m.trajN = n
 end
 
-local function intercept(m, p)
+function intercept(m, p)
   local b = m.ball
   if b.owner then return b.x, b.y, len(b.x - p.x, b.y - p.y)/p.speed end
   local d0 = len(b.x - p.x, b.y - p.y)

@@ -321,7 +321,7 @@ local function poseOf(m, p)
     lift = sin(min(1, (.55 - p.dive)/.55)*math.pi)*.5*S*KZ
   elseif p.down > 0 then frame = F_DOWN
   elseif (p.kickA or 0) > 0 then frame = F_STRIKE
-  elseif p.team.charge and p.team.charge > .17 and p.team.ctrl == p then frame = F_WINDUP
+  elseif p.team.charge and p.team.charge > .26 and p.team.ctrl == p then frame = F_WINDUP
   elseif m.phase == 'restart' and m.rs and m.rs.ready and m.rs.kind == 'throw' and m.rs.taker == p then frame = F_THROW
   elseif m.phase == 'goal' and p.team == m.scorer and not p.gk and sp2 < 4 then
     frame = F_CELEB
@@ -348,6 +348,19 @@ local function drawPlayer(m, p, ctrlOf)
     sx, sy = sx/l, sy/l
     local ax, ay = x + sx*(rx + 6), y + sy*(ry + 6)
     g.polygon('fill', ax + sx*8, ay + sy*8, ax - sy*5, ay + sx*5, ax + sy*5, ay - sx*5)
+  end
+  if p.team.aimMate == p and p.team.human and not m.demo then
+    -- a este compañero iría tu pase
+    local c = p.team.id == 1 and R.P1 or R.P2
+    local rx, ry = .5*S*A, .5*S*A*KY*.55
+    g.setColor(c[1], c[2], c[3], .16); g.ellipse('fill', x, y, rx, ry)
+    g.setColor(1, 1, 1, .75); g.setLineWidth(2)
+    g.push(); g.translate(x, y); g.scale(1, ry/rx)
+    for k = 0, 5 do
+      local a0 = k*math.pi/3 + love.timer.getTime()*1.5
+      g.arc('line', 'open', 0, 0, rx, a0, a0 + .55)
+    end
+    g.pop()
   end
   local d, frame, flip, lift = p.dr[1], p.dr[2], p.dr[3], p.dr[4]
   R.sprite(x, y - lift, 1, kit, d, frame, p.skin, p.hair, p.gk, flip)

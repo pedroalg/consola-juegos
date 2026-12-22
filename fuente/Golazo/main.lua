@@ -849,7 +849,7 @@ local function drawMatchScreen()
   R.drawMatch(m, fonts, c1, c2)
   -- potencia del disparo
   for i, tm in ipairs(m.teams) do
-    if tm.charge and tm.ctrl then R.power(tm.ctrl, (tm.charge - .1)/.6, i == 1 and R.P1 or R.P2) end
+    if tm.charge and tm.charge > .26 and tm.ctrl then R.power(tm.ctrl, (tm.charge - .26)/.46, i == 1 and R.P1 or R.P2) end
   end
   drawScoreboard(m)
   drawRadar(m)
