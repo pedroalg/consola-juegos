@@ -75,20 +75,25 @@ function A.target(e)
       P.guard = true; P.rate = 50
     elseif e.atk then
       local a = e.atk
-      local k = min(1, a.t/(a.dur*0.5)); k = 1-(1-k)^3
-      local fade = 1 - max(0, (a.t-a.dur*0.5)/(a.dur*0.5))
-      P.hy = -47
+      -- anticipación (el arma se recoge), tajo y recuperación
+      local u = a.t/a.dur
+      local a0 = a.n == 'air' and 0.06 or 0.18
+      local sw = clamp01((u-a0)/0.36)
+      local k = 1-(1-sw)^3
+      local pull = sin(min(1, u/a0)*pi/2)*(1-sw)*0.4
+      local fade = (u < a0 and 0 or 1) * (1 - max(0, (u-0.56)/0.44))
+      P.hy = -47 + pull*5
       if a.n == 1 then
-        P.swA = -2.3 + k*3.3; P.armA = P.swA*0.7; P.armL = 26; P.lean = 0.1+0.2*k; P.f1x = 19; P.f2x = -17
+        P.swA = -2.3 - pull + k*3.3; P.armA = P.swA*0.7; P.armL = 26; P.lean = 0.1+0.2*k-pull*0.3; P.f1x = 19; P.f2x = -17
         P.trail = {from=-2.3, to=P.swA, fade=fade}
       elseif a.n == 2 then
-        P.swA = 1.3 - k*3.3; P.armA = P.swA*0.7; P.armL = 26; P.lean = 0.2-0.08*k; P.f1x = 23; P.f2x = -17
+        P.swA = 1.3 + pull - k*3.3; P.armA = P.swA*0.7; P.armL = 26; P.lean = 0.2-0.08*k-pull*0.2; P.f1x = 23; P.f2x = -17
         P.trail = {from=1.3, to=P.swA, fade=fade}
       elseif a.n == 3 then
-        P.swA = 0; P.armA = -0.05; P.armL = 10+19*k; P.lean = 0.25+0.32*k; P.hy = -41; P.f1x = 17+20*k; P.f2x = -27
+        P.swA = 0; P.armA = -0.05 + pull*0.5; P.armL = 10+19*k-pull*12; P.lean = 0.25+0.32*k-pull*0.5; P.hy = -41; P.f1x = 17+20*k-pull*20; P.f2x = -27
         P.head = -0.2*k; P.thrust = fade*k
       else
-        P.swA = -2.8 + k*5.2; P.armA = P.swA*0.75; P.armL = 26; P.lean = 0.3; P.hy = -HIP
+        P.swA = -2.8 - pull + k*5.2; P.armA = P.swA*0.75; P.armL = 26; P.lean = 0.3; P.hy = -HIP
         P.f1x = 12; P.f1y = -28; P.f2x = -14; P.f2y = -12
         P.trail = {from=-2.8, to=P.swA, fade=fade}
       end
@@ -125,6 +130,10 @@ function A.target(e)
       P.lean = -0.35; P.head = -0.25; P.armA = -0.7; P.swA = -1.1; P.f1x = 17; P.f1y = -10; P.f2x = -12; P.ox = -20; P.oy = -76; P.rate = 40
     elseif st == 'stun' then
       P.lean = -0.22 + sin(t*9)*0.05; P.head = 0.3; P.armA = 1.5; P.swA = 1.45; P.ox = -17; P.oy = -44; P.stars = true; P.hy = -46; P.rate = 20
+    elseif st == 'block' then
+      P.lean = -0.1; P.armA = -0.35; P.swA = -1.45; P.armL = 22; P.f1x = 15; P.f2x = -14; P.hy = -47; P.guard = true; P.rate = 55
+    elseif st == 'feint' then
+      P.lean = -0.06; P.armA = 1.7; P.swA = 1.3; P.armL = 21; P.f1x = 14; P.f2x = -14; P.hy = -48; P.rate = 40
     elseif e.kind == 'sailor' then
       if st == 'aim' then
         local k = min(1, e.t/0.6)
@@ -146,7 +155,7 @@ function A.target(e)
     elseif st == 'windup' then
       local k = min(1, e.t/(e.wind or 0.5))
       P.lean = -0.12*k; P.armA = -2.0*k; P.swA = 0.2 - 2.7*k + sin(t*40)*0.03; P.armL = 25; P.f1x = 16; P.f2x = -16; P.hy = -48
-      P.glint = k; P.rate = 40
+      P.glint = k; P.cold = e.feint; P.rate = 40
     elseif st == 'strike' or st == 'recover' then
       local k = st == 'strike' and min(1, e.t/0.08) or max(0, 1-e.t/0.3)
       P.swA = 0; P.armA = -0.05; P.armL = 11+18*k; P.lean = 0.1+0.4*k; P.hy = -HIP+8*k; P.f1x = 15+20*k; P.f2x = -15-11*k
@@ -183,7 +192,7 @@ function A.animate(e, dt)
   end
   local ks = 1 - math.exp(-7*min(dt, 1/20))
   for _, key in ipairs(SLOW) do N[key] = (P[key] or 0) + (Tg[key]-(P[key] or 0))*ks end
-  N.trail, N.thrust, N.glint, N.guard, N.stars, N.rate = Tg.trail, Tg.thrust, Tg.glint, Tg.guard, Tg.stars, Tg.rate
+  N.trail, N.thrust, N.glint, N.guard, N.stars, N.rate, N.cold = Tg.trail, Tg.thrust, Tg.glint, Tg.guard, Tg.stars, Tg.rate, Tg.cold
   e.P = N -- tabla nueva en cada fotograma: las imágenes fantasma conservan la suya
 end
 function A.pose(e) return e.P or A.target(e) end
@@ -645,7 +654,7 @@ local function body(e, P, pal, mode, flat)
       if P.glint then
         local g = P.glint
         local r = 5 + 13*g + sin(t*30)*2
-        lg.setColor(1, 0.3 + 0.6*(1-g), 0.25, 0.95)
+        if P.cold then lg.setColor(0.6, 0.85, 1, 0.95) else lg.setColor(1, 0.3 + 0.6*(1-g), 0.25, 0.95) end  -- azulado: es un amago
         lg.polygon('fill', tx-r, ty, tx, ty-r*0.22, tx+r, ty, tx, ty+r*0.22)
         lg.polygon('fill', tx, ty-r, tx+r*0.22, ty, tx, ty+r, tx-r*0.22, ty)
       end
@@ -817,10 +826,10 @@ end
 local HINT = {
   move   = {kb='Flechas o A / D para moverte', pad='Stick o cruceta para moverte', touch='Usa las flechas de la izquierda'},
   jump   = {kb='Espacio: saltar\n(mantenlo para llegar más alto)', pad='Botón A: saltar\n(mantenlo para llegar más alto)', touch='SALTO: mantenlo para llegar más alto'},
-  attack = {kb='X: estocada. Tres seguidas rematan a fondo', pad='Botón X: estocada. Tres seguidas rematan a fondo', touch='ESPADA: tres seguidas rematan a fondo'},
+  attack = {kb='X: estocada. Si insistes, el rival para y responde:\nrómpele la guardia o párale tú el golpe', pad='Botón X: estocada. Si insistes, el rival para y responde:\nrómpele la guardia o párale tú el golpe', touch='ESPADA: si insistes, el rival para y responde:\nrómpele la guardia o párale tú el golpe'},
   double = {kb='En el aire, salta otra vez', pad='En el aire, salta otra vez', touch='En el aire, salta otra vez'},
   wall   = {kb='Pégate al muro y salta\nde pared en pared', pad='Pégate al muro y salta\nde pared en pared', touch='Pégate al muro y salta\nde pared en pared'},
-  parry  = {kb='V: parada. Justo antes del golpe,\ndeja al rival aturdido', pad='Botón Y: parada. Justo antes del golpe,\ndeja al rival aturdido', touch='PARADA justo antes del golpe:\ndeja al rival aturdido'},
+  parry  = {kb='V: parada justo antes del golpe, y responde con X.\nSi el destello es azul, es un amago: espera al rojo', pad='Botón Y: parada justo antes del golpe, y responde con X.\nSi el destello es azul, es un amago: espera al rojo', touch='PARADA justo antes del golpe, y responde con ESPADA.\nSi el destello es azul, es un amago: espera al rojo'},
   dash   = {kb='C: carrera. Salta, vuelve a saltar\ny cruza con ella el vacío', pad='Botón B: carrera. Salta, vuelve a saltar\ny cruza con ella el vacío', touch='CARRERA: salta, vuelve a saltar\ny cruza con ella el vacío'},
   boss   = {kb='El Alguacil guarda la puerta', pad='El Alguacil guarda la puerta', touch='El Alguacil guarda la puerta'},
   archer = {kb='El ballestero avisa antes de tirar:\nesquiva, corta el virote o devuélvelo con la parada', pad='El ballestero avisa antes de tirar:\nesquiva, corta el virote o devuélvelo con la parada', touch='El ballestero avisa antes de tirar:\nesquiva, corta el virote o devuélvelo con la parada'},
@@ -925,6 +934,16 @@ function A.drawWorld(G, ui, t)
         A.fighter(e, 'flat', {1, 1, 1, 1})
       else
         A.fighter(e)
+      end
+      -- aguante de la guardia: aparece en cuanto se la tocas
+      if e.gmax and e.gmax > 0 and e.state ~= 'dead' and (e.guard < e.gmax or e.state == 'stun') then
+        local bx, by, bw = e.x+e.w/2-22, e.y-34, 44
+        lg.setColor(0.03, 0.02, 0.06, 0.75); lg.rectangle('fill', bx-2, by-2, bw+4, 8, 3, 3)
+        if e.state == 'stun' then
+          lg.setColor(1, 0.35, 0.25, 0.6+0.4*sin(t*18)); lg.rectangle('fill', bx, by, bw, 4, 2, 2)
+        else
+          lg.setColor(0.75, 0.88, 1); lg.rectangle('fill', bx, by, bw*e.guard/e.gmax, 4, 2, 2)
+        end
       end
       if e.alert > 0 then
         shadowText(A.fBig, '!', e.x+e.w/2-20, e.y-74-(0.6-e.alert)*30, 40, 'center', 1, 0.85, 0.3, clamp01(e.alert*3))

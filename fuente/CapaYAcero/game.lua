@@ -143,6 +143,8 @@ local function newEnemy(d)
     home=d.x, zone=d.zone, animT=rnd()*3, runPh=0, flash=0, cool=0, chain=0, ground=true, alert=0, aimL=0}
   if d.kind == 'archer' or d.kind == 'sailor' then e.hp = 2; e.cool = 0.6 end
   if d.kind == 'halberd' then e.hp = 4 end
+  e.gmax = ({guard=3, monk=4, elite=8})[d.kind] or 0   -- aguante de la guardia
+  e.guard, e.gT, e.combo, e.comboT = e.gmax, 0, 0, 0
   e.maxhp = e.hp
   e.x = d.x - e.w/2; e.y = d.y - e.h
   e.minX, e.maxX = d.x-200, d.x+200
@@ -198,18 +200,35 @@ local function setState(e, st) e.state = st; e.t = 0 end
 
 local function hitEnemy(e, dmg, dir, heavy)
   local p = G.p
-  if e.kind == 'monk' and e.state ~= 'stun' then
-    -- el monje para con el bastón todo lo que no llegue tras una parada
-    e.flash = 0.05; e.vx = dir*120
-    sparks(e.x+e.w/2-dir*14, e.y+34, 5, -dir)
-    G.hitstop = max(G.hitstop, 0.04); G.shake = max(G.shake, 3)
-    S.play('block', 0.6, 0.9+rnd()*0.2)
-    if p.ground then p.vx = -dir*200 end
-    return
+  -- ¿lo para? De frente y en guardia, el rival bloquea: el monje siempre; los demás, cuando insistes
+  local st = e.state
+  local monk = e.kind == 'monk'
+  local ready = st == 'chase' or st == 'patrol' or st == 'block' or st == 'hurt' or st == 'feint'
+  if e.gmax > 0 and e.guard > 0 and st ~= 'stun' and st ~= 'dead' and (monk or (dir ~= e.face and ready)) then
+    local chance = e.kind == 'elite' and (e.combo >= 1 and 0.85 or 0.35) or (e.combo >= 1 and 0.65 or 0)
+    if monk or st == 'block' or rnd() < chance then
+      e.guard = e.guard - (heavy and 2 or 1); e.gT = 0
+      e.flash = 0.05; e.vx = dir*150; e.face = -dir
+      sparks(e.x+e.w/2-dir*14, e.y+34, 6, -dir)
+      G.hitstop = max(G.hitstop, 0.05); G.shake = max(G.shake, 3)
+      if p.ground then p.vx = -dir*200 end
+      if e.guard <= 0 then
+        -- guardia rota: queda abierto a la estocada
+        e.guard = 0; setState(e, 'stun'); e.chain = 0
+        ring(e.x+e.w/2, e.y+30, 44); sparks(e.x+e.w/2, e.y+30, 12, -dir, true)
+        G.hitstop = 0.13; G.flash = 0.2; G.shake = max(G.shake, 8)
+        S.play('clang', 0.8, 0.7)
+      else
+        setState(e, 'block')
+        S.play('block', 0.7, 0.9+rnd()*0.2)
+      end
+      return
+    end
   end
   if e.state == 'stun' then dmg = dmg*2 end
   if e.kind == 'halberd' and dir == e.face then dmg = dmg*2 end -- por la espalda
   e.hp = e.hp - dmg; e.flash = 0.14
+  e.combo = e.combo + 1; e.comboT = 1.1
   local cx, cy = e.x+e.w/2, e.y+e.h*0.4
   sparks(cx, cy, heavy and 12 or 7, dir)
   G.hitstop = max(G.hitstop, heavy and 0.09 or 0.05)
@@ -246,8 +265,9 @@ end
 local function startAttack(p, mx)
   local n
   if not p.ground then n = 'air' else n = (p.comboT > 0 and p.comboN < 3) and p.comboN+1 or 1 end
+  if p.parryOk > 0 and p.ground then n = 3; p.parryOk = 0 end -- respuesta: tras parar, la estocada a fondo sale directa
   if mx ~= 0 then p.face = sign(mx) end
-  p.atk = {n=n, t=0, dur=(n == 3 and 0.40) or (n == 'air' and 0.30) or 0.27, hit={}}
+  p.atk = {n=n, t=0, dur=(n == 3 and 0.44) or (n == 'air' and 0.30) or 0.30, hit={}}
   p.atkQ = false; p.parryT = 0
   if n == 3 then p.vx = p.face*560 elseif n ~= 'air' then p.vx = p.face*230 end
   S.play('swish', 0.45, n == 3 and 0.8 or (0.95+rnd()*0.2))
@@ -332,7 +352,7 @@ local function updatePlayer(dt, I)
     local a = p.atk
     a.t = a.t + dt
     local f = a.t/a.dur
-    if f > 0.12 and f < 0.6 then
+    if f > (a.n == 'air' and 0.12 or 0.2) and f < 0.62 then
       local bx, by, bw, bh = attackBox(p)
       for _, e in ipairs(G.enemies) do
         if e.state ~= 'dead' and not a.hit[e] and overlap(bx, by, bw, bh, e.x, e.y, e.w, e.h) then
@@ -484,6 +504,10 @@ local function updateEnemy(e, dt)
   local dx, dy = pcx-cx, (p.y+p.h)-(e.y+e.h)
   local sees = not p.dead and abs(dx) < 560 and abs(dy) < 150
   local st = e.state
+  -- la guardia se recupera si le das un respiro
+  e.gT = e.gT + dt; e.comboT = e.comboT - dt
+  if e.comboT <= 0 then e.combo = 0 end
+  if e.gT > 3 and e.guard < e.gmax and st ~= 'stun' then e.guard = min(e.gmax, e.guard + dt*1.5) end
 
   local sailor = e.kind == 'sailor'
   if (e.kind == 'archer' or sailor) and st ~= 'dead' and st ~= 'hurt' and st ~= 'stun' then
@@ -524,7 +548,7 @@ local function updateEnemy(e, dt)
     if e.t > 0.28 then setState(e, 'chase') end
   elseif st == 'stun' then
     e.vx = approach(e.vx, 0, 1200*dt)
-    if e.t > 1.7 then setState(e, 'chase') end
+    if e.t > 1.7 then setState(e, 'chase'); e.guard = e.gmax end
   elseif st == 'patrol' then
     if abs(cx-e.home) > 130 then e.face = sign(e.home-cx) end
     e.vx = approach(e.vx, e.face*55, 600*dt)
@@ -537,12 +561,29 @@ local function updateEnemy(e, dt)
       e.vx = approach(e.vx, e.face*(elite and 235 or (hal and 120 or (monk and 175 or 150))), 1500*dt)
     else
       e.vx = approach(e.vx, 0, 2200*dt)
-      if abs(dy) < 100 and e.cool <= 0 then setState(e, 'windup'); e.wind = elite and 0.42 or (hal and 0.74 or (monk and 0.46 or 0.56)) end
+      -- de uno en uno: si otro ya está atacando, este espera su turno
+      if abs(dy) < 100 and e.cool <= 0 and (not G.busy or G.busy == e) then
+        setState(e, 'windup')
+        e.wind = (elite and 0.42 or (hal and 0.74 or (monk and 0.46 or 0.56)))*(0.85 + rnd()*0.35)
+        e.feint = (e.kind == 'guard' and rnd() < 0.25) or (elite and rnd() < 0.4)   -- amago: arma el golpe, lo retiene y suelta otro rápido
+        G.busy = e
+      end
     end
     if not sees then setState(e, 'patrol') end
+  elseif st == 'block' then
+    e.vx = approach(e.vx, 0, 1800*dt)
+    if e.t >= 0.24 then
+      if rnd() < 0.65 and sees then setState(e, 'windup'); e.wind = 0.3; e.feint = false -- respuesta tras parar
+      else setState(e, 'chase') end
+    end
+  elseif st == 'feint' then
+    e.vx = approach(e.vx, 0, 2200*dt)
+    if e.t >= 0.26 then setState(e, 'windup'); e.wind = 0.22; e.feint = false; if dx ~= 0 then e.face = sign(dx) end end
   elseif st == 'windup' then
     e.vx = approach(e.vx, 0, 2200*dt)
-    if e.t >= e.wind then
+    if e.feint and e.t >= e.wind*0.6 then
+      setState(e, 'feint')
+    elseif e.t >= e.wind then
       setState(e, 'strike'); e.vx = e.face*(elite and 560 or (e.kind == 'halberd' and 260 or 400)); e.struck = false
       S.play('swish', 0.4, 0.75)
     end
@@ -552,9 +593,19 @@ local function updateEnemy(e, dt)
       local reach = elite and 124 or (e.kind == 'halberd' and 182 or 108)
       local x0 = e.face > 0 and cx or cx-reach
       if overlap(x0, e.y+10, reach, e.h-20, p.x, p.y, p.w, p.h) then
-        if p.parryT > PARRY_T-PARRY_WIN then
+        local pa = p.atk
+        if pa and pa.n ~= 'air' and p.face == -e.face and pa.t/pa.dur > 0.1 and pa.t/pa.dur < 0.7 then
+          -- los dos aceros se encuentran: nadie hiere, los dos retroceden
+          e.struck = true; p.atk = nil; p.atkQ = false; p.comboT = 0
+          e.vx = -e.face*280; p.vx = -p.face*280
+          e.guard = max(0, e.guard-1); e.gT = 0
+          sparks((cx+pcx)/2, p.y+30, 16, p.face); ring((cx+pcx)/2, p.y+30, 34)
+          G.hitstop = 0.11; G.shake = max(G.shake, 7); G.flash = max(G.flash, 0.12)
+          S.play('clang', 0.7, 1.25)
+          if e.gmax > 0 and e.guard <= 0 then setState(e, 'stun') else setState(e, 'recover') end
+        elseif p.parryT > PARRY_T-PARRY_WIN then
           e.struck = true
-          setState(e, 'stun'); e.vx = -e.face*220; e.chain = 0
+          setState(e, 'stun'); e.vx = -e.face*220; e.chain = 0; e.guard = 0
           p.parryT = 0.16; p.parryCD = 0; p.parryOk = 0.5; p.face = -e.face
           sparks(pcx+p.face*26, p.y+26, 14, p.face)
           ring(pcx+p.face*26, p.y+26, 40)
@@ -614,6 +665,10 @@ function G.step(dt, I)
   end
   updatePlatforms(dt)
   updatePlayer(dt, I)
+  G.busy = nil
+  for _, e in ipairs(G.enemies) do
+    if (e.state == 'windup' or e.state == 'strike' or e.state == 'feint') and e.gmax ~= nil and e.kind ~= 'archer' and e.kind ~= 'sailor' and abs(e.x-p.x) < 420 then G.busy = e; break end
+  end
   for i = #G.enemies, 1, -1 do
     local e = G.enemies[i]
     if abs(e.x-p.x) < 1700 then updateEnemy(e, dt) end
