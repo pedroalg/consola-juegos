@@ -5,6 +5,8 @@ local M = require 'match'
 local R = require 'draw'
 local Snd = require 'sound'
 local Comp = require 'comp'
+local okVer, VERSION = pcall(require, 'version')
+if not okVer then VERSION = nil end
 local g = love.graphics
 local W, H = 1280, 720
 local OS = love.system.getOS()
@@ -567,6 +569,7 @@ local function drawTitle()
   hit(x, yy, w, 76, function() app.sel = 5; menuAction('ok') end)
   local hint = inputMode == 'touch' and 'Toca una opción' or (inputMode == 'pad' and 'Cruceta para elegir · A para aceptar' or 'Flechas para elegir y cambiar · Intro para aceptar')
   txt(hint, x + w/2, yy + 84, 22, MUTED, 'center')
+  if VERSION then txt('Versión ' .. VERSION, 40, H - 52, 20, MUTED) end
   local ms = 'Música: ' .. (Snd.musicOn and 'sí' or 'no') .. (inputMode == 'kb' and '  (tecla M)' or '')
   panel(W - 300, H - 62, 270, 44, 12, .75)
   txt(ms, W - 165, H - 56, 22, WHITE, 'center')

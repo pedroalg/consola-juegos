@@ -31,3 +31,6 @@ Para publicar: `cd fuente/Golazo && zip -9 -r -X ../../juegos/Golazo.love . -x '
 
 ## Música y sonidos
 - `python3 sonidos.py` genera por síntesis todos los `.ogg` de `Golazo/snd` (necesita numpy, scipy y ffmpeg).
+
+## Versión
+- El número está en `Golazo/version.lua`. Al publicar cambios: súbelo y ejecuta `python3 version.py`, que lo estampa en la carátula a partir de `cover-base.png`. El menú del juego también lo muestra.
