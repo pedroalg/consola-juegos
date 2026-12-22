@@ -89,7 +89,7 @@ row(4640, -1140, 4, 60)
 L.hints = {
   {x=330,  y=380, txt='La sierra, en plena ventisca.\nCuando arrecia el viento, espera o salta a favor'},
   {x=1850, y=330, txt='Entre la aguja y el farallón, de pared en pared'},
-  {x=2380, y=-470, txt='El monje lo para todo con el bastón:\nsolo cae tras parar tú su golpe'},
+  {x=2380, y=-470, txt='El monje lo para todo con el bastón:\nrómpele la guardia a golpes o párale tú el suyo'},
   {x=3600, y=-470, txt='Sube por el campanario'},
 }
 return L

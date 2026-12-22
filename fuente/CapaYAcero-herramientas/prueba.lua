@@ -20,7 +20,12 @@ love.touchpressed(1, 600, 300); love.update(1/60); love.draw(); love.touchreleas
 local function solidAt(x, y) for _, s in ipairs(L.solids) do if not s.oneway and not s.gone and x >= s.x and x < s.x+s.w and y >= s.y and y < s.y+s.h then return s end end end
 local function anyAt(x, y) for _, s in ipairs(L.solids) do if not s.gone and x >= s.x and x < s.x+s.w and y >= s.y and y < s.y+s.h then return s end end end
 
+local SFX = require 'sfx'
+local playOld, cnt = SFX.play, {}
+SFX.play = function(name, ...) cnt[name] = (cnt[name] or 0) + 1; return playOld(name, ...) end
+
 local function runAct(n)
+  cnt = {}
   G.loadAct(n)
   if require('fondo').bakeError then error('fondo: '..tostring(require('fondo').bakeError)) end
   G.st = 'play'
@@ -143,6 +148,7 @@ local function runAct(n)
   if VERBOSE or not done then for _, l in ipairs(log) do print(l) end end
   print(string.format('Acto %s: fin=%s  t=%.1fs  x máx=%d (y=%d)  doblones=%d/%d  faroles=%d/%d  muertes=%d  enemigos vivos=%d',
     L.num, tostring(done), G.t, maxX, G.p.y, G.gold, G.goldMax, G.cp, #L.checkpoints, deaths, #G.enemies))
+  print(string.format('         combate: golpes=%d  bloqueos=%d  choques y paradas=%d  caídos=%d  heridas=%d', cnt.hit or 0, cnt.block or 0, cnt.clang or 0, cnt.thud or 0, cnt.hurt or 0))
   G.endT = 2; love.update(1/60); love.draw()
   return done
 end

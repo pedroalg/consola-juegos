@@ -15,6 +15,10 @@
     {
       "nombre": "Capa y Acero",
       "archivo": "juegos/CapaYAcero.love"
+    },
+    {
+      "nombre": "Jaque Táctico",
+      "archivo": "juegos/JaqueTactico.love"
     }
   ]
 }
