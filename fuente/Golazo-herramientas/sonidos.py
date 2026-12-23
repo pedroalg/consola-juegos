@@ -202,6 +202,12 @@ def applause():
 
 
 # ------------------------------------------------------------------ efectos
+def rain():
+    """Lluvia sobre el estadio: siseo constante con un fondo más grave, en bucle."""
+    n = int(SR*6)
+    return band(n, 2200, 11000, tilt=-1.5)*.8*slow(n, 3, .25) + band(n, 300, 1400, tilt=-4)*.45*slow(n, 2, .3)
+
+
 def whistle(parts):
     """parts: lista de (inicio, duración)."""
     dur = max(s + d for s, d in parts) + .15
@@ -417,6 +423,7 @@ def main():
     save('bote', norm(bounce(), .6)); save('red', norm(net(), .8)); save('palo', norm(post(), .8))
     save('choque', norm(tackle(), .7)); save('plancha', norm(slide(), .6)); save('parada', norm(catch(), .8))
     save('menu1', norm(blip(990), .35)); save('menu2', norm(blip(660, 990, .12), .4)); save('menu3', norm(blip(520, 390, .12), .35))
+    save('lluvia', norm(rain(), .5), 3)
     save('musica', music(), 5)
     save('fanfarria', fanfare([([62], 1), ([66], 1), ([69], 1), ([74, 66, 69], 5)]))
     save('victoria', fanfare([([62], 2), ([62], 1), ([66], 1), ([69], 2), ([66], 1), ([69], 1), ([74], 2), ([73], 2), ([74, 78, 81], 6)], .9))

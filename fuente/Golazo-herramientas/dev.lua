@@ -251,6 +251,21 @@ return function(app, ctx)
       {600, 'r-tanda2', function() end},
     }
   end
+  if mode == 'ambiente' then
+    local function mm() return ctx.getMatch() end
+    local function goal() local m = mm(); local b = m.ball; b.owner = nil; b.x, b.y, b.z, b.vx, b.vy, b.vz = (M.HL - 1.5)*m.teams[1].dir, 2.5, .3, 30*m.teams[1].dir, 0, 1; for _, p in ipairs(m.all) do if p.gk then p.stun = 2 end end end
+    plan = {
+      {5, 'a-opciones', function() app.screen = 'options'; app.osel = 3 end},
+      {240, 'a-dia', function() app.mode = 3; app.weather = 2; app.home, app.away = 16, 4; ctx.startMatch() end},
+      {240, 'a-noche', function() app.weather = 3; ctx.startMatch() end},
+      {240, 'a-lluvia', function() app.weather = 4; ctx.startMatch() end},
+      {400, 'a-nochelluvia', function() app.weather = 5; ctx.startMatch() end},
+      {40, 'a-gol', goal},
+      {300, 'a-repe', function() end},
+      {200, 'a-repe2', function() end},
+      {420, 'a-tras', function() end},
+    }
+  end
   if mode == 'comp' then
     local Comp = require 'comp'
     -- lógica: 30 ligas y 200 copas enteras con resultados al azar

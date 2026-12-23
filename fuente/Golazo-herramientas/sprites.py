@@ -404,21 +404,47 @@ def ball(OUT):
     Image.fromarray(img, 'RGBA').save(os.path.join(OUT, 'balon_luz.png'))
 
 # ---------------------------------------------------------------- césped
-def grass(OUT):
+def grass(OUT, HL=50.0, HW=32.0):
+    """Césped: una baldosa de grano y briznas que se repite, y una capa de todo el campo con el desgaste
+    (bocas de gol, puntos de penalti, centro, bandas) y manchas claras y oscuras de riego."""
     n = 256
     rng = np.random.default_rng(3)
-    def noise(scale, stretch=1.0):
-        f = np.fft.fft2(rng.standard_normal((n, n)))
-        fx = np.fft.fftfreq(n)[None, :]*stretch; fy = np.fft.fftfreq(n)[:, None]
+    def noise(scale, stretch=1.0, shape=(n, n)):
+        h, w = shape
+        f = np.fft.fft2(rng.standard_normal((h, w)))
+        fx = np.fft.fftfreq(w)[None, :]*stretch*(w/n); fy = np.fft.fftfreq(h)[:, None]*(h/n)
         k = np.exp(-(fx*fx + fy*fy)*(scale*scale)*20)
         r = np.real(np.fft.ifft2(f*k))
         return r/np.abs(r).max()
-    t = noise(18)*.55 + noise(5)*.3 + noise(1.2, .35)*.45      # manchas grandes + grano + briznas verticales
+    # baldosa: briznas finas a lo largo, grano y matas
+    t = noise(14)*.35 + noise(4)*.3 + noise(.9, .22)*.55 + noise(.45, .5)*.3
     t = np.clip(t, -1, 1)
     img = np.zeros((n, n, 4), dtype=np.uint8)
     img[..., :3] = np.where(t[..., None] > 0, 255, 0)
-    img[..., 3] = (np.abs(t)*255*.16).astype(np.uint8)
+    img[..., 3] = (np.abs(t)*255*.2).astype(np.uint8)
     Image.fromarray(img, 'RGBA').save(os.path.join(OUT, 'cesped.png'))
+    # desgaste de todo el campo
+    w, h = 640, int(640*HW/HL)
+    X = (np.arange(w)[None, :] + .5)/w*2*HL - HL
+    Y = (np.arange(h)[:, None] + .5)/h*2*HW - HW
+    def blob(cx, cy, sx, sy): return np.exp(-(((X - cx)/sx)**2 + ((Y - cy)/sy)**2))
+    wear = np.zeros((h, w))
+    for s in (-1, 1):
+        wear += blob(s*(HL - 2.2), 0, 3.2, 4.6)*.55 + blob(s*(HL - 11), 0, 1.1, 1.1)*.35
+        wear += blob(s*(HL - 9), 0, 6, 9)*.12
+        wear += np.exp(-((np.abs(Y) - (HW - 1.2))/1.6)**2)*.07          # bandas, donde corren los jueces de línea
+    wear += blob(0, 0, 2.2, 2.2)*.3 + blob(0, 0, 9, 9)*.07
+    edge = noise(5, shape=(h, w))*.5 + noise(1.5, shape=(h, w))*.5
+    wear = np.clip(wear*(1 + edge*.9) - .03, 0, .6)
+    mott = noise(26, shape=(h, w))*.075 + noise(9, shape=(h, w))*.035
+    a = wear + np.abs(mott)
+    brown = np.array([168, 150, 92.0])
+    mc = np.where(mott[..., None] > 0, 235.0, 10.0)
+    rgb = (brown[None, None, :]*wear[..., None] + mc*np.abs(mott)[..., None])/np.maximum(a, 1e-6)[..., None]
+    out = np.zeros((h, w, 4), dtype=np.uint8)
+    out[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+    out[..., 3] = np.clip(a*255, 0, 255).astype(np.uint8)
+    Image.fromarray(out, 'RGBA').save(os.path.join(OUT, 'desgaste.png'))
 
 def main():
     OUT = sys.argv[1] if len(sys.argv) > 1 else 'sprites'

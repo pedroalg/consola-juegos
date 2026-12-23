@@ -69,7 +69,7 @@ function M.new(o)
   local Teams = o.teamsMod
   local m = {clock=0, half=1, halfLen=o.halfLen or 120, diff=o.diff or 2, score={0, 0}, events={},
     phase='play', phaseT=0, t=0, demo=o.demo, traj={}, shake=0,
-    rules={fouls=o.fouls ~= false, offside=o.offside ~= false, shootout=o.shootout}, cards={}, foulN={0, 0}}
+    rain=o.rain, rules={fouls=o.fouls ~= false, offside=o.offside ~= false, shootout=o.shootout}, cards={}, foulN={0, 0}}
   m.ball = {x=0, y=0, z=0, vx=0, vy=0, vz=0, curl=0, owner=nil, hold=false, rot=0, lastTeam=nil, after=nil}
   m.teams = {}
   local awayKit = o.away.home
@@ -683,7 +683,7 @@ local function humanControl(m, tm, inp, dt)
       end
     end
     if inp.bP and not busy(p) and m.phase == 'play' then
-      p.slide = .42
+      p.slide = m.rain and .52 or .42
       p.vx, p.vy = dx*12, dy*12
       p.fx, p.fy = dx, dy
       ev(m, 'slide', tm.id)
@@ -1142,7 +1142,7 @@ local function teamAI(m, tm, dt)
         local d = len(b.x - p.x, b.y - p.y)
         if d < 2.3 and d > 1 and rnd() < tm.slideRate*dt then
           local dx, dy = norm(b.x + owner.vx*.12 - p.x, b.y + owner.vy*.12 - p.y)
-          p.slide, p.vx, p.vy, p.fx, p.fy = .42, dx*12, dy*12, dx, dy
+          p.slide, p.vx, p.vy, p.fx, p.fy = m.rain and .52 or .42, dx*12, dy*12, dx, dy
           ev(m, 'slide', tm.id)
         end
       end
@@ -1287,12 +1287,12 @@ local function ballLoose(m, dt)
     b.x, b.y, b.z = b.x + b.vx*dt, b.y + b.vy*dt, b.z + b.vz*dt
     if b.z <= 0 then
       b.z = 0
-      if b.vz < -2.2 then b.vz = -b.vz*.45; b.vx, b.vy = b.vx*.85, b.vy*.85; ev(m, 'bounce') else b.vz = 0 end
+      if b.vz < -2.2 then b.vz = -b.vz*(m.rain and .3 or .45); b.vx, b.vy = b.vx*.85, b.vy*.85; ev(m, 'bounce') else b.vz = 0 end
     end
   else
     local sp = len(b.vx, b.vy)
     if sp > 0 then
-      local ns = max(0, sp - (2.4 + .2*sp)*dt)
+      local ns = max(0, sp - (m.rain and (1.5 + .15*sp) or (2.4 + .2*sp))*dt)       -- mojado, el balón corre más
       b.vx, b.vy = b.vx*ns/sp, b.vy*ns/sp
     end
     b.x, b.y = b.x + b.vx*dt, b.y + b.vy*dt

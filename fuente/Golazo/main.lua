@@ -13,13 +13,15 @@ local OS = love.system.getOS()
 local mobile = OS == 'iOS' or OS == 'Android' or os.getenv('MOB') ~= nil
 local abs, min, max, floor, sin = math.abs, math.min, math.max, math.floor, math.sin
 
-local app = {screen='title', sel=5, kind=1, csel=1, mode=1, dur=2, diff=2, home=16, away=4, step=1, cursor=16, paused=false, psel=1, t=0, form=1, style=2, tsel=3, offside=true}
+local app = {screen='title', sel=5, kind=1, csel=1, mode=1, dur=2, diff=2, home=16, away=4, step=1, cursor=16, paused=false, psel=1, t=0, form=1, style=2, tsel=3, offside=true, weather=1, replay=true, assist=2, osel=1}
 local DURS = {{'3 min', 3}, {'5 min', 5}, {'8 min', 8}}
 local DIFFS = {'Fácil', 'Normal', 'Difícil'}
 local MODES = {'1 jugador', '2 jugadores', 'CPU contra CPU'}
 local KINDS = {'Amistoso', 'Liga', 'Copa'}
 local KINDID = {nil, 'liga', 'copa'}
 local STYLE_LABEL = {'Defensiva', 'Equilibrada', 'Ofensiva'}
+local WEATHER = {'Aleatorio', 'De día', 'De noche', 'Lluvia', 'Noche con lluvia'}
+local ASSIST = {'Mucha', 'Normal', 'Poca'}
 local STYLE_HELP = {'Bloque atrás y a la contra', 'Ni muy arriba ni muy atrás', 'Bloque adelantado, presión y más desmarques'}
 local match, demo
 local showPad = mobile
@@ -27,6 +29,8 @@ local inputMode = mobile and 'touch' or 'kb'
 local gs, ox, oy = 1, 0, 0
 local helpT = 0          -- tiempo que queda de la tarjeta de controles en el partido
 local banner              -- {text, sub, t}
+local replay              -- repetición del gol en marcha: {i, from, to, goal}
+local rec = {ring={}, seq=0, n=210, tick=0}
 
 ---------------------------------------------------------------- fuentes nítidas a cualquier escala
 local fontCache, fontScale = {}, 0
@@ -78,7 +82,8 @@ end
 
 ---------------------------------------------------------------- ajustes guardados
 local function saveSettings()
-  pcall(love.filesystem.write, 'ajustes2.txt', table.concat({app.mode, app.dur, app.diff, app.home, app.away, app.kind, Snd.musicOn and 1 or 0, app.offside and 1 or 0}, ','))
+  pcall(love.filesystem.write, 'ajustes2.txt', table.concat({app.mode, app.dur, app.diff, app.home, app.away, app.kind, Snd.musicOn and 1 or 0, app.offside and 1 or 0,
+    app.weather, app.replay and 1 or 0, app.assist}, ','))
 end
 local function loadSettings()
   local ok, s = pcall(love.filesystem.read, 'ajustes2.txt')
@@ -89,6 +94,7 @@ local function loadSettings()
       app.kind = min(3, max(1, v[6] or 1))
       Snd.musicOn = v[7] ~= 0
       app.offside = v[8] ~= 0
+      app.weather = min(#WEATHER, max(1, v[9] or 1)); app.replay = v[10] ~= 0; app.assist = min(3, max(1, v[11] or 2))
       app.mode = min(3, max(1, v[1])); app.dur = min(3, max(1, v[2])); app.diff = min(3, max(1, v[3]))
       app.home = min(#Teams, max(1, v[4])); app.away = min(#Teams, max(1, v[5]))
     end
@@ -181,7 +187,13 @@ local function startMatch(rival)
   if rival then app.mode = 1; h, a = app.comp.me, rival end
   if app.mode == 1 then hum = {true, nil} elseif app.mode == 2 then hum = {true, true} end
   local tact = app.mode == 1 and {{form=M.FORM_NAMES[app.form], style=M.STYLE_NAMES[app.style]}} or nil
-  match = M.new{home=Teams[h], away=Teams[a], humans=hum, diff=app.diff, tactics=tact,
+  -- ambiente del partido
+  local wz = app.weather
+  if wz == 1 then local r = love.math.random(); wz = r < .5 and 2 or (r < .72 and 3 or (r < .88 and 4 or 5)) end
+  local cond = {night=wz == 3 or wz == 5, rain=wz == 4 or wz == 5}
+  R.setCond(cond); Snd.rain(cond.rain)
+  replay = nil; rec.seq = 0
+  match = M.new{home=Teams[h], away=Teams[a], humans=hum, diff=app.diff, tactics=tact, rain=cond.rain, assist=app.assist,
     halfLen=DURS[app.dur][2]*60/2, demo=app.mode == 3, teamsMod=Teams, offside=app.offside,
     shootout=rival ~= nil and app.comp.kind == 'copa'}
   match.isComp = rival ~= nil
@@ -212,6 +224,7 @@ end
 local function leaveMatch()
   app.screen = (match and match.isComp and app.comp) and 'comp' or 'title'
   app.paused = false; match = nil; Snd.crowd(false); app.csel, app.confirm = 1, false
+  replay = nil; R.setCond(nil); Snd.rain(false)
 end
 
 local function openComp()
@@ -221,14 +234,96 @@ local function openComp()
   else app.screen, app.step, app.cursor = 'teams', 1, app.home end
 end
 
+---------------------------------------------------------------- repetición del gol
+-- Se guardan los últimos 7 s del partido (30 veces por segundo) en un anillo de tablas que se reutilizan.
+local function snapTo(t, m)
+  t.p = t.p or {}
+  for i, p in ipairs(m.all) do
+    local q = t.p[i] or {}
+    t.p[i] = q
+    for k in pairs(q) do q[k] = nil end
+    for k, v in pairs(p) do local ty = type(v) if ty == 'number' or ty == 'boolean' then q[k] = v end end
+  end
+  local b, tb = m.ball, t.b or {}
+  t.b = tb
+  for k in pairs(tb) do tb[k] = nil end
+  for k, v in pairs(b) do local ty = type(v) if ty == 'number' or ty == 'boolean' then tb[k] = v end end
+  t.owner, t.phase, t.phaseT, t.camX, t.camY, t.rs, t.scorer, t.pend = b.owner, m.phase, m.phaseT, m.camX, m.camY, m.rs, m.scorer, m.pend
+end
+local function applySnap(t, m)
+  for i, p in ipairs(m.all) do
+    local q = t.p[i]
+    for k, v in pairs(p) do local ty = type(v) if (ty == 'number' or ty == 'boolean') and q[k] == nil then p[k] = nil end end
+    for k, v in pairs(q) do p[k] = v end
+  end
+  local b = m.ball
+  for k, v in pairs(t.b) do b[k] = v end
+  b.owner, m.phase, m.phaseT, m.camX, m.camY, m.rs, m.scorer, m.pend = t.owner, t.phase, t.phaseT, t.camX, t.camY, t.rs, t.scorer, t.pend
+end
+local function recFrame(m, dt)
+  rec.tick = rec.tick + dt
+  if rec.tick < 1/30 then return end
+  rec.tick = rec.tick - 1/30
+  if rec.tick > 1/30 then rec.tick = 0 end
+  rec.seq = rec.seq + 1
+  local t = rec.ring[rec.seq % rec.n + 1] or {}
+  rec.ring[rec.seq % rec.n + 1] = t
+  snapTo(t, m)
+  t.seq = rec.seq
+  if m.phase == 'goal' and rec.lastPhase ~= 'goal' then rec.goalSeq = rec.seq end
+  rec.lastPhase = m.phase
+end
+local function frameAt(seq)
+  local t = rec.ring[seq % rec.n + 1]
+  return t and t.seq == seq and t or nil
+end
+local function startReplay(m)
+  local goal = rec.goalSeq or rec.seq
+  local from = max(goal - 135, rec.seq - rec.n + 2, 1)
+  while from < goal and not frameAt(from) do from = from + 1 end
+  if goal - from < 30 then return end
+  rec.now = rec.now or {}
+  snapTo(rec.now, m)
+  replay = {i=from, from=from, to=min(rec.seq, goal + 40), goal=goal, t=0}
+end
+local function endReplay(m)
+  if not replay then return end
+  applySnap(rec.now, m)
+  replay = nil
+end
+local function stepReplay(m, dt)
+  local r = replay
+  r.t = r.t + dt
+  local speed = (r.i > r.goal - 36 and r.i < r.goal + 8) and .4 or 1        -- el remate, a cámara lenta
+  r.i = r.i + dt*30*speed
+  if r.i >= r.to then endReplay(m) return end
+  local i0 = floor(r.i)
+  local a, c = frameAt(i0), frameAt(i0 + 1)
+  if not a then endReplay(m) return end
+  applySnap(a, m)
+  if c then
+    -- entre dos fotogramas guardados, las posiciones se interpolan
+    local f = r.i - i0
+    for i, p in ipairs(m.all) do
+      local qa, qc = a.p[i], c.p[i]
+      if abs(qc.x - qa.x) < 3 and abs(qc.y - qa.y) < 3 then p.x, p.y = qa.x + (qc.x - qa.x)*f, qa.y + (qc.y - qa.y)*f end
+    end
+    local b = m.ball
+    if abs(c.b.x - a.b.x) < 6 and abs(c.b.y - a.b.y) < 6 then
+      b.x, b.y, b.z = a.b.x + (c.b.x - a.b.x)*f, a.b.y + (c.b.y - a.b.y)*f, a.b.z + (c.b.z - a.b.z)*f
+    end
+    m.camX, m.camY = a.camX + (c.camX - a.camX)*f, a.camY + (c.camY - a.camY)*f
+  end
+end
+
 ---------------------------------------------------------------- navegación de menús
 local function matchOver() return match and match.phase == 'end' and match.phaseT > 1.5 end
 
 local function menuAction(a)
   if a == 'ok' or a == 'back' then Snd.ui(a) elseif a ~= 'pause' then Snd.ui('move') end
   if app.screen == 'title' then
-    if a == 'up' then app.sel = (app.sel - 2) % 5 + 1
-    elseif a == 'down' then app.sel = app.sel % 5 + 1
+    if a == 'up' then app.sel = (app.sel - 2) % 6 + 1
+    elseif a == 'down' then app.sel = app.sel % 6 + 1
     elseif a == 'left' or a == 'right' then
       local d = a == 'left' and -1 or 1
       if app.sel == 1 then app.kind = (app.kind - 1 + d) % 3 + 1
@@ -239,7 +334,21 @@ local function menuAction(a)
       if app.sel == 5 then
         saveSettings()
         if app.kind == 1 then app.screen, app.step, app.cursor = 'teams', 1, app.home else openComp() end
+      elseif app.sel == 6 then app.screen, app.osel = 'options', 1
       else menuAction('right') end
+    end
+  elseif app.screen == 'options' then
+    if a == 'up' then app.osel = (app.osel - 2) % 6 + 1
+    elseif a == 'down' then app.osel = app.osel % 6 + 1
+    elseif a == 'back' or (a == 'ok' and app.osel == 6) then saveSettings(); app.screen = 'title'
+    elseif a == 'left' or a == 'right' or a == 'ok' then
+      local d = a == 'left' and -1 or 1
+      if app.osel == 1 then Snd.musicOn = not Snd.musicOn
+      elseif app.osel == 2 then app.offside = not app.offside
+      elseif app.osel == 3 then app.weather = (app.weather - 1 + d) % #WEATHER + 1
+      elseif app.osel == 4 then app.replay = not app.replay
+      elseif app.osel == 5 then app.assist = (app.assist - 1 + d) % 3 + 1 end
+      saveSettings()
     end
   elseif app.screen == 'comp' then
     local c = app.comp
@@ -317,7 +426,8 @@ function love.keypressed(k)
   showPad = false
   inputMode = 'kb'
   if k == 'm' and not playing() then Snd.musicOn = not Snd.musicOn; saveSettings() return end
-  if k == 'o' and app.screen == 'title' then app.offside = not app.offside; saveSettings() return end
+  if k == 'o' and app.screen == 'title' then app.screen, app.osel = 'options', 1 return end
+  if replay then endReplay(match) return end
   if k == 'f11' then love.window.setFullscreen(not love.window.getFullscreen()) return end
   if playing() then
     if k == 'escape' or k == 'p' then menuAction('pause') return end
@@ -335,6 +445,7 @@ function love.keypressed(k)
 end
 
 function love.gamepadpressed(j, b)
+  if replay and not app.paused and b ~= 'start' then endReplay(match) return end
   showPad = false
   inputMode = 'pad'
   if playing() then
@@ -381,6 +492,7 @@ local function tapLogical(lx, ly)
 end
 
 function love.touchpressed(id, x, y)
+  if replay and not app.paused then endReplay(match) end
   showPad = true
   inputMode = 'touch'
   if playing() then
@@ -493,7 +605,19 @@ function love.update(dt)
     if match.phase == 'play' and match.phaseT > 4 then helpT = min(helpT, 1) end
   end
   if helpT > 1 and inputs[1] and (inputs[1].aP or inputs[1].mx ~= 0 or inputs[1].my ~= 0) and match.phaseT > 1.5 then helpT = 1 end
+  if replay then
+    local skip = false
+    for _, inp in pairs(inputs) do if inp.aP or inp.bP then skip = true end end
+    if skip then endReplay(match) else stepReplay(match, dt) end
+    Snd.update(dt, match)
+    return
+  end
   M.update(match, dt, inputs)
+  recFrame(match, dt)
+  if app.replay and match.phase == 'goal' and match.phaseT > 2.6 and not match.shoot and match.replayed ~= #match.goalsList then
+    match.replayed = #match.goalsList
+    startReplay(match)
+  end
   if match.phase == 'end' and match.isComp and app.comp and not match.reported then
     match.reported = true
     match.compInfo = Comp.report(app.comp, match.score[1], match.score[2], Teams, match.pens)
@@ -624,15 +748,44 @@ local function drawTitle()
   local hint = inputMode == 'touch' and 'Toca una opción' or (inputMode == 'pad' and 'Cruceta para elegir · A para aceptar' or 'Flechas para elegir y cambiar · Intro para aceptar')
   txt(hint, x + w/2, yy + 84, 22, MUTED, 'center')
   if VERSION then txt('Versión ' .. VERSION, 40, H - 52, 20, MUTED) end
-  local ms = 'Música: ' .. (Snd.musicOn and 'sí' or 'no') .. (inputMode == 'kb' and '  (tecla M)' or '')
-  panel(W - 300, H - 62, 270, 44, 12, .75)
-  txt(ms, W - 165, H - 56, 22, WHITE, 'center')
-  hit(W - 300, H - 62, 270, 44, function() Snd.musicOn = not Snd.musicOn; saveSettings() end)
-  local os_ = 'Fuera de juego: ' .. (app.offside and 'sí' or 'no') .. (inputMode == 'kb' and '  (tecla O)' or '')
-  panel(W - 680, H - 62, 360, 44, 12, .75)
-  txt(os_, W - 500, H - 56, 22, WHITE, 'center')
-  hit(W - 680, H - 62, 360, 44, function() app.offside = not app.offside; saveSettings() end)
+  local osel = app.sel == 6
+  panel(W - 300, H - 66, 270, 48, 12, osel and .95 or .75, osel and {.12, .2, .34} or nil)
+  if osel then g.setColor(R.P1[1], R.P1[2], R.P1[3]); g.setLineWidth(3); g.rectangle('line', W - 300, H - 66, 270, 48, 12) end
+  txt('Opciones' .. (inputMode == 'kb' and '  (tecla O)' or ''), W - 165, H - 58, 22, WHITE, 'center')
+  hit(W - 300, H - 66, 270, 48, function() app.sel = 6; menuAction('ok') end)
   drawControls(720, 300, 470, inputMode == 'touch' and 'Controles táctiles' or (inputMode == 'pad' and 'Controles con mando' or 'Controles con teclado'))
+end
+
+local function drawOptions()
+  R.drawMatch(demo, fonts)
+  g.setColor(.03, .05, .1, .7); g.rectangle('fill', 0, 0, W, H)
+  txt('Opciones', W/2, 40, 52, WHITE, 'center')
+  local rows = {
+    {'Música', Snd.musicOn and 'Sí' or 'No', 'En los menús'},
+    {'Fuera de juego', app.offside and 'Sí' or 'No', 'El árbitro pita si recibes por detrás de la defensa'},
+    {'Ambiente', WEATHER[app.weather], 'Con lluvia el balón corre más y las entradas resbalan'},
+    {'Repetición del gol', app.replay and 'Sí' or 'No', 'Se salta con cualquier botón'},
+    {'Ayuda en los pases', ASSIST[app.assist], 'Cuánto corrige el juego la dirección y la recepción'},
+  }
+  local x, y, w = W/2 - 380, 130, 760
+  for i, it in ipairs(rows) do
+    local yy = y + (i - 1)*86
+    local sel = app.osel == i
+    panel(x, yy, w, 76, 14, sel and .92 or .7, sel and {.12, .2, .34} or nil)
+    if sel then g.setColor(R.P1[1], R.P1[2], R.P1[3]); g.setLineWidth(3); g.rectangle('line', x, yy, w, 76, 14) end
+    txt(it[1], x + 24, yy + 8, 28, WHITE)
+    txt(it[3], x + 24, yy + 44, 19, MUTED)
+    txt(it[2], x + w - 150, yy + 20, 28, GOLD, 'center')
+    arrowBtn(x + w - 290, yy + 38, 'left', function() app.osel = i; menuAction('left') end)
+    arrowBtn(x + w - 30, yy + 38, 'right', function() app.osel = i; menuAction('right') end)
+    hit(x, yy, w - 320, 76, function() app.osel = i; menuAction('right') end)
+  end
+  local yy = y + 5*86 + 4
+  local sel = app.osel == 6
+  panel(W/2 - 150, yy, 300, 60, 14, sel and .95 or .75, sel and {.12, .2, .34} or nil)
+  if sel then g.setColor(R.P1[1], R.P1[2], R.P1[3]); g.setLineWidth(3); g.rectangle('line', W/2 - 150, yy, 300, 60, 14) end
+  txt('Volver', W/2, yy + 12, 28, WHITE, 'center')
+  hit(W/2 - 150, yy, 300, 60, function() app.osel = 6; menuAction('ok') end)
 end
 
 local function drawTeamCard(i, x, y, w, h, selected, taken)
@@ -990,6 +1143,7 @@ local function drawMatchScreen()
   local m = match
   local c1 = m.teams[1].human and not m.demo and m.teams[1].ctrl or nil
   local c2 = m.teams[2].human and not m.demo and m.teams[2].ctrl or nil
+  R.inReplay = replay ~= nil
   R.drawMatch(m, fonts, c1, c2)
   -- potencia del disparo
   for i, tm in ipairs(m.teams) do
@@ -1013,13 +1167,21 @@ local function drawMatchScreen()
     g.rectangle('fill', W/2 - 22*k, 176, 44*k, 62, 6)
     g.setColor(0, 0, 0, .5); g.setLineWidth(2); g.rectangle('line', W/2 - 22*k, 176, 44*k, 62, 6)
   end
-  if banner and m.phase ~= 'goal' then
+  if replay then
+    -- repetición: franjas de cine y rótulo
+    g.setColor(0, 0, 0, .85); g.rectangle('fill', 0, 0, W, 46); g.rectangle('fill', 0, H - 46, W, 46)
+    if replay.t % 1 < .7 then g.setColor(.9, .15, .15); g.circle('fill', W/2 - 92, H - 23, 8) end
+    txt('REPETICIÓN', W/2 + 6, H - 40, 26, WHITE, 'center', nil, false)
+    txt(inputMode == 'touch' and 'Toca para saltar' or 'Pulsa un botón para saltar', W - 24, H - 36, 18, MUTED, 'right', nil, false)
+  end
+  if banner and m.phase ~= 'goal' and not replay then
     local a = min(1, banner.t*3)
     local w = tw(banner.text, 30) + 40
     panel(W/2 - w/2, 110, w, 46, 14, .82*a)
     txt(banner.text, W/2, 114, 30, GOLD, 'center', a)
   end
-  if m.phase == 'goal' then
+  if m.phase == 'goal' and replay then
+  elseif m.phase == 'goal' then
     local a = min(1, m.phaseT*4, (2.8 - m.phaseT)*3)
     local sc = m.scorer
     local k = 1 + .08*sin(m.phaseT*10)
@@ -1105,8 +1267,9 @@ function love.draw()
   elseif app.screen == 'teams' then drawTeams()
   elseif app.screen == 'comp' then drawComp()
   elseif app.screen == 'tactics' then drawTactics()
+  elseif app.screen == 'options' then drawOptions()
   else drawMatchScreen() end
   g.setScissor()
   g.pop()
-  if app.screen == 'match' and playing() then drawPad() end
+  if app.screen == 'match' and playing() and not replay then drawPad() end
 end

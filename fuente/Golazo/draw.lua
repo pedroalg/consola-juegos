@@ -47,7 +47,7 @@ local F_IDLE, F_RUN, F_JOG, F_WINDUP, F_STRIKE, F_SLIDE, F_DOWN, F_DIVE, F_CELEB
 R.F = {idle=0, run=1, jog=13, windup=21, strike=22, slide=23, down=24, dive=25, celeb=26, throw=27, ready=28, jump=29, pass=30, rue=31, trap=32, kneel=33, hold=34}
 local curFonts
 local ballImg, ballLight, ballQ, ballLQ = nil, nil, {}, {}
-local grassImg, grassQ
+local grassImg, grassQ, wearImg, glowImg
 local parts, confetti = {}, {}
 local PATS = {solid=true, stripes=true, band=true, sash=true}
 local function rgb(h) return {tonumber(h:sub(1, 2), 16)/255, tonumber(h:sub(3, 4), 16)/255, tonumber(h:sub(5, 6), 16)/255} end
@@ -75,6 +75,16 @@ function R.load()
   for f = 0, 15 do ballQ[f] = g.newQuad(f*48, 0, 48, 48, ballImg:getDimensions()) end
   ballLQ[1] = g.newQuad(0, 0, 48, 48, ballLight:getDimensions())
   ballLQ[2] = g.newQuad(48, 0, 48, 48, ballLight:getDimensions())
+  wearImg = g.newImage('sprites/desgaste.png')
+  wearImg:setFilter('linear', 'linear')
+  -- halo de los focos para los partidos de noche
+  local gd = love.image.newImageData(64, 64)
+  gd:mapPixel(function(x, y)
+    local dx, dy = (x - 31.5)/32, (y - 31.5)/32
+    local a = max(0, 1 - sqrt(dx*dx + dy*dy))
+    return 1, 1, 1, a*a
+  end)
+  glowImg = g.newImage(gd)
   grassImg = g.newImage('sprites/cesped.png')
   grassImg:setWrap('repeat', 'repeat')
   local TILE = 12
@@ -113,7 +123,9 @@ function R.load()
 end
 
 ---------------------------------------------------------------- campo
-local GR1, GR2 = {.25, .6, .28}, {.22, .55, .25}
+local GR1, GR2 = {.25, .56, .24}, {.21, .49, .21}
+local cond = {}             -- ambiente del partido: noche, lluvia
+function R.setCond(c) cond = c or {} end
 local LINE = {1, 1, 1, .9}
 local ADS = {{'GOLAZO', rgb('ff3d5a')}, {'CONSOLA', rgb('22d3ee')}, {'FÚTBOL ARCADE', rgb('facc15')}, {'LIGA 26/27', rgb('a3e635')}, {'HD', rgb('c084fc')}}
 
@@ -152,10 +164,14 @@ local function drawPitch(m, fonts)
     g.rectangle('fill', -HL + i*band, -HW - 6, band, 2*HW + 12)
   end
   for i = 0, 9 do
-    if i % 2 == 0 then g.setColor(0, 0, 0, .035); g.rectangle('fill', -HL, -HW + i*2*HW/10, 2*HL, 2*HW/10) end
+    if i % 2 == 0 then g.setColor(0, 0, 0, .05); g.rectangle('fill', -HL, -HW + i*2*HW/10, 2*HL, 2*HW/10) end
   end
   g.setColor(1, 1, 1)
   g.draw(grassImg, grassQ, -HL - 6, -HW - 6, 0, 12/256, 12/256)
+  -- desgaste: bocas de gol, puntos de penalti, centro y bandas, más manchas de riego
+  local ww, wh = wearImg:getDimensions()
+  g.setColor(1, 1, 1, cond.rain and .7 or 1)
+  g.draw(wearImg, -HL, -HW, 0, 2*HL/ww, 2*HW/wh)
   -- vallas
   g.setColor(.04, .05, .08)
   g.rectangle('fill', -HL - 6, HW + 5.5, 2*HL + 12, 1.3)
@@ -515,7 +531,13 @@ function R.drawMatch(m, fonts, ctrl1, ctrl2)
     p.dr = p.dr or {}
     p.dr[1], p.dr[2], p.dr[3], p.dr[4] = d, f, fl, lift
     local x, y = P(p.x, p.y, 0)
-    if x > -90 and x < W + 90 and y > -90 and y < H + 90 then R.spriteShadow(x + lift*.5, y - lift*.2, p.hs or 1, d, f, fl, nil, p.ws) end
+    if x > -90 and x < W + 90 and y > -90 and y < H + 90 and not p.off then
+      if cond.night then
+        -- de noche, los focos dan varias sombras más tenues
+        R.spriteShadow(x + lift*.5, y - lift*.2, p.hs or 1, d, f, fl, .6, p.ws)
+        R.spriteShadow(x - lift*.5, y - lift*.2, p.hs or 1, d, f, not fl, .45, p.ws)
+      else R.spriteShadow(x + lift*.5, y - lift*.2, p.hs or 1, d, f, fl, cond.rain and .6 or nil, p.ws) end
+    end
   end
   drawBallShadow(m.ball)
   for i = #items, 1, -1 do items[i] = nil end
@@ -544,9 +566,50 @@ function R.drawMatch(m, fonts, ctrl1, ctrl2)
     else drawFlag(it[3]*HL, it[4]*HW) end
   end
   g.pop()
+  if cond.night or cond.rain then
+    -- luz del ambiente: se oscurece y enfría todo lo del campo
+    g.setBlendMode('multiply', 'premultiplied')
+    if cond.night then g.setColor(.46, .53, .78) else g.setColor(.78, .83, .88) end
+    g.rectangle('fill', 0, 0, W, H)
+    g.setBlendMode('alpha')
+    if cond.night then
+      -- focos: charcos de luz sobre el césped
+      g.setBlendMode('add')
+      for _, s in ipairs{-1, 1} do
+        for _, t in ipairs{-1, 1} do
+          local x, y = P(s*HL*.5, t*HW*.45, 0)
+          g.setColor(1, .97, .85, .2)
+          g.draw(glowImg, x, y, 0, S*1.5, S*1.05, 32, 32)
+        end
+      end
+      g.setBlendMode('alpha')
+    end
+  end
+  if cond.rain then
+    -- lluvia: salpicaduras en el suelo y trazos que caen (sin estado, según el reloj)
+    local t = love.timer.getTime()
+    for i = 1, 46 do
+      local ph = t*1.7 + i*.371
+      local k, fr = floor(ph), ph % 1
+      local hx = (sin(k*12.9898 + i*78.233)*43758.5453) % 1
+      local hy = (sin(k*39.346 + i*11.135)*24634.6345) % 1
+      g.setColor(.85, .92, 1, .3*(1 - fr))
+      g.setLineWidth(1.5)
+      g.ellipse('line', hx*W, hy*H, 3 + fr*11, 1.5 + fr*5)
+    end
+    g.setLineWidth(1.6)
+    for i = 1, 150 do
+      local hx = (sin(i*12.9898)*43758.5453) % 1
+      local sp = .9 + ((sin(i*4.123)*9631.77) % 1)*.6
+      local y = ((t*sp*1.5 + (sin(i*7.77)*5113.3) % 1) % 1)*(H + 80) - 40
+      local x = (hx*(W + 200) - 100) - y*.22
+      g.setColor(.82, .9, 1, .2 + .16*((i*7) % 5)/5)
+      g.line(x, y, x - 6, y + 27)
+    end
+  end
   g.setColor(1, 1, 1)
   g.draw(vignette)
-  for _, q in ipairs(confetti) do
+  for _, q in ipairs(R.inReplay and {} or confetti) do
     g.setColor(q.c[1], q.c[2], q.c[3], min(1, q.life*2))
     g.push(); g.translate(q.x, q.y); g.rotate(q.r); g.rectangle('fill', -q.w/2, -q.w/4*abs(cos(q.r*2)) - 1, q.w, q.w/2*abs(cos(q.r*2)) + 2); g.pop()
   end

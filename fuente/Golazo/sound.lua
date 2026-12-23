@@ -26,6 +26,8 @@ function Snd.load()
     loops[n] = src(n, 1)[1]
     if loops[n] then loops[n]:setLooping(true); loops[n]:setVolume(0) end
   end
+  loops.lluvia = src('lluvia', 1)[1]
+  if loops.lluvia then loops.lluvia:setLooping(true); loops.lluvia:setVolume(.5) end
   loops.musica = src('musica', 1, 'stream')[1]
   if loops.musica then loops.musica:setLooping(true); loops.musica:setVolume(.55) end
 end
@@ -49,9 +51,14 @@ function Snd.music(on)
   if on and not m:isPlaying() then m:play() elseif not on and m:isPlaying() then m:pause() end
 end
 
+-- lluvia de fondo
+local rainOn = false
+function Snd.rain(on) rainOn = on; if loops.lluvia and not on then loops.lluvia:pause() end end
+
 -- ambiente de la grada durante el partido
 function Snd.crowd(on)
   crowdOn = on
+  if loops.lluvia then if on and rainOn then loops.lluvia:play() else loops.lluvia:pause() end end
   for _, n in ipairs{'grada', 'cantico'} do
     local s = loops[n]
     if s then
