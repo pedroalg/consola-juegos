@@ -5,4 +5,5 @@ here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
 cp -r "$here/../Golazo/." "$tmp/"
 cp "$here/dev.lua" "$tmp/dev.lua"
-SDL_AUDIODRIVER=dummy xvfb-run -a -s "-screen 0 1280x720x24" love "$tmp"
+# RES=2560x1440 prueba a resolución de tableta
+SDL_AUDIODRIVER=dummy xvfb-run -a -s "-screen 0 ${RES:-1280x720}x24" love "$tmp"

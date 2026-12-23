@@ -37,7 +37,10 @@ end
 local pixel, crowd, vignette
 local JUG = {}            -- texturas de los jugadores: dos capas por imagen
 local LAYER = {shadow={0, 0}, outline={0, 1}, boots={1, 0}, socks={1, 1}, skin={2, 0}, shorts={2, 1}, shirt={3, 0},
-  shirt2_solid={3, 1}, shirt2_stripes={4, 0}, shirt2_band={4, 1}, shirt2_sash={5, 0}, hands={5, 1}, hair={6, 0}, spec={6, 1}}
+  shirt2_solid={3, 1}, shirt2_stripes={4, 0}, shirt2_band={4, 1}, shirt2_sash={5, 0}, hands={5, 1}, hair={6, 0}, spec={6, 1},
+  afro={7, 0}, long={7, 1}, tail={8, 0}, bun={8, 1}, beard={9, 0}, band={9, 1}}
+local okD, DORSAL = pcall(require, 'sprites.dorsal')
+local numT = love.math.newTransform()
 local shader
 local quads = {}          -- quads[dir][frame]
 local CELL, NF, ND = 128, 40, 8
@@ -50,6 +53,7 @@ local ballImg, ballLight, ballQ, ballLQ = nil, nil, {}, {}
 local grassImg, grassQ, wearImg, glowImg
 local parts, confetti = {}, {}
 local PATS = {solid=true, stripes=true, band=true, sash=true}
+local WHITE3, DARK3 = {.96, .96, .96}, {.08, .08, .1}
 local function rgb(h) return {tonumber(h:sub(1, 2), 16)/255, tonumber(h:sub(3, 4), 16)/255, tonumber(h:sub(5, 6), 16)/255} end
 
 function R.load()
@@ -64,7 +68,7 @@ function R.load()
       return vec4(la.x, la.x, la.x, la.y)*color;
     }
   ]]
-  for i = 0, 6 do JUG[i] = g.newImage('sprites/jug' .. i .. '.png') end
+  for i = 0, 9 do if love.filesystem.getInfo('sprites/jug' .. i .. '.png') then JUG[i] = g.newImage('sprites/jug' .. i .. '.png') end end
   local iw, ih = JUG[0]:getDimensions()
   for d = 0, ND - 1 do
     quads[d] = {}
@@ -297,7 +301,7 @@ function R.spriteShadow(x, y, k, dir, frame, flip, alpha, kw)
 end
 
 -- dibuja un futbolista con los pies en (x, y) de pantalla
-function R.sprite(x, y, k, kit, dir, frame, skin, hair, gk, flip, alpha, kw)
+function R.sprite(x, y, k, kit, dir, frame, skin, hair, gk, flip, alpha, kw, look, num)
   local q = quads[dir][frame]
   local sc = S*A/PXM*k
   local sx = (flip and -sc or sc)*(kw or 1)
@@ -307,7 +311,35 @@ function R.sprite(x, y, k, kit, dir, frame, skin, hair, gk, flip, alpha, kw)
   local pat = PATS[kit.pattern] and kit.pattern or 'solid'
   local function put(name, c) g.setColor(c[1], c[2], c[3], alpha); layer(name, q, x, y, sx, sc) end
   put('boots', BOOTS); put('socks', kit.socks or kit.shirt); put('skin', skin); put('shorts', kit.shorts)
-  put('shirt', kit.shirt); put('shirt2_' .. pat, kit.second); put('hands', gk and GLOVES or skin); put('hair', hair)
+  put('shirt', kit.shirt); put('shirt2_' .. pat, kit.second); put('hands', gk and GLOVES or skin)
+  if look and JUG[9] then
+    put('hair', look.bald and {skin[1]*.97, skin[2]*.95, skin[3]*.94} or hair)
+    if look.beard then local c = look.bald and {.2, .15, .12} or hair; put('beard', {c[1]*.55 + skin[1]*.3, c[2]*.55 + skin[2]*.3, c[3]*.55 + skin[3]*.3}) end
+    if look.style then put(look.style, hair) end
+    if look.band then put('band', look.bandCol or WHITE3) end
+  else put('hair', hair) end
+  -- dorsal en la espalda, con la perspectiva de la pose
+  local dz = num and okD and DORSAL[dir + 1] and DORSAL[dir + 1][frame + 1]
+  if dz and dz[7] > .22 and curFonts then
+    g.setShader()
+    local f = curFonts[16]
+    local s = .43/f:getHeight()*sc                           -- 0,31 m de alto
+    local fx = (flip and -1 or 1)*(kw or 1)
+    local sh, lum = kit.shirt, 0
+    lum = sh[1]*.3 + sh[2]*.59 + sh[3]*.11
+    local c2 = kit.second or WHITE3
+    local l2 = c2[1]*.3 + c2[2]*.59 + c2[3]*.11
+    if kit.pattern ~= 'solid' or abs(l2 - lum) < .45 then c2 = lum > .55 and DARK3 or WHITE3 end
+    local tw2 = f:getWidth(num)
+    local st = s*1.5                                          -- algo menos aplastado que la perspectiva real, para que se lea
+    numT:setMatrix(dz[3]*s*fx, dz[5]*st*fx, 0, x + dz[1]*sc*fx,  dz[4]*s, dz[6]*st, 0, y + (dz[2] + 1.5)*sc,  0, 0, 1, 0,  0, 0, 0, 1)
+    g.push(); g.applyTransform(numT)
+    g.setFont(f); g.setColor(c2[1], c2[2], c2[3], alpha*min(1, (dz[7] - .22)*4))
+    g.print(num, -tw2/2, -f:getHeight()/2)
+    g.print(num, -tw2/2 + .6, -f:getHeight()/2)
+    g.pop()
+    g.setShader(shader)
+  end
   g.setBlendMode('add')
   g.setColor(1, 1, 1, .4*alpha); layer('spec', q, x, y, sx, sc)
   g.setBlendMode('alpha')
@@ -422,10 +454,10 @@ local function drawPlayer(m, p, ctrlOf)
   local lean = p.lean or 0
   if abs(lean) > .01 and frame >= F_RUN and frame < F_WINDUP then
     g.push(); g.translate(x, y); g.rotate(lean); g.translate(-x, -y)
-    R.sprite(x, y - lift, p.hs or 1, kit, d, frame, p.skin, p.hair, p.gk, flip, nil, p.ws)
+    R.sprite(x, y - lift, p.hs or 1, kit, d, frame, p.skin, p.hair, p.gk, flip, nil, p.ws, p.look, p.num and tostring(p.num))
     g.pop()
   else
-    R.sprite(x, y - lift, p.hs or 1, kit, d, frame, p.skin, p.hair, p.gk, flip, nil, p.ws)
+    R.sprite(x, y - lift, p.hs or 1, kit, d, frame, p.skin, p.hair, p.gk, flip, nil, p.ws, p.look, p.num and tostring(p.num))
   end
   if p.cardA then
     -- la tarjeta, en la mano levantada

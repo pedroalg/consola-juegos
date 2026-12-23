@@ -5,6 +5,8 @@
 return function(app, ctx)
   local M, Teams = ctx.M, ctx.Teams
   local mode = os.getenv('GZ') or 'shots'
+  local res = os.getenv('RES')
+  if res then local rw, rh = res:match('(%d+)x(%d+)'); love.window.setMode(tonumber(rw), tonumber(rh)); if love.resize then love.resize(tonumber(rw), tonumber(rh)) end end
   app.noIntro = mode ~= 'presentacion'
   local function sim(m, secs, script)
     local st = {}
@@ -389,6 +391,26 @@ return function(app, ctx)
       {200, 'm-juego', function() app.home, app.away = 16, 4; ctx.startMatch(); love.keypressed('space') end},
       {40, 'm-pausa', function() love.keypressed('escape', 'escape', false) end},
       {40, 'm-pausa-tactil', function() love.touchpressed(1, 900, 100); love.touchreleased(1) end},
+    }
+  end
+  if mode == 'aspecto' then
+    local function mm() return ctx.getMatch() end
+    local function fila(dx1, dy1)
+      local m = mm(); local b = m.ball
+      b.owner = nil; b.x, b.y, b.z, b.vx, b.vy, b.vz = 0, 0, 0, 0, 0, 0
+      for ti, tm in ipairs(m.teams) do
+        for j, p in ipairs(tm.players) do
+          p.x, p.y = (ti == 1 and -3.2 or 3.2), (j - 6)*2.1; p.vx, p.vy, p.tvx, p.tvy = 0, 0, 0, 0
+          p.fx, p.fy = dx1*(ti == 1 and 1 or -1), dy1; p.da = nil; p.dd = nil
+        end
+      end
+    end
+    plan = {
+      {30, 'x0', function() app.mode = 3; app.weather = 2; app.home, app.away = tonumber(os.getenv('T1') or 16), tonumber(os.getenv('T2') or 4); ctx.startMatch(); love.keypressed('space') end},
+      {2, 'as-1', function() fila(1, 0) end},
+      {2, 'as-2', function() fila(-1, 0) end},
+      {2, 'as-3', function() fila(.7, .7) end},
+      {2, 'as-4', function() fila(0, 1) end},
     }
   end
   if mode == 'keys' then

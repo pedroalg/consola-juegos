@@ -63,6 +63,11 @@ for i, t in ipairs(T) do
     t.looks = {}
     for code in asp:gmatch('%S+') do t.looks[#t.looks+1] = {skin=tonumber(code:sub(1, 1)), hair=code:sub(2, 2)} end
   end
+  local ras = names and Liga.rasgos and Liga.rasgos[t.short]
+  if type(ras) == 'string' then
+    t.traits = {}
+    for code in ras:gmatch('%S+') do t.traits[#t.traits+1] = code end
+  end
   local p = 'escudos/' .. t.short .. '.png'
   if love.filesystem.getInfo(p) then
     local ok, img = pcall(love.graphics.newImage, p, {mipmaps=true})

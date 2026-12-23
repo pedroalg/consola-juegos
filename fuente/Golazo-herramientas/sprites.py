@@ -265,13 +265,17 @@ def trace(P, O, D, normals=True):
         pid = np.where(better, i, pid)
     return tbuf, nrm, pid
 
-def render(P, F):
+def render(P, F, full=True):
     xs = (np.arange(N) + .5)/SS - CELL/2
     U, V = np.meshgrid(xs/PXM, -xs/PXM)
     O = U[..., None]*np.array([1.0, 0, 0]) + (V + GROUND_OFF)[..., None]*SUP - DIR*20
     t, nrm, pid = trace(P, O, DIR)
     hit = pid >= 0
     pos = O + np.where(hit, t, 0)[..., None]*DIR
+    if not full:
+        wrap = np.clip((nrm @ LIGHT + .3)/1.3, 0, 1)
+        ao = .72 + .28*np.clip(pos[..., 2]/1.7, 0, 1)
+        return dict(hit=hit, pos=pos, pid=pid, t=t, O=O, shade=np.clip((.46 + .74*wrap)*ao, 0, 1))
     # sombras propias (un brazo sobre el cuerpo, la cabeza sobre los hombros)
     ts, _, ps = trace(P, pos + nrm*.012, LIGHT, normals=False)
     lit = np.where(ps >= 0, .35, 1.0)
@@ -284,7 +288,7 @@ def render(P, F):
     G = O + DIR*(O[..., 2:3]/-DIR[2])
     tg, _, pg = trace(P, G, LIGHT, normals=False)
     shadow = (pg >= 0) & ~hit
-    return dict(hit=hit, pos=pos, pid=pid, shade=shade, spec=spec, shadow=shadow)
+    return dict(hit=hit, pos=pos, pid=pid, shade=shade, spec=spec, shadow=shadow, t=t, O=O)
 
 def materials(P, F, geo, pattern):
     pos, pid = geo['pos'], geo['pid']
@@ -338,8 +342,64 @@ def common(geo):
     out['shadow'] = (np.zeros_like(tot), np.asarray(shd)/255.0)
     return out
 
+# ---------------------------------------------------------------- peinados, barba y cinta (capas que se pintan encima)
+EXTRAS = ['afro', 'long', 'tail', 'bun', 'beard', 'band']
+PACK2 = [('afro', 'long'), ('tail', 'bun'), ('beard', 'band')]
+def extras(P, F, geo):
+    h, up, hf = F['head'], F['up'], F['hf']
+    hl = np.cross(hf, up)
+    O, tb = geo['O'], geo['t']
+    out = {}
+    def addon(prims, keep=None, curl=False):
+        t, nrm, pid = trace(prims, O, DIR)
+        vis = (pid >= 0) & (t < tb + 1e-4)
+        pos = O + np.where(vis, t, 0)[..., None]*DIR
+        if keep is not None:
+            rel = pos - h
+            vis &= keep(rel @ up, rel @ hf, rel @ hl)
+        wrap = np.clip((nrm @ LIGHT + .3)/1.3, 0, 1)
+        rim = np.clip(1 - np.abs(nrm @ (-DIR)), 0, 1)**3*.22
+        ao = .72 + .28*np.clip(pos[..., 2]/1.7, 0, 1)
+        shade = np.clip((.46 + .74*wrap)*ao + rim, 0, 1)
+        if curl:
+            rel = pos - h
+            shade = np.clip(shade*(1 + .2*np.sin((rel @ hl)*95)*np.sin((rel @ up)*95 + (rel @ hf)*70)), 0, 1)
+        c = down(vis.astype(float))
+        sh = down(np.where(vis, shade, 0))
+        sh = np.where(c > 0, sh/np.maximum(c, 1e-6), 0)
+        return fill(sh, c), c
+    def E(c, rl, rf, ru): return ('ell', c, np.stack([hl*rl, hf*rf, up*ru], axis=1), 'hair', 0)
+    def C(a, b, r): return ('cap', a, b, r, 'hair', 0)
+    face = lambda u, f, l: ~((f > .07) & (u < .075))
+    out['afro'] = addon([E(h + up*.055 - hf*.012, .215, .22, .2)], face, curl=True)
+    out['long'] = addon([E(h + up*.03 - hf*.02, .172, .182, .178), C(h - hf*.075 - up*.02, h - hf*.115 - up*.2, .125),
+                         C(h + hl*.1 - hf*.03 - up*.05, h + hl*.12 - hf*.06 - up*.2, .06), C(h - hl*.1 - hf*.03 - up*.05, h - hl*.12 - hf*.06 - up*.2, .06)],
+                        lambda u, f, l: ~((f > .05) & (u < .09)))
+    out['tail'] = addon([C(h - hf*.14 + up*.06, h - hf*.25 - up*.02, .055), C(h - hf*.25 - up*.02, h - hf*.27 - up*.17, .045)])
+    out['bun'] = addon([E(h - hf*.085 + up*.17, .082, .082, .075)])
+    # barba y cinta: zonas de la propia cabeza
+    pos, pid = geo['pos'], geo['pid']
+    kinds = np.array([pr[-1] for pr in P] + [0])
+    rel = pos - h
+    u, f = rel @ up, rel @ hf
+    head = (kinds[pid] == 2) & geo['hit']
+    for name, mask in (('beard', head & (u < -.005) & (f > -.03) & ~((u > -.05) & (f > .11))), ('band', head & (np.abs(u - .062) < .024))):
+        c = down(mask.astype(float))
+        sh = down(np.where(mask, geo['shade'], 0))
+        sh = np.where(c > 0, sh/np.maximum(c, 1e-6), 0)
+        out[name] = (fill(sh, c), c)
+    return out
+
+def dorsal(F):
+    # dónde cae el dorsal: centro de la espalda, ejes del texto en pantalla y cuánto mira la espalda a la cámara
+    X = np.array([1.0, 0, 0])
+    c = F['pelvis'] + F['up']*.34 - F['fwd']*.15
+    pr = lambda q: (q @ X*PXM, -(q @ SUP)*PXM)
+    cx, cy = pr(c); ex = pr(F['lat']); ey = pr(-F['up'])
+    return cx, cy, ex[0], ex[1], ey[0], ey[1], float(F['fwd'] @ DIR)
+
 WRAP = 32
-def players(OUT):
+def players(OUT, only_extras=False):
     nF = len(FRAMES)
     sheets = {}
     def put(key, di, fi, sh, a):
@@ -349,11 +409,15 @@ def players(OUT):
         cell = sheets[key][r*CELL:(r + 1)*CELL, c*CELL:(c + 1)*CELL]
         cell[..., 0] = (np.clip(sh, 0, 1)*255).astype(np.uint8)
         cell[..., 1] = (np.clip(a, 0, 1)*255).astype(np.uint8)
+    meta = {}
     for di in range(NDIR):
         for fi, (kind, ph) in enumerate(FRAMES):
             J = heading(frameJoints(kind, ph), -di*2*math.pi/NDIR)
             P, F = build(J)
-            geo = render(P, F)
+            geo = render(P, F, full=not only_extras)
+            for name, (sh, a) in extras(P, F, geo).items(): put(name, di, fi, sh, a)
+            meta.setdefault(di, []).append(dorsal(F))
+            if only_extras: continue
             for name, (sh, a) in common(geo).items(): put(name, di, fi, sh, a)
             for pat in PATTERNS:
                 L = layers(geo, materials(P, F, geo, pat))
@@ -367,6 +431,15 @@ def players(OUT):
                     put('shirt', di, fi, np.where(tot > 0, (s1*a1 + s2*a2)/np.maximum(tot, 1e-6), np.maximum(s1, s2)), tot)
                 put('shirt2_' + pat, di, fi, *L['shirt2'])
         print('dir', di, flush=True)
+    for i, (a, b) in enumerate(PACK2):
+        img = np.concatenate([sheets[a], sheets[b]], axis=2)
+        Image.fromarray(img, 'RGBA').save(os.path.join(OUT, 'jug%d.png' % (7 + i)))
+    with open(os.path.join(OUT, 'dorsal.lua'), 'w') as fh:
+        fh.write('-- generado por sprites.py: por dirección y pose, {x, y, exx, exy, eyx, eyy, visible}\nreturn {\n')
+        for di in range(NDIR):
+            fh.write(' {' + ', '.join('{%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.2f}' % m for m in meta[di]) + '},\n')
+        fh.write('}\n')
+    if only_extras: return
     for i, (a, b) in enumerate(PACK):
         img = np.concatenate([sheets[a], sheets[b]], axis=2)
         Image.fromarray(img, 'RGBA').save(os.path.join(OUT, 'jug%d.png' % i))
@@ -461,6 +534,7 @@ def grass(OUT, HL=50.0, HW=32.0):
 def main():
     OUT = sys.argv[1] if len(sys.argv) > 1 else 'sprites'
     os.makedirs(OUT, exist_ok=True)
+    if len(sys.argv) > 2 and sys.argv[2] == 'extras': players(OUT, True); return      # solo peinados, barba, cinta y dorsal
     grass(OUT); ball(OUT)
     if len(sys.argv) > 2 and sys.argv[2] == 'rapido': return
     players(OUT)

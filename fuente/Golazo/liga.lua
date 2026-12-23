@@ -36,6 +36,33 @@ return {
     MAL = '24334433534', OSA = '24344432423', RAC = '24334433433', RAY = '23235433433', BET = '24324533424',
     RMA = '24343535455', RSO = '24334433434', SEV = '24324533443', VAL = '24333442434', VIL = '24333433523',
   },
+  -- rasgos: un código de 4 signos por jugador, en el mismo orden (puesto de memoria, aproximado).
+  --   1.º peinado: c corto, k rapado, q calvo, a rizado con volumen, m melena, t coleta, o moño, i corto con cinta, x melena con cinta
+  --   2.º barba: b con barba, - sin barba
+  --   3.º talla: 1 bajo (1,70 o menos), 2, 3 medio (1,80), 4, 5 muy alto (1,92 o más)
+  --   4.º complexión: 1 fino, 2 normal, 3 fuerte
+  rasgos = {
+    ALA = 'cb32 a-21 cb43 cb32 cb22 c-21 c-32 cb22 cb21 cb43 mb43',
+    ATH = 'cb43 cb33 cb43 cb33 c-32 a-22 c-22 cb21 kb43 c-41 cb43',
+    ATM = 'cb42 cb11 c-42 cb43 c-33 cb21 c-32 cb22 cb22 c-12 cb53',
+    BAR = 'cb42 a-21 c-42 cb32 t-32 cb21 cb21 c-32 a-31 cb22 kb22',
+    CEL = 'cb42 cb43 c-42 c-32 c-21 c-32 a-33 c-21 c-21 cb22 cb43',
+    DEP = 'c-42 cb32 c-42 cb32 m-21 c-11 cb22 cb22 c-21 kb42 cb42',
+    ELC = 'cb42 cb32 c-42 c-32 k-32 c-21 c-21 cb32 cb11 cb32 c-21',
+    ESP = 'kb43 a-32 cb43 c-42 cb22 c-21 cb22 c-22 c-11 c-22 c-43',
+    GET = 'cb43 a-21 kb23 cb43 c-21 cb11 c-32 a-33 c-21 cb32 k-43',
+    LEV = 'cb42 c-21 c-42 cb32 c-32 cb21 c-22 c-32 c-11 cb22 k-43',
+    MAL = 'c-42 a-21 kb43 c-42 c-21 c-21 c-32 a-43 c-11 cb33 c-22',
+    OSA = 'cb42 c-21 cb43 k-43 a-22 c-21 c-32 cb43 c-22 cb53 c-52',
+    RAC = 'c-42 c-21 c-42 cb32 a-32 cb21 k-43 c-22 c-11 cb23 c-32',
+    RAY = 'cb42 c-21 cb43 cb43 c-32 cb21 t-42 cb32 c-21 qb12 cb32',
+    BET = 'c-42 kb32 k-43 cb32 ob22 a-21 c-32 cb22 k-21 cb22 cb23',
+    RMA = 'cb52 c-42 c-51 kb43 kb32 a-31 kb43 c-33 k-43 k-32 c-21',
+    RSO = 'cb42 c-11 cb32 c-43 cb22 c-21 c-42 c-32 c-11 c-32 c-43',
+    SEV = 'cb42 c-21 c-42 kb43 c-32 a-21 kb43 mb32 c-21 cb32 c-42',
+    VAL = 'cb42 cb11 c-43 k-52 ab32 cb21 c-42 cb32 c-11 cb22 kb32',
+    VIL = 'kb42 c-32 ab42 cb32 c-42 c-11 kb43 cb42 a-32 cb32 cb22',
+  },
   aspecto = {
     ALA = '1c 2n 2n 1c 1c 2n 1c 1n 1c 1c 1c',
     ATH = '1c 1c 1c 1c 1c 4n 1c 1c 4n 1c 1c',

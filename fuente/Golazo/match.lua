@@ -62,6 +62,7 @@ local NUMS = {1, 2, 4, 5, 3, 7, 6, 8, 11, 9, 10}
 local SKINS = {{.98, .82, .68}, {.93, .73, .57}, {.80, .58, .42}, {.60, .40, .28}, {.42, .28, .20}}
 local LSKIN = {{.97, .80, .66}, {.85, .64, .46}, {.62, .42, .28}, {.40, .27, .19}}
 local LHAIR = {n={.08, .07, .07}, c={.30, .19, .11}, r={.86, .70, .36}, p={.72, .34, .16}, g={.62, .62, .62}, b={.93, .88, .68}, z={.25, .5, .85}}
+local STYLE_LAYER = {a='afro', m='long', x='long', t='tail', o='bun'}
 local HAIRS = {{.14, .09, .06}, {.32, .2, .1}, {.07, .07, .08}, {.78, .6, .3}, {.5, .32, .16}}
 
 ---------------------------------------------------------------- creación
@@ -103,8 +104,20 @@ function M.new(o)
       -- cada uno con su cuerpo y su manera de correr: altura, anchura y cadencia de zancada
       local h2 = (i*53 + j*29) % 11
       local rl = FORMS['4-4-2'][j][3]
-      p.hs = .955 + (h2 % 7)*.014 + ((rl == 'gk' or rl == 'cb') and .035 or (rl == 'wing' and -.02 or 0))
-      p.ws = .95 + ((h2*3) % 8)*.016
+      -- rasgos: peinado, barba, talla y complexión (de liga.lua, o repartidos según el puesto si no hay datos)
+      local code = def.traits and def.traits[j]
+      if not code or #code < 4 then
+        local h3 = (i*61 + j*23 + #(def.short or '')*7) % 40
+        local st = h3 < 20 and 'c' or (h3 < 25 and 'k' or (h3 < 27 and 'q' or (h3 < 31 and 'a' or (h3 < 34 and 'm' or (h3 < 36 and 't' or (h3 < 38 and 'o' or 'i'))))))
+        local tl = clamp(({gk=4, cb=4, fb=2, cm=3, wing=2, st=3})[rl] + (h2 % 3 - 1), 1, 5)
+        code = st .. ((h2*7) % 5 < 2 and 'b' or '-') .. tl .. (1 + (h2*3) % 3)
+      end
+      local st = code:sub(1, 1)
+      p.look = {style=STYLE_LAYER[st], beard=code:sub(2, 2) == 'b', band=(st == 'i' or st == 'x'), bald=(st == 'q')}
+      if st == 'k' then p.hair = {p.skin[1]*.72, p.skin[2]*.7, p.skin[3]*.7} end
+      p.hs = ({.93, .965, 1.0, 1.035, 1.075})[tonumber(code:sub(3, 3)) or 3] or 1
+      p.ws = ({.93, 1.0, 1.08})[tonumber(code:sub(4, 4)) or 2] or 1
+      p.hs = p.hs + ((h2 % 3) - 1)*.008
       p.cad = .9 + ((h2*5) % 9)*.025 + (1 - p.hs)*.8
       p.name = def.players and def.players[j] or ('Nº ' .. NUMS[j])
       if p.gk then p.base = p.base*.96; p.speed = p.base end
@@ -526,6 +539,7 @@ function M.restart(m, kind, tm, x, y, taker)
   end
   taker = taker or (kind == 'goalkick' and tm.players[1]) or nearestOutfield(tm, x, y)
   m.rs = {kind=kind, team=tm, x=x, y=y, taker=taker, t=0, ready=false}
+  m.rs.far = min(2.5, max(0, len(taker.x - x, taker.y - y) - 10)/6)      -- si el lanzador está lejos, se le espera
   for _, t2 in ipairs(m.teams) do t2.charge, t2.bHold = nil, nil end       -- nada de pulsaciones a medias de antes del pitido
   if kind == 'freekick' then
     -- barrera: los rivales más cercanos se ponen a distancia entre el balón y la portería
@@ -1179,15 +1193,16 @@ local function teamAI(m, tm, dt)
     elseif p.gk then
       if rs and rs.taker == p then
         local sx, sy, ix, iy = restartSpot(m)
-        moveTo(p, sx, sy, 1.1, .05)
-        p.fx, p.fy = ix, iy
+        local dd = moveTo(p, sx, sy, 1.1, .05)
+        if dd > .9 then p.fx, p.fy = norm(sx - p.x, sy - p.y) else p.fx, p.fy = ix, iy end
       else keeperAI(m, p, dt) end
     elseif owner == p then
       carrierAI(m, p, dt)
     elseif rs and rs.taker == p then
       local sx, sy, ix, iy = restartSpot(m)
-      moveTo(p, sx, sy, 1.15, .05)
-      p.fx, p.fy = ix, iy
+      -- va corriendo de cara hasta el balón y solo al llegar se gira hacia el campo (antes parecía que patinaba de lado)
+      local dd = moveTo(p, sx, sy, 1.15, .05)
+      if dd > .9 then p.fx, p.fy = norm(sx - p.x, sy - p.y) else p.fx, p.fy = ix, iy end
     elseif tm.passTo == p then
       local ix, iy = intercept(m, p)
       moveTo(p, ix, iy, 1, .2)
@@ -1835,7 +1850,7 @@ function M.update(m, dt, inputs)
     if not rs.ready then
       local sx, sy = restartSpot(m)
       local slow = rs.kind == 'penalty' or rs.kind == 'freekick'
-      if (len(tk.x - sx, tk.y - sy) < .35 and (not slow or rs.t > 1.0)) or rs.t > (slow and 3 or 2.2) then
+      if (len(tk.x - sx, tk.y - sy) < .35 and (not slow or rs.t > 1.0)) or rs.t > (slow and 3 or 2.2) + (rs.far or 0) then
         tk.x, tk.y = sx, sy
         rs.ready = true
         b.owner, b.hold = tk, true
