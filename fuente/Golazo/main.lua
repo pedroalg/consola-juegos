@@ -677,7 +677,6 @@ local function controlLines(who)
       {'CENTRO', 'Toca: al hueco · Mantén: centro o vaselina'},
       {'ENTRADA', 'Cerca del rival: de pie · Lejos: plancha'},
       {'Regate', 'Cambia de golpe de dirección con el balón'},
-    {'Proteger', 'Quédate quieto con el balón'},
       {'Proteger', 'Quédate quieto con el balón'},
     }
   elseif inputMode == 'pad' then
@@ -687,7 +686,6 @@ local function controlLines(who)
       {'X / B', 'Toca: al hueco · Mantén: centro/vaselina · Entrada'},
       {'A sin balón', 'Cambiar de jugador'},
       {'Regate', 'Cambia de golpe de dirección con el balón'},
-    {'Proteger', 'Quédate quieto con el balón'},
       {'Proteger', 'Quédate quieto con el balón'},
       {'Start', 'Pausa'},
     }
@@ -729,16 +727,90 @@ local function drawControls(x, y, w, title, a)
 end
 
 ---------------------------------------------------------------- pantallas
+-- tira de ayudas al pie: {tecla, qué hace}, centrada en cx
+local function keyHints(list, cx, y, size)
+  size = size or 20
+  local total = 0
+  for _, l in ipairs(list) do total = total + (l[1] and (tw(l[1], size) + 18 + 8) or 0) + tw(l[2], size) + 26 end
+  local x = cx - (total - 26)/2
+  for _, l in ipairs(list) do
+    if l[1] then
+      local kw = tw(l[1], size) + 18
+      g.setColor(1, 1, 1, .16); g.rectangle('fill', x, y, kw, size + 10, 7)
+      g.setColor(1, 1, 1, .22); g.setLineWidth(1); g.rectangle('line', x + .5, y + .5, kw - 1, size + 9, 7)
+      txt(l[1], x + 9, y + 3, size, WHITE, nil, nil, false)
+      x = x + kw + 8
+    end
+    txt(l[2], x, y + 3, size, MUTED, nil, nil, false)
+    x = x + tw(l[2], size) + 26
+  end
+end
+local function menuHints(cx, y, extra)
+  local l
+  if inputMode == 'touch' then l = {{nil, 'Toca para elegir'}}
+  elseif inputMode == 'pad' then l = {{'Cruceta', 'elegir'}, {'A', 'aceptar'}, {'B', 'atrás'}}
+  else l = {{'Flechas', 'elegir'}, {'Intro', 'aceptar'}, {'Esc', 'atrás'}} end
+  if extra and inputMode ~= 'touch' then for _, e in ipairs(extra) do l[#l+1] = e end end
+  keyHints(l, cx, y)
+end
+
+-- resumen de lo que se va a jugar, en la portada
+local previewC = {}
+local function compPreview(kind)
+  local id = KINDID[kind]
+  if previewC[id] == nil then previewC[id] = (Comp.exists(id) and Comp.load(id, Teams)) or false end
+  return previewC[id] or nil
+end
+local function drawPreview(x, y, w, h)
+  panel(x, y, w, h, 16, .86)
+  local cy = y + h/2 + 8
+  if app.kind == 1 then
+    txt('Amistoso', x + 22, y + 10, 24, GOLD)
+    local a, b = Teams[app.home], Teams[app.away]
+    R.badge(x + 70, cy, 76, a, fonts[30]); R.badge(x + w - 70, cy, 76, b, fonts[30])
+    txt(a.short, x + 122, cy - 34, 34, WHITE); txt(b.short, x + w - 122, cy - 34, 34, WHITE, 'right')
+    txt('vs', x + w/2, cy - 30, 28, MUTED, 'center')
+    txt('Último partido · eliges equipos al jugar', x + w/2, y + h - 34, 18, MUTED, 'center', nil, false)
+    return
+  end
+  local c = compPreview(app.kind)
+  txt(KINDS[app.kind], x + 22, y + 10, 24, GOLD)
+  if not c then
+    txt(app.kind == 2 and 'Liga nueva' or 'Copa nueva', x + w/2, cy - 40, 34, WHITE, 'center')
+    txt(app.kind == 2 and (#Teams .. ' equipos · ' .. (#Teams - 1) .. ' jornadas · todos contra todos') or '16 equipos · eliminatoria a partido único', x + w/2, cy + 8, 20, MUTED, 'center', nil, false)
+    return
+  end
+  local me = Teams[c.me]
+  R.badge(x + 70, cy, 76, me, fonts[30])
+  local rival = Comp.nextRival(c)
+  local l1, l2
+  if c.kind == 'liga' then
+    local pos, pts = 0, 0
+    for i, r in ipairs(Comp.standings(c, Teams)) do if r.team == c.me then pos, pts = i, r.pts end end
+    l1 = Comp.finished(c) and 'Liga terminada' or ('Jornada ' .. c.round .. ' de ' .. Comp.total(c))
+    l2 = pos .. '.º · ' .. pts .. ' puntos'
+  else
+    l1 = Comp.finished(c) and 'Copa terminada' or Comp.CUP_ROUNDS[c.round]
+    l2 = c.out and 'Eliminado' or (c.champ == c.me and '¡Campeón!' or 'Sigues vivo')
+  end
+  txt(l1, x + 122, cy - 38, 28, WHITE); txt(l2, x + 122, cy, 22, MUTED, nil, nil, false)
+  if rival then
+    R.badge(x + w - 60, cy, 60, Teams[rival], fonts[30])
+    txt('Rival', x + w - 102, cy - 30, 18, MUTED, 'right', nil, false)
+    txt(Teams[rival].short, x + w - 102, cy - 8, 28, WHITE, 'right')
+  end
+end
 local function drawLogo(x, y, k)
   local t = app.t
   txt('GOLAZO', x, y, 120*k, WHITE, 'center')
   local w = tw('GOLAZO', 120*k)
   -- balón que bota sobre la O final
-  local bx, by = x + w/2 - 30*k, y - 4*k - abs(sin(t*3))*16*k
+  local bx, by = x + w/2 - 42*k, y + 14*k - abs(sin(t*3))*26*k
   g.setColor(OL); g.circle('fill', bx, by, 13*k + 2)
   g.setColor(1, 1, 1); g.circle('fill', bx, by, 13*k)
   g.setColor(.15, .15, .2); g.circle('fill', bx + 3*k, by - 2*k, 4*k); g.circle('fill', bx - 5*k, by + 4*k, 3*k)
-  txt('FÚTBOL ARCADE', x, y + 122*k, 26*k, GOLD, 'center')
+  g.setColor(GOLD[1], GOLD[2], GOLD[3]); g.rectangle('fill', x - w/2, y + 124*k, w, 5*k, 2)
+  txt('FÚTBOL ARCADE', x, y + 134*k, 26*k, GOLD, 'center')
 end
 
 local function arrowBtn(x, y, dir, fn)
@@ -752,7 +824,7 @@ end
 local function drawTitle()
   R.drawMatch(demo, fonts)
   g.setColor(.03, .05, .1, .62); g.rectangle('fill', 0, 0, W, H)
-  drawLogo(380, 70, 1)
+  drawLogo(380, 52, 1)
   local items = {
     {'Competición', KINDS[app.kind]}, {'Modo', app.kind == 1 and MODES[app.mode] or MODES[1]},
     {'Duración', DURS[app.dur][1]}, {'Dificultad', DIFFS[app.diff]},
@@ -781,15 +853,15 @@ local function drawTitle()
   if app.kind > 1 then label = (Comp.exists(KINDID[app.kind]) and 'CONTINUAR ' or 'NUEVA ') .. KINDS[app.kind]:upper() end
   txt(label, x + w/2, yy + 12, 44, WHITE, 'center')
   hit(x, yy, w, 76, function() app.sel = 5; menuAction('ok') end)
-  local hint = inputMode == 'touch' and 'Toca una opción' or (inputMode == 'pad' and 'Cruceta para elegir · A para aceptar' or 'Flechas para elegir y cambiar · Intro para aceptar')
-  txt(hint, x + w/2, yy + 84, 22, MUTED, 'center')
+  menuHints(x + w/2, yy + 88)
   if VERSION then txt('Versión ' .. VERSION, 40, H - 52, 20, MUTED) end
   local osel = app.sel == 6
   panel(W - 300, H - 66, 270, 48, 12, osel and .95 or .75, osel and {.12, .2, .34} or nil)
   if osel then g.setColor(R.P1[1], R.P1[2], R.P1[3]); g.setLineWidth(3); g.rectangle('line', W - 300, H - 66, 270, 48, 12) end
   txt('Opciones' .. (inputMode == 'kb' and '  (tecla O)' or ''), W - 165, H - 58, 22, WHITE, 'center')
   hit(W - 300, H - 66, 270, 48, function() app.sel = 6; menuAction('ok') end)
-  drawControls(720, 300, 470, inputMode == 'touch' and 'Controles táctiles' or (inputMode == 'pad' and 'Controles con mando' or 'Controles con teclado'))
+  drawPreview(720, 70, 470, 168)
+  drawControls(720, 256, 470, inputMode == 'touch' and 'Controles táctiles' or (inputMode == 'pad' and 'Controles con mando' or 'Controles con teclado'))
 end
 
 local function drawOptions()
@@ -822,6 +894,7 @@ local function drawOptions()
   if sel then g.setColor(R.P1[1], R.P1[2], R.P1[3]); g.setLineWidth(3); g.rectangle('line', W/2 - 150, yy, 300, 60, 14) end
   txt('Volver', W/2, yy + 12, 28, WHITE, 'center')
   hit(W/2 - 150, yy, 300, 60, function() app.osel = 6; menuAction('ok') end)
+  menuHints(W/2, yy + 72)
 end
 
 local function drawTeamCard(i, x, y, w, h, selected, taken)
@@ -876,8 +949,12 @@ local function drawTeams()
   g.setColor(.1, .7, .36); g.rectangle('fill', W/2 + 140, by, 200, 52, 14)
   txt('Aceptar', W/2 + 240, by + 8, 28, WHITE, 'center')
   hit(W/2 + 140, by, 200, 52, function() menuAction('ok') end)
-  local hint = inputMode == 'touch' and 'Toca un equipo y luego Aceptar' or (inputMode == 'pad' and 'Cruceta · A aceptar · B atrás' or 'Flechas · Intro aceptar · Esc atrás')
-  txt(hint, W/2, by + 10, 22, MUTED, 'center')
+  if inputMode == 'touch' then txt('Toca un equipo y luego Aceptar', W/2, by + 12, 20, MUTED, 'center')
+  else local cur = Teams[app.cursor]; txt(cur.name, W/2, by - 2, 24, WHITE, 'center'); txt(cur.form .. ' · ' .. cur.style, W/2, by + 28, 18, MUTED, 'center', nil, false) end
+  if app.step == 2 then
+    local hm = Teams[app.home]
+    R.badge(64, 52, 44, hm, fonts[30]); txt(hm.short, 94, 34, 26, WHITE); txt(app.mode == 1 and 'Tu equipo' or 'Local', 94, 62, 16, MUTED, nil, nil, false)
+  end
 end
 
 ---------------------------------------------------------------- marcador y radar
@@ -1395,18 +1472,25 @@ local function drawMatchScreen()
   end
   if app.paused then
     g.setColor(.02, .04, .08, .7); g.rectangle('fill', 0, 0, W, H)
-    txt('Pausa', W/2, 120, 64, WHITE, 'center')
+    local cx = 330
+    txt('Pausa', cx, 96, 60, WHITE, 'center')
+    txt(m.teams[1].def.short .. '  ' .. m.score[1] .. ' - ' .. m.score[2] .. '  ' .. m.teams[2].def.short .. '  ·  ' .. M.minute(m) .. "'", cx, 168, 24, GOLD, 'center')
     local opts = {'Continuar', 'Salir del partido'}
     if app.mode == 1 then opts = {'Continuar', 'Formación:  ' .. M.FORM_NAMES[app.form], 'Táctica:  ' .. STYLE_LABEL[app.style], 'Salir del partido'} end
     for i, o in ipairs(opts) do
-      local y = (#opts == 4 and 200 or 230) + (i - 1)*(#opts == 4 and 70 or 80)
+      local y = 226 + (i - 1)*74
       local sel = app.psel == i
-      panel(W/2 - 200, y, 400, 64, 16, sel and .95 or .7, sel and {.12, .22, .38} or nil)
-      if sel then g.setColor(R.P1); g.setLineWidth(3); g.rectangle('line', W/2 - 200, y, 400, 64, 16) end
-      txt(o, W/2, y + 12, 32, WHITE, 'center')
-      hit(W/2 - 200, y, 400, 64, function() app.psel = i; menuAction('ok') end)
+      panel(cx - 210, y, 420, 64, 16, sel and .95 or .7, sel and {.12, .22, .38} or nil)
+      if sel then g.setColor(R.P1); g.setLineWidth(3); g.rectangle('line', cx - 210, y, 420, 64, 16) end
+      txt(o, cx, y + 12, 30, WHITE, 'center')
+      hit(cx - 210, y, 420, 64, function() app.psel = i; menuAction('ok') end)
+      if #opts == 4 and (i == 2 or i == 3) then
+        arrowBtn(cx - 178, y + 32, 'left', function() app.psel = i; menuAction('left') end)
+        arrowBtn(cx + 178, y + 32, 'right', function() app.psel = i; menuAction('right') end)
+      end
     end
-    if #opts == 2 then drawControls(W/2 - 300, 400, 600, 'Controles') end
+    menuHints(cx, 226 + #opts*74 + 14)
+    drawControls(620, 150, 540, 'Controles')
   end
 end
 
@@ -1424,6 +1508,11 @@ function love.draw()
   elseif app.screen == 'tactics' then drawTactics()
   elseif app.screen == 'options' then drawOptions()
   else drawMatchScreen() end
+  if app.screen ~= app.lastScreen then app.lastScreen = app.screen; app.fade = 1; previewC = {} end
+  if (app.fade or 0) > 0 then
+    g.setColor(.03, .05, .1, app.fade*app.fade); g.rectangle('fill', 0, 0, W, H)
+    app.fade = max(0, app.fade - love.timer.getDelta()*4.5)
+  end
   g.setScissor()
   g.pop()
   if app.screen == 'match' and playing() and not replay and not intro and not (match and match.phase == 'half') then drawPad() end

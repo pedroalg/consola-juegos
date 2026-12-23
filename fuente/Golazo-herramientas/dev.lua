@@ -379,6 +379,18 @@ return function(app, ctx)
       {5, 'x', function() end},
     }
   end
+  if mode == 'menus' then
+    plan = {
+      {40, 'm-titulo', function() app.screen = 'title'; app.kind = 1; app.sel = 1 end},
+      {40, 'm-titulo-liga', function() app.kind = 2; app.sel = 5 end},
+      {40, 'm-titulo-copa', function() app.kind = 3 end},
+      {40, 'm-equipos', function() app.kind = 1; app.mode = 1; app.screen = 'teams'; app.step = 2; app.home = 16; app.cursor = 4 end},
+      {40, 'm-opciones', function() app.screen = 'options'; app.osel = 2 end},
+      {200, 'm-juego', function() app.home, app.away = 16, 4; ctx.startMatch(); love.keypressed('space') end},
+      {40, 'm-pausa', function() love.keypressed('escape', 'escape', false) end},
+      {40, 'm-pausa-tactil', function() love.touchpressed(1, 900, 100); love.touchreleased(1) end},
+    }
+  end
   if mode == 'keys' then
     -- pulsa todas las teclas en cada pantalla, con y sin toques, para cazar errores
     local KEYS = {'up', 'down', 'left', 'right', 'w', 'a', 's', 'd', 'z', 'x', 'k', 'l', 'space', 'return', 'kpenter', 'escape', 'p', 'm',
