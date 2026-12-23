@@ -113,7 +113,11 @@ return function(app, ctx)
       g.clear(.2, .5, .25)
       local kit = Teams[16].home
       for row, d in ipairs{0, 1, 2, 4} do
-        for f = 1, 12 do R.sprite(f*100 - 30, row*170, 2.6, kit, d, f, {.9, .7, .55}, {.15, .1, .07}, false) end
+        if os.getenv('JOG') then
+          for i, f in ipairs{13, 14, 15, 16, 17, 18, 19, 20, 0, 28, 29, 26} do R.sprite(i*100 - 30, row*170, 2.6, kit, d, f, {.9, .7, .55}, {.15, .1, .07}, false) end
+        else
+          for f = 1, 12 do R.sprite(f*100 - 30, row*170, 2.6, kit, d, f, {.9, .7, .55}, {.15, .1, .07}, false) end
+        end
       end
       n = n + 1
       if n == 5 then g.captureScreenshot(function(d) d:encode('png', 'anim.png') end) end
@@ -237,6 +241,7 @@ return function(app, ctx)
       {30, 'comp-titulo', function() app.kind = 2; app.sel = 5 end},
       {5, 'comp-liga0', function() app.sel = 5; ctx.menuAction('ok'); app.cursor = 16; ctx.menuAction('ok') end},
       {5, 'comp-liga', function() for i = 1, 7 do Comp.report(app.comp, i % 3 + 1, i % 2, Teams) end end},
+      {5, 'comp-tactica', function() ctx.menuAction('ok') end},
       {5, 'comp-liga-partido', function() ctx.menuAction('ok') end},
       {130, 'comp-liga-final', function() local m = ctx.getMatch(); m.score = {3, 1}; M.endHalf(m); m.half = 2; M.endHalf(m) end},
       {5, 'comp-liga2', function() ctx.menuAction('ok') end},

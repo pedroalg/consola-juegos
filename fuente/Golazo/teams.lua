@@ -36,6 +36,16 @@ for _, t in ipairs(T) do
   t.gkit = {shirt=g, second={g[1]*.75, g[2]*.75, g[3]*.75}, pattern='solid', shorts=c('202028'), socks=g, gloves=true}
 end
 
+-- táctica habitual de cada equipo: formación y actitud
+local TACT = {
+  ALA = {'4-4-2', 'defensivo'},   ATH = {'4-2-3-1', 'ofensivo'},   ATM = {'5-3-2', 'defensivo'},    BAR = {'4-3-3', 'ofensivo'},
+  CEL = {'4-3-3', 'ofensivo'},    DEP = {'4-2-3-1', 'equilibrado'}, ELC = {'5-3-2', 'equilibrado'},  ESP = {'4-4-2', 'defensivo'},
+  GET = {'5-3-2', 'defensivo'},   LEV = {'4-4-2', 'equilibrado'},   MAL = {'4-4-2', 'equilibrado'},  OSA = {'4-2-3-1', 'equilibrado'},
+  RAC = {'4-2-3-1', 'ofensivo'},  RAY = {'4-2-3-1', 'ofensivo'},    BET = {'4-2-3-1', 'equilibrado'}, RMA = {'4-3-3', 'ofensivo'},
+  RSO = {'4-3-3', 'equilibrado'}, SEV = {'4-2-3-1', 'equilibrado'}, VAL = {'4-4-2', 'defensivo'},    VIL = {'4-4-2', 'ofensivo'},
+}
+for _, t in ipairs(T) do local tc = TACT[t.short] or {'4-4-2', 'equilibrado'}; t.form, t.style = tc[1], tc[2] end
+
 -- nombres de los jugadores: de liga.lua si existe; si no, inventados
 local okLiga, Liga = pcall(require, 'liga')
 local INV = {'Arrieta', 'Bolaño', 'Cifuentes', 'Durán', 'Elorza', 'Figueras', 'Galdós', 'Hermida', 'Ibarra', 'Juncal', 'Lasarte', 'Mirabal',

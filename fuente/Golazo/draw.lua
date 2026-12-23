@@ -40,10 +40,11 @@ local LAYER = {shadow={0, 0}, outline={0, 1}, boots={1, 0}, socks={1, 1}, skin={
   shirt2_solid={3, 1}, shirt2_stripes={4, 0}, shirt2_band={4, 1}, shirt2_sash={5, 0}, hands={5, 1}, hair={6, 0}, spec={6, 1}}
 local shader
 local quads = {}          -- quads[dir][frame]
-local CELL, NF, ND = 128, 20, 8
+local CELL, NF, ND = 128, 30, 8
 local PXM = 48
 local ANCX, ANCY = 64, 64 + .22*PXM
-local F_IDLE, F_RUN, F_WINDUP, F_STRIKE, F_SLIDE, F_DOWN, F_DIVE, F_CELEB, F_THROW = 0, 1, 13, 14, 15, 16, 17, 18, 19
+local F_IDLE, F_RUN, F_JOG, F_WINDUP, F_STRIKE, F_SLIDE, F_DOWN, F_DIVE, F_CELEB, F_THROW, F_READY, F_JUMP = 0, 1, 13, 21, 22, 23, 24, 25, 26, 27, 28, 29
+R.F = {idle=0, run=1, jog=13, windup=21, strike=22, slide=23, down=24, dive=25, celeb=26, throw=27, ready=28, jump=29}
 local curFonts
 local ballImg, ballLight, ballQ, ballLQ = nil, nil, {}, {}
 local grassImg, grassQ
@@ -271,19 +272,19 @@ local function layer(name, q, x, y, sx, sc)
   g.draw(JUG[l[1]], q, x, y, 0, sx, sc, ANCX, ANCY)
 end
 
-function R.spriteShadow(x, y, k, dir, frame, flip, alpha)
+function R.spriteShadow(x, y, k, dir, frame, flip, alpha, kw)
   local sc = S*A/PXM*k
   g.setShader(shader)
   g.setColor(0, 0, 0, .34*(alpha or 1))
-  layer('shadow', quads[dir][frame], x, y, flip and -sc or sc, sc)
+  layer('shadow', quads[dir][frame], x, y, (flip and -sc or sc)*(kw or 1), sc)
   g.setShader()
 end
 
 -- dibuja un futbolista con los pies en (x, y) de pantalla
-function R.sprite(x, y, k, kit, dir, frame, skin, hair, gk, flip, alpha)
+function R.sprite(x, y, k, kit, dir, frame, skin, hair, gk, flip, alpha, kw)
   local q = quads[dir][frame]
   local sc = S*A/PXM*k
-  local sx = flip and -sc or sc
+  local sx = (flip and -sc or sc)*(kw or 1)
   alpha = alpha or 1
   g.setShader(shader)
   g.setColor(0, 0, 0, .6*alpha); layer('outline', q, x, y, sx, sc)
@@ -306,7 +307,14 @@ R.dirOf = dirOf
 
 -- decide dirección y pose de un jugador (con histéresis para que no tiemble al girar)
 local function poseOf(m, p)
-  local a = atan2(p.fy, p.fx)
+  -- el cuerpo gira con suavidad hacia donde mira, no de golpe
+  local ta = atan2(p.fy, p.fx)
+  local dt = love.timer.getDelta()
+  if not p.da then p.da = ta end
+  local da = (ta - p.da + math.pi) % (2*math.pi) - math.pi
+  local stepA = 13*dt
+  if abs(da) <= stepA or p.slide > 0 or p.dive > 0 then p.da = ta else p.da = p.da + (da > 0 and stepA or -stepA) end
+  local a = p.da
   local d = p.dd or floor(a/(math.pi/4) + .5) % 8
   local diff = (a - d*math.pi/4 + math.pi) % (2*math.pi) - math.pi
   if abs(diff) > math.pi/8*1.35 then d = floor(a/(math.pi/4) + .5) % 8 end
@@ -320,13 +328,26 @@ local function poseOf(m, p)
     if p.team.dir > 0 then d = 0; flip = p.vy < 0 else d = 4; flip = p.vy > 0 end
     lift = sin(min(1, (.55 - p.dive)/.55)*math.pi)*.5*S*KZ
   elseif p.down > 0 then frame = F_DOWN
+  elseif (p.headA or 0) > 0 then
+    frame = F_JUMP
+    lift = sin(min(1, (.4 - p.headA)/.4)*math.pi)*.55*S*KZ
   elseif (p.kickA or 0) > 0 then frame = F_STRIKE
   elseif p.team.charge and p.team.charge > .26 and p.team.ctrl == p then frame = F_WINDUP
   elseif m.phase == 'restart' and m.rs and m.rs.ready and m.rs.kind == 'throw' and m.rs.taker == p then frame = F_THROW
   elseif m.phase == 'goal' and p.team == m.scorer and not p.gk and sp2 < 4 then
     frame = F_CELEB
     lift = abs(sin(m.phaseT*9 + p.idx))*.35*S*KZ
-  elseif sp2 > .6 then frame = F_RUN + floor(p.anim*2.2) % 12 end
+  elseif sp2 > .6 then
+    -- trote o carrera según lo rápido que vaya para lo que él da
+    local r = sqrt(sp2)/(p.base or 9)
+    if p.sprint then if r < .5 then p.sprint = false end elseif r > .64 then p.sprint = true end
+    local cyc = (p.anim*2.2/12) % 1
+    if p.sprint then frame = F_RUN + floor(cyc*12) % 12 else frame = F_JOG + floor(cyc*8) % 8 end
+  else
+    -- parado: en guardia si el balón anda cerca (y siempre el portero); si no, de pie
+    local near = (b.x - p.x)^2 + (b.y - p.y)^2 < 18*18
+    if m.phase == 'play' and (p.gk or (near and m.poss ~= p.team)) then frame = F_READY end
+  end
   return d, frame, flip, lift
 end
 
@@ -363,7 +384,7 @@ local function drawPlayer(m, p, ctrlOf)
     g.pop()
   end
   local d, frame, flip, lift = p.dr[1], p.dr[2], p.dr[3], p.dr[4]
-  R.sprite(x, y - lift, 1, kit, d, frame, p.skin, p.hair, p.gk, flip)
+  R.sprite(x, y - lift, p.hs or 1, kit, d, frame, p.skin, p.hair, p.gk, flip, nil, p.ws)
   if (ctrlOf or m.ball.owner == p) and p.name and curFonts and m.phase ~= 'goal' then
     -- nombre del jugador (el que controlas y el que lleva el balón)
     local f = curFonts[17]
@@ -491,7 +512,7 @@ function R.drawMatch(m, fonts, ctrl1, ctrl2)
     p.dr = p.dr or {}
     p.dr[1], p.dr[2], p.dr[3], p.dr[4] = d, f, fl, lift
     local x, y = P(p.x, p.y, 0)
-    if x > -90 and x < W + 90 and y > -90 and y < H + 90 then R.spriteShadow(x + lift*.5, y - lift*.2, 1, d, f, fl) end
+    if x > -90 and x < W + 90 and y > -90 and y < H + 90 then R.spriteShadow(x + lift*.5, y - lift*.2, p.hs or 1, d, f, fl, nil, p.ws) end
   end
   drawBallShadow(m.ball)
   for i = #items, 1, -1 do items[i] = nil end

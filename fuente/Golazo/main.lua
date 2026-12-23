@@ -13,12 +13,14 @@ local OS = love.system.getOS()
 local mobile = OS == 'iOS' or OS == 'Android' or os.getenv('MOB') ~= nil
 local abs, min, max, floor, sin = math.abs, math.min, math.max, math.floor, math.sin
 
-local app = {screen='title', sel=5, kind=1, csel=1, mode=1, dur=2, diff=2, home=16, away=4, step=1, cursor=16, paused=false, psel=1, t=0}
+local app = {screen='title', sel=5, kind=1, csel=1, mode=1, dur=2, diff=2, home=16, away=4, step=1, cursor=16, paused=false, psel=1, t=0, form=1, style=2, tsel=3}
 local DURS = {{'3 min', 3}, {'5 min', 5}, {'8 min', 8}}
 local DIFFS = {'Fácil', 'Normal', 'Difícil'}
 local MODES = {'1 jugador', '2 jugadores', 'CPU contra CPU'}
 local KINDS = {'Amistoso', 'Liga', 'Copa'}
 local KINDID = {nil, 'liga', 'copa'}
+local STYLE_LABEL = {'Defensiva', 'Equilibrada', 'Ofensiva'}
+local STYLE_HELP = {'Bloque atrás y a la contra', 'Ni muy arriba ni muy atrás', 'Bloque adelantado, presión y más desmarques'}
 local match, demo
 local showPad = mobile
 local inputMode = mobile and 'touch' or 'kb'
@@ -177,7 +179,8 @@ local function startMatch(rival)
   local h, a = app.home, app.away
   if rival then app.mode = 1; h, a = app.comp.me, rival end
   if app.mode == 1 then hum = {true, nil} elseif app.mode == 2 then hum = {true, true} end
-  match = M.new{home=Teams[h], away=Teams[a], humans=hum, diff=app.diff,
+  local tact = app.mode == 1 and {{form=M.FORM_NAMES[app.form], style=M.STYLE_NAMES[app.style]}} or nil
+  match = M.new{home=Teams[h], away=Teams[a], humans=hum, diff=app.diff, tactics=tact,
     halfLen=DURS[app.dur][2]*60/2, demo=app.mode == 3, teamsMod=Teams}
   match.isComp = rival ~= nil
   R.cam(match, 0, true)
@@ -188,6 +191,20 @@ local function startMatch(rival)
   saveSettings()
   Snd.crowd(true)
   Snd.play('whistle1', .55)
+end
+
+local function indexOf(list, v) for i, x in ipairs(list) do if x == v then return i end end return 1 end
+-- pantalla de táctica antes del partido (un jugador); rival = índice del rival, back = pantalla a la que vuelve
+local function openTactics(mine, rival, back)
+  if app.tactTeam ~= mine then
+    app.tactTeam = mine
+    app.form, app.style = indexOf(M.FORM_NAMES, Teams[mine].form), indexOf(M.STYLE_NAMES, Teams[mine].style)
+  end
+  app.tact = {mine=mine, rival=rival, back=back}
+  app.screen, app.tsel = 'tactics', 3
+end
+local function applyTactics()
+  if match and app.mode == 1 then M.setTactics(match.teams[1], M.FORM_NAMES[app.form], M.STYLE_NAMES[app.style]) end
 end
 
 local function leaveMatch()
@@ -230,7 +247,7 @@ local function menuAction(a)
     elseif a == 'ok' then
       if app.csel == 1 then
         local rival = Comp.nextRival(c)
-        if rival then startMatch(rival) end
+        if rival then openTactics(c.me, rival, 'comp') end
       elseif app.csel == 2 then
         if app.confirm then
           Comp.delete(c.kind); app.comp, app.confirm = nil, false
@@ -254,14 +271,33 @@ local function menuAction(a)
         app.home = app.cursor; app.step = 2
         app.cursor = app.away ~= app.home and app.away or (app.home % n + 1)
       elseif app.cursor ~= app.home then
-        app.away = app.cursor; startMatch()
+        app.away = app.cursor
+        if app.mode == 1 then openTactics(app.home, app.away, 'teams') else startMatch() end
       end
     elseif a == 'back' then
       if app.step == 2 then app.step, app.cursor = 1, app.home else app.screen = 'title' end
     end
+  elseif app.screen == 'tactics' then
+    if a == 'up' then app.tsel = (app.tsel - 2) % 3 + 1
+    elseif a == 'down' then app.tsel = app.tsel % 3 + 1
+    elseif a == 'left' or a == 'right' or (a == 'ok' and app.tsel < 3) then
+      local d = a == 'left' and -1 or 1
+      if app.tsel == 1 then app.form = (app.form - 1 + d) % #M.FORM_NAMES + 1
+      elseif app.tsel == 2 then app.style = (app.style - 1 + d) % 3 + 1 end
+    elseif a == 'ok' then
+      if app.tact.back == 'comp' then startMatch(app.tact.rival) else startMatch() end
+    elseif a == 'back' then
+      app.screen = app.tact.back
+    end
   elseif app.screen == 'match' then
     if app.paused then
-      if a == 'up' or a == 'down' then app.psel = 3 - app.psel
+      local np = app.mode == 1 and 4 or 2
+      if a == 'up' then app.psel = (app.psel - 2) % np + 1
+      elseif a == 'down' then app.psel = app.psel % np + 1
+      elseif np == 4 and (app.psel == 2 or app.psel == 3) and (a == 'left' or a == 'right' or a == 'ok') then
+        local d = a == 'left' and -1 or 1
+        if app.psel == 2 then app.form = (app.form - 1 + d) % #M.FORM_NAMES + 1 else app.style = (app.style - 1 + d) % 3 + 1 end
+        applyTactics()
       elseif a == 'ok' then
         if app.psel == 1 then app.paused = false; Snd.crowd(true) else leaveMatch() end
       elseif a == 'back' or a == 'pause' then app.paused = false; Snd.crowd(true) end
@@ -465,24 +501,24 @@ local function controlLines(who)
     return {
       {'Mover', 'Joystick (mitad izquierda)'},
       {'PASE / TIRO', 'Toca: pase  ·  Mantén: tiro'},
-      {'CENTRO', 'Con balón: pase alto'},
+      {'CENTRO', 'Toca: pase al hueco · Mantén: centro'},
       {'ENTRADA', 'Sin balón: entrada en plancha'},
-      {'Efecto', 'Tras chutar, mueve el joystick'},
+      {'Regate', 'Cambia de golpe de dirección con el balón'},
     }
   elseif inputMode == 'pad' then
     return {
       {'Mover', 'Stick izquierdo o cruceta'},
       {'A', 'Toca: pase  ·  Mantén: tiro'},
-      {'X / B', 'Centro (con balón) · Entrada'},
+      {'X / B', 'Toca: al hueco · Mantén: centro · Entrada'},
       {'A sin balón', 'Cambiar de jugador'},
-      {'Efecto', 'Tras chutar, mueve el stick'},
+      {'Regate', 'Cambia de golpe de dirección con el balón'},
       {'Start', 'Pausa'},
     }
   end
   if two then
     return {
-      {'Jugador 1', 'WASD · Z pase/tiro · X centro/entrada'},
-      {'Jugador 2', 'Flechas · K pase/tiro · L centro/entrada'},
+      {'Jugador 1', 'WASD · Z pase/tiro · X hueco/centro/entrada'},
+      {'Jugador 2', 'Flechas · K pase/tiro · L hueco/centro/entrada'},
       {'Pase / tiro', 'Toca: pase  ·  Mantén: tiro'},
       {'Sin balón', 'Pase/tiro: cambiar de jugador'},
       {'Efecto', 'Tras chutar, mueve la dirección'},
@@ -492,9 +528,9 @@ local function controlLines(who)
   return {
     {'Flechas / WASD', 'Mover'},
     {'Z / Espacio', 'Toca: pase  ·  Mantén: tiro'},
-    {'X', 'Centro (con balón) · Entrada'},
+    {'X', 'Toca: al hueco · Mantén: centro · Entrada'},
     {'Z sin balón', 'Cambiar de jugador'},
-    {'Efecto', 'Tras chutar, mueve la dirección'},
+    {'Regate', 'Cambia de golpe de dirección con el balón'},
     {'Esc / P', 'Pausa'},
   }
 end
@@ -634,6 +670,67 @@ local function drawTeams()
 end
 
 ---------------------------------------------------------------- marcador y radar
+
+
+---------------------------------------------------------------- pantalla de táctica
+local function miniPitch(x, y, w, h, mine, rival)
+  g.setColor(.12, .42, .2); g.rectangle('fill', x, y, w, h, 10)
+  g.setColor(1, 1, 1, .5); g.setLineWidth(2)
+  g.rectangle('line', x + 6, y + 6, w - 12, h - 12)
+  g.line(x + 6, y + h/2, x + w - 6, y + h/2); g.circle('line', x + w/2, y + h/2, w*.13)
+  g.rectangle('line', x + w*.25, y + 6, w*.5, h*.12); g.rectangle('line', x + w*.25, y + h - 6 - h*.12, w*.5, h*.12)
+  local function dots(team, form, up, col2)
+    local kit = team.home
+    for j, f in ipairs(M.FORMS[form]) do
+      local px = x + w/2 + f[2]*(w/2 - 22)*(up and -1 or 1)
+      local d = f[1]*.84 + .05
+      local py = up and (y + 14 + d*(h/2 - 10)) or (y + h - 14 - d*(h/2 - 10))
+      local c = j == 1 and team.gkit.shirt or kit.shirt
+      g.setColor(0, 0, 0, .55); g.circle('fill', px, py, 11)
+      g.setColor(c[1], c[2], c[3]); g.circle('fill', px, py, 9)
+      if j > 1 and kit.second then g.setColor(kit.second[1], kit.second[2], kit.second[3]); g.circle('fill', px, py, 4) end
+    end
+  end
+  dots(rival, rival.form, true)
+  dots(mine, M.FORM_NAMES[app.form], false)
+end
+
+local function drawTactics()
+  R.drawMatch(demo, fonts)
+  g.setColor(.03, .05, .1, .84); g.rectangle('fill', 0, 0, W, H)
+  local mine, rival = Teams[app.tact.mine], Teams[app.tact.rival]
+  txt('Tu táctica', W/2, 14, 46, WHITE, 'center')
+  local x, y, w = 90, 130, 560
+  R.badge(x + 40, y + 6, 64, mine, fonts[30]); txt(mine.name, x + 86, y - 18, 34, WHITE)
+  local rows = {{'Formación', M.FORM_NAMES[app.form]}, {'Táctica', STYLE_LABEL[app.style]}}
+  for i, it in ipairs(rows) do
+    local yy = y + 70 + (i - 1)*78
+    local sel = app.tsel == i
+    panel(x, yy, w, 64, 14, sel and .92 or .7, sel and {.12, .2, .34} or nil)
+    if sel then g.setColor(R.P1[1], R.P1[2], R.P1[3]); g.setLineWidth(3); g.rectangle('line', x, yy, w, 64, 14) end
+    txt(it[1], x + 24, yy + 14, 28, MUTED)
+    txt(it[2], x + w - 132, yy + 13, 30, WHITE, 'center')
+    arrowBtn(x + w - 250, yy + 32, 'left', function() app.tsel = i; menuAction('left') end)
+    arrowBtn(x + w - 30, yy + 32, 'right', function() app.tsel = i; menuAction('right') end)
+  end
+  txt(STYLE_HELP[app.style], x + w/2, y + 232, 22, MUTED, 'center')
+  local yy = y + 290
+  local sel = app.tsel == 3
+  local k = sel and (.85 + .15*sin(app.t*5)) or .7
+  g.setColor(.1*k, .75*k, .38*k); g.rectangle('fill', x, yy, w, 76, 18)
+  if sel then g.setColor(1, 1, 1); g.setLineWidth(3); g.rectangle('line', x, yy, w, 76, 18) end
+  txt('¡A JUGAR!', x + w/2, yy + 12, 44, WHITE, 'center')
+  hit(x, yy, w, 76, function() app.tsel = 3; menuAction('ok') end)
+  panel(x, yy + 100, 200, 52, 14, .85)
+  txt('Atrás', x + 100, yy + 108, 28, WHITE, 'center')
+  hit(x, yy + 100, 200, 52, function() menuAction('back') end)
+  txt('Puedes cambiarla en la pausa', x + 390, yy + 112, 20, MUTED, 'center')
+  -- campo con las dos formaciones
+  local px, py, pw, ph = 760, 110, 380, 540
+  miniPitch(px, py, pw, ph, mine, rival)
+  txt(rival.name .. ' · ' .. rival.form .. ' · ' .. STYLE_LABEL[({defensivo=1, equilibrado=2, ofensivo=3})[rival.style]]:lower(), px + pw/2, py - 30, 22, MUTED, 'center')
+  txt(mine.name .. ' · ' .. M.FORM_NAMES[app.form], px + pw/2, py + ph + 6, 22, MUTED, 'center')
+end
 
 ---------------------------------------------------------------- pantalla de liga y copa
 local function compButtons()
@@ -931,15 +1028,16 @@ local function drawMatchScreen()
     g.setColor(.02, .04, .08, .7); g.rectangle('fill', 0, 0, W, H)
     txt('Pausa', W/2, 120, 64, WHITE, 'center')
     local opts = {'Continuar', 'Salir del partido'}
+    if app.mode == 1 then opts = {'Continuar', 'Formación:  ' .. M.FORM_NAMES[app.form], 'Táctica:  ' .. STYLE_LABEL[app.style], 'Salir del partido'} end
     for i, o in ipairs(opts) do
-      local y = 230 + (i - 1)*80
+      local y = (#opts == 4 and 200 or 230) + (i - 1)*(#opts == 4 and 70 or 80)
       local sel = app.psel == i
       panel(W/2 - 200, y, 400, 64, 16, sel and .95 or .7, sel and {.12, .22, .38} or nil)
       if sel then g.setColor(R.P1); g.setLineWidth(3); g.rectangle('line', W/2 - 200, y, 400, 64, 16) end
       txt(o, W/2, y + 12, 32, WHITE, 'center')
       hit(W/2 - 200, y, 400, 64, function() app.psel = i; menuAction('ok') end)
     end
-    drawControls(W/2 - 300, 400, 600, 'Controles')
+    if #opts == 2 then drawControls(W/2 - 300, 400, 600, 'Controles') end
   end
 end
 
@@ -954,6 +1052,7 @@ function love.draw()
   if app.screen == 'title' then drawTitle()
   elseif app.screen == 'teams' then drawTeams()
   elseif app.screen == 'comp' then drawComp()
+  elseif app.screen == 'tactics' then drawTactics()
   else drawMatchScreen() end
   g.setScissor()
   g.pop()

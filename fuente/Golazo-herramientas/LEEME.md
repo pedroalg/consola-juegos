@@ -35,3 +35,8 @@ Para publicar: `cd fuente/Golazo && zip -9 -r -X ../../juegos/Golazo.love . -x '
 ## Versión
 - El número está en `Golazo/version.lua`. Al publicar cambios: súbelo y ejecuta `python3 version.py`, que lo estampa en la carátula a partir de `cover-base.png`. El menú del juego también lo muestra.
 - Desde la 2.10 la grada, el gol, las reacciones y los golpeos de balón son grabaciones reales de Mixkit y Pixabay (licencia de uso libre dentro de un juego, sin redistribuir los archivos sueltos). `sonidos_reales.py` las recorta y nivela; los originales no están en el repositorio.
+
+## 3.0: tácticas, manejo y movimiento
+- Formaciones y actitudes en `match.lua` (`FORMS`, `STYLES`, `M.setTactics`); la táctica habitual de cada equipo en `teams.lua` (`TACT`).
+- Manejo: quiebro (`feint`), pase al hueco (`throughTo`, botón B toque), cambio de jugador dirigido (`M.switchPlayer` con dirección), portero que sale en el mano a mano.
+- Sprites: 30 poses (0 parado, 1-12 carrera, 13-20 trote, 21 armar, 22 golpeo, 23 plancha, 24 caído, 25 estirada, 26 celebración, 27 saque, 28 guardia, 29 salto). `JOG=1 GZ=anim sh probar.sh` saca la hoja de las nuevas.

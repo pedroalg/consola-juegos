@@ -2,7 +2,7 @@
 
 Cada futbolista se modela en 3D (cápsulas y elipsoides), se ilumina con una luz de estadio y se
 guarda por capas de material (piel, pelo, camiseta, pantalón, medias, botas, contorno, brillo y
-sombra proyectada) en 8 direcciones y 20 poses. El juego tiñe cada capa con los colores del equipo.
+sombra proyectada) en 8 direcciones y 30 poses. El juego tiñe cada capa con los colores del equipo.
 Para ahorrar memoria, cada PNG lleva dos capas: (R = luz, G = alfa) y (B = luz, A = alfa).
 
    python3 sprites.py ../Golazo/sprites"""
@@ -93,6 +93,21 @@ def run(ph):
     pelz = .93 - .03*math.cos(4*math.pi*(f - .12))
     return pose(legs, arms, lean=.14, twist=twist, pelz=pelz, stance=.06)
 
+# Trote: zancada corta, cuerpo erguido y brazos bajos.
+JOG_KEYS = [(0.00, .22, .12), (0.14, .04, .30), (0.32, -.22, .18), (0.46, -.10, .55),
+            (0.62, .18, .80), (0.78, .40, .70), (0.92, .30, .35)]
+
+def jog(ph):
+    f = ph/(2*math.pi)
+    legs, arms = {}, {}
+    for side, off in (('R', 0.0), ('L', .5)):
+        q = f + off
+        legs[side] = (_cyc(JOG_KEYS, 1, q), max(.05, _cyc(JOG_KEYS, 2, q)))
+        sw = -math.cos(2*math.pi*(q - .78))
+        arms[side] = (.04 + .3*sw, .9, .08)
+    return pose(legs, arms, lean=.07, twist=-.12*math.cos(2*math.pi*(f - .78)),
+                pelz=.94 - .02*math.cos(4*math.pi*(f - .14)), stance=.075)
+
 def idle():
     return pose({'L': (.04, .12), 'R': (-.04, .12)}, {'L': (.08, .4, .28), 'R': (.08, .4, .28)}, lean=.04, stance=.13)
 
@@ -103,6 +118,11 @@ def tilt(J, fn, z):
 def frameJoints(kind, ph=0.0):
     if kind == 'idle': return idle()
     if kind == 'run': return run(ph)
+    if kind == 'jog': return jog(ph)
+    if kind == 'ready':      # en guardia: rodillas flexionadas, pies abiertos y brazos separados
+        return pose({'L': (.3, .62), 'R': (.3, .62)}, {'L': (.2, .75, .5), 'R': (.2, .75, .5)}, lean=.2, pelz=.85, stance=.21)
+    if kind == 'jump':       # salto de cabeza
+        return pose({'L': (-.12, .55), 'R': (.12, .3)}, {'L': (-.35, .5, .55), 'R': (-.35, .5, .55)}, lean=-.06, pelz=.98, stance=.09)
     if kind == 'windup':
         return pose({'R': (-.85, 1.15), 'L': (.25, .3)}, {'L': (.75, .9, .2), 'R': (-.7, .6, .35)}, lean=.1, twist=.3, pelz=.93)
     if kind == 'strike':
@@ -125,8 +145,9 @@ def frameJoints(kind, ph=0.0):
         return tilt(J, lambda p: roty(p, 1.4), .45)
     raise ValueError(kind)
 
-FRAMES = [('idle', 0)] + [('run', i/12*2*math.pi) for i in range(12)] + \
-         [('windup', 0), ('strike', 0), ('slide', 0), ('down', 0), ('dive', 0), ('celebrate', 0), ('throw', 0)]
+FRAMES = [('idle', 0)] + [('run', i/12*2*math.pi) for i in range(12)] + [('jog', i/8*2*math.pi) for i in range(8)] + \
+         [('windup', 0), ('strike', 0), ('slide', 0), ('down', 0), ('dive', 0), ('celebrate', 0), ('throw', 0),
+          ('ready', 0), ('jump', 0)]
 
 def heading(J, ang):
     return {k: rotz(p, ang) for k, p in J.items()}
