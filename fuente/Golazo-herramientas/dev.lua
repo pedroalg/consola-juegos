@@ -505,6 +505,75 @@ return function(app, ctx)
       {130, 'c-rodillas2', goal(2)},
     }
   end
+  if mode == 'red' then
+    -- dos copias conectadas (probar_red.sh): cada una con un jugador automático que pulsa teclas
+    local red = require 'consola.red'
+    local rol = os.getenv('ROL')
+    local me = rol == 'host' and 1 or 2
+    local T = tonumber(os.getenv('T') or 60)
+    local keys, t, started, nextLog, shot, hold, fr = {}, 0, false, 3, 0, 0, 0
+    local tl
+    app.noIntro = false
+    love.keyboard.isDown = function(k) return keys[k] == true end
+    local ou, od2 = love.update, love.draw
+    love.update = function(dt)
+      t = t + dt; fr = fr + 1
+      if red.listo() then tl = (tl or 0) + dt end
+      if rol == 'host' and not started and (tl or 0) > 1.5 then
+        started = true
+        app.home, app.away, app.dur = 16, 4, 1
+        print('modo propuesto al conectar: ' .. app.mode)
+        ctx.startMatch()
+      end
+      local m = ctx.getMatch()
+      keys = {}
+      if m and app.screen == 'match' then
+        local tm = m.teams[me]
+        local p, b = tm.ctrl, m.ball
+        local fx, fy, a, bb = 0, 0, false, false
+        if p then
+          if b.owner == p then
+            local gx = M.HL*tm.dir
+            fx, fy = M.norm(gx - p.x, -p.y)
+            local d = M.len(gx - p.x, p.y)
+            if m.phase == 'restart' then a = fr % 40 < 4
+            elseif d < 21 then hold = hold + 1; a = hold < 22
+            else hold = 0; a = fr % 200 < 4 end
+          else
+            hold = 0
+            local d
+            fx, fy, d = M.norm(b.x - p.x, b.y - p.y)
+            if b.owner and b.owner.team ~= tm and d < 2 then bb = fr % 30 < 3 end
+            if d > 15 then a = fr % 120 < 3 end
+          end
+        else a = fr % 50 < 3 end
+        if m.phase == 'half' or m.phase == 'end' then a = false end
+        keys.right, keys.left, keys.up, keys.down, keys.z, keys.x = fy > .3, fy < -.3, fx > .3, fx < -.3, a, bb
+        if os.getenv('PAUSA') and rol == 'guest' and (fr == 900 or fr == 1000) then love.keypressed('escape', 'escape', false) end
+        if t > (nextKey or 7) then nextKey = t + 6 end
+        if nextKey == t + 6 and (m.phase == 'half' or (m.phase == 'end' and rol == 'host') or t < 9) then love.keypressed('space', 'space', false) end
+      end
+      ou(dt)
+      if t > nextLog then
+        nextLog = nextLog + 3
+        if m then
+          local q = m.teams[2].players[9]
+          print(('t=%2d %s fase=%s %d-%d min=%d balon=%.0f,%.0f j=%.0f,%.0f pausa=%s rol=%s modo=%d rapidos=%d seguros=%d max=%d'):format(t, app.screen, m.phase, m.score[1], m.score[2],
+            M.minute(m), m.ball.x, m.ball.y, q.x, q.y, tostring(app.paused), tostring(m.net and 'inv' or 'anf'), app.mode, red.nFast, red.nSafe, red.maxFast))
+        else print(('t=%2d %s sin partido, modo=%d, aviso=%s'):format(t, app.screen, app.mode, tostring(app.notice and app.notice.text))) end
+      end
+      if t > T then love.event.quit() end
+    end
+    love.draw = function()
+      od2()
+      if fr % 420 == 0 then
+        shot = shot + 1
+        local n = 'r-' .. rol .. '-' .. shot .. '.png'
+        love.graphics.captureScreenshot(function(d) d:encode('png', n) end)
+      end
+    end
+    return
+  end
   if mode == 'keys' then
     -- pulsa todas las teclas en cada pantalla, con y sin toques, para cazar errores
     local KEYS = {'up', 'down', 'left', 'right', 'w', 'a', 's', 'd', 'z', 'x', 'k', 'l', 'space', 'return', 'kpenter', 'escape', 'p', 'm',

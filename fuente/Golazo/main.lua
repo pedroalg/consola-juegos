@@ -5,6 +5,10 @@ local M = require 'match'
 local R = require 'draw'
 local Snd = require 'sound'
 local Comp = require 'comp'
+local N = require 'net'
+-- conexión entre dos consolas: solo existe dentro de la Consola (y al pedirla, el juego se abre también en la otra)
+local hayRed, red = pcall(require, 'consola.red')
+if not hayRed or type(red) ~= 'table' then red = nil end
 local okVer, VERSION = pcall(require, 'version')
 if not okVer then VERSION = nil end
 local g = love.graphics
@@ -16,7 +20,7 @@ local abs, min, max, floor, sin = math.abs, math.min, math.max, math.floor, math
 local app = {screen='title', sel=5, kind=1, csel=1, mode=1, dur=2, diff=2, home=16, away=4, step=1, cursor=16, paused=false, psel=1, t=0, form=1, style=2, tsel=3, offside=true, weather=1, replay=true, assist=2, osel=1}
 local DURS = {{'3 min', 3}, {'5 min', 5}, {'8 min', 8}}
 local DIFFS = {'Fácil', 'Normal', 'Difícil'}
-local MODES = {'1 jugador', '2 jugadores', 'CPU contra CPU'}
+local MODES = {'1 jugador', '2 jugadores', 'CPU contra CPU', 'En red'}
 local KINDS = {'Amistoso', 'Liga', 'Copa'}
 local KINDID = {nil, 'liga', 'copa'}
 local STYLE_LABEL = {'Defensiva', 'Equilibrada', 'Ofensiva'}
@@ -83,7 +87,7 @@ end
 
 ---------------------------------------------------------------- ajustes guardados
 local function saveSettings()
-  pcall(love.filesystem.write, 'ajustes2.txt', table.concat({app.mode, app.dur, app.diff, app.home, app.away, app.kind, Snd.musicOn and 1 or 0, app.offside and 1 or 0,
+  pcall(love.filesystem.write, 'ajustes2.txt', table.concat({app.mode == 4 and 1 or app.mode, app.dur, app.diff, app.home, app.away, app.kind, Snd.musicOn and 1 or 0, app.offside and 1 or 0,
     app.weather, app.replay and 1 or 0, app.assist}, ','))
 end
 local function loadSettings()
@@ -112,7 +116,7 @@ local prev = {{}, {}}
 local touches = {}
 local stick = {x=0, y=0}
 
-local function humansCount() return app.mode == 1 and 1 or (app.mode == 2 and 2 or 0) end
+local function humansCount() return (app.mode == 1 or app.mode == 4) and 1 or (app.mode == 2 and 2 or 0) end
 local function keySet(c) if humansCount() == 1 then return SOLO end return c == 1 and J1 or J2 end
 local function keyDown(list) for _, k in ipairs(list) do if love.keyboard.isDown(k) then return true end end return false end
 local function inList(list, k) for _, q in ipairs(list) do if q == k then return true end end return false end
@@ -183,21 +187,44 @@ local function newDemo()
   R.cam(demo, 0, true)
 end
 
+local net = {t=0}          -- role: 'host' calcula el partido, 'guest' lo recibe
+local netIni
+local function netReady() return red ~= nil and red.listo() end
+local function netCanHost() return netReady() and red.anfitrion() end
+local function myId() return net.role == 'guest' and 2 or 1 end
+local function mine(tm) return not net.role or tm.id == myId() end
+-- en red, la pausa la lleva la anfitriona: la invitada solo la pide
+local function setPause(v)
+  if net.role == 'guest' then if red then red.enviar({t='pausa', v=v and 1 or 0}) end return end
+  app.paused = v
+  if v then app.psel, app.sub = 1, nil end
+  Snd.crowd(not v)
+end
 local function startMatch(rival)
   local hum = {}
   local h, a = app.home, app.away
   if rival then app.mode = 1; h, a = app.comp.me, rival end
-  if app.mode == 1 then hum = {true, nil} elseif app.mode == 2 then hum = {true, true} end
+  if app.mode == 1 then hum = {true, nil} elseif app.mode == 2 or app.mode == 4 then hum = {true, true} end
   local tact = app.mode == 1 and {{form=M.FORM_NAMES[app.form], style=M.STYLE_NAMES[app.style]}} or nil
   -- ambiente del partido
   local wz = app.weather
   if wz == 1 then local r = love.math.random(); wz = r < .5 and 2 or (r < .72 and 3 or (r < .88 and 4 or 5)) end
   local cond = {night=wz == 3 or wz == 5, rain=wz == 4 or wz == 5}
+  local guest = netIni
+  if guest then cond = {night=guest.night == 1, rain=guest.rain == 1}; h, a = guest.h, guest.a end
   R.setCond(cond); Snd.rain(cond.rain)
   replay = nil; rec.seq = 0
   match = M.new{home=Teams[h], away=Teams[a], humans=hum, diff=app.diff, tactics=tact, rain=cond.rain, assist=app.assist,
-    halfLen=DURS[app.dur][2]*60/2, demo=app.mode == 3, teamsMod=Teams, offside=app.offside,
+    halfLen=guest and guest.len or DURS[app.dur][2]*60/2, demo=app.mode == 3, teamsMod=Teams, offside=app.offside,
     shootout=rival ~= nil and app.comp.kind == 'copa'}
+  net.role = nil
+  if guest then
+    match.net = true; net.role = 'guest'; net.lastState, net.gap = app.t, 0
+  elseif app.mode == 4 then
+    net.role = 'host'; net.seq, net.sig, net.in2 = 0, nil, {mx=0, my=0, a=false, b=false, na=0, nb=0}
+    net.sesion = red and red.sesion()
+    if red then red.enviar({t='ini', h=h, a=a, len=match.halfLen, night=cond.night and 1 or 0, rain=cond.rain and 1 or 0, v=tostring(VERSION)}) end
+  end
   match.isComp = rival ~= nil
   match.cond = cond
   match.stats = {{shots=0, corners=0, poss=0}, {shots=0, corners=0, poss=0}}
@@ -207,7 +234,7 @@ local function startMatch(rival)
   app.screen, app.paused = 'match', false
   helpT = app.mode == 3 and 0 or 9
   banner = nil
-  saveSettings()
+  if not guest then saveSettings() end
   Snd.crowd(true)
   Snd.play('whistle1', .55)
 end
@@ -237,6 +264,9 @@ local function quickOrder(d, abs_)
 end
 
 local function leaveMatch()
+  if net.role and netReady() then red.enviar({t=net.role == 'host' and 'fin' or 'fuera'}) end
+  if net.role == 'guest' then app.mode = net.prevMode or 1 end
+  net.role = nil
   app.screen = (match and match.isComp and app.comp) and 'comp' or 'title'
   app.paused = false; match = nil; Snd.crowd(false); app.csel, app.confirm = 1, false
   replay = nil; intro = nil; R.setCond(nil); Snd.rain(false)
@@ -342,7 +372,7 @@ local function menuAction(a)
     elseif a == 'left' or a == 'right' then
       local d = a == 'left' and -1 or 1
       if app.sel == 1 then app.kind = (app.kind - 1 + d) % 3 + 1
-      elseif app.sel == 2 then if app.kind == 1 then app.mode = (app.mode - 1 + d) % 3 + 1 end
+      elseif app.sel == 2 then if app.kind == 1 then app.mode = (app.mode - 1 + d) % (netCanHost() and 4 or 3) + 1 end
       elseif app.sel == 3 then app.dur = (app.dur - 1 + d) % 3 + 1
       elseif app.sel == 4 then app.diff = (app.diff - 1 + d) % 3 + 1 end
     elseif a == 'ok' then
@@ -431,7 +461,7 @@ local function menuAction(a)
       end
     elseif app.paused then
       local np = app.mode == 1 and 5 or 2
-      if a == 'back' or a == 'pause' then app.paused = false; Snd.crowd(true)
+      if a == 'back' or a == 'pause' then setPause(false)
       elseif a == 'up' then app.psel = (app.psel - 2) % np + 1
       elseif a == 'down' then app.psel = app.psel % np + 1
       elseif np == 4 and (app.psel == 2 or app.psel == 3) and (a == 'left' or a == 'right' or a == 'ok') then
@@ -441,11 +471,11 @@ local function menuAction(a)
       elseif np == 5 and app.psel == 4 then
         if a == 'ok' then app.sub = {step=1, sel=2, bsel=1} end
       elseif a == 'ok' then
-        if app.psel == 1 then app.paused = false; Snd.crowd(true) else leaveMatch() end
-      elseif a == 'back' or a == 'pause' then app.paused = false; Snd.crowd(true) end
+        if app.psel == 1 then setPause(false) else leaveMatch() end
+      elseif a == 'back' or a == 'pause' then setPause(false) end
     elseif matchOver() then
       if a == 'ok' or a == 'pause' or a == 'back' then leaveMatch() end
-    elseif a == 'pause' then app.paused, app.psel, app.sub = true, 1, nil; Snd.crowd(false) end
+    elseif a == 'pause' then setPause(true) end
   end
 end
 
@@ -456,6 +486,11 @@ local function playing() return app.screen == 'match' and not app.paused and not
 -- una pulsación cualquiera salta la presentación, la repetición o el descanso
 local function skipOverlay()
   if app.screen ~= 'match' or app.paused or not match then return false end
+  if net.role == 'guest' then
+    -- la presentación y el descanso los pasa la anfitriona: se le pide
+    if intro or (match.phase == 'half' and match.phaseT > 1.2) then red.enviar({t='skip'}) return true end
+    return false
+  end
   if intro then if intro.t > .5 then intro = nil end return true end
   if replay then endReplay(match) return true end
   if match.phase == 'half' and match.phaseT > 1.2 and not match.halfAck then match.halfAck = true return true end
@@ -582,7 +617,7 @@ function love.mousepressed(x, y, b, istouch)
 end
 
 local function autoPause()
-  if app.screen == 'match' and match and match.phase ~= 'end' then app.paused = true; app.psel = 1; Snd.crowd(false) end
+  if app.screen == 'match' and match and match.phase ~= 'end' and not app.paused then setPause(true) end
 end
 function love.focus(f) if not f then autoPause() end end
 function love.visible(v) if not v then autoPause() end end
@@ -631,9 +666,146 @@ local function handleEvents(m)
   Snd.events(m)
 end
 
+---------------------------------------------------------------- dos consolas en red
+-- la conexión se corta o la otra consola se va: la anfitriona sigue contra la máquina, la invitada vuelve a la portada
+local function netDrop(why)
+  if net.role == 'host' then
+    net.role = nil
+    app.mode = 1
+    if match then
+      local tm = match.teams[2]
+      tm.human, tm.ctrl, tm.charge, tm.aimMate = false, nil, nil, nil
+      if match.phase ~= 'end' then banner = {text=why .. ': sigues contra la máquina', t=4} end
+    end
+  elseif net.role == 'guest' then
+    net.role = nil
+    app.mode = net.prevMode or 1
+    -- con el partido acabado se queda viendo el resumen
+    if match and match.phase == 'end' then return end
+    leaveMatch()
+    if why then app.notice = {text=why, t=6} end
+  end
+end
+
+local function netMsg(msg)
+  local t = msg.t
+  if t == 'ini' then
+    local h, a, len = tonumber(msg.h), tonumber(msg.a), tonumber(msg.len)
+    if net.role == 'host' and red.anfitrion() then return end
+    if not (h and a and len) or h ~= floor(h) or a ~= floor(a) or h < 1 or a < 1 or h > #Teams or a > #Teams or h == a or len < 10 or len > 3600 then return end
+    if net.role ~= 'guest' then net.prevMode = app.mode == 4 and 1 or app.mode end
+    net.role = nil
+    app.mode, app.paused, app.sub = 4, false, nil
+    netIni = {h=h, a=a, len=len, night=msg.night, rain=msg.rain}
+    startMatch()
+    netIni = nil
+    net.sesion = red.sesion()
+  elseif net.role == 'guest' and match then
+    if t == 's' then
+      local st = N.unpack(msg.d)
+      if st and N.apply(match, st, R.liftUnit(), app.t - net.lastState) then
+        net.lastState = app.t
+        local pau = st.flags % 2 == 1
+        if pau ~= app.paused then
+          app.paused = pau
+          if pau then app.psel, app.sub = 1, nil end
+          Snd.crowd(not pau)
+        end
+        if floor(st.flags/2) % 2 == 0 then intro = nil end
+      end
+    elseif t == 'hud' then N.applyHud(match, msg)
+    elseif t == 'ev' then N.applyEvents(match, msg)
+    elseif t == 'fin' then netDrop(match.phase ~= 'end' and 'La otra consola salió del partido' or nil)
+    end
+  elseif net.role == 'host' and match then
+    if t == 'c' then
+      local i = net.in2
+      local mx, my, na, nb = tonumber(msg.mx), tonumber(msg.my), tonumber(msg.na), tonumber(msg.nb)
+      if mx and my and na and nb then
+        i.mx, i.my = max(-1, min(1, mx/100)), max(-1, min(1, my/100))
+        i.a, i.b = msg.a == 1, msg.b == 1
+        if na ~= i.na then i.na, i.aP = na, true end
+        if nb ~= i.nb then i.nb, i.bP = nb, true end
+      end
+    elseif t == 'skip' then skipOverlay()
+    elseif t == 'pausa' then if (msg.v == 1) ~= app.paused and match.phase ~= 'end' then setPause(msg.v == 1) end
+    elseif t == 'fuera' then netDrop('La otra consola salió del partido')
+    end
+  end
+end
+
+local function netHud()
+  local h, sig = N.hud(match)
+  if sig ~= net.sig then net.sig = sig; red.enviar(h) end
+end
+
+local function netPump(dt)
+  if not red then return end
+  local ok = red.listo()
+  -- al juntarse las dos en la portada, la anfitriona propone el partido en red
+  if ok and not net.was and app.screen == 'title' and red.anfitrion() then app.kind, app.mode = 1, 4 end
+  net.was = ok
+  if net.role and (not ok or red.sesion() ~= net.sesion) then netDrop('Se perdió la conexión') end
+  if not net.role and app.mode == 4 and not (ok and red.anfitrion()) then app.mode = 1 end
+  for msg in red.mensajes() do
+    if type(msg) == 'table' then netMsg(msg) end
+  end
+  if net.role == 'host' and match then
+    net.t = net.t - dt
+    if net.t <= 0 then
+      net.t = 1/30
+      net.seq = net.seq + 1
+      red.enviarRapido({t='s', d=N.pack(match, net.seq, (app.paused and 1 or 0) + (intro and 2 or 0), R.liftUnit())})
+      if net.seq % 4 == 0 then netHud() end
+    end
+  end
+end
+
+-- anfitriona: los controles que llegan de la otra consola, como si fueran un mando más
+local function netInput()
+  local i = net.in2
+  local inp = {mx=i.mx, my=i.my, a=i.a or i.aP or false, b=i.b or i.bP or false, aP=i.aP or false, bP=i.bP or false}
+  i.aP, i.bP = false, false
+  return inp
+end
+
+-- invitada: envía sus controles y mueve con suavidad lo que recibe
+local function guestUpdate(dt)
+  local c = readCtrl(1)
+  if c.aP then net.na = ((net.na or 0) + 1) % 1000 end
+  if c.bP then net.nb = ((net.nb or 0) + 1) % 1000 end
+  net.t = net.t - dt
+  if net.t <= 0 and net.role == 'guest' then
+    net.t = 1/30
+    red.enviarRapido({t='c', mx=floor(c.mx*100 + .5), my=floor(c.my*100 + .5), a=c.a and 1 or 0, b=c.b and 1 or 0, na=net.na or 0, nb=net.nb or 0})
+  end
+  if helpT > 0 then
+    helpT = helpT - dt
+    if match.phase == 'play' and match.phaseT > 4 then helpT = min(helpT, 1) end
+  end
+  if intro then
+    intro.t = intro.t + dt
+    R.cam(match, dt)
+    return
+  end
+  N.step(match, dt)
+  if match.phase == 'end' and not match.jingled then
+    match.jingled = true
+    local d = match.score[2] - match.score[1]
+    if d ~= 0 then Snd.play(d > 0 and 'victoria' or 'derrota', .7) end
+  end
+  Snd.update(dt, match)
+  R.updateTrail(match.ball)
+  R.update(match, dt)
+  handleEvents(match)
+  R.cam(match, dt)
+end
+
 function love.update(dt)
   dt = min(dt, 1/30)
   app.t = app.t + dt
+  if app.notice then app.notice.t = app.notice.t - dt; if app.notice.t <= 0 then app.notice = nil end end
+  netPump(dt)
   if banner then banner.t = banner.t - dt; if banner.t <= 0 then banner = nil end end
   Snd.music(app.screen ~= 'match')
   if app.screen ~= 'match' then
@@ -646,8 +818,10 @@ function love.update(dt)
   end
   if app.paused then menuAxis(dt) return end
   if matchOver() then menuAxis(dt) end
+  if match.net then guestUpdate(dt) return end
   local inputs = {}
-  if app.mode == 1 then inputs[1] = readCtrl(1)
+  if net.role == 'host' then inputs[1] = readCtrl(1); inputs[2] = netInput()
+  elseif app.mode == 1 or app.mode == 4 then inputs[1] = readCtrl(1)
   elseif app.mode == 2 then inputs[1] = readCtrl(1); inputs[2] = readCtrl(2) end
   if helpT > 0 then
     helpT = helpT - dt
@@ -676,8 +850,9 @@ function love.update(dt)
     st.poss = st.poss + dt
   end
   M.update(match, dt, inputs)
+  if net.role == 'host' and #match.events > 0 then netHud(); red.enviar(N.events(match)) end
   recFrame(match, dt)
-  if app.replay and match.phase == 'goal' and match.phaseT > 2.6 and not match.shoot and match.replayed ~= #match.goalsList then
+  if app.replay and not net.role and match.phase == 'goal' and match.phaseT > 2.6 and not match.shoot and match.replayed ~= #match.goalsList then
     match.replayed = #match.goalsList
     startReplay(match)
   end
@@ -690,7 +865,7 @@ function love.update(dt)
     match.jingled = true
     local d = match.score[1] - match.score[2]
     if match.compInfo and match.compInfo.pens then d = match.compInfo.won and 1 or -1 end
-    if app.mode == 1 and d ~= 0 then Snd.play(d > 0 and 'victoria' or 'derrota', .7) end
+    if (app.mode == 1 or net.role) and d ~= 0 then Snd.play(d > 0 and 'victoria' or 'derrota', .7) end
   end
   Snd.update(dt, match)
   R.updateTrail(match.ball)
@@ -896,6 +1071,19 @@ local function drawTitle()
   txt('Opciones' .. (inputMode == 'kb' and '  (tecla O)' or ''), W - 165, H - 58, 22, WHITE, 'center')
   hit(W - 300, H - 66, 270, 48, function() app.sel = 6; menuAction('ok') end)
   drawPreview(720, 70, 470, 168)
+  -- dos consolas juntas: quién arranca el partido en red
+  local note = app.notice and app.notice.text
+  if not note and netReady() then
+    local who = red.nombre and red.nombre() or nil
+    who = (type(who) == 'string' and who ~= '') and who or 'la otra consola'
+    if red.anfitrion() then note = app.mode == 4 and ('En red con ' .. who .. ': tú eliges los equipos') or ('Conectado con ' .. who .. ': elige Modo «En red»')
+    else note = 'Conectado con ' .. who .. ': el partido se elige en la otra consola' end
+  end
+  if note then
+    local nw = min(W - 40, tw(note, 20) + 36)
+    panel(W/2 - nw/2, 8, nw, 38, 12, .9, {.1, .3, .2})
+    txt(note, W/2, 14, 20, WHITE, 'center', nil, false)
+  end
   drawControls(720, 256, 470, inputMode == 'touch' and 'Controles táctiles' or (inputMode == 'pad' and 'Controles con mando' or 'Controles con teclado'))
 end
 
@@ -961,7 +1149,7 @@ local function drawTeams()
   g.setColor(.03, .05, .1, .8); g.rectangle('fill', 0, 0, W, H)
   local title
   if app.kind > 1 then title = 'Elige tu equipo para la ' .. KINDS[app.kind]:lower()
-  elseif app.mode == 1 then title = app.step == 1 and 'Elige tu equipo' or 'Elige el rival'
+  elseif app.mode == 1 or app.mode == 4 then title = app.step == 1 and 'Elige tu equipo' or 'Elige el equipo rival'
   else title = app.step == 1 and 'Equipo local' or 'Equipo visitante' end
   txt(title, W/2, 22, 50, WHITE, 'center')
   local cols, cw, ch, gx, gy = 5, 228, 122, 14, 12
@@ -988,7 +1176,7 @@ local function drawTeams()
   else local cur = Teams[app.cursor]; txt(cur.name, W/2, by - 2, 24, WHITE, 'center'); txt(cur.form .. ' · ' .. cur.style, W/2, by + 28, 18, MUTED, 'center', nil, false) end
   if app.step == 2 then
     local hm = Teams[app.home]
-    R.badge(64, 52, 44, hm, fonts[30]); txt(hm.short, 94, 34, 26, WHITE); txt(app.mode == 1 and 'Tu equipo' or 'Local', 94, 62, 16, MUTED, nil, nil, false)
+    R.badge(64, 52, 44, hm, fonts[30]); txt(hm.short, 94, 34, 26, WHITE); txt((app.mode == 1 or app.mode == 4) and 'Tu equipo' or 'Local', 94, 62, 16, MUTED, nil, nil, false)
   end
 end
 
@@ -1265,7 +1453,7 @@ local function drawPad()
   g.setColor(1, 1, 1, .1); g.circle('fill', st.x, st.y, st.r)
   g.setColor(1, 1, 1, .3); g.setLineWidth(2); g.circle('line', st.x, st.y, st.r)
   g.setColor(1, 1, 1, .45); g.circle('fill', st.x + stick.x*st.r*.6, st.y + stick.y*st.r*.6, st.r*.42)
-  local hasBall = match and match.teams[1].ctrl and match.ball.owner == match.teams[1].ctrl
+  local hasBall = match and match.teams[myId()].ctrl and match.ball.owner == match.teams[myId()].ctrl
   for _, b in ipairs(L.btns) do
    if b.a ~= 'order' or app.mode == 1 then
     local down = false
@@ -1453,8 +1641,9 @@ local function drawSummary(m, title, a, final)
   local yy = y + 218
   if final then
     local res
-    if app.mode == 1 then
-      res = m.score[1] > m.score[2] and '¡Has ganado!' or (m.score[1] < m.score[2] and 'Has perdido' or 'Empate')
+    if app.mode == 1 or net.role then
+      local d = (m.score[1] - m.score[2])*(net.role == 'guest' and -1 or 1)
+      res = d > 0 and '¡Has ganado!' or (d < 0 and 'Has perdido' or 'Empate')
     else
       res = m.score[1] == m.score[2] and 'Empate' or ('Gana ' .. (m.score[1] > m.score[2] and t1 or t2).def.name)
     end
@@ -1518,7 +1707,7 @@ local function drawMatchScreen()
   -- potencia del disparo
   for i, tm in ipairs(m.teams) do
     local fk = m.phase == 'restart' and m.rs and m.rs.ready and m.rs.team == tm and (m.rs.kind == 'penalty' or (m.rs.kind == 'freekick' and m.rs.wall))
-    if fk and tm.human and not m.demo and not (m.rs.set and m.rs.set.plays[m.rs.set.sel] ~= 'direct') then
+    if fk and tm.human and mine(tm) and not m.demo and not (m.rs.set and m.rs.set.plays[m.rs.set.sel] ~= 'direct') then
       -- hacia dónde irá el tiro: puntos del balón al palo elegido
       local gx = M.HL*tm.dir
       local sy = tm.stickY or 0
@@ -1538,7 +1727,7 @@ local function drawMatchScreen()
   drawScoreboard(m)
   drawRadar(m)
   -- saque del humano: qué pulsar
-  if m.phase == 'restart' and m.rs and m.rs.ready and m.rs.team.human and not m.demo and helpT <= 0 then
+  if m.phase == 'restart' and m.rs and m.rs.ready and m.rs.team.human and mine(m.rs.team) and not m.demo and helpT <= 0 then
     local key = inputMode == 'touch' and 'toca PASE' or (inputMode == 'pad' and 'pulsa A' or (app.mode == 2 and (m.rs.team.id == 1 and 'pulsa Z' or 'pulsa K') or 'pulsa Z'))
     local s = 'Elige dirección y ' .. key
     if m.rs.kind == 'penalty' then s = 'Elige lado y mantén para tirar: ' .. key

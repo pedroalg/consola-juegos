@@ -597,6 +597,8 @@ function R.clearFx() parts, confetti = {}, {} end
 
 ---------------------------------------------------------------- escena
 local items = {}
+function R.liftUnit() return S*KZ end
+
 function R.drawMatch(m, fonts, ctrl1, ctrl2)
   camX, camY = m.camX or 0, m.camY or 0
   curFonts = fonts
@@ -607,7 +609,9 @@ function R.drawMatch(m, fonts, ctrl1, ctrl2)
   drawPitch(m, fonts)
   -- sombras de todos antes que los cuerpos
   for _, p in ipairs(m.everyone or m.all) do
-    local d, f, fl, lift = poseOf(m, p)
+    local d, f, fl, lift
+    if m.net and p.nd then d, f, fl, lift = p.nd[1], p.nd[2], p.nd[3], p.nd[4]      -- en red, la postura viene de la otra consola
+    else d, f, fl, lift = poseOf(m, p) end
     p.dr = p.dr or {}
     p.dr[1], p.dr[2], p.dr[3], p.dr[4] = d, f, fl, lift
     local x, y = P(p.x, p.y, 0)
