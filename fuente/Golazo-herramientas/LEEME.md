@@ -50,3 +50,4 @@ Para publicar: `cd fuente/Golazo && zip -9 -r -X ../../juegos/Golazo.love . -x '
 - 3.9: el que saca queda clavado en el sitio (antes conservaba el impulso y se iba patinando, sobre todo en la banda). `GZ=deriva` mide cuánto se separa del balón.
 - 3.10: atributos por jugador (`atributos` en liga.lua: tiro, pase, regate, entrada y pie; `M.setAttrs`, `weakSide` en match.lua) y órdenes rápidas sin pausar (`quickOrder` en main.lua: teclas 1-2-3 o Q/E, L1/R1 en mando, botón DEF/EQU/ATA táctil).
 - 3.11: cambios y banquillo (`suplentes` en liga.lua, `tm.bench`, `M.substitute` en match.lua; pantalla `drawSubs` en la pausa; la máquina cambia al más cansado desde el 60).
+- 3.12: jugadas a balón parado (`setupSet`, `setDeliver`, `m.rs.set` en match.lua; B cambia de jugada y A saca; HUD en main.lua). `GZ=jugadas` prueba cada jugada 30 veces.

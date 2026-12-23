@@ -1518,7 +1518,7 @@ local function drawMatchScreen()
   -- potencia del disparo
   for i, tm in ipairs(m.teams) do
     local fk = m.phase == 'restart' and m.rs and m.rs.ready and m.rs.team == tm and (m.rs.kind == 'penalty' or (m.rs.kind == 'freekick' and m.rs.wall))
-    if fk and tm.human and not m.demo then
+    if fk and tm.human and not m.demo and not (m.rs.set and m.rs.set.plays[m.rs.set.sel] ~= 'direct') then
       -- hacia dónde irá el tiro: puntos del balón al palo elegido
       local gx = M.HL*tm.dir
       local sy = tm.stickY or 0
@@ -1543,9 +1543,45 @@ local function drawMatchScreen()
     local s = 'Elige dirección y ' .. key
     if m.rs.kind == 'penalty' then s = 'Elige lado y mantén para tirar: ' .. key
     elseif m.rs.kind == 'freekick' and m.rs.wall then s = 'Elige palo, mantén hasta la zona verde y suelta' end
+    local set = m.rs.set
+    if set then
+      -- jugadas: la elegida resaltada, y cómo cambiarla
+      local play = set.plays[set.sel]
+      local kb = inputMode == 'touch' and 'CENTRO' or (inputMode == 'pad' and 'B' or (app.mode == 2 and m.rs.team.id == 2 and 'L' or 'X'))
+      local ka = inputMode == 'touch' and 'PASE' or (inputMode == 'pad' and 'A' or (app.mode == 2 and m.rs.team.id == 2 and 'K' or 'Z'))
+      local tot = 0
+      for _, pl in ipairs(set.plays) do tot = tot + tw(M.PLAY_LABEL[pl], 20) + 34 end
+      local x = W/2 - tot/2
+      for i, pl in ipairs(set.plays) do
+        local wv = tw(M.PLAY_LABEL[pl], 20) + 26
+        local on = i == set.sel
+        panel(x, 108, wv, 36, 10, on and .95 or .6, on and {.14, .3, .5} or nil)
+        if on then g.setColor(R.P1); g.setLineWidth(2.5); g.rectangle('line', x, 108, wv, 36, 10) end
+        txt(M.PLAY_LABEL[pl], x + wv/2, 114, 20, on and WHITE or MUTED, 'center', nil, false)
+        x = x + wv + 8
+      end
+      s = kb .. ': cambiar de jugada  ·  ' .. ka .. ': sacar'
+      if play == 'direct' then s = kb .. ': cambiar de jugada  ·  elige palo y mantén ' .. ka .. ' hasta la zona verde'
+      elseif play == 'free' then s = kb .. ': cambiar de jugada  ·  apunta y ' .. ka .. ' para pasar' end
+      txt(s, W/2, 150, 18, WHITE, 'center', nil, true)
+      -- la zona a la que irá el balón y quién la ataca
+      local t = set.tgt[play == 'cross' and 'far' or play]
+      local who = play == 'short' and set.short or (play == 'near' and set.near or ((play == 'far' or play == 'cross') and set.far or nil))
+      if t then
+        local px, py = R.P(t[1], t[2], 0)
+        local pu = .7 + .3*sin(app.t*6)
+        g.setColor(1, .85, .2, .25*pu); g.ellipse('fill', px, py, 34, 20)
+        g.setColor(1, .85, .2, .9); g.setLineWidth(2.5); g.ellipse('line', px, py, 34, 20)
+      end
+      if who then
+        local px, py = R.P(who.x, who.y, 0)
+        g.setColor(1, .85, .2, .9); g.setLineWidth(2.5); g.ellipse('line', px, py, 20, 12)
+      end
+    else
     local w = tw(s, 22) + 30
     panel(W/2 - w/2, 110, w, 36, 12, .8)
     txt(s, W/2, 113, 22, WHITE, 'center', nil, false)
+    end
   end
   if banner and m.phase ~= 'goal' and not replay then
     local a = min(1, banner.t*3)

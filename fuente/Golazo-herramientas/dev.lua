@@ -411,6 +411,9 @@ return function(app, ctx)
       {40, 'm-equipos', function() app.kind = 1; app.mode = 1; app.screen = 'teams'; app.step = 2; app.home = 16; app.cursor = 4 end},
       {40, 'm-opciones', function() app.screen = 'options'; app.osel = 2 end},
       {200, 'm-juego', function() app.home, app.away = 16, 4; ctx.startMatch(); love.keypressed('space') end},
+      {260, 'm-corner', function() local m = ctx.getMatch(); M.restart(m, 'corner', m.teams[1], (M.HL - .3)*m.teams[1].dir, M.HW - .3) end},
+      {30, 'm-corner2', function() love.keypressed('x', 'x', false) end},
+      {300, 'm-falta', function() local m = ctx.getMatch(); M.restart(m, 'freekick', m.teams[1], (M.HL - 24)*m.teams[1].dir, -8) end},
       {40, 'm-pausa', function() love.keypressed('escape', 'escape', false) end},
       {20, 'm-cambios', function() app.psel = 4; love.keypressed('return', 'return', false) end},
       {20, 'm-cambios2', function() love.keypressed('down', 'down', false); love.keypressed('return', 'return', false) end},
@@ -437,6 +440,56 @@ return function(app, ctx)
       {2, 'as-3', function() fila(.7, .7) end},
       {2, 'as-4', function() fila(0, 1) end},
     }
+  end
+  if mode == 'jugadas' then
+    -- córners y faltas del humano con cada jugada: qué pasa con el balón
+    local function try(kind, play, k)
+      local m = M.new{home=Teams[16], away=Teams[4], humans={true}, diff=2, halfLen=999, teamsMod=Teams}
+      M.kickoff(m, 1, true)
+      for i = 1, 240 do M.update(m, 1/60, {{}}); m.events = {} end
+      local tm = m.teams[1]
+      local side = k % 2 == 0 and 1 or -1
+      if kind == 'corner' then M.restart(m, 'corner', tm, (M.HL - .3)*tm.dir, side*(M.HW - .3))
+      else M.restart(m, 'freekick', tm, (M.HL - 30)*tm.dir, side*(10 + k % 3*6)) end
+      local out, pressed, kicked, hold = nil, 0, false, 0
+      for i = 1, 60*14 do
+        local rs = m.rs
+        local inp = {mx=0, my=0}
+        if m.phase == 'restart' and rs and rs.ready and rs.set then
+          hold = hold + 1
+          local cur = rs.set.plays[rs.set.sel]
+          if hold > 150 and hold % 12 == 0 then
+            if cur ~= play then inp.b, inp.bP = true, true else inp.a, inp.aP = true, true end
+          end
+        elseif m.phase == 'restart' and rs and rs.ready and not rs.set then return 'sinJugadas' end
+        M.update(m, 1/60, {inp})
+        if m.phase ~= 'restart' then kicked = true end
+        for _, e in ipairs(m.events) do
+          local kx = e[1]
+          if kicked and not out and (kx == 'goal' or kx == 'save' or kx == 'catch' or kx == 'post' or kx == 'whistle' or kx == 'header' or kx == 'control' or kx == 'shot' or kx == 'block') then
+            out = kx == 'whistle' and e[2] or kx
+            if kx == 'control' or kx == 'header' or kx == 'shot' then out = out .. (e[2] == 1 and 'Propio' or 'Rival') end
+          end
+        end
+        m.events = {}
+        if out then
+          -- deja correr un poco más por si acaba en gol
+          local fin; for j = 1, 150 do M.update(m, 1/60, {{mx=tm.dir, my=0}}); for _, e in ipairs(m.events) do if e[1] == 'goal' then fin = e[2] == 1 and 'GOL' or 'golRival' elseif not fin and (e[1] == 'save' or e[1] == 'catch' or e[1] == 'post' or e[1] == 'block' or (e[1] == 'whistle' and e[2] ~= 'kickoff')) then fin = out .. '>' .. (e[1] == 'whistle' and e[2] or e[1]) end end; m.events = {} end; out = fin or out
+          break
+        end
+      end
+      return out or 'nada'
+    end
+    for _, c in ipairs{{'corner', 'near'}, {'corner', 'far'}, {'corner', 'short'}, {'freekick', 'cross'}, {'freekick', 'short'}} do
+      local res = {}
+      for k = 1, 30 do local o = try(c[1], c[2], k); res[o] = (res[o] or 0) + 1 end
+      local line = {}
+      for k, v in pairs(res) do line[#line+1] = k .. '=' .. v end
+      table.sort(line)
+      print(('jugada %s %s | %s'):format(c[1], c[2], table.concat(line, ' ')))
+    end
+    love.event.quit()
+    return
   end
   if mode == 'keys' then
     -- pulsa todas las teclas en cada pantalla, con y sin toques, para cazar errores

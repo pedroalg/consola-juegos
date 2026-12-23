@@ -364,11 +364,11 @@ local function kick(m, p, vx, vy, vz, human)
   b.owner, b.hold = nil, false
   b.vx, b.vy, b.vz = vx, vy, vz or 0
   b.curl = 0
-  b.chip, b.fk = nil, nil
+  b.chip, b.fk, b.setPlay = nil, nil, nil
   -- quién está en fuera de juego en el momento del pase (no cuenta en saques de banda, de puerta ni córners)
   b.offs = nil
   local rk = m.phase == 'restart' and m.rs and m.rs.kind
-  if m.rules.offside and not m.shoot and rk ~= 'throw' and rk ~= 'goalkick' and rk ~= 'corner' then
+  if m.rules.offside and not m.shoot and rk ~= 'throw' and rk ~= 'goalkick' and rk ~= 'corner' and not (m.rs and m.rs.set) then
     local line = offLine(m, p.team) + .35
     for _, q in ipairs(p.team.players) do
       if q ~= p and not q.off and q.x*p.team.dir > line then b.offs = b.offs or {}; b.offs[q] = true end
@@ -592,6 +592,71 @@ function M.kickoff(m, teamId, first)
   for _, tm in ipairs(m.teams) do if tm.human then tm.ctrl = tm == m.kickTeam and tk or tm.players[10] end end
 end
 
+-- jugadas a balón parado: quién va a cada zona y qué opciones tiene el que saca
+M.PLAY_LABEL = {near='Primer palo', far='Segundo palo', short='En corto', free='Libre', direct='Tiro directo', cross='Centro al área'}
+local function setupSet(m, rs)
+  local tm, kind = rs.team, rs.kind
+  local gx = oppGoalX(tm)
+  local toGoal = len(gx - rs.x, rs.y)
+  if kind ~= 'corner' and not (kind == 'freekick' and toGoal < 48) then return end
+  local side = rs.y < 0 and -1 or 1
+  local pool = {}
+  for _, q in ipairs(tm.players) do if not q.gk and not q.off and q ~= rs.taker then pool[#pool+1] = q end end
+  if #pool < 4 then return end
+  local function take(score)
+    local best, bs, bi
+    for i, q in ipairs(pool) do local sc = score(q); if not bs or sc > bs then best, bs, bi = q, sc, i end end
+    table.remove(pool, bi)
+    return best
+  end
+  local function upf(q) return ((q.role == 'st' or q.role == 'wing') and 3 or (q.role == 'cm' and 1 or 0)) - len(gx - q.x, q.y)*.05 end
+  local set = {spots={}, sel=1}
+  set.short = take(function(q) return -len(q.x - rs.x, q.y - rs.y) - ((q.role == 'st' or q.role == 'cb') and 6 or 0) end)
+  set.near = take(upf)
+  -- al segundo palo, el más alto de los que llegan a tiempo
+  set.far = take(function(q) return (q.hs or 1)*30 - max(0, len(gx - q.x, q.y) - 30)*.6 + (q.role == 'st' and 1 or 0) end)
+  set.pen = take(upf)
+  local d = tm.dir
+  if kind == 'corner' then
+    set.plays = {'near', 'far', 'short', 'free'}
+    set.spots[set.short] = {rs.x - d*2.5, rs.y - side*5}
+  else
+    set.plays = (rs.wall and toGoal < 33 and toGoal > 13) and {'direct', 'cross', 'short', 'free'} or {'cross', 'short', 'free'}
+    local ux, uy = norm(-rs.x*.2, -rs.y - side*.01)
+    set.spots[set.short] = {rs.x - d*2 + ux*2, rs.y + (abs(rs.y) > 8 and -side or side)*6.5}
+  end
+  set.spots[set.near] = {gx - d*10, side*2.5}
+  set.spots[set.far] = {gx - d*11, -side*5.5}
+  set.spots[set.pen] = {gx - d*13, -side*1}
+  set.tgt = {near={gx - d*4.8, side*3.3}, far={gx - d*6, -side*4.3}, cross={gx - d*8.5, -side*2.2}}
+  rs.set = set
+end
+-- ejecuta la jugada elegida
+local function setDeliver(m, p, play, human)
+  local rs = m.rs
+  local set, tm = rs.set, p.team
+  if play == 'short' then passTo(m, p, set.short, false, human, human and 0 or tm.aimErr) return end
+  local q = play == 'near' and set.near or set.far
+  local t = set.tgt[play]
+  local wob = 1.1 + (3 - (p.at and p.at.pa or 3))*.45
+  if not human then wob = wob*2.4 end
+  local tx, ty = t[1] + (rnd() - .5)*wob, t[2] + (rnd() - .5)*wob*1.4
+  local dx, dy, dd = norm(tx - p.x, ty - p.y)
+  local T = play == 'near' and clamp(.72 + dd*.013, .85, 1.2) or clamp(.95 + dd*.02, 1.25, 1.7)
+  kick(m, p, dx*dd/T, dy*dd/T, (1.75 + .5*GRAV*T*T)/T, false)        -- llega a la altura de la cabeza
+  m.ball.setPlay = play
+  tm.passTo, tm.passT = q, 0
+  if tm.human then tm.ctrl = q end
+  -- los otros rematadores también atacan su zona
+  for _, o in ipairs{set.near, set.far, set.pen} do
+    if o ~= q then
+      local ot = o == set.near and set.tgt.near or (o == set.far and set.tgt.far or {t[1] - tm.dir*4, 0})
+      o.run = {kind='behind', x=ot[1], y=ot[2], t=T + .6}; o.runCd = 0
+    end
+  end
+  ev(m, 'pass', tm.id)
+end
+
 function M.restart(m, kind, tm, x, y, taker)
   local b = m.ball
   if m.shoot and kind ~= 'penalty' then m.shoot.res = m.shoot.res or 'miss' return end      -- tanda: el balón salió
@@ -620,6 +685,7 @@ function M.restart(m, kind, tm, x, y, taker)
       end
     end
   end
+  setupSet(m, m.rs)
   m.poss = tm
   clearPass(m)
   if tm.human then tm.ctrl = taker end
@@ -712,6 +778,19 @@ local function humanControl(m, tm, inp, dt)
   elseif hasBall and b.hold then
     if not p.gk or taking then p.tvx, p.tvy = 0, 0 end
     if il > .15 and not p.gk then p.fx, p.fy = mx/il, my/il end -- el lanzador de un saque solo gira
+  end
+
+  -- balón parado con jugadas: B cambia de jugada, A la ejecuta (en «Tiro directo» y «Libre» se saca como siempre)
+  if taking and m.rs.set and hasBall then
+    local set = m.rs.set
+    if inp.bP then set.sel = set.sel % #set.plays + 1; tm.bHold = nil; tm.charge = nil return end
+    local play = set.plays[set.sel]
+    if play ~= 'free' and play ~= 'direct' then
+      tm.charge, tm.bHold = nil, nil
+      if inp.aP then setDeliver(m, p, play == 'cross' and 'far' or play, true) end
+      return
+    end
+    inp = {mx=inp.mx, my=inp.my, a=inp.a, aP=inp.aP}                 -- B ya está usado
   end
 
   -- protección: parado con el balón y un rival encima, le da la espalda y lo aguanta un par de segundos
@@ -922,6 +1001,9 @@ local function carrierAI(m, p, dt)
       shoot(m, p, dx, dy, .5 + rnd()*.35, false, rnd() < .5 and 1 or -1)
     elseif kind == 'freekick' and m.rs.wall and (toGoal < 27 or rnd() < .5) then
       fkShot(m, p, .45 + rnd()*.3, false, rnd() < .5 and 1 or -1)
+    elseif m.rs and m.rs.set and ((kind == 'corner' and rnd() < .5) or (kind ~= 'corner' and toGoal < 40 and rnd() < .3)) then
+      local r = rnd()
+      setDeliver(m, p, r < .18 and 'short' or (r < .55 and 'near' or 'far'), false)
     elseif kind == 'corner' then
       local tx, ty = gx - tm.dir*(8 + rnd()*5), (rnd() - .5)*10
       local dx, dy, d = norm(tx - p.x, ty - p.y)
@@ -1306,6 +1388,7 @@ local function teamAI(m, tm, dt)
           if d < far then hx, hy = rs.x + dx*far, rs.y + dy*far end
         end
         if rs.wall and rs.wall[p] then hx, hy = rs.wall[p][1], rs.wall[p][2] end
+        if rs.set and rs.set.spots[p] then hx, hy = rs.set.spots[p][1], rs.set.spots[p][2] end
         if rs.kind == 'penalty' then
           -- todos fuera del área menos el lanzador y el portero
           local ax = hx*rs.team.dir
@@ -1677,7 +1760,13 @@ local function contacts(m, dt)
     local hv, hz = 13, .3
     local gx = oppGoalX(tm)
     local tg = len(gx - p.x, p.y)
-    if tm.human and tm.ctrl == p then
+    if b.setPlay and tg < 18 and b.lastTeam == tm then
+      -- remate de la jugada ensayada: a puerta, lejos del portero (o al lado que marque el joystick)
+      local gk = tm.opp.players[1]
+      local sy = (tm.human and tm.ctrl == p and abs(tm.stickY or 0) > .3) and sgn(tm.stickY) or (gk.y > 0 and -1 or 1)
+      dx, dy = norm(gx - p.x, sy*(GOAL - .8) + (rnd() - .5)*1.4 - p.y); hv, hz = b.setPlay == 'near' and 20 or 17, -1.5
+      if not (tm.human and not m.demo) then dx, dy = norm(gx - p.x, (rnd() - .5)*GOAL*1.7 - p.y); hv = 15.5 end      -- la máquina remata peor
+    elseif tm.human and tm.ctrl == p then
       dx, dy = p.fx, p.fy
       if tg < 18 and dx*tm.dir > .2 then dx, dy = norm(gx - p.x, clamp(p.y + dy*30, -GOAL + .8, GOAL - .8) - p.y); hv, hz = 16, -1.5 end
     elseif tg < 18 then
