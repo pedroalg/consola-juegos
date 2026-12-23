@@ -167,11 +167,59 @@ def frameJoints(kind, ph=0.0):
         J = pose({'L': (.15, .2), 'R': (-.2, .35)}, None,
                  armsAbs={'L': (v(-.06, .06, .27), v(0, .04, .25)), 'R': (v(.1, .06, .26), v(.02, .04, .25))})
         return tilt(J, lambda p: roty(p, 1.4), .45)
+    # ---- 3.13: remates, portero, celebraciones, regates, caídas y controles
+    if kind == 'volley':     # volea: cuerpo ladeado y la pierna de golpeo horizontal
+        J = pose({'R': (1.25, .12), 'L': (-.15, .35)}, {'L': (-.3, .4, .9), 'R': (.2, .4, .9)}, lean=-.1, twist=-.35, pelz=.95)
+        return tilt(J, lambda p: roty(p, -.55), 1.0)
+    if kind == 'bicycle':    # chilena: de espaldas en el aire, una pierna arriba golpeando
+        J = pose({'R': (1.75, .1), 'L': (.95, 1.1)}, {'L': (-.5, .3, .9), 'R': (-.5, .3, .9)}, lean=.0)
+        return tilt(J, lambda p: rotx(p, 1.45), 1.05)
+    if kind == 'divehead':   # cabezazo en plancha: horizontal, brazos atrás
+        J = pose({'L': (-.1, .15), 'R': (-.25, .35)}, {'L': (-.9, .3, .5), 'R': (-.9, .3, .5)}, lean=.0)
+        return tilt(J, lambda p: rotx(p, -1.3), .8)
+    if kind == 'divehigh':   # estirada alta: casi vertical en el aire, un brazo arriba del todo
+        J = pose({'L': (.1, .25), 'R': (-.25, .5)}, None,
+                 armsAbs={'L': (v(-.1, .04, .26), v(-.03, .03, .26)), 'R': (v(.2, .05, .1), v(.1, .05, .2))})
+        return tilt(J, lambda p: roty(p, .85), 1.0)
+    if kind == 'smother':    # salida a los pies: tendido de lado a ras de suelo, manos por delante
+        J = pose({'L': (.5, .7), 'R': (.2, .4)}, None,
+                 armsAbs={'L': (v(-.05, .2, .15), v(0, .22, .1)), 'R': (v(.08, .22, .12), v(0, .22, .08))})
+        return tilt(J, lambda p: roty(p, 1.5), .24)
+    if kind == 'catch':      # blocaje: rodilla al suelo y el balón abrazado
+        return pose({'L': (1.3, 1.5), 'R': (.1, 1.45)}, None, lean=.5, pelz=.55, stance=.13,
+                    armsAbs={'L': (v(-.08, .14, -.18), v(.15, .12, .04)), 'R': (v(.08, .14, -.18), v(-.15, .12, .04))})
+    if kind == 'kneeslide':  # celebración de rodillas, brazos abiertos y cuerpo hacia atrás
+        return pose({'L': (.15, 1.75), 'R': (.15, 1.75)}, None, lean=-.35, pelz=.5, stance=.16,
+                    armsAbs={'L': (v(-.24, -.02, .12), v(-.2, -.02, .16)), 'R': (v(.24, -.02, .12), v(.2, -.02, .16))})
+    if kind == 'plane':      # carrera de celebración con los brazos en cruz
+        return pose({'L': (.55, .35), 'R': (-.45, .85)}, None, lean=.14, pelz=.93, stance=.08,
+                    armsAbs={'L': (v(-.27, 0, .03), v(-.25, 0, .05)), 'R': (v(.27, 0, .03), v(.25, 0, .05))})
+    if kind == 'sad':        # cabizbajo, manos en la cintura
+        return pose({'L': (.03, .08), 'R': (-.03, .08)}, None, lean=.2, pelz=.94, stance=.13,
+                    armsAbs={'L': (v(-.17, -.04, -.2), v(.1, .05, -.1)), 'R': (v(.17, -.04, -.2), v(-.1, .05, -.1))})
+    if kind == 'stepover':   # bicicleta: una pierna pasa por encima del balón
+        return pose({'R': (.75, .55), 'L': (-.12, .4)}, {'L': (.4, .7, .6), 'R': (-.3, .6, .7)}, lean=.1, twist=.5, pelz=.88, stance=.03)
+    if kind == 'tumble':     # rodando por el suelo, encogido
+        J = pose({'L': (1.5, 1.7), 'R': (1.2, 1.9)}, {'L': (.9, 1.4, .3), 'R': (.9, 1.4, .3)}, lean=.5)
+        return tilt(J, lambda p: roty(rotx(p, -1.0), .5), .34)
+    if kind == 'protest':    # protestando: brazos abiertos, palmas arriba
+        return pose({'L': (.08, .1), 'R': (-.1, .15)}, None, lean=-.06, pelz=.94, stance=.14,
+                    armsAbs={'L': (v(-.2, .08, -.14), v(-.16, .14, .06)), 'R': (v(.2, .08, -.14), v(.16, .14, .06))})
+    if kind == 'chest':      # control con el pecho: pecho fuera, brazos atrás y abiertos
+        return pose({'L': (.12, .3), 'R': (-.1, .3)}, None, lean=-.28, pelz=.92, stance=.15,
+                    armsAbs={'L': (v(-.24, -.1, -.08), v(-.14, -.06, -.16)), 'R': (v(.24, -.1, -.08), v(.14, -.06, -.16))})
+    if kind == 'thigh':      # control con el muslo: rodilla arriba
+        return pose({'R': (1.25, 1.35), 'L': (-.03, .15)}, {'L': (-.2, .5, .8), 'R': (.1, .5, .8)}, lean=-.08, pelz=.95, stance=.09)
+    if kind == 'ask':        # pide el balón con el brazo en alto
+        return pose({'L': (.3, .3), 'R': (-.25, .5)}, None, lean=.08, pelz=.94, stance=.09,
+                    armsAbs={'L': (v(-.05, .1, -.24), v(0, .16, -.08)), 'R': (v(.1, .04, .27), v(.03, .03, .27))})
     raise ValueError(kind)
 
 FRAMES = [('idle', 0)] + [('run', i/12*2*math.pi) for i in range(12)] + [('jog', i/8*2*math.pi) for i in range(8)] + \
          [('windup', 0), ('strike', 0), ('slide', 0), ('down', 0), ('dive', 0), ('celebrate', 0), ('throw', 0),
-          ('ready', 0), ('jump', 0), ('pass', 0), ('rue', 0), ('trap', 0), ('kneel', 0), ('hold', 0), ('shield', 0), ('poke', 0), ('punch', 0), ('tussle', 0), ('card', 0)]
+          ('ready', 0), ('jump', 0), ('pass', 0), ('rue', 0), ('trap', 0), ('kneel', 0), ('hold', 0), ('shield', 0), ('poke', 0), ('punch', 0), ('tussle', 0), ('card', 0),
+          ('volley', 0), ('bicycle', 0), ('divehead', 0), ('divehigh', 0), ('smother', 0), ('catch', 0), ('kneeslide', 0), ('plane', 0),
+          ('sad', 0), ('stepover', 0), ('tumble', 0), ('protest', 0), ('chest', 0), ('thigh', 0), ('ask', 0)]
 
 def heading(J, ang):
     return {k: rotz(p, ang) for k, p in J.items()}
@@ -399,7 +447,7 @@ def dorsal(F):
     return cx, cy, ex[0], ex[1], ey[0], ey[1], float(F['fwd'] @ DIR)
 
 WRAP = 32
-def players(OUT, only_extras=False):
+def players(OUT, only_extras=False, start=0):
     nF = len(FRAMES)
     sheets = {}
     def put(key, di, fi, sh, a):
@@ -414,6 +462,8 @@ def players(OUT, only_extras=False):
         for fi, (kind, ph) in enumerate(FRAMES):
             J = heading(frameJoints(kind, ph), -di*2*math.pi/NDIR)
             P, F = build(J)
+            if fi < start:
+                meta.setdefault(di, []).append(dorsal(F)); continue
             geo = render(P, F, full=not only_extras)
             for name, (sh, a) in extras(P, F, geo).items(): put(name, di, fi, sh, a)
             meta.setdefault(di, []).append(dorsal(F))
@@ -431,6 +481,18 @@ def players(OUT, only_extras=False):
                     put('shirt', di, fi, np.where(tot > 0, (s1*a1 + s2*a2)/np.maximum(tot, 1e-6), np.maximum(s1, s2)), tot)
                 put('shirt2_' + pat, di, fi, *L['shirt2'])
         print('dir', di, flush=True)
+    if start > 0:
+        # solo las poses nuevas: se pegan sobre las hojas que ya había (misma anchura; la hoja crece hacia abajo por bloques)
+        for i, (a, b) in enumerate(list(PACK) + list(PACK2)):
+            old = np.asarray(Image.open(os.path.join(OUT, 'jug%d.png' % i)).convert('RGBA'))
+            for k, name in enumerate((a, b)):
+                keep = np.zeros(sheets[name].shape[:2], dtype=bool)
+                for fi in range(start):
+                    r0, c0 = NDIR*(fi//WRAP), fi % WRAP
+                    keep[r0*CELL:(r0 + NDIR)*CELL, c0*CELL:(c0 + 1)*CELL] = True
+                hh, ww = min(old.shape[0], keep.shape[0]), min(old.shape[1], keep.shape[1])
+                sub = sheets[name][:hh, :ww]
+                sub[keep[:hh, :ww]] = old[:hh, :ww, k*2:k*2 + 2][keep[:hh, :ww]]
     for i, (a, b) in enumerate(PACK2):
         img = np.concatenate([sheets[a], sheets[b]], axis=2)
         Image.fromarray(img, 'RGBA').save(os.path.join(OUT, 'jug%d.png' % (7 + i)))
@@ -534,7 +596,8 @@ def grass(OUT, HL=50.0, HW=32.0):
 def main():
     OUT = sys.argv[1] if len(sys.argv) > 1 else 'sprites'
     os.makedirs(OUT, exist_ok=True)
-    if len(sys.argv) > 2 and sys.argv[2] == 'extras': players(OUT, True); return      # solo peinados, barba, cinta y dorsal
+    if len(sys.argv) > 2 and sys.argv[2] == 'extras': players(OUT, True); return
+    if len(sys.argv) > 3 and sys.argv[2] == 'desde': players(OUT, False, int(sys.argv[3])); return   # solo las poses desde esa (OUT debe tener ya las hojas)      # solo peinados, barba, cinta y dorsal
     grass(OUT); ball(OUT)
     if len(sys.argv) > 2 and sys.argv[2] == 'rapido': return
     players(OUT)
