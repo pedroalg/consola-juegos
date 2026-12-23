@@ -412,6 +412,9 @@ return function(app, ctx)
       {40, 'm-opciones', function() app.screen = 'options'; app.osel = 2 end},
       {200, 'm-juego', function() app.home, app.away = 16, 4; ctx.startMatch(); love.keypressed('space') end},
       {40, 'm-pausa', function() love.keypressed('escape', 'escape', false) end},
+      {20, 'm-cambios', function() app.psel = 4; love.keypressed('return', 'return', false) end},
+      {20, 'm-cambios2', function() love.keypressed('down', 'down', false); love.keypressed('return', 'return', false) end},
+      {20, 'm-cambios3', function() love.keypressed('return', 'return', false); love.keypressed('escape', 'escape', false) end},
       {40, 'm-pausa-tactil', function() love.touchpressed(1, 900, 100); love.touchreleased(1) end},
     }
   end

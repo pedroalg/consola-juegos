@@ -63,6 +63,12 @@ for i, t in ipairs(T) do
     t.looks = {}
     for code in asp:gmatch('%S+') do t.looks[#t.looks+1] = {skin=tonumber(code:sub(1, 1)), hair=code:sub(2, 2)} end
   end
+  local sup = names and Liga.suplentes and Liga.suplentes[t.short]
+  t.bench = {}
+  for k = 1, 5 do
+    local nm, rl = (type(sup) == 'table' and sup[k] or ''):match('^(.-):([dma])$')
+    t.bench[k] = {name=nm or INV[(i*11 + k*5) % #INV + 1], role=rl or ({'d', 'd', 'm', 'm', 'a'})[k]}
+  end
   local atr = names and Liga.atributos and Liga.atributos[t.short]
   if type(atr) == 'string' then
     t.attrs = {}

@@ -416,20 +416,36 @@ local function menuAction(a)
       app.screen = app.tact.back
     end
   elseif app.screen == 'match' then
-    if app.paused then
-      local np = app.mode == 1 and 4 or 2
-      if a == 'up' then app.psel = (app.psel - 2) % np + 1
+    if app.paused and app.sub then
+      -- pantalla de cambios: primero quién sale, luego quién entra
+      local sb, tm = app.sub, match.teams[1]
+      if sb.step == 1 then
+        if a == 'up' then sb.sel = (sb.sel - 3) % 10 + 2 elseif a == 'down' then sb.sel = (sb.sel - 1) % 10 + 2
+        elseif a == 'ok' then if not tm.players[sb.sel].off and tm.subsLeft > 0 then sb.step, sb.bsel = 2, 1 end
+        elseif a == 'back' or a == 'pause' then app.sub = nil end
+      else
+        if a == 'up' then sb.bsel = (sb.bsel - 2) % #tm.bench + 1 elseif a == 'down' then sb.bsel = sb.bsel % #tm.bench + 1
+        elseif a == 'ok' then
+          if M.substitute(match, tm, sb.sel, sb.bsel) then sb.step = 1 end
+        elseif a == 'back' or a == 'pause' then sb.step = 1 end
+      end
+    elseif app.paused then
+      local np = app.mode == 1 and 5 or 2
+      if a == 'back' or a == 'pause' then app.paused = false; Snd.crowd(true)
+      elseif a == 'up' then app.psel = (app.psel - 2) % np + 1
       elseif a == 'down' then app.psel = app.psel % np + 1
       elseif np == 4 and (app.psel == 2 or app.psel == 3) and (a == 'left' or a == 'right' or a == 'ok') then
         local d = a == 'left' and -1 or 1
         if app.psel == 2 then app.form = (app.form - 1 + d) % #M.FORM_NAMES + 1 else app.style = (app.style - 1 + d) % 3 + 1 end
         applyTactics()
+      elseif np == 5 and app.psel == 4 then
+        if a == 'ok' then app.sub = {step=1, sel=2, bsel=1} end
       elseif a == 'ok' then
         if app.psel == 1 then app.paused = false; Snd.crowd(true) else leaveMatch() end
       elseif a == 'back' or a == 'pause' then app.paused = false; Snd.crowd(true) end
     elseif matchOver() then
       if a == 'ok' or a == 'pause' or a == 'back' then leaveMatch() end
-    elseif a == 'pause' then app.paused, app.psel = true, 1; Snd.crowd(false) end
+    elseif a == 'pause' then app.paused, app.psel, app.sub = true, 1, nil; Snd.crowd(false) end
   end
 end
 
@@ -605,6 +621,7 @@ local function handleEvents(m)
       else banner = {text=pd and pd.kind == 'penalty' and '¡Penalti!' or 'Falta', t=1.6} end
     end
     if e[1] == 'offside' then banner = {text='Fuera de juego', t=1.8} end
+    if e[1] == 'sub' and m.phase == 'play' and not app.paused then banner = {text='Cambio en ' .. m.teams[e[2]].def.name .. ': entra ' .. e[3], t=2.2} end
     if e[1] == 'shootout' then banner = {text='Tanda de penaltis', t=2.4} end
     if e[1] == 'tactic' and m.phase == 'play' then
       local nm = m.teams[e[2]].def.name
@@ -1277,6 +1294,7 @@ local ROLE_ABBR = {gk='POR', cb='DFC', fb='LAT', cm='MC', wing='EXT', st='DC'}
 local function roleOf(p) return p.pivot and 'MCD' or (p.am and 'MP' or (ROLE_ABBR[p.role] or '')) end
 
 -- presentación del partido: competición, ambiente y las dos alineaciones sobre el campo
+local drawSubs
 -- atributos en pequeño: tiro, pase, regate, entrada (más claro cuanto mejor) y pie bueno
 local ATTR_L = {'T', 'P', 'R', 'E'}
 local function attrChips(p, x, y, a, dir)
@@ -1291,6 +1309,52 @@ local function attrChips(p, x, y, a, dir)
     txt(ATTR_L[i] .. k, x + (i - 1)*w + (w - 3)/2, y + 9, 14, col, 'center', (k >= 3 and 1 or .6)*a, false)
   end
   txt(p.foot == 'L' and 'ZU' or 'DI', x + 4*w + (w - 3)/2, y + 9, 14, p.foot == 'L' and GOLD or MUTED, 'center', .8*a, false)
+end
+
+-- cambios: a la izquierda los que juegan con su cansancio, a la derecha el banquillo
+function drawSubs(m)
+  local tm, sb = m.teams[1], app.sub
+  local x, y, w = 600, 96, 640
+  panel(x, y, w, 560, 16, .93)
+  txt(sb.step == 1 and '¿Quién sale?' or '¿Quién entra por ' .. tm.players[sb.sel].name .. '?', x + 22, y + 10, 26, GOLD)
+  txt('Quedan ' .. tm.subsLeft .. ' cambios', x + w - 22, y + 16, 18, MUTED, 'right', nil, false)
+  for j = 2, 11 do
+    local p = tm.players[j]
+    local yy = y + 54 + (j - 2)*33
+    local sel = sb.sel == j
+    if sel then g.setColor(.14, .28, .48, .95); g.rectangle('fill', x + 12, yy - 2, 330, 30, 7) end
+    local col = p.off and MUTED or WHITE
+    txt(tostring(p.num), x + 44, yy, 20, GOLD, 'right', p.off and .4 or 1, false)
+    txt(p.name .. (p.subIn and '  (entró)' or ''), x + 54, yy, 20, col, 'left', p.off and .4 or 1, false)
+    txt(p.off and 'expulsado' or roleOf(p), x + 250, yy + 3, 14, MUTED, 'right', nil, false)
+    -- fuerzas que le quedan
+    local e = p.off and 0 or max(0, 1 - p.tired*1.25)*(.55 + .45*p.sta)
+    g.setColor(1, 1, 1, .12); g.rectangle('fill', x + 262, yy + 9, 72, 9, 4)
+    g.setColor(e > .55 and .25 or .95, e > .3 and .8 or .3, .3); g.rectangle('fill', x + 262, yy + 9, 72*e, 9, 4)
+    local jj = j
+    hit(x + 12, yy - 2, 330, 30, function() if sb.step == 1 or true then sb.step, sb.sel = 1, jj; menuAction('ok') end end)
+  end
+  txt('Banquillo', x + 372, y + 54, 18, MUTED, 'left', nil, false)
+  for k, s in ipairs(tm.bench) do
+    local yy = y + 84 + (k - 1)*58
+    local sel = sb.step == 2 and sb.bsel == k
+    panel(x + 362, yy, 262, 50, 10, s.used and .3 or .8, sel and {.14, .28, .48} or nil)
+    if sel then g.setColor(R.P1); g.setLineWidth(2.5); g.rectangle('line', x + 362, yy, 262, 50, 10) end
+    txt(tostring(s.num), x + 396, yy + 4, 20, GOLD, 'right', s.used and .35 or 1, false)
+    txt(s.name, x + 406, yy + 4, 20, WHITE, 'left', s.used and .35 or 1, false)
+    txt(s.used and 'ya ha entrado' or (({d='Defensa', m='Medio', a='Atacante'})[s.role] .. ' · T' .. s.attrs:sub(1, 1) .. ' P' .. s.attrs:sub(2, 2) .. ' R' .. s.attrs:sub(3, 3) .. ' E' .. s.attrs:sub(4, 4)), x + 406, yy + 29, 14, MUTED, 'left', s.used and .5 or 1, false)
+    local kk = k
+    hit(x + 362, yy, 262, 50, function() if sb.step == 2 then sb.bsel = kk; menuAction('ok') end end)
+  end
+  local hint = sb.step == 1 and 'Elige al que sale. La barra son las fuerzas que le quedan.' or 'Elige al que entra. Ocupa el mismo puesto.'
+  txt(hint, x + w/2, y + 420, 18, MUTED, 'center', nil, false)
+  if #tm.subLog > 0 then
+    local l = tm.subLog[#tm.subLog]
+    txt("Último cambio (" .. l.min .. "'): entra " .. l.inn .. ' por ' .. l.out, x + w/2, y + 452, 18, WHITE, 'center', nil, false)
+  end
+  panel(x + w/2 - 100, y + 494, 200, 46, 12, .85)
+  txt('Volver', x + w/2, y + 502, 24, WHITE, 'center')
+  hit(x + w/2 - 100, y + 494, 200, 46, function() app.sub = nil end)
 end
 
 local function drawIntro(m)
@@ -1516,21 +1580,21 @@ local function drawMatchScreen()
     txt('Pausa', cx, 96, 60, WHITE, 'center')
     txt(m.teams[1].def.short .. '  ' .. m.score[1] .. ' - ' .. m.score[2] .. '  ' .. m.teams[2].def.short .. '  ·  ' .. M.minute(m) .. "'", cx, 168, 24, GOLD, 'center')
     local opts = {'Continuar', 'Salir del partido'}
-    if app.mode == 1 then opts = {'Continuar', 'Formación:  ' .. M.FORM_NAMES[app.form], 'Táctica:  ' .. STYLE_LABEL[app.style], 'Salir del partido'} end
+    if app.mode == 1 then opts = {'Continuar', 'Formación:  ' .. M.FORM_NAMES[app.form], 'Táctica:  ' .. STYLE_LABEL[app.style], 'Cambios  (quedan ' .. m.teams[1].subsLeft .. ')', 'Salir del partido'} end
     for i, o in ipairs(opts) do
-      local y = 226 + (i - 1)*74
+      local y = 216 + (i - 1)*72
       local sel = app.psel == i
       panel(cx - 210, y, 420, 64, 16, sel and .95 or .7, sel and {.12, .22, .38} or nil)
       if sel then g.setColor(R.P1); g.setLineWidth(3); g.rectangle('line', cx - 210, y, 420, 64, 16) end
       txt(o, cx, y + 12, 30, WHITE, 'center')
       hit(cx - 210, y, 420, 64, function() app.psel = i; menuAction('ok') end)
-      if #opts == 4 and (i == 2 or i == 3) then
+      if #opts == 5 and (i == 2 or i == 3) then
         arrowBtn(cx - 178, y + 32, 'left', function() app.psel = i; menuAction('left') end)
         arrowBtn(cx + 178, y + 32, 'right', function() app.psel = i; menuAction('right') end)
       end
     end
-    menuHints(cx, 226 + #opts*74 + 14)
-    drawControls(620, 150, 540, 'Controles')
+    menuHints(cx, 216 + #opts*72 + 12)
+    if app.sub then drawSubs(m) else drawControls(620, 130, 540, 'Controles') end
   end
 end
 

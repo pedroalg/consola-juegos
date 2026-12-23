@@ -131,6 +131,19 @@ function M.new(o)
       if p.gk then p.base = p.base*.96; p.speed = p.base end
       tm.players[j] = p
     end
+    -- banquillo: cinco suplentes con sus rasgos, y cinco cambios
+    tm.bench, tm.subsLeft, tm.subLog = {}, 5, {}
+    for k, bd in ipairs(def.bench or {}) do
+      local hb = (i*31 + k*17 + #bd.name*5) % 23
+      local at = ({d='2324', m='3433', a='4332'})[bd.role]
+      local up = hb % 4 + 1
+      at = at:sub(1, up - 1) .. min(5, tonumber(at:sub(up, up)) + (hb % 2)) .. at:sub(up + 1) .. (hb % 6 == 0 and 'z' or 'd')
+      local sk = SKINS[hb % #SKINS + 1]
+      local st = hb < 12 and 'c' or (hb < 15 and 'k' or (hb < 17 and 'a' or (hb < 19 and 'm' or (hb < 21 and 't' or 'q'))))
+      tm.bench[k] = {name=bd.name, role=bd.role, num=11 + k, attrs=at, pace=clamp(({d=3, m=3, a=4})[bd.role] + hb % 3 - 1, 1, 5),
+        skin=sk, hair=HAIRS[(hb*3) % #HAIRS + 1], traits=st .. (hb % 3 == 0 and 'b' or '-') .. clamp(({d=4, m=3, a=3})[bd.role] + hb % 3 - 1, 1, 5) .. (1 + hb % 3)}
+    end
+    tm.cpuMul, tm.isHuman = cpuMul, human
     local tc = o.tactics and o.tactics[i] or {}
     M.setTactics(tm, tc.form or def.form, tc.style or def.style)
     tm.baseStyle = tm.styleName
@@ -167,6 +180,27 @@ local function weakSide(p, dx, dy)
   local side = dx*(-p.fy) + dy*p.fx          -- > 0: hacia su derecha
   if p.foot == 'L' then return side < -.35 end
   return side > .35
+end
+
+-- cambio: el suplente ocupa el sitio (y el puesto) del que sale, con las piernas frescas
+function M.substitute(m, tm, idx, bi)
+  local p, s = tm.players[idx], tm.bench[bi]
+  if not p or not s or s.used or p.off or p.gk or tm.subsLeft <= 0 then return false end
+  s.used = true; tm.subsLeft = tm.subsLeft - 1
+  tm.subLog[#tm.subLog+1] = {out=p.name, inn=s.name, min=M.minute(m)}
+  p.name, p.num, p.pace, p.skin, p.hair, p.yellow = s.name, s.num, s.pace, s.skin, s.hair, nil
+  p.base = RUN*(tm.isHuman and 1 or tm.cpuMul)*(.95 + tm.def.stars*.012)*(.895 + p.pace*.035)
+  p.speed, p.acc, p.sta, p.dist, p.tired = p.base, 34 + p.pace*7, 1, 0, 0
+  M.setAttrs(p, s.attrs)
+  local code = s.traits
+  local st = code:sub(1, 1)
+  p.look = {style=STYLE_LAYER[st], beard=code:sub(2, 2) == 'b', bald=(st == 'q')}
+  if st == 'k' then p.hair = {p.skin[1]*.72, p.skin[2]*.7, p.skin[3]*.7} end
+  p.hs = ({.93, .965, 1.0, 1.035, 1.075})[tonumber(code:sub(3, 3)) or 3] or 1
+  p.ws = ({.93, 1.0, 1.08})[tonumber(code:sub(4, 4)) or 2] or 1
+  p.subIn = true
+  ev(m, 'sub', tm.id, s.name)
+  return true
 end
 
 local function busy(p) return p.off or p.stun > 0 or p.slide > 0 or p.down > 0 or p.dive > 0 end
@@ -1766,6 +1800,22 @@ function M.update(m, dt, inputs)
   if m.adaptT <= 0 then
     m.adaptT = 1
     local mn = M.minute(m)
+    -- la máquina refresca al más cansado a partir del 60, de uno en uno
+    for _, tm in ipairs(m.teams) do
+      if not (tm.human and not m.demo) and mn >= 60 and tm.subsLeft > 2 and mn >= (tm.nextSub or 60) and m.phase == 'play' and not m.shoot then
+        local worst, wi
+        for j, p in ipairs(tm.players) do
+          if not p.gk and not p.off and not p.subIn and (not worst or p.tired > worst.tired) and m.ball.owner ~= p then worst, wi = p, j end
+        end
+        if worst and worst.tired > .45 then
+          local want = (worst.role == 'cb' or worst.role == 'fb') and 'd' or ((worst.role == 'cm') and 'm' or 'a')
+          local bi
+          for k, sb in ipairs(tm.bench) do if not sb.used and (sb.role == want or not bi) then bi = (sb.role == want or not bi) and k or bi; if sb.role == want then break end end end
+          if bi then M.substitute(m, tm, wi, bi) end
+        end
+        tm.nextSub = mn + 9
+      end
+    end
     for _, tm in ipairs(m.teams) do
       if not tm.human or m.demo then
         local d = m.score[tm.id] - m.score[tm.opp.id]
