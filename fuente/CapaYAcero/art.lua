@@ -101,6 +101,10 @@ local function heroPose(e, P, t)
       P.swA = 0; P.armA = -0.05 + pull*0.5; P.armL = 10+19*k-pull*12; P.lean = 0.25+0.34*k-pull*0.5; P.hy = -41 - pull*3
       P.f1x = 17+22*k-pull*20; P.f2x = -27; P.f2y = -2; P.ox = -20-8*k; P.oy = -70+4*k
       P.head = -0.2*k; P.thrust = fade*k
+    elseif a.n == 'down' then
+      -- punta hacia abajo, rodillas recogidas
+      P.swA = 1.5; P.armA = 1.35; P.armL = 20 + 6*k; P.lean = 0.06; P.hy = -HIP; P.head = 0.4
+      P.f1x = 9; P.f1y = -30; P.f2x = -9; P.f2y = -36; P.ox = -14; P.oy = -84; P.tw = 0
     else
       P.swA = -2.8 - pull + k*5.2; P.armA = P.swA*0.75; P.armL = 26; P.lean = 0.3; P.hy = -HIP
       P.f1x = 12; P.f1y = -28; P.f2x = -14; P.f2y = -12
@@ -1037,6 +1041,8 @@ local HINT = {
   crumble = {kb='Tejas sueltas: no te pares sobre ellas', pad='Tejas sueltas: no te pares sobre ellas', touch='Tejas sueltas: no te pares sobre ellas'},
   gate = {kb='La reja se abre cuando cae el último guardia', pad='La reja se abre cuando cae el último guardia', touch='La reja se abre cuando cae el último guardia'},
   spikes = {kb='Ojo con las púas de los muros', pad='Ojo con las púas de los muros', touch='Ojo con las púas de los muros'},
+  rewind = {kb='R: rebobinar unos segundos. Tres cargas,\nque se reponen en los faroles', pad='Gatillo izquierdo: rebobinar unos segundos.\nTres cargas, que se reponen en los faroles', touch='ATRÁS: rebobinar unos segundos.\nTres cargas, que se reponen en los faroles'},
+  pogo = {kb='En el aire, abajo + X: la punta rebota\nen púas y enemigos', pad='En el aire, abajo + X: la punta rebota\nen púas y enemigos', touch='En el aire, arrastra hacia abajo y pulsa ESPADA:\nla punta rebota en púas y enemigos'},
   belfry = {kb='Sube por dentro del campanario', pad='Sube por dentro del campanario', touch='Sube por dentro del campanario'},
 }
 
@@ -1079,6 +1085,8 @@ function A.drawWorld(G, ui, t)
   for _, p in ipairs(L.props or {}) do if not p.back then K.prop[p.kind](p) end end
   for _, h in ipairs(L.hazards or {}) do K.spikes(h.x, h.y, h.w, h.h, h.side) end
   for _, lv in ipairs(L.levers or {}) do K.lever(lv.x, lv.y, G.flags and G.flags[lv.id]) end
+  for _, pl in ipairs(L.plates or {}) do K.plate(pl, G.flags and G.flags[pl.id]) end
+  for _, tr in ipairs(L.traps or {}) do if tr.kind == 'pendulum' then K.pendulum(tr) else K.darts(tr) end end
   K.shade = 1
   drawDoor(G, t)
   for i, c in ipairs(L.checkpoints) do
@@ -1210,6 +1218,11 @@ function A.drawWorld(G, ui, t)
   if G.red > 0 then lg.setColor(0.8, 0.05, 0.05, G.red*0.5); lg.draw(A.vignette, 0, 0, 0, W/96, 720/54) end
   if G.flash > 0 then lg.setColor(1, 0.95, 0.85, G.flash*0.6); lg.rectangle('fill', 0, 0, W, 720) end
   if G.fade > 0 then lg.setColor(0.03, 0.01, 0.06, G.fade); lg.rectangle('fill', 0, 0, W, 720) end
+  if G.rew then -- rebobinando: velo frío y rayas que corren hacia atrás
+    lg.setColor(0.35, 0.55, 0.9, 0.2); lg.rectangle('fill', 0, 0, W, 720)
+    lg.setColor(0.8, 0.9, 1, 0.22)
+    for i = 1, 14 do lg.rectangle('fill', (hash(i, 7)*W + t*900) % W, hash(i, 9)*720, 60+hash(i, 3)*120, 1.5) end
+  end
 end
 
 local function diamond(x, y, r) lg.polygon('fill', x, y-r, x+r*0.8, y, x, y+r, x-r*0.8, y) end
@@ -1229,6 +1242,14 @@ function A.drawHud(G, ui, t)
   lg.setColor(0.98, 0.78, 0.3); lg.circle('fill', gx, y, 10.5)
   lg.setColor(1, 0.95, 0.7); lg.circle('fill', gx-3, y-3, 3.5)
   shadowText(A.fHud, G.gold..' / '..G.goldMax, gx+20, y-15, 200, 'left', 1, 0.92, 0.75)
+  -- cargas de rebobinado: relojes de arena
+  for i = 1, G.rewMax or 0 do
+    local rx = gx + 150 + (i-1)*26
+    local on = i <= (G.rewN or 0)
+    lg.setColor(0.05, 0.02, 0.1, 0.7); lg.polygon('fill', rx-8, y-11, rx+8, y-11, rx+1.5, y+1, rx+8, y+13, rx-8, y+13, rx-1.5, y+1)
+    if on then lg.setColor(0.6, 0.82, 1) else lg.setColor(0.25, 0.28, 0.36) end
+    lg.polygon('fill', rx-6, y-9, rx+6, y-9, rx, y); lg.polygon('fill', rx-6, y+11, rx+6, y+11, rx, y+2)
+  end
   if G.windWarn then shadowText(A.fText, '¡Arrecia el viento!', 0, 150, W, 'center', 0.85, 0.92, 1, 0.6+0.4*sin(t*10)) end
   if G.cpFlash > 0 then
     shadowText(A.fText, 'Farol encendido: aquí volverás', 0, 640, W, 'center', 1, 0.9, 0.7, clamp01(G.cpFlash*2))
