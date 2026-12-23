@@ -1248,6 +1248,7 @@ function A.drawTitle(G, ui, t)
     local hint = ui.mode == 'touch' and 'Toca a los lados para cambiar de acto' or 'Izquierda / derecha: cambiar de acto'
     shadowText(A.fSmall, hint, 0, 300, W, 'center', 1, 0.93, 0.82, 0.7)
   end
+  shadowText(A.fSmall, require('version'), W-180, 680, 160, 'right', 1, 0.93, 0.82, 0.7)
   local msg = ui.mode == 'touch' and 'Toca en el centro' or 'Pulsa Intro o A'
   shadowText(A.fBig, msg, 0, 344, W, 'center', 1, 0.95, 0.85, 0.55+0.45*sin(t*3.5))
 end
