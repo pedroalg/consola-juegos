@@ -77,7 +77,7 @@ function C.nextRival(c)
   end
 end
 
-local function cupRound(c, Teams, gf, ga)
+local function cupRound(c, Teams, gf, ga, pens)
   local day = c.rounds[c.round]
   local winners, info = {}, nil
   for i, p in ipairs(day) do
@@ -87,7 +87,12 @@ local function cupRound(c, Teams, gf, ga)
     else
       p[3], p[4] = C.simScore(Teams[p[1]].stars, Teams[p[2]].stars)
     end
-    if p[3] == p[4] then p[5], p[6] = penalties() end
+    if p[3] == p[4] then
+      if mine and gf and pens then
+        -- la tanda la ha jugado el jugador
+        if p[1] == c.me then p[5], p[6] = pens[1], pens[2] else p[5], p[6] = pens[2], pens[1] end
+      else p[5], p[6] = penalties() end
+    end
     local w = (p[3] > p[4] or (p[5] and p[5] > p[6])) and p[1] or p[2]
     winners[i] = w
     if mine and gf then
@@ -107,7 +112,7 @@ local function cupRound(c, Teams, gf, ga)
 end
 
 -- apunta el resultado del jugador (gf a favor, ga en contra), simula el resto de la jornada y avanza
-function C.report(c, gf, ga, Teams)
+function C.report(c, gf, ga, Teams, pens)
   if c.kind == 'liga' then
     local out = {}
     for i, p in ipairs(c.sched[c.round]) do
@@ -121,7 +126,7 @@ function C.report(c, gf, ga, Teams)
     c.round = c.round + 1
     return {}
   end
-  local info = cupRound(c, Teams, gf, ga)
+  local info = cupRound(c, Teams, gf, ga, pens)
   if c.out then while not c.champ do cupRound(c, Teams) end end     -- eliminado: se juega el resto solo
   return info or {}
 end

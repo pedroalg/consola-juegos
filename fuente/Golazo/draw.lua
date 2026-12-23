@@ -519,7 +519,7 @@ function R.drawMatch(m, fonts, ctrl1, ctrl2)
   end
   drawBallShadow(m.ball)
   for i = #items, 1, -1 do items[i] = nil end
-  for _, p in ipairs(m.all) do items[#items+1] = {-p.x, 'p', p} end
+  for _, p in ipairs(m.all) do if not p.off then items[#items+1] = {-p.x, 'p', p} end end
   items[#items+1] = {-m.ball.x + .05, 'b'}
   items[#items+1] = {-HL - .01, 'g', 1}
   items[#items+1] = {HL + .01, 'g', -1}

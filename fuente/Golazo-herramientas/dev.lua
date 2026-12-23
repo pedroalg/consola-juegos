@@ -28,6 +28,9 @@ return function(app, ctx)
       if still > 5 then st.stuckBall = (st.stuckBall or 0) + 1; still = 0 end
       if m.phase == 'end' then break end
     end
+    for _, c in ipairs(m.cards or {}) do st['tarjeta_' .. c.card] = (st['tarjeta_' .. c.card] or 0) + 1 end
+    if m.pens then st.tanda = 1; st.tandaTiros = m.shoot.n[1] + m.shoot.n[2]; st.tandaGoles = m.pens[1] + m.pens[2] end
+    if m.phase ~= 'end' then st.sinAcabar = 1 end
     return st
   end
   local hold = 0
@@ -189,8 +192,8 @@ return function(app, ctx)
     local tot, n = {}, tonumber(os.getenv('N') or 6)
     for k = 1, n do
       local a = love.math.random(#Teams); local b = a % #Teams + 1
-      local m = M.new{home=Teams[a], away=Teams[b], humans={}, diff=(k % 3) + 1, halfLen=150, teamsMod=Teams}
-      local st = sim(m, 400)
+      local m = M.new{home=Teams[a], away=Teams[b], humans={}, diff=(k % 3) + 1, halfLen=os.getenv('TANDA') == '2' and 4 or 150, teamsMod=Teams, shootout=os.getenv('TANDA') ~= nil}
+      local st = sim(m, 520)
       local line = {}
       st._shot = nil
       for key, v in pairs(st) do tot[key] = (tot[key] or 0) + v; line[#line+1] = key .. '=' .. v end
@@ -234,6 +237,20 @@ return function(app, ctx)
     {5, 'final', function() app.paused = false; local m = ctx.getMatch(); m.score = {2, 1}; M.endHalf(m); m.half = 2; M.endHalf(m) end},
     {120, 'final2', function() end},
   }
+  if mode == 'reglas' then
+    local function mm() return ctx.getMatch() end
+    plan = {
+      {5, 'r0', function() app.mode = 3; app.home, app.away = 16, 4; ctx.startMatch() end},
+      {165, 'r-falta', function() local m = mm(); M.restart(m, 'freekick', m.teams[1], M.HL - 24, -5) end},
+      {150, 'r-penalti', function() local m = mm(); M.restart(m, 'penalty', m.teams[1], M.HL - 11, 0) end},
+      {70, 'r-tarjeta', function() local m = mm(); local p = m.teams[2].players[4]
+        m.phase, m.phaseT = 'foul', 0; m.pend = {kind='freekick', team=m.teams[1], x=0, y=0, card='yellow', by=p, on=m.teams[1].players[9]}
+        m.events[#m.events+1] = {'foul', 2, 'yellow'} end},
+      {120, 'r-roja', function() local m = mm(); m.teams[2].players[5].off = true; m.reds = {0, 1} end},
+      {200, 'r-tanda', function() local m = mm(); m.rules.shootout = true; M.startShootout(m) end},
+      {600, 'r-tanda2', function() end},
+    }
+  end
   if mode == 'comp' then
     local Comp = require 'comp'
     -- lógica: 30 ligas y 200 copas enteras con resultados al azar

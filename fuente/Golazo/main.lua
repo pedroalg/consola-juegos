@@ -13,7 +13,7 @@ local OS = love.system.getOS()
 local mobile = OS == 'iOS' or OS == 'Android' or os.getenv('MOB') ~= nil
 local abs, min, max, floor, sin = math.abs, math.min, math.max, math.floor, math.sin
 
-local app = {screen='title', sel=5, kind=1, csel=1, mode=1, dur=2, diff=2, home=16, away=4, step=1, cursor=16, paused=false, psel=1, t=0, form=1, style=2, tsel=3}
+local app = {screen='title', sel=5, kind=1, csel=1, mode=1, dur=2, diff=2, home=16, away=4, step=1, cursor=16, paused=false, psel=1, t=0, form=1, style=2, tsel=3, offside=true}
 local DURS = {{'3 min', 3}, {'5 min', 5}, {'8 min', 8}}
 local DIFFS = {'Fácil', 'Normal', 'Difícil'}
 local MODES = {'1 jugador', '2 jugadores', 'CPU contra CPU'}
@@ -78,7 +78,7 @@ end
 
 ---------------------------------------------------------------- ajustes guardados
 local function saveSettings()
-  pcall(love.filesystem.write, 'ajustes2.txt', table.concat({app.mode, app.dur, app.diff, app.home, app.away, app.kind, Snd.musicOn and 1 or 0}, ','))
+  pcall(love.filesystem.write, 'ajustes2.txt', table.concat({app.mode, app.dur, app.diff, app.home, app.away, app.kind, Snd.musicOn and 1 or 0, app.offside and 1 or 0}, ','))
 end
 local function loadSettings()
   local ok, s = pcall(love.filesystem.read, 'ajustes2.txt')
@@ -88,6 +88,7 @@ local function loadSettings()
     if #v >= 5 then
       app.kind = min(3, max(1, v[6] or 1))
       Snd.musicOn = v[7] ~= 0
+      app.offside = v[8] ~= 0
       app.mode = min(3, max(1, v[1])); app.dur = min(3, max(1, v[2])); app.diff = min(3, max(1, v[3]))
       app.home = min(#Teams, max(1, v[4])); app.away = min(#Teams, max(1, v[5]))
     end
@@ -181,7 +182,8 @@ local function startMatch(rival)
   if app.mode == 1 then hum = {true, nil} elseif app.mode == 2 then hum = {true, true} end
   local tact = app.mode == 1 and {{form=M.FORM_NAMES[app.form], style=M.STYLE_NAMES[app.style]}} or nil
   match = M.new{home=Teams[h], away=Teams[a], humans=hum, diff=app.diff, tactics=tact,
-    halfLen=DURS[app.dur][2]*60/2, demo=app.mode == 3, teamsMod=Teams}
+    halfLen=DURS[app.dur][2]*60/2, demo=app.mode == 3, teamsMod=Teams, offside=app.offside,
+    shootout=rival ~= nil and app.comp.kind == 'copa'}
   match.isComp = rival ~= nil
   R.cam(match, 0, true)
   R.clearFx()
@@ -315,6 +317,7 @@ function love.keypressed(k)
   showPad = false
   inputMode = 'kb'
   if k == 'm' and not playing() then Snd.musicOn = not Snd.musicOn; saveSettings() return end
+  if k == 'o' and app.screen == 'title' then app.offside = not app.offside; saveSettings() return end
   if k == 'f11' then love.window.setFullscreen(not love.window.getFullscreen()) return end
   if playing() then
     if k == 'escape' or k == 'p' then menuAction('pause') return end
@@ -441,7 +444,7 @@ function love.load()
   if love.filesystem.getInfo('dev.lua') then require('dev')(app, {M=M, R=R, Teams=Teams, startMatch=startMatch, menuAction=menuAction, latched=latched, getMatch=function() return match end, setInput=function(m) inputMode=m end}) end
 end
 
-local BANNERS = {throw='Saque de banda', corner='Córner', goalkick='Saque de puerta'}
+local BANNERS = {throw='Saque de banda', corner='Córner', goalkick='Saque de puerta', penalty='¡Penalti!'}
 
 local function handleEvents(m)
   for _, e in ipairs(m.events) do
@@ -449,6 +452,16 @@ local function handleEvents(m)
     if e[1] == 'save' then banner = {text='¡Paradón!', t=1.2} end
     if e[1] == 'post' then banner = {text='¡Al palo!', t=1.2} end
     if e[1] == 'chip' then banner = {text='¡Vaselina!', t=1.1} end
+    if e[1] == 'foul' then
+      local pd = m.pend
+      local who = pd and pd.by and pd.by.name or ''
+      if e[3] == 'yellow' then banner = {text='Falta · amarilla a ' .. who, t=2.6}
+      elseif e[3] == 'red2' then banner = {text='Segunda amarilla: expulsado ' .. who, t=2.8}
+      elseif e[3] == 'red' then banner = {text='¡Roja directa a ' .. who .. '!', t=2.8}
+      else banner = {text=pd and pd.kind == 'penalty' and '¡Penalti!' or 'Falta', t=1.6} end
+    end
+    if e[1] == 'offside' then banner = {text='Fuera de juego', t=1.8} end
+    if e[1] == 'shootout' then banner = {text='Tanda de penaltis', t=2.4} end
     if e[1] == 'tactic' and m.phase == 'play' then
       local nm = m.teams[e[2]].def.name
       banner = {text=e[3] == 'ofensivo' and (nm .. ' se vuelca al ataque') or (e[3] == 'defensivo' and (nm .. ' se cierra atrás') or (nm .. ' se recoloca')), t=2}
@@ -483,7 +496,7 @@ function love.update(dt)
   M.update(match, dt, inputs)
   if match.phase == 'end' and match.isComp and app.comp and not match.reported then
     match.reported = true
-    match.compInfo = Comp.report(app.comp, match.score[1], match.score[2], Teams)
+    match.compInfo = Comp.report(app.comp, match.score[1], match.score[2], Teams, match.pens)
     Comp.save(app.comp)
   end
   if match.phase == 'end' and not match.jingled then
@@ -615,6 +628,10 @@ local function drawTitle()
   panel(W - 300, H - 62, 270, 44, 12, .75)
   txt(ms, W - 165, H - 56, 22, WHITE, 'center')
   hit(W - 300, H - 62, 270, 44, function() Snd.musicOn = not Snd.musicOn; saveSettings() end)
+  local os_ = 'Fuera de juego: ' .. (app.offside and 'sí' or 'no') .. (inputMode == 'kb' and '  (tecla O)' or '')
+  panel(W - 680, H - 62, 360, 44, 12, .75)
+  txt(os_, W - 500, H - 56, 22, WHITE, 'center')
+  hit(W - 680, H - 62, 360, 44, function() app.offside = not app.offside; saveSettings() end)
   drawControls(720, 300, 470, inputMode == 'touch' and 'Controles táctiles' or (inputMode == 'pad' and 'Controles con mando' or 'Controles con teclado'))
 end
 
@@ -884,7 +901,29 @@ local function drawScoreboard(m)
   g.setColor(1, 1, 1, .1); g.rectangle('fill', W/2 - 60, y + 6, 120, h - 12, 10)
   txt(m.score[1] .. '  -  ' .. m.score[2], W/2, y + 4, 36, WHITE, 'center')
   local mn = M.minute(m)
-  if m.phase == 'end' then mn = 'Final' elseif m.phase == 'half' then mn = 'Descanso' else mn = min(mn, m.half*45) .. "'" end
+  if m.phase == 'end' then mn = 'Final' elseif m.phase == 'half' then mn = 'Descanso' elseif m.shoot then mn = 'Penaltis' else mn = min(mn, m.half*45) .. "'" end
+  -- expulsados: tarjetas rojas junto al nombre
+  for i = 1, 2 do
+    for k = 1, m.reds and m.reds[i] or 0 do
+      g.setColor(.9, .12, .12); g.rectangle('fill', i == 1 and (x + 118 + k*11) or (x + w - 128 - k*11), y + 14, 8, 12, 2)
+    end
+  end
+  -- tanda: una marca por lanzamiento
+  if m.shoot then
+    local sh = m.shoot
+    panel(W/2 - 150, y + h + 38, 300, 64, 12, .85)
+    for i = 1, 2 do
+      local yy = y + h + 46 + (i - 1)*26
+      txt(m.teams[i].def.short, W/2 - 138, yy - 4, 20, WHITE)
+      for k = 1, max(5, #sh.log[i]) do
+        local kx = W/2 - 70 + ((k - 1) % 10)*19
+        local v = sh.log[i][k]
+        if v == nil then g.setColor(1, 1, 1, .25) elseif v then g.setColor(.3, .9, .45) else g.setColor(.95, .25, .2) end
+        g.circle('fill', kx, yy + 9, 7)
+      end
+      txt(tostring(sh.goals[i]), W/2 + 130, yy - 4, 20, GOLD, 'right')
+    end
+  end
   local mw = tw(mn, 20) + 26
   panel(W/2 - mw/2, y + h + 4, mw, 30, 10, .82)
   txt(mn, W/2, y + h + 6, 20, GOLD, 'center', nil, false)
@@ -898,12 +937,12 @@ local function drawRadar(m)
   g.rectangle('line', x + 6, y + 6, w - 12, h - 12)
   g.line(x + 6, y + h/2, x + w - 6, y + h/2)
   local function rp(px, py) return x + 6 + (py + M.HW)/(2*M.HW)*(w - 12), y + 6 + (M.HL - px)/(2*M.HL)*(h - 12) end
-  for _, p in ipairs(m.all) do
+  for _, p in ipairs(m.all) do if not p.off then
     local kx, ky = rp(p.x, p.y)
     local c = p.team.kit.shirt
     g.setColor(OL); g.circle('fill', kx, ky, 3.6)
     g.setColor(c); g.circle('fill', kx, ky, 2.6)
-  end
+  end end
   local bx, by = rp(m.ball.x, m.ball.y)
   g.setColor(1, 1, 1); g.circle('fill', bx, by, 3)
 end
@@ -962,9 +1001,17 @@ local function drawMatchScreen()
   if m.phase == 'restart' and m.rs and m.rs.ready and m.rs.team.human and not m.demo and helpT <= 0 then
     local key = inputMode == 'touch' and 'toca PASE' or (inputMode == 'pad' and 'pulsa A' or (app.mode == 2 and (m.rs.team.id == 1 and 'pulsa Z' or 'pulsa K') or 'pulsa Z'))
     local s = 'Elige dirección y ' .. key
+    if m.rs.kind == 'penalty' or (m.rs.kind == 'freekick' and m.rs.wall) then s = 'Apunta y mantén para tirar: ' .. key end
     local w = tw(s, 22) + 30
     panel(W/2 - w/2, 110, w, 36, 12, .8)
     txt(s, W/2, 113, 22, WHITE, 'center', nil, false)
+  end
+  if m.phase == 'foul' and m.pend and m.pend.card and m.phaseT > .5 then
+    -- el árbitro enseña la tarjeta
+    local k = min(1, (m.phaseT - .5)*5)
+    if m.pend.card == 'yellow' then g.setColor(1, .85, .1) else g.setColor(.9, .12, .12) end
+    g.rectangle('fill', W/2 - 22*k, 176, 44*k, 62, 6)
+    g.setColor(0, 0, 0, .5); g.setLineWidth(2); g.rectangle('line', W/2 - 22*k, 176, 44*k, 62, 6)
   end
   if banner and m.phase ~= 'goal' then
     local a = min(1, banner.t*3)

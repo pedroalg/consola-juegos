@@ -112,6 +112,7 @@ function Snd.events(m)
     elseif n == 'tackle' then Snd.play('choque', .6, p)
     elseif n == 'slide' then Snd.play('plancha', .55, p)
     elseif n == 'whistle' then Snd.play('pito1', .5)
+    elseif n == 'foul' or n == 'offside' then Snd.play('pito1', .7); if e[3] and n == 'foul' then Snd.play('uy', .5) end
     elseif n == 'whistle1' or n == 'whistle2' or n == 'whistle3' then
       Snd.play(n, .6)
       if n ~= 'whistle1' then Snd.play('aplauso', .5) end
