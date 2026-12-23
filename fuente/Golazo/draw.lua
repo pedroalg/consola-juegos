@@ -40,11 +40,11 @@ local LAYER = {shadow={0, 0}, outline={0, 1}, boots={1, 0}, socks={1, 1}, skin={
   shirt2_solid={3, 1}, shirt2_stripes={4, 0}, shirt2_band={4, 1}, shirt2_sash={5, 0}, hands={5, 1}, hair={6, 0}, spec={6, 1}}
 local shader
 local quads = {}          -- quads[dir][frame]
-local CELL, NF, ND = 128, 35, 8
+local CELL, NF, ND = 128, 40, 8
 local PXM = 48
 local ANCX, ANCY = 64, 64 + .22*PXM
 local F_IDLE, F_RUN, F_JOG, F_WINDUP, F_STRIKE, F_SLIDE, F_DOWN, F_DIVE, F_CELEB, F_THROW, F_READY, F_JUMP = 0, 1, 13, 21, 22, 23, 24, 25, 26, 27, 28, 29
-R.F = {idle=0, run=1, jog=13, windup=21, strike=22, slide=23, down=24, dive=25, celeb=26, throw=27, ready=28, jump=29, pass=30, rue=31, trap=32, kneel=33, hold=34}
+R.F = {idle=0, run=1, jog=13, windup=21, strike=22, slide=23, down=24, dive=25, celeb=26, throw=27, ready=28, jump=29, pass=30, rue=31, trap=32, kneel=33, hold=34, shield=35, poke=36, punch=37, tussle=38, card=39}
 local curFonts
 local ballImg, ballLight, ballQ, ballLQ = nil, nil, {}, {}
 local grassImg, grassQ, wearImg, glowImg
@@ -344,11 +344,17 @@ local function poseOf(m, p)
     if p.team.dir > 0 then d = 0; flip = p.vy < 0 else d = 4; flip = p.vy > 0 end
     lift = sin(min(1, (.55 - p.dive)/.55)*math.pi)*.5*S*KZ
   elseif p.down > 0 then frame = p.down < .16 and 33 or F_DOWN
+  elseif p.cardA then frame = 39
+  elseif p.gk and (p.punchA or 0) > 0 then
+    frame = 37
+    lift = sin(min(1, (.32 - p.punchA)/.32)*math.pi)*.5*S*KZ
+  elseif (p.pokeA or 0) > 0 then frame = 36
   elseif (p.headA or 0) > 0 then
     frame = F_JUMP
     lift = sin(min(1, (.4 - p.headA)/.4)*math.pi)*.55*S*KZ
   elseif (p.kickA or 0) > 0 then frame = (p.passA or 0) > 0 and 30 or F_STRIKE
   elseif p.gk and b.owner == p and b.hold and not (m.rs and m.rs.kind == 'throw') and sp2 < 9 then frame = 34
+  elseif (p.shield or 0) > 0 and b.owner == p then frame = 35
   elseif (p.trapA or 0) > 0 and b.owner == p and sp2 < 30 then frame = 32
   elseif p.team.charge and p.team.charge > .26 and p.team.ctrl == p then frame = F_WINDUP
   elseif m.phase == 'restart' and m.rs and m.rs.ready and m.rs.kind == 'throw' and m.rs.taker == p then frame = F_THROW
@@ -362,10 +368,20 @@ local function poseOf(m, p)
     if p.sprint then if r < .5 then p.sprint = false end elseif r > .64 then p.sprint = true end
     local cyc = (p.anim*2.2/12) % 1
     if p.sprint then frame = F_RUN + floor(cyc*12) % 12 else frame = F_JOG + floor(cyc*8) % 8 end
+    -- hombro con hombro: dos rivales corriendo pegados en la misma dirección se cargan
+    if sp2 > 12 and m.phase == 'play' and not p.gk then
+      for _, o in ipairs(p.team.opp.players) do
+        local ox, oy = o.x - p.x, o.y - p.y
+        if ox*ox + oy*oy < 1.25 and o.vx*p.vx + o.vy*p.vy > 9 and not o.gk then
+          frame = 38
+          break
+        end
+      end
+    end
   else
     -- parado: en guardia si el balón anda cerca (y siempre el portero); si no, de pie
     local near = (b.x - p.x)^2 + (b.y - p.y)^2 < 18*18
-    if m.phase == 'play' and (p.gk or (near and m.poss ~= p.team)) then frame = F_READY end
+    if m.phase == 'play' and not p.ref and (p.gk or (near and m.poss ~= p.team)) then frame = F_READY end
   end
   return d, frame, flip, lift
 end
@@ -403,7 +419,21 @@ local function drawPlayer(m, p, ctrlOf)
     g.pop()
   end
   local d, frame, flip, lift = p.dr[1], p.dr[2], p.dr[3], p.dr[4]
-  R.sprite(x, y - lift, p.hs or 1, kit, d, frame, p.skin, p.hair, p.gk, flip, nil, p.ws)
+  local lean = p.lean or 0
+  if abs(lean) > .01 and frame >= F_RUN and frame < F_WINDUP then
+    g.push(); g.translate(x, y); g.rotate(lean); g.translate(-x, -y)
+    R.sprite(x, y - lift, p.hs or 1, kit, d, frame, p.skin, p.hair, p.gk, flip, nil, p.ws)
+    g.pop()
+  else
+    R.sprite(x, y - lift, p.hs or 1, kit, d, frame, p.skin, p.hair, p.gk, flip, nil, p.ws)
+  end
+  if p.cardA then
+    -- la tarjeta, en la mano levantada
+    local cy = y - 2.42*S*A*KZ*(p.hs or 1)
+    if p.cardA == 'yellow' then g.setColor(1, .86, .1) else g.setColor(.92, .12, .12) end
+    g.rectangle('fill', x - 6, cy - 9, 12, 17, 2)
+    g.setColor(0, 0, 0, .7); g.setLineWidth(1.5); g.rectangle('line', x - 6, cy - 9, 12, 17, 2)
+  end
   if (ctrlOf or m.ball.owner == p) and p.name and curFonts and m.phase ~= 'goal' then
     -- nombre del jugador (el que controlas y el que lleva el balón)
     local f = curFonts[17]
@@ -526,7 +556,7 @@ function R.drawMatch(m, fonts, ctrl1, ctrl2)
   g.translate(shx, shy)
   drawPitch(m, fonts)
   -- sombras de todos antes que los cuerpos
-  for _, p in ipairs(m.all) do
+  for _, p in ipairs(m.everyone or m.all) do
     local d, f, fl, lift = poseOf(m, p)
     p.dr = p.dr or {}
     p.dr[1], p.dr[2], p.dr[3], p.dr[4] = d, f, fl, lift
@@ -541,7 +571,7 @@ function R.drawMatch(m, fonts, ctrl1, ctrl2)
   end
   drawBallShadow(m.ball)
   for i = #items, 1, -1 do items[i] = nil end
-  for _, p in ipairs(m.all) do if not p.off then items[#items+1] = {-p.x, 'p', p} end end
+  for _, p in ipairs(m.everyone or m.all) do if not p.off then items[#items+1] = {-p.x, 'p', p} end end
   items[#items+1] = {-m.ball.x + .05, 'b'}
   items[#items+1] = {-HL - .01, 'g', 1}
   items[#items+1] = {HL + .01, 'g', -1}
@@ -659,7 +689,7 @@ function R.badge(x, y, h, team, font)
   g.setColor(OL); g.setLineWidth(max(1.5, h*.07)); g.polygon('line', pts)
 end
 
-function R.power(p, v, col)
+function R.power(p, v, col, zone)
   local x, y = P(p.x, p.y, 0)
   y = y - 2.4*S*A*KZ - 22
   local w, h = 54, 9
@@ -667,6 +697,15 @@ function R.power(p, v, col)
   local f = max(0, min(1, v))
   -- verde = colocado, rojo = fuerte
   local cut = require('match').PLACED
+  if zone then
+    -- falta directa: la zona buena de carga va marcada
+    w = 90
+    g.setColor(0, 0, 0, .55); g.rectangle('fill', x - w/2 - 2, y - 2, w + 4, h + 4, 5)
+    g.setColor(.3, .9, .45, .45); g.rectangle('fill', x - w/2 + w*zone[1], y, w*(zone[2] - zone[1]), h)
+    if f >= zone[1] and f <= zone[2] then g.setColor(.3, .95, .45) else g.setColor(1, .45, .2) end
+    g.rectangle('fill', x - w/2, y, w*f, h, 4)
+    return
+  end
   if f < cut then g.setColor(.3, .9, .45) else g.setColor(1, .25 + .5*(1 - f), .2) end
   g.rectangle('fill', x - w/2, y, w*f, h, 4)
   g.setColor(1, 1, 1, .8); g.rectangle('fill', x - w/2 + w*cut - 1, y - 1, 2, h + 2)

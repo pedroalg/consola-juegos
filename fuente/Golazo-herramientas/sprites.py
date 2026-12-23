@@ -130,8 +130,20 @@ def frameJoints(kind, ph=0.0):
                     armsAbs={'L': (v(-.2, .04, .1), v(.1, 0, .2)), 'R': (v(.2, .04, .1), v(-.1, 0, .2))})
     if kind == 'trap':       # control: pie adelantado que amortigua, brazos abiertos
         return pose({'R': (.55, .8), 'L': (-.06, .22)}, {'L': (-.2, .5, .7), 'R': (.15, .5, .7)}, lean=-.03, twist=.15, pelz=.92, stance=.1)
-    if kind == 'kneel':      # levantándose: una rodilla en tierra
-        return pose({'L': (1.25, 1.55), 'R': (-.15, 1.45)}, {'L': (.5, .5, .3), 'R': (.2, .6, .4)}, lean=.38, pelz=.56, stance=.13)
+    if kind == 'kneel':      # levantándose: una rodilla en tierra y las manos al suelo
+        return pose({'L': (1.45, 1.45), 'R': (-.1, 1.5)}, {'L': (.95, .15, .25), 'R': (.95, .15, .25)}, lean=.55, pelz=.5, stance=.13)
+    if kind == 'shield':     # protegiendo el balón: piernas flexionadas y brazos muy abiertos
+        return pose({'L': (.25, .5), 'R': (.25, .5)}, {'L': (-.1, .3, .95), 'R': (-.1, .3, .95)}, lean=.12, pelz=.87, stance=.2)
+    if kind == 'poke':       # entrada de pie: mete la pierna
+        return pose({'R': (.95, .15), 'L': (-.35, .5)}, {'L': (.3, .6, .6), 'R': (-.4, .5, .6)}, lean=.05, twist=-.2, pelz=.84, stance=.1)
+    if kind == 'punch':      # portero despejando de puños
+        return pose({'L': (-.1, .45), 'R': (.12, .25)}, None, lean=-.04, pelz=1.0, stance=.1,
+                    armsAbs={'L': (v(-.12, .02, -.22), v(.03, .1, -.16)), 'R': (v(.08, .1, .28), v(-.02, .08, .27))})
+    if kind == 'card':       # árbitro enseñando tarjeta: brazo recto arriba
+        return pose({'L': (.05, .1), 'R': (-.05, .1)}, None, lean=-.03, pelz=.94, stance=.12,
+                    armsAbs={'L': (v(-.08, 0, -.27), v(0, .03, -.25)), 'R': (v(.05, .02, .28), v(0, .02, .27))})
+    if kind == 'tussle':     # hombro con hombro: carga con el hombro y el brazo abierto
+        return pose({'L': (.32, .4), 'R': (-.28, .55)}, {'L': (-.2, .9, .2), 'R': (.3, 1.1, .8)}, lean=.1, twist=.45, pelz=.92, stance=.11)
     if kind == 'hold':       # portero con el balón contra el pecho
         return pose({'L': (.05, .12), 'R': (-.05, .12)}, None, lean=.05, pelz=.94, stance=.13,
                     armsAbs={'L': (v(-.08, .12, -.2), v(.16, .14, .06)), 'R': (v(.08, .12, -.2), v(-.16, .14, .06))})
@@ -159,7 +171,7 @@ def frameJoints(kind, ph=0.0):
 
 FRAMES = [('idle', 0)] + [('run', i/12*2*math.pi) for i in range(12)] + [('jog', i/8*2*math.pi) for i in range(8)] + \
          [('windup', 0), ('strike', 0), ('slide', 0), ('down', 0), ('dive', 0), ('celebrate', 0), ('throw', 0),
-          ('ready', 0), ('jump', 0), ('pass', 0), ('rue', 0), ('trap', 0), ('kneel', 0), ('hold', 0)]
+          ('ready', 0), ('jump', 0), ('pass', 0), ('rue', 0), ('trap', 0), ('kneel', 0), ('hold', 0), ('shield', 0), ('poke', 0), ('punch', 0), ('tussle', 0), ('card', 0)]
 
 def heading(J, ang):
     return {k: rotz(p, ang) for k, p in J.items()}

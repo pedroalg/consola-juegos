@@ -5,6 +5,7 @@
 return function(app, ctx)
   local M, Teams = ctx.M, ctx.Teams
   local mode = os.getenv('GZ') or 'shots'
+  app.noIntro = mode ~= 'presentacion'
   local function sim(m, secs, script)
     local st = {}
     local still, lastPhase, phaseT = 0, m.phase, 0
@@ -130,6 +131,60 @@ return function(app, ctx)
     love.event.quit()
     return
   end
+  if mode == 'faltas' then
+    -- saque de falta del jugador: distintas distancias y cargas; qué pasa con el balón
+    local function try(dist, y, hold, aim, pre)
+      local m = M.new{home=Teams[16], away=Teams[4], humans={true}, diff=2, halfLen=999, teamsMod=Teams}
+      M.kickoff(m, 1, true)
+      for i = 1, 30 do M.update(m, 1/60, {{}}); m.events = {} end
+      local tm = m.teams[1]
+      if pre then tm.charge = .1 end
+      M.restart(m, 'freekick', tm, (M.HL - dist)*tm.dir, y)
+      local ready, kicked, out, t0
+      for i = 1, 60*12 do
+        local rs = m.rs
+        local inp = {mx=tm.dir, my=aim*.6}
+        if m.phase == 'restart' and rs and rs.ready then
+          ready = ready or i
+          local k = i - ready
+          if k == 30 then inp.aP = true end
+          if k >= 30 and k < 30 + hold*60 then inp.a = true end
+        end
+        M.update(m, 1/60, {inp})
+        if m.phase ~= 'restart' and not kicked then kicked = i; t0 = ready and (i - ready)/60 end
+        for _, e in ipairs(m.events) do
+          local k = e[1]
+          if kicked and not out and (k == 'goal' or k == 'save' or k == 'catch' or k == 'block' or k == 'post' or k == 'beaten'
+            or (k == 'whistle' and e[2] ~= 'freekick') or k == 'header' or k == 'control' or k == 'offside') then
+            out = k == 'whistle' and e[2] or k
+            if k == 'control' or k == 'header' then out = out .. (e[2] == 1 and 'Propio' or 'Rival') end
+            if k == 'beaten' then out = nil end
+          end
+        end
+        m.events = {}
+        if out then break end
+      end
+      return out or 'nada', ready and ready/60 or -1, t0 or -1
+    end
+    for _, dist in ipairs{17, 22, 28} do
+      for _, hold in ipairs{.35, .45, .55, .65, .8} do
+        local res = {}
+        local rt, kt
+        for k = 1, 40 do
+          local o, r, t = try(dist, (k % 5 - 2)*4, hold, k % 2 == 0 and 1 or -1)
+          res[o] = (res[o] or 0) + 1; rt, kt = r, t
+        end
+        local line = {}
+        for k, v in pairs(res) do line[#line+1] = k .. '=' .. v end
+        table.sort(line)
+        print(('dist %d carga %.2f  listo %.1fs tiro a %.2fs | %s'):format(dist, hold, rt, kt, table.concat(line, ' ')))
+      end
+    end
+    local o, r, t = try(22, 0, .5, 1, true)
+    print('con carga pendiente: ', o, r, t)
+    love.event.quit()
+    return
+  end
   if mode == 'anim' then
     -- hoja de la carrera: 12 fotogramas en 4 direcciones, ampliada
     local R, g = ctx.R, love.graphics
@@ -139,7 +194,7 @@ return function(app, ctx)
       local kit = Teams[16].home
       for row, d in ipairs{0, 1, 2, 4} do
         if os.getenv('JOG') then
-          for i, f in ipairs(os.getenv("JOG") == "2" and {32, 33, 34, 30, 31, 1} or {13, 14, 15, 16, 17, 18, 19, 20, 0, 28, 29, 26}) do R.sprite(i*100 - 30, row*170, 2.6, kit, d, f, {.9, .7, .55}, {.15, .1, .07}, false) end
+          for i, f in ipairs(os.getenv("JOG") == "2" and {33, 35, 36, 37, 38, 32} or {13, 14, 15, 16, 17, 18, 19, 20, 0, 28, 29, 26}) do R.sprite(i*100 - 30, row*170, 2.6, kit, d, f, {.9, .7, .55}, {.15, .1, .07}, false) end
         else
           for f = 1, 12 do R.sprite(f*100 - 30, row*170, 2.6, kit, d, f, {.9, .7, .55}, {.15, .1, .07}, false) end
         end
@@ -264,6 +319,25 @@ return function(app, ctx)
       {300, 'a-repe', function() end},
       {200, 'a-repe2', function() end},
       {420, 'a-tras', function() end},
+    }
+  end
+  if mode == 'presentacion' then
+    local function mm() return ctx.getMatch() end
+    plan = {
+      {5, 'p0', function() app.mode = 1; app.weather = 5; app.home, app.away = 16, 4; ctx.startMatch() end},
+      {150, 'p-alineaciones', function() end},
+      {5, 'p1', function() love.keypressed('space') end},
+      {420, 'p-juego', function() end},
+      {62, 'p-arbitro', function() local m = mm(); local b = m.ball; local best, bd
+        for _, q in ipairs(m.teams[2].players) do local dd = M.len(q.x - b.x, q.y - b.y); if not q.gk and (not bd or dd < bd) then best, bd = q, dd end end
+        m.cards[1] = {team=2, num=best.num, name=best.name, card='yellow', min=12}
+        m.phase, m.phaseT = 'foul', 0; m.ref.cardT = 0
+        m.pend = {kind='freekick', team=m.teams[1], x=b.x, y=b.y, card='yellow', by=best, on=m.teams[1].players[9]}
+        m.events[#m.events+1] = {'foul', 2, 'yellow'} end},
+      {200, 'p-descanso', function() local m = mm(); m.pend = nil; m.phase = 'play'; m.goalsList = {{team=1, min=23, name='Mbappé'}, {team=2, min=40, name='Lewandowski'}}; m.score = {1, 1}
+        m.stats[1].shots, m.stats[2].shots, m.stats[1].poss, m.stats[2].poss = 6, 4, 60, 45; M.endHalf(m) end},
+      {5, 'p2', function() love.keypressed('space') end},
+      {300, 'p-final', function() local m = mm(); m.half = 2; m.score = {2, 1}; M.endHalf(m) end},
     }
   end
   if mode == 'comp' then
