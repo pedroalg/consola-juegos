@@ -1,4 +1,5 @@
--- Música y sonidos de Golazo. Los archivos de snd/ se generan con Golazo-herramientas/sonidos.py.
+-- Música y sonidos de Golazo. La grada, el gol, las ocasiones y los golpeos son grabaciones reales (Mixkit y Pixabay,
+-- preparadas con Golazo-herramientas/sonidos_reales.py); el resto se genera con sonidos.py.
 local Snd = {musicOn = true}
 local rnd = love.math.random
 local S = {}
@@ -21,7 +22,7 @@ function Snd.load()
     {'menu3', 2}, {'fanfarria', 1}, {'victoria', 1}, {'derrota', 1}} do
     S[d[1]] = src(d[1], d[2])
   end
-  for _, n in ipairs{'grada', 'palmas', 'cantico'} do
+  for _, n in ipairs{'grada', 'cantico'} do
     loops[n] = src(n, 1)[1]
     if loops[n] then loops[n]:setLooping(true); loops[n]:setVolume(0) end
   end
@@ -51,7 +52,7 @@ end
 -- ambiente de la grada durante el partido
 function Snd.crowd(on)
   crowdOn = on
-  for _, n in ipairs{'grada', 'palmas', 'cantico'} do
+  for _, n in ipairs{'grada', 'cantico'} do
     local s = loops[n]
     if s then
       if on and n == 'grada' and not s:isPlaying() then s:play()
@@ -74,14 +75,14 @@ function Snd.update(dt, m)
   -- cánticos y palmas que van y vienen
   chantT = chantT - dt
   if not chantCur and chantT <= 0 and m.phase == 'play' then
-    chantCur = rnd() < .5 and 'palmas' or 'cantico'
-    chantLen = rnd(8, 18)
+    chantCur = 'cantico'            -- la grada se viene arriba un rato
+    chantLen = rnd(10, 22)
     local s = loops[chantCur]
     if s then s:setVolume(0); s:seek(0); s:play() else chantCur = nil; chantT = 20 end
   end
   if chantCur then
     chantLen = chantLen - dt
-    local goal = chantLen > 0 and .42 or 0
+    local goal = chantLen > 0 and .5 or 0
     chantV = chantV + (goal - chantV)*math.min(1, dt*1.2)
     local s = loops[chantCur]
     s:setVolume(chantV)

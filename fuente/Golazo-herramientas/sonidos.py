@@ -74,7 +74,11 @@ def put(buf, x, at, loop=False):
         if j > i: buf[i:j] += x[:j - i]
 
 
+# Estos los pone sonidos_reales.py a partir de grabaciones; aquí no se pisan.
+REALES = {'grada', 'cantico', 'gol', 'uy', 'aplauso', 'chut', 'pase', 'toque'}
+
 def save(name, x, q=4):
+    if name in REALES and '--todo' not in sys.argv: return
     os.makedirs(OUT, exist_ok=True)
     wav = os.path.join(OUT, name + '.wav')
     with wave.open(wav, 'wb') as w:
@@ -402,7 +406,6 @@ def fanfare(seq, tail=.6):
 def main():
     loop = 12.0
     save('grada', norm(soft(norm(crowd_bed(loop)), 1.3), .7), 3)
-    save('palmas', norm(chant(), .8), 3)
     save('cantico', norm(ole(), .7), 3)
     save('gol', norm(soft(norm(roar()), 1.4), .92), 4)
     save('uy', norm(ooh(), .8), 3)

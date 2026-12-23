@@ -34,3 +34,4 @@ Para publicar: `cd fuente/Golazo && zip -9 -r -X ../../juegos/Golazo.love . -x '
 
 ## Versión
 - El número está en `Golazo/version.lua`. Al publicar cambios: súbelo y ejecuta `python3 version.py`, que lo estampa en la carátula a partir de `cover-base.png`. El menú del juego también lo muestra.
+- Desde la 2.10 la grada, el gol, las reacciones y los golpeos de balón son grabaciones reales de Mixkit y Pixabay (licencia de uso libre dentro de un juego, sin redistribuir los archivos sueltos). `sonidos_reales.py` las recorta y nivela; los originales no están en el repositorio.
