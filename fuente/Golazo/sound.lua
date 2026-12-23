@@ -99,6 +99,7 @@ function Snd.events(m)
       if v < 13 then Snd.play('toque', .55, p) elseif v < 23 then Snd.play('pase', .7, p) else Snd.play('chut', .95, p) end
     elseif n == 'shot' then excite = math.min(1.5, excite + .5)
     elseif n == 'feint' then Snd.play('plancha', .3, 1.5)
+    elseif n == 'touch' then Snd.play('toque', .1 + math.min(.12, (a or 0)*.012), 1.15 + rnd()*.2)
     elseif n == 'bounce' then Snd.play('bote', .45, p)
     elseif n == 'header' then Snd.play('toque', .6, p*1.15)
     elseif n == 'goal' then

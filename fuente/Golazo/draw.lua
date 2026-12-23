@@ -40,11 +40,11 @@ local LAYER = {shadow={0, 0}, outline={0, 1}, boots={1, 0}, socks={1, 1}, skin={
   shirt2_solid={3, 1}, shirt2_stripes={4, 0}, shirt2_band={4, 1}, shirt2_sash={5, 0}, hands={5, 1}, hair={6, 0}, spec={6, 1}}
 local shader
 local quads = {}          -- quads[dir][frame]
-local CELL, NF, ND = 128, 30, 8
+local CELL, NF, ND = 128, 32, 8
 local PXM = 48
 local ANCX, ANCY = 64, 64 + .22*PXM
 local F_IDLE, F_RUN, F_JOG, F_WINDUP, F_STRIKE, F_SLIDE, F_DOWN, F_DIVE, F_CELEB, F_THROW, F_READY, F_JUMP = 0, 1, 13, 21, 22, 23, 24, 25, 26, 27, 28, 29
-R.F = {idle=0, run=1, jog=13, windup=21, strike=22, slide=23, down=24, dive=25, celeb=26, throw=27, ready=28, jump=29}
+R.F = {idle=0, run=1, jog=13, windup=21, strike=22, slide=23, down=24, dive=25, celeb=26, throw=27, ready=28, jump=29, pass=30, rue=31}
 local curFonts
 local ballImg, ballLight, ballQ, ballLQ = nil, nil, {}, {}
 local grassImg, grassQ
@@ -331,9 +331,10 @@ local function poseOf(m, p)
   elseif (p.headA or 0) > 0 then
     frame = F_JUMP
     lift = sin(min(1, (.4 - p.headA)/.4)*math.pi)*.55*S*KZ
-  elseif (p.kickA or 0) > 0 then frame = F_STRIKE
+  elseif (p.kickA or 0) > 0 then frame = (p.passA or 0) > 0 and 30 or F_STRIKE
   elseif p.team.charge and p.team.charge > .26 and p.team.ctrl == p then frame = F_WINDUP
   elseif m.phase == 'restart' and m.rs and m.rs.ready and m.rs.kind == 'throw' and m.rs.taker == p then frame = F_THROW
+  elseif ((p.rueT or 0) > 0 or (m.phase == 'goal' and p.team ~= m.scorer and p.idx % 3 == 1 and m.phaseT > .5)) and sp2 < 3 then frame = 31
   elseif m.phase == 'goal' and p.team == m.scorer and not p.gk and sp2 < 4 then
     frame = F_CELEB
     lift = abs(sin(m.phaseT*9 + p.idx))*.35*S*KZ

@@ -123,6 +123,11 @@ def frameJoints(kind, ph=0.0):
         return pose({'L': (.3, .62), 'R': (.3, .62)}, {'L': (.2, .75, .5), 'R': (.2, .75, .5)}, lean=.2, pelz=.85, stance=.21)
     if kind == 'jump':       # salto de cabeza
         return pose({'L': (-.12, .55), 'R': (.12, .3)}, {'L': (-.35, .5, .55), 'R': (-.35, .5, .55)}, lean=-.06, pelz=.98, stance=.09)
+    if kind == 'pass':       # pase con el interior: pierna corta, cuerpo sobre el balón
+        return pose({'R': (.5, .32), 'L': (-.1, .3)}, {'L': (-.25, .6, .45), 'R': (.3, .6, .45)}, lean=.12, twist=-.22, pelz=.91, stance=.1)
+    if kind == 'rue':        # lamento: manos a la cabeza
+        return pose({'L': (.05, .1), 'R': (-.05, .1)}, None, lean=-.04, pelz=.94, stance=.12,
+                    armsAbs={'L': (v(-.2, .04, .1), v(.1, 0, .2)), 'R': (v(.2, .04, .1), v(-.1, 0, .2))})
     if kind == 'windup':
         return pose({'R': (-.85, 1.15), 'L': (.25, .3)}, {'L': (.75, .9, .2), 'R': (-.7, .6, .35)}, lean=.1, twist=.3, pelz=.93)
     if kind == 'strike':
@@ -147,7 +152,7 @@ def frameJoints(kind, ph=0.0):
 
 FRAMES = [('idle', 0)] + [('run', i/12*2*math.pi) for i in range(12)] + [('jog', i/8*2*math.pi) for i in range(8)] + \
          [('windup', 0), ('strike', 0), ('slide', 0), ('down', 0), ('dive', 0), ('celebrate', 0), ('throw', 0),
-          ('ready', 0), ('jump', 0)]
+          ('ready', 0), ('jump', 0), ('pass', 0), ('rue', 0)]
 
 def heading(J, ang):
     return {k: rotz(p, ang) for k, p in J.items()}

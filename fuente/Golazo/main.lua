@@ -448,6 +448,10 @@ local function handleEvents(m)
     if e[1] == 'whistle' and BANNERS[e[2]] then banner = {text=BANNERS[e[2]], t=1.6} end
     if e[1] == 'save' then banner = {text='¡Paradón!', t=1.2} end
     if e[1] == 'post' then banner = {text='¡Al palo!', t=1.2} end
+    if e[1] == 'tactic' and m.phase == 'play' then
+      local nm = m.teams[e[2]].def.name
+      banner = {text=e[3] == 'ofensivo' and (nm .. ' se vuelca al ataque') or (e[3] == 'defensivo' and (nm .. ' se cierra atrás') or (nm .. ' se recoloca')), t=2}
+    end
   end
   Snd.events(m)
 end

@@ -110,6 +110,7 @@ function M.new(o)
     end
     local tc = o.tactics and o.tactics[i] or {}
     M.setTactics(tm, tc.form or def.form, tc.style or def.style)
+    tm.baseStyle = tm.styleName
     m.teams[i] = tm
   end
   for _, tm in ipairs(m.teams) do tm.opp = m.teams[3 - tm.id] end
@@ -303,6 +304,13 @@ local function passTo(m, p, q, lob, human, err)
   end
   tm.passTo, tm.passT = q, 0
   if tm.human then tm.ctrl = q end
+  if not lob then p.passA = .24 end
+  if human and not p.gk and p.role ~= 'cb' then
+    -- pared: el que da el pase arranca hacia delante para la devolución
+    local rx = clamp(p.x*tm.dir + 13, -HL + 10, HL - 8)*tm.dir
+    local ry = clamp(p.y + (p.y > q.y and 3 or -3), -HW + 3, HW - 3)
+    p.run = {kind='behind', x=rx, y=ry, t=2.4}; p.runCd = 0
+  end
   ev(m, 'pass', tm.id)
 end
 
@@ -361,6 +369,7 @@ local function shoot(m, p, dx, dy, power, human, ay)
   local vz = 1.2 + 4.6*power*power
   if toGoal < 12 then vz = vz*.6 end
   kick(m, p, dx*sp, dy*sp, vz, human)
+  m.ball.shotT = m.t
   ev(m, 'shot', tm.id, power)
 end
 
@@ -425,6 +434,7 @@ local function throughTo(m, p, q, dx, dy, human)
   kick(m, p, ux*v, uy*v, 0, human)
   tm.passTo, tm.passT = q, 0
   q.run = {kind='behind', x=tx, y=ty, t=2.6}
+  p.passA = .24
   if tm.human then tm.ctrl = q end
   ev(m, 'pass', tm.id)
 end
@@ -891,10 +901,12 @@ local function teamAI(m, tm, dt)
   local hctrl0 = tm.human and not m.demo and tm.ctrl or nil
   tm.runT = (tm.runT or 0) - dt
   if hasBall and not rs and not b.hold and tm.runT <= 0 then
-    tm.runT = .3 + rnd()*.35
+    -- si el balón lo lleva el jugador humano, los compañeros se desmarcan más y más a menudo
+    local hum = hctrl0 and owner == hctrl0
+    tm.runT = hum and (.16 + rnd()*.2) or (.3 + rnd()*.35)
     local active = 0
     for _, q in ipairs(tm.players) do if q.run then active = active + 1 end end
-    if active < 2 then
+    if active < (hum and 3 or 2) then
       local cx = owner.x*tm.dir
       local dl = defLine(tm)
       local press = minOppDist(tm, owner.x, owner.y) < 4.5
@@ -904,8 +916,14 @@ local function teamAI(m, tm, dt)
           local role = q.role
           local qx = q.x*tm.dir
           local d = len(q.x - owner.x, q.y - owner.y)
-          if (role == 'st' or role == 'wing' or q.inter) and d < 36 and qx > cx - 5 and qx < HL - 11 then
-            local sc = rnd() + (role == 'st' and .55 or .3) - d*.012 + (cx > -12 and .3 or 0)
+          local mid = hum and (role == 'cm' or (role == 'fb' and cx > 0)) and not q.pivot
+          if (role == 'st' or role == 'wing' or q.inter or q.am or mid) and d < (hum and 42 or 36) and qx > cx - (hum and 9 or 5) and qx < HL - 11 then
+            local sc = rnd() + (role == 'st' and .55 or (mid and .1 or .3)) - d*.012 + (cx > -12 and .3 or 0)
+            if hum then
+              -- prima a los que están hacia donde mira el que lleva el balón
+              local ux, uy = norm(q.x - owner.x, q.y - owner.y)
+              sc = sc + .3 + max(0, ux*owner.fx + uy*owner.fy)*.35
+            end
             if not bs or sc > bs then best, bs, kind = q, sc, 'behind' end
           end
           if press and (role == 'cm' or role == 'st' or role == 'wing') and d > 9 and d < 26 then
@@ -947,14 +965,14 @@ local function teamAI(m, tm, dt)
     if p.run then
       p.run.t = p.run.t - dt
       if p.run.t <= 0 or m.poss ~= tm or rs or owner == p or p == hctrl0 or tm.passTo == p then
-        p.run = nil; p.runCd = 2 + rnd()*3
+        p.run = nil; p.runCd = hctrl0 and (.8 + rnd()*1.4) or (2 + rnd()*3)
       end
     end
     if p == tm.ctrl and tm.human and not m.demo and not (rs and rs.taker == p and not rs.ready) then
       -- lo mueve el jugador humano
     elseif rs and rs.taker == p and rs.ready then
       if owner == p then carrierAI(m, p, dt) end
-    elseif busy(p) then
+    elseif busy(p) or (p.rueT or 0) > 0 then
       p.tvx, p.tvy = 0, 0
     elseif p.gk then
       if rs and rs.taker == p then
@@ -1039,6 +1057,8 @@ local function updatePlayers(m, dt)
     end
     if p.dribCd and not p.team.human then p.dribCd = p.dribCd - dt end
     if p.kickA then p.kickA = p.kickA - dt end
+    if p.passA then p.passA = p.passA - dt end
+    if p.rueT then p.rueT = p.rueT - dt end
     if p.slide > 0 then
       p.slide = p.slide - dt
       local k = 1 - dt*2.2
@@ -1159,6 +1179,7 @@ local function checkBounds(m, prevX, prevY)
     if b.lastTeam == defending then
       M.restart(m, 'corner', defending.opp, side*(HL - .3), sgn(b.y)*(HW - .3))
     else
+      if b.lastP and abs(b.y) < 12 then b.lastP.rueT = 1.7 end       -- tiro fuera: se lamenta
       M.restart(m, 'goalkick', defending, side*(HL - SMALLL), sgn(b.y)*4)
     end
     return
@@ -1195,7 +1216,7 @@ local function contacts(m, dt)
     if not b.hold then
       for _, q in ipairs(o.team.opp.players) do
         if not busy(q) and not q.gk and q.kcd <= 0 and (o.protect or 0) <= 0 then
-          local d = len(b.x - q.x, b.y - q.y)
+          local d = (len(b.x - q.x, b.y - q.y) + len(o.x + o.fx*.75 - q.x, o.y + o.fy*.75 - q.y))*.5
           local isCtrl = q.team.human and q == q.team.ctrl
           if d < (isCtrl and 1.25 or .95) then
             local rate = q.team.steal*(q.role == 'cb' and 1.3 or (q.role == 'st' and .7 or 1))
@@ -1252,6 +1273,7 @@ local function contacts(m, dt)
     end
     b.owner, b.hold, b.vx, b.vy, b.vz, b.z, b.after = p, true, 0, 0, 0, 0, nil
     p.holdT, p.decide = 0, .3
+    if b.lastP and b.lastP.team ~= tm and b.shotT and m.t - b.shotT < 2.5 then b.lastP.rueT = 1.5 end
     b.lastTeam, b.lastP = tm, p
     m.poss = tm
     clearPass(m)
@@ -1337,6 +1359,28 @@ function M.update(m, dt, inputs)
   dt = dt*SPEED
   m.t = m.t + dt
   m.phaseT = m.phaseT + dt
+  -- la máquina cambia de actitud según el marcador y el minuto
+  m.adaptT = (m.adaptT or 0) - dt
+  if m.adaptT <= 0 then
+    m.adaptT = 1
+    local mn = M.minute(m)
+    for _, tm in ipairs(m.teams) do
+      if not tm.human or m.demo then
+        local d = m.score[tm.id] - m.score[tm.opp.id]
+        local want = tm.baseStyle
+        if d < 0 and mn >= 60 then want = 'ofensivo'
+        elseif d > 0 and mn >= 72 and d <= 2 then want = 'defensivo'
+        elseif d >= 3 then want = 'equilibrado' end
+        if want ~= tm.styleName then
+          local keep = {}
+          for j, p in ipairs(tm.players) do keep[j] = p.run end
+          M.setTactics(tm, nil, want)
+          for j, p in ipairs(tm.players) do p.run = keep[j] end
+          ev(m, 'tactic', tm.id, want)
+        end
+      end
+    end
+  end
   m.shake = max(0, m.shake - dt)
   local b = m.ball
   inputs = inputs or {}
@@ -1423,7 +1467,18 @@ function M.update(m, dt, inputs)
     elseif p.gk and b.hold then
       b.x, b.y, b.z = p.x + p.fx*.35, p.y + p.fy*.35, 1.0
     else
-      local tx, ty = p.x + p.fx*.75, p.y + p.fy*.75
+      -- conducción a toques: el balón sale por delante con cada toque y el jugador lo alcanza; al esprintar se separa más
+      local reach = .75
+      if not b.hold then
+        local sp = len(p.vx, p.vy)
+        local r = sp/(p.base or 9)
+        local t0 = p.touch or 0
+        p.touch = (t0 + dt*(1.5 + sp*.2)) % 1
+        if p.touch < t0 and sp > 3 then ev(m, 'touch', sp) end
+        reach = .6 + ((r > .7 and .5 or .22) + (5 - (p.pace or 3))*.03)*min(1, r)*(1 - p.touch)
+        if (p.protect or 0) > 0 then reach = .6 end
+      end
+      local tx, ty = p.x + p.fx*reach, p.y + p.fy*reach
       local k = min(1, dt*(b.hold and 30 or 14))
       b.x, b.y = b.x + (tx - b.x)*k, b.y + (ty - b.y)*k
       b.z = 0

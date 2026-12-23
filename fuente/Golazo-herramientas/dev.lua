@@ -114,7 +114,7 @@ return function(app, ctx)
       local kit = Teams[16].home
       for row, d in ipairs{0, 1, 2, 4} do
         if os.getenv('JOG') then
-          for i, f in ipairs{13, 14, 15, 16, 17, 18, 19, 20, 0, 28, 29, 26} do R.sprite(i*100 - 30, row*170, 2.6, kit, d, f, {.9, .7, .55}, {.15, .1, .07}, false) end
+          for i, f in ipairs(os.getenv("JOG") == "2" and {30, 31, 22, 21, 26, 0} or {13, 14, 15, 16, 17, 18, 19, 20, 0, 28, 29, 26}) do R.sprite(i*100 - 30, row*170, 2.6, kit, d, f, {.9, .7, .55}, {.15, .1, .07}, false) end
         else
           for f = 1, 12 do R.sprite(f*100 - 30, row*170, 2.6, kit, d, f, {.9, .7, .55}, {.15, .1, .07}, false) end
         end
