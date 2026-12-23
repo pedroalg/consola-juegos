@@ -59,214 +59,408 @@ local function runLegs(P, ph, amp, lift)
 end
 
 -- postura objetivo según el estado; A.animate se acerca a ella con suavidad
-function A.target(e)
-  local P = {hx=0, hy=-HIP, lean=0.03, head=0, f1x=10, f1y=0, f2x=-9, f2y=0, armA=1.25, armL=24, swA=0.85, ox=-8, oy=-50, rot=0, rate=13}
-  local t = e.animT or 0
-  if e.kind == 'hero' then
-    if e.dead then
-      P.rot = -min(1, (1.3-e.deadT)/0.45)*1.45; P.lean = -0.2; P.armA = 2.4; P.swA = 2.7; P.f1x = 16; P.f1y = -8; P.rate = 40
-    elseif e.hurtT > 0 then
-      P.lean = -0.35; P.head = -0.25; P.armA = -0.7; P.swA = -1.1; P.f1x = 17; P.f1y = -10; P.f2x = -12; P.f2y = -2; P.ox = -20; P.oy = -76; P.rate = 40
-    elseif e.dashT > 0 then
-      P.hy = -36; P.lean = 1.08; P.head = -0.5; P.f1x = -4; P.f1y = -2; P.f2x = -38; P.f2y = -10
-      P.armA = 0.02; P.armL = 28; P.swA = 0; P.ox = -20; P.oy = -38; P.thrust = 1; P.rate = 55
-    elseif e.parryT > 0 then
-      P.lean = -0.07; P.hy = -47; P.f1x = 18; P.f2x = -15; P.armA = -0.35; P.armL = 24; P.swA = -1.5; P.ox = -14; P.oy = -50
-      P.guard = true; P.rate = 50
-    elseif e.atk then
-      local a = e.atk
-      -- anticipación (el arma se recoge), tajo y recuperación
-      local u = a.t/a.dur
-      local a0 = a.n == 'air' and 0.06 or 0.18
-      local sw = clamp01((u-a0)/0.36)
-      local k = 1-(1-sw)^3
-      local pull = sin(min(1, u/a0)*pi/2)*(1-sw)*0.4
-      local fade = (u < a0 and 0 or 1) * (1 - max(0, (u-0.56)/0.44))
-      P.hy = -47 + pull*5
-      if a.n == 1 then
-        P.swA = -2.3 - pull + k*3.3; P.armA = P.swA*0.7; P.armL = 26; P.lean = 0.1+0.2*k-pull*0.3; P.f1x = 19; P.f2x = -17
-        P.trail = {from=-2.3, to=P.swA, fade=fade}
-      elseif a.n == 2 then
-        P.swA = 1.3 + pull - k*3.3; P.armA = P.swA*0.7; P.armL = 26; P.lean = 0.2-0.08*k-pull*0.2; P.f1x = 23; P.f2x = -17
-        P.trail = {from=1.3, to=P.swA, fade=fade}
-      elseif a.n == 3 then
-        P.swA = 0; P.armA = -0.05 + pull*0.5; P.armL = 10+19*k-pull*12; P.lean = 0.25+0.32*k-pull*0.5; P.hy = -41; P.f1x = 17+20*k-pull*20; P.f2x = -27
-        P.head = -0.2*k; P.thrust = fade*k
-      else
-        P.swA = -2.8 - pull + k*5.2; P.armA = P.swA*0.75; P.armL = 26; P.lean = 0.3; P.hy = -HIP
-        P.f1x = 12; P.f1y = -28; P.f2x = -14; P.f2y = -12
-        P.trail = {from=-2.8, to=P.swA, fade=fade}
-      end
-      P.ox = -17; P.oy = -64; P.rate = 50; P.exact = true
-    elseif e.rope then
-      -- colgado de la soga con la mano libre, piernas recogidas hacia atrás
-      P.hy = -52; P.lean = 0.22; P.head = -0.15; P.f1x = 2; P.f1y = -10; P.f2x = -20; P.f2y = -16
-      P.armA = 2.3; P.swA = 2.75; P.armL = 22; P.ox = 5; P.oy = -HIP-46 + sin(t*30)*0.8; P.rate = 30
-    elseif e.sliding then
-      P.lean = -0.1; P.f1x = 13; P.f1y = -10; P.f2x = 12; P.f2y = -42; P.armA = 2.0; P.swA = 2.3; P.ox = 16; P.oy = -90; P.rate = 22
-    elseif not e.ground then
-      -- del impulso a la caída, de forma continua según la velocidad vertical
-      local k = clamp01((e.vy+350)/900)
-      local function mix(a, b) return a + (b-a)*k end
-      P.lean = mix(0.18, 0.0); P.head = mix(-0.1, 0.12)
-      P.f1x = mix(13, 14); P.f1y = mix(-32, -12); P.f2x = mix(-13, -13); P.f2y = mix(-6, -3)
-      P.armA = mix(2.2, 3.6); P.swA = mix(2.3, 4.2); P.ox = mix(14, 17); P.oy = mix(-80, -94); P.rate = 16
-    elseif abs(e.vx) > 40 then
-      local k = clamp01(abs(e.vx)/430)
-      runLegs(P, e.runPh, 14+10*k, 10+9*k)
-      P.lean = 0.08 + 0.2*k; P.head = -0.1*k
-      P.armA = 2.25 + sin(e.runPh)*0.2; P.swA = 2.78 + sin(e.runPh)*0.06
-      P.ox = 5 + cos(e.runPh)*13; P.oy = -57 - abs(cos(e.runPh))*3; P.rate = 34
+local function set(P, t) for k, v in pairs(t) do P[k] = v end end
+
+local function heroPose(e, P, t)
+  local spd = abs(e.vx)
+  if e.dead then
+    local k = min(1, (1.3-e.deadT)/0.5)
+    set(P, {rot=-k*1.45, lean=-0.2-0.2*k, head=-0.4*k, armA=2.4, swA=2.7, f1x=16, f1y=-8*(1-k), ox=-18, oy=-60, rate=40, tw=-0.5})
+  elseif e.hurtT > 0 then
+    -- recula y se lleva la mano al costado
+    set(P, {lean=-0.3, head=-0.3, armA=1.9, swA=2.3, f1x=18, f1y=-8, f2x=-12, f2y=-2, ox=6, oy=-58, rate=45, tw=-0.6})
+  elseif (e.rollT or 0) > 0 then
+    -- voltereta al caer de muy alto
+    local k = 1 - e.rollT/0.34
+    set(P, {rot=k*6.283, pv=34, hy=-30, lean=0.9, head=0.5, f1x=8, f1y=-16, f2x=-6, f2y=-20, armA=1.6, swA=2.6, armL=14, ox=6, oy=-40, rate=60, exact=true})
+  elseif e.dashT > 0 then
+    set(P, {hy=-36, lean=1.08, head=-0.5, f1x=-4, f1y=-2, f2x=-38, f2y=-10, armA=0.02, armL=28, swA=0, ox=-22, oy=-44, thrust=1, rate=55, tw=1})
+  elseif e.parryT > 0 then
+    -- hoja vertical y la capa recogida en la mano libre
+    set(P, {lean=-0.07, hy=-47, f1x=18, f2x=-15, armA=-0.35, armL=24, swA=-1.5, ox=-4, oy=-68, guard=true, rate=50, tw=-0.5})
+  elseif e.atk then
+    local a = e.atk
+    local u = a.t/a.dur
+    local a0 = a.n == 'air' and 0.06 or 0.18
+    local sw = clamp01((u-a0)/0.36)
+    local k = 1-(1-sw)^3
+    local pull = sin(min(1, u/a0)*pi/2)*(1-sw)*0.4
+    local fade = (u < a0 and 0 or 1) * (1 - max(0, (u-0.56)/0.44))
+    local rec = clamp01((u-0.74)/0.26)          -- vuelta a la guardia
+    k = k*(1-0.28*rec)
+    P.hy = -47 + pull*5; P.hx = (k-0.4)*7 - pull*6
+    P.tw = -pull*2.4 + k*1.5 - 0.3
+    P.ox = -15 - k*9 + pull*10; P.oy = -62 + k*12 - pull*14; P.head = -0.12*k + pull*0.3
+    if a.n == 1 then
+      P.swA = -2.3 - pull + k*3.3; P.armA = P.swA*0.7; P.armL = 26; P.lean = 0.1+0.22*k-pull*0.3; P.f1x = 15+6*k; P.f2x = -17; P.f2y = -3*k
+      P.trail = {from=-2.3, to=P.swA, fade=fade}
+    elseif a.n == 2 then
+      P.swA = 1.3 + pull - k*3.3; P.armA = P.swA*0.7; P.armL = 26; P.lean = 0.2-0.1*k-pull*0.2; P.f1x = 23; P.f2x = -17+5*k
+      P.trail = {from=1.3, to=P.swA, fade=fade}
+    elseif a.n == 3 then
+      P.swA = 0; P.armA = -0.05 + pull*0.5; P.armL = 10+19*k-pull*12; P.lean = 0.25+0.34*k-pull*0.5; P.hy = -41 - pull*3
+      P.f1x = 17+22*k-pull*20; P.f2x = -27; P.f2y = -2; P.ox = -20-8*k; P.oy = -70+4*k
+      P.head = -0.2*k; P.thrust = fade*k
+    elseif a.n == 'down' then
+      -- punta hacia abajo, rodillas recogidas
+      P.swA = 1.5; P.armA = 1.35; P.armL = 20 + 6*k; P.lean = 0.06; P.hy = -HIP; P.head = 0.4
+      P.f1x = 9; P.f1y = -30; P.f2x = -9; P.f2y = -36; P.ox = -14; P.oy = -84; P.tw = 0
     else
-      P.hy = -HIP + sin(t*2.1)*0.9; P.lean = 0.03 + sin(t*1.05)*0.012; P.swA = 0.85 + sin(t*2.1)*0.02
-      P.oy = -50 + sin(t*2.1)*0.7
+      P.swA = -2.8 - pull + k*5.2; P.armA = P.swA*0.75; P.armL = 26; P.lean = 0.3; P.hy = -HIP
+      P.f1x = 12; P.f1y = -28; P.f2x = -14; P.f2y = -12
+      P.trail = {from=-2.8, to=P.swA, fade=fade}
     end
-    if e.landT and e.landT > 0 and e.ground then P.hy = P.hy + 11*(e.landT/0.13); P.lean = P.lean + 0.1 end
-  else
-    local st = e.state
-    if st == 'dead' then
-      P.rot = -min(1, e.t/0.4)*1.5; P.lean = -0.2; P.armA = 2.4; P.swA = 2.8; P.f1x = 16; P.f1y = -8; P.rate = 40
-    elseif st == 'hurt' then
-      P.lean = -0.35; P.head = -0.25; P.armA = -0.7; P.swA = -1.1; P.f1x = 17; P.f1y = -10; P.f2x = -12; P.ox = -20; P.oy = -76; P.rate = 40
-    elseif st == 'stun' then
-      P.lean = -0.22 + sin(t*9)*0.05; P.head = 0.3; P.armA = 1.5; P.swA = 1.45; P.ox = -17; P.oy = -44; P.stars = true; P.hy = -46; P.rate = 20
-    elseif st == 'block' then
-      P.lean = -0.1; P.armA = -0.35; P.swA = -1.45; P.armL = 22; P.f1x = 15; P.f2x = -14; P.hy = -47; P.guard = true; P.rate = 55
-    elseif st == 'feint' then
-      P.lean = -0.06; P.armA = 1.7; P.swA = 1.3; P.armL = 21; P.f1x = 14; P.f2x = -14; P.hy = -48; P.rate = 40
-    elseif e.kind == 'sailor' then
-      if st == 'aim' then
-        local k = min(1, e.t/0.6)
-        P.armA = -2.4*k; P.swA = -2.2*k; P.armL = 24; P.lean = -0.14*k; P.f1x = 15; P.f2x = -14; P.glint = k; P.rate = 40
-      elseif st == 'reload' then
-        P.armA = 0.7; P.swA = 0.4; P.armL = 24; P.lean = 0.3; P.hy = -47; P.rate = 40
-      else
-        P.armA = 0.9; P.swA = 0.6; P.armL = 20; P.hy = -HIP + sin(t*2.2)*0.9
-      end
-    elseif e.kind == 'archer' then
-      if st == 'aim' then
-        P.armA = e.aimL; P.swA = e.aimL; P.armL = 25; P.lean = -0.04; P.f1x = 15; P.f2x = -13; P.ox = 14; P.oy = -74 + e.aimL*14
-        P.head = e.aimL*0.3; P.rate = 30
-      elseif st == 'reload' then
-        P.armA = 1.25; P.swA = 1.45; P.armL = 20; P.lean = 0.22; P.hy = -46; P.ox = 9 + sin(t*14)*3; P.oy = -52; P.rate = 22
-      else
-        P.armA = 0.95; P.swA = 0.45; P.armL = 20; P.hy = -HIP + sin(t*2.2)*0.9; P.ox = 12; P.oy = -62
-      end
-    elseif st == 'windup' then
-      local k = min(1, e.t/(e.wind or 0.5))
-      P.lean = -0.12*k; P.armA = -2.0*k; P.swA = 0.2 - 2.7*k + sin(t*40)*0.03; P.armL = 25; P.f1x = 16; P.f2x = -16; P.hy = -48
-      P.glint = k; P.cold = e.feint; P.rate = 40
-    elseif st == 'strike' or st == 'recover' then
-      local k = st == 'strike' and min(1, e.t/0.08) or max(0, 1-e.t/0.3)
-      P.swA = 0; P.armA = -0.05; P.armL = 11+18*k; P.lean = 0.1+0.4*k; P.hy = -HIP+8*k; P.f1x = 15+20*k; P.f2x = -15-11*k
-      P.thrust = st == 'strike' and max(0, 1-e.t/0.2) or 0; P.rate = 50; P.exact = st == 'strike'
-    elseif abs(e.vx) > 20 then
-      local chase = st == 'chase'
-      runLegs(P, e.runPh, chase and 21 or 12, chase and 15 or 8)
-      P.lean = chase and 0.2 or 0.05
-      P.armA = 0.45; P.swA = -0.25 + sin(e.runPh)*0.05; P.armL = 23; P.ox = -6 + cos(e.runPh)*8; P.oy = -54; P.rate = 30
+    P.rate = 50; P.exact = true
+  elseif e.rope then
+    set(P, {hy=-52, lean=0.22, head=-0.15, f1x=2, f1y=-10, f2x=-20, f2y=-16, armA=2.3, swA=2.75, armL=22, ox=5, oy=-HIP-46+sin(t*30)*0.8, rate=30, tw=0.4})
+  elseif e.sliding then
+    -- pies contra el muro, mano en la piedra y la vista hacia el salto
+    set(P, {lean=-0.12, head=0.3, f1x=13, f1y=-12, f2x=12, f2y=-44, armA=2.1, swA=2.4, ox=16, oy=-92, rate=22, tw=-0.6})
+  elseif not e.ground then
+    local at = e.airT or 1
+    if at < 0.09 and e.vy < 0 then
+      -- despegue: piernas estiradas empujando, brazos arriba
+      set(P, {hy=-HIP-2, lean=0.2, head=-0.2, f1x=5, f1y=-1, f2x=-9, f2y=0, armA=-0.8, swA=-0.3, ox=14, oy=-98, rate=45, tw=0.3})
     else
-      P.hy = -HIP + sin(t*2.2)*0.9; P.armA = 0.45; P.swA = -0.3 + sin(t*2.2)*0.03; P.armL = 23
+      local k = clamp01((e.vy+350)/900)
+      local tuck = max(0, 1-abs(e.vy)/280)
+      local function mix(a, b) return a + (b-a)*k end
+      P.lean = mix(0.18, 0.0); P.head = mix(-0.1, 0.15)
+      P.f1x = mix(13, 14); P.f1y = mix(-30, -10) - 10*tuck; P.f2x = mix(-13, -13); P.f2y = mix(-6, -2) - 16*tuck
+      P.armA = mix(2.2, 3.6); P.swA = mix(2.3, 4.2); P.ox = mix(14, 18) + 4*tuck; P.oy = mix(-80, -96); P.rate = 16
+      P.tw = 0.2 - 0.4*k
+    end
+  elseif (e.turnT or 0) > 0 then
+    -- giro en seco: se agacha y pivota
+    set(P, {hy=-43, lean=-0.18, head=0.1, f1x=14, f2x=-8, armA=1.9, swA=2.5, ox=15, oy=-62, rate=55, tw=0})
+  elseif e.braking and spd > 110 then
+    -- frenada: cuerpo atrás y los talones clavados
+    set(P, {hy=-45, lean=-0.28, head=0.1, f1x=23, f1y=0, f2x=5, f2y=0, armA=1.2, swA=1.7, ox=-15, oy=-68, rate=30, tw=-0.3})
+  elseif spd > 40 then
+    local k = clamp01(spd/430)
+    runLegs(P, e.runPh, 14+10*k, 10+9*k)
+    P.lean = 0.08 + 0.2*k + (e.accK or 0)*0.16; P.head = -0.1*k
+    P.tw = sin(e.runPh)*0.9
+    if P.hide then  -- con la espada envainada, bracea
+      P.armA = 1.45 - sin(e.runPh)*0.9; P.armL = 20; P.swA = 1.2
+    else
+      P.armA = 2.25 + sin(e.runPh)*0.2; P.swA = 2.78 + sin(e.runPh)*0.06
+    end
+    P.ox = 5 + cos(e.runPh)*13; P.oy = -57 - abs(cos(e.runPh))*3; P.rate = 34
+  elseif P.hide then
+    -- tranquilo: el peso en una pierna y la mano en la cadera; de vez en cuando se cala el sombrero o mira alrededor
+    local c = (t + 3) % 9
+    set(P, {hx=-1.5, hy=-HIP + sin(t*2.1)*0.9, lean=0.0 + sin(t*1.05)*0.012, f1x=8, f2x=-7, armA=1.45, armL=26, swA=1.4, ox=-8, oy=-50 + sin(t*2.1)*0.7, tw=-0.2})
+    if c > 5 and c < 6.4 then P.ox = 8; P.oy = -104; P.head = -0.14; P.lean = -0.03; P.rate = 9
+    elseif c > 7.4 and c < 8.6 then P.head = sin((c-7.4)*5.2)*0.28 end
+  elseif (e.killT or 0) > 0 and (e.killT or 0) < 0.95 then
+    -- limpia la hoja pasándole la mano
+    local k = 1 - e.killT/0.95
+    set(P, {hy=-HIP, lean=0.05, head=0.25, f1x=10, f2x=-9, armA=0.85, armL=18, swA=-0.12, ox=12 + k*40, oy=-56 - k*5, rate=18, tw=0.2})
+  else
+    -- en guardia: perfilado, punta al frente, mano libre atrás y arriba
+    local b = sin(t*3.2)
+    set(P, {hy=-46 + b*0.9, lean=0.03, f1x=16, f2x=-14, armA=0.3 + b*0.02, armL=25, swA=-0.18 + sin(t*2.1)*0.035, ox=-13, oy=-73 + b*0.8, tw=-0.5})
+  end
+  if e.landT and e.landT > 0 and e.ground and (e.rollT or 0) <= 0 then P.hy = P.hy + 11*(e.landT/0.13); P.lean = P.lean + 0.1 end
+end
+
+-- cada tipo de enemigo tiene su porte: cómo se planta y cómo anda
+local STANCE = {
+  guard   = {lean=0.03, feet=1.0, stride=1.0},
+  halberd = {lean=0.09, feet=1.25, stride=0.8, hy=2},
+  monk    = {lean=-0.03, feet=0.7, stride=0.9},
+  elite   = {lean=0.0, feet=1.5, stride=1.0, hy=3},
+  archer  = {lean=0.05, feet=1.0, stride=1.0},
+  sailor  = {lean=0.1, feet=1.2, stride=1.15, sway=1},
+}
+
+local function enemyPose(e, P, t)
+  local st, kind = e.state, e.kind
+  local S = STANCE[kind] or STANCE.guard
+  local startle = (e.alert or 0) > 0.3 and (st == 'chase' or st == 'aim' or st == 'patrol')
+  if st == 'dead' then
+    local k, v = min(1, e.t/0.42), e.deathKind or 1
+    P.noW = true; P.rate = 40
+    if v == 2 then      -- gira sobre sí y cae de bruces
+      set(P, {rot=k*1.5, lean=0.3, head=0.4, armA=0.4, f1x=6, f1y=-6*(1-k), f2x=-18, ox=14, oy=-50, tw=k*2})
+    elseif v == 3 then  -- se dobla por las rodillas
+      set(P, {hy=-HIP+22*k, rot=k*k*1.35, lean=0.5*k, head=0.5, armA=1.4, f1x=12, f2x=-14, f2y=0, ox=4, oy=-40})
+    else                -- de espaldas
+      set(P, {rot=-k*1.5, lean=-0.2-0.2*k, head=-0.4, armA=2.4, f1x=16, f1y=-8*(1-k), ox=-18, oy=-66})
+    end
+  elseif st == 'hurt' then
+    if (e.hurtDir or 0) == e.face then  -- le dan por la espalda: trastabilla hacia delante
+      set(P, {lean=0.5, head=0.3, armA=0.6, swA=1.2, f1x=20, f1y=-2, f2x=2, f2y=-8, ox=16, oy=-54, rate=45, tw=0.6})
+    else
+      set(P, {lean=-0.35, head=-0.3, armA=-0.7, swA=-1.1, f1x=17, f1y=-10, f2x=-12, ox=-20, oy=-76, rate=45, tw=-0.6})
+    end
+  elseif st == 'stun' then
+    -- guardia rota: rodilla en tierra, el arma se le va atrás
+    local w = sin(t*9)*0.05
+    set(P, {hy=-33, lean=0.12 + w, head=0.45, f1x=14, f1y=0, f2x=-20, f2y=0, armA=2.5 + w, swA=2.9, armL=22, ox=10, oy=-22, stars=true, rate=22, tw=-0.8})
+  elseif st == 'block' then
+    set(P, {lean=-0.1, armA=-0.35, swA=-1.45, armL=22, f1x=15, f2x=-14, hy=-47, guard=true, rate=55, tw=-0.5})
+  elseif st == 'feint' then
+    set(P, {lean=-0.06, armA=1.7, swA=1.3, armL=21, f1x=14, f2x=-14, hy=-48, rate=40, tw=0.4})
+  elseif kind == 'sailor' and (st == 'aim' or st == 'reload') then
+    if st == 'aim' then
+      local k = min(1, e.t/0.6)
+      set(P, {armA=-2.4*k, swA=-2.2*k, armL=24, lean=-0.14*k, f1x=15, f2x=-14, glint=k, rate=40, tw=-k})
+    else
+      set(P, {armA=0.7, swA=0.4, armL=24, lean=0.3, hy=-47, rate=40, tw=0.8})
+    end
+  elseif kind == 'archer' and (st == 'aim' or st == 'reload') then
+    if st == 'aim' then
+      set(P, {armA=e.aimL, swA=e.aimL, armL=25, lean=-0.04, f1x=15, f2x=-13, ox=14, oy=-74 + e.aimL*14, head=e.aimL*0.3, rate=30, tw=-0.3})
+    else
+      -- arma la ballesta con el pie en el estribo, tirando de la cuerda
+      local pull = sin(min(1, e.t/1.2)*pi)
+      set(P, {armA=1.35, swA=1.55, armL=24, lean=0.5, hy=-42, head=0.4, f1x=14, f1y=-4-6*pull, f2x=-10, ox=10, oy=-34-14*pull, rate=22})
+    end
+  elseif st == 'windup' then
+    local k = min(1, e.t/(e.wind or 0.5))
+    set(P, {lean=-0.12*k, armA=-2.0*k, swA=0.2 - 2.7*k + sin(t*40)*0.03, armL=25, f1x=16, f2x=-16-4*k, hy=-48, glint=k, cold=e.feint, rate=40, tw=-k, hx=-4*k})
+  elseif st == 'strike' or st == 'recover' then
+    local k = st == 'strike' and min(1, e.t/0.08) or max(0, 1-e.t/0.3)
+    set(P, {swA=0, armA=-0.05, armL=11+18*k, lean=0.1+0.4*k, hy=-HIP+8*k, f1x=15+20*k, f2x=-15-11*k, f2y=-2*k, tw=k*1.2, hx=5*k,
+            thrust=st == 'strike' and max(0, 1-e.t/0.2) or 0, rate=50, exact=st == 'strike'})
+  elseif abs(e.vx) > 20 then
+    local chase = st == 'chase'
+    runLegs(P, e.runPh, (chase and 21 or 12)*S.stride, chase and 15 or 8)
+    P.lean = (chase and 0.2 or 0.05) + S.lean; P.tw = sin(e.runPh)*0.7
+    P.hx = (S.sway or 0)*sin(e.runPh)*2.5
+    if chase or kind == 'elite' then P.armA = 0.45; P.swA = -0.25 + sin(e.runPh)*0.05; P.armL = 23
+    elseif kind == 'guard' then P.armA = -1.25; P.swA = -2.45; P.armL = 14              -- de ronda, la espada al hombro
+    elseif kind == 'halberd' or kind == 'monk' then P.armA = 0.9; P.swA = -1.5; P.armL = 16 -- el asta vertical
+    else P.armA = 1.0; P.swA = 0.6; P.armL = 20 end
+    P.ox = -6 + cos(e.runPh)*8; P.oy = -54; P.rate = 30
+  else
+    -- plantado, cada uno a su manera
+    local b = sin(t*2.2)
+    P.hy = -HIP + (S.hy or 0) + b*0.9; P.lean = S.lean; P.f1x = 10*S.feet; P.f2x = -9*S.feet
+    local alert = st == 'chase'
+    if kind == 'elite' then
+      set(P, {armA=0.22, swA=-0.14 + sin(t*2.5)*0.04, armL=25, ox=-13, oy=-50, tw=-0.6})     -- esgrimista: perfilado, mano a la espalda
+      if (e.alert or 0) > 0.15 then set(P, {armA=-0.9, swA=-1.57, armL=18, rate=30}) end       -- saludo con la hoja
+    elseif kind == 'guard' then
+      if alert then set(P, {armA=0.45, swA=-0.3 + b*0.03, armL=23})
+      else
+        set(P, {armA=-1.25, swA=-2.45, armL=14, ox=-8, oy=-50})
+        local c = (t + (e.home or 0)*0.01) % 8
+        if c > 6 and c < 7.3 then P.ox = 6; P.oy = -84; P.head = -0.35; P.lean = -0.08; P.rate = 8 end  -- bostezo
+      end
+    elseif kind == 'halberd' then
+      set(P, {armA=0.75, swA=-1.5, armL=15, ox=10, oy=-62})
+      if (e.alert or 0) > 0 then P.hy = P.hy - abs(sin(e.alert*16))*5 end                        -- golpea el suelo con el asta
+    elseif kind == 'monk' then
+      set(P, {armA=0.6, swA=-1.52 + sin(t*0.8)*0.02, armL=14, ox=9, oy=-58, head=0.12})
+    elseif kind == 'sailor' then
+      P.hx = sin(t*1.3)*1.8
+      set(P, {armA=0.7, armL=20, swA=(t*5) % 6.283, ox=-8, oy=-50})                              -- juguetea con el cuchillo
+      P.exact = true
+    else
+      set(P, {armA=0.95, swA=0.45, armL=20, ox=12, oy=-62})
     end
   end
-  P.wx = max(-1, min(1, (e.vx or 0)*(e.face or 1)/430))
+  if startle and st ~= 'stun' then P.lean = P.lean - 0.22; P.head = P.head - 0.25; P.hy = P.hy - 3; P.rate = 50 end
+end
+
+function A.target(e)
+  local P = {hx=0, hy=-HIP, lean=0.03, head=0, f1x=10, f1y=0, f2x=-9, f2y=0, armA=1.25, armL=24, swA=0.85, ox=-8, oy=-50, rot=0, rate=13, tw=0, pv=0}
+  local t = e.animT or 0
+  if e.kind == 'hero' then
+    if (e.sheathK or 0) > 0.5 then P.hide = 'sheath' end
+    heroPose(e, P, t)
+    local sk = e.sheathK or 0
+    if sk > 0.15 and sk < 0.85 and not e.atk then P.armA = 2.55; P.armL = 15; P.swA = 2.4; P.rate = 40 end -- la mano va a la empuñadura
+  else
+    enemyPose(e, P, t)
+  end
+  P.head = P.head + (e.look or 0)*0.45
+  P.wx = max(-1, min(1, (e.vx or 0)*(e.face or 1)/430 + (A.windNow or 0)*(e.face or 1)*-0.8))
   P.wy = e.ground and 0 or max(-1, min(1, (e.vy or 0)/900))
   return P
 end
 
-local NUM = {'hx', 'hy', 'lean', 'head', 'f1x', 'f1y', 'f2x', 'f2y', 'armL', 'ox', 'oy', 'rot'}
-local SLOW = {'wx', 'wy'} -- la pluma y el pelo siguen al cuerpo con retraso
+local NUM = {'hx', 'hy', 'lean', 'head', 'f1x', 'f1y', 'f2x', 'f2y', 'armL', 'ox', 'oy', 'tw'}
 function A.animate(e, dt)
   local Tg = A.target(e)
   local P = e.P
-  if not P then e.P = Tg; return end
-  local k = 1 - math.exp(-Tg.rate*min(dt, 1/20))
+  if not P then Tg.wxv, Tg.wyv = 0, 0; e.P = Tg; return end
+  dt = min(dt, 1/20)
+  local k = 1 - math.exp(-Tg.rate*dt)
   local N = {}
-  for _, key in ipairs(NUM) do N[key] = P[key] + (Tg[key]-P[key])*k end
-  for _, key in ipairs{'armA', 'swA'} do
+  for _, key in ipairs(NUM) do N[key] = (P[key] or 0) + (Tg[key]-(P[key] or 0))*k end
+  for _, key in ipairs{'armA', 'swA', 'rot'} do
     if Tg.exact then N[key] = Tg[key]
     else
       local d = (Tg[key]-P[key]+pi) % (2*pi) - pi -- por el camino corto: la espada arma el golpe por detrás
       N[key] = P[key] + d*k
     end
   end
-  local ks = 1 - math.exp(-7*min(dt, 1/20))
-  for _, key in ipairs(SLOW) do N[key] = (P[key] or 0) + (Tg[key]-(P[key] or 0))*ks end
+  -- pluma y melena: muelle amortiguado, para que rebasen y vuelvan en vez de seguir sin gracia
+  for _, key in ipairs{'wx', 'wy'} do
+    local x, v = P[key] or 0, P[key..'v'] or 0
+    v = v + ((Tg[key]-x)*70 - v*7.5)*dt
+    N[key] = max(-1.6, min(1.6, x + v*dt)); N[key..'v'] = v
+  end
+  -- el salto y el aterrizaje sacuden la pluma
+  N.wyv = N.wyv + ((N.hy or 0) - (P.hy or 0))*0.9
   N.trail, N.thrust, N.glint, N.guard, N.stars, N.rate, N.cold = Tg.trail, Tg.thrust, Tg.glint, Tg.guard, Tg.stars, Tg.rate, Tg.cold
+  N.hide, N.noW, N.pv = Tg.hide, Tg.noW, Tg.pv
   e.P = N -- tabla nueva en cada fotograma: las imágenes fantasma conservan la suya
 end
 function A.pose(e) return e.P or A.target(e) end
 
----------------------------------------------------------------- capa (cuerda de Verlet)
-local CAPE_N, CAPE_SEG = 8, 9.5
-local function capeAnchor(e, P)
-  local sc = e.kind == 'elite' and 1.08 or 1
+---------------------------------------------------------------- capa
+-- Tela simulada con paso fijo. Sobre cada punto actúan su peso y el aire: la capa cuelga a plomo
+-- cuando el personaje está quieto y solo se levanta y ondea con el aire que encuentra al moverse
+-- (o con el viento). No atraviesa el cuerpo ni el suelo, y al girar pasa al otro lado con suavidad.
+local CAPE_N, CAPE_SEG, CAPE_H = 12, 6.3, 1/180
+local function capeLocal(e, P)
   local ux, uy = sin(P.lean), -cos(P.lean)
-  local lx = P.hx + ux*(TORSO-2) - cos(P.lean)*6
-  local ly = P.hy + uy*(TORSO-2) - sin(P.lean)*6
-  return e.x+e.w/2 + e.face*sc*lx, e.y+e.h + sc*ly
+  return P.hx + ux*(TORSO-2) - cos(P.lean)*6, P.hy + uy*(TORSO-2) - sin(P.lean)*6
 end
 
 function A.updateCape(e, dt, t)
   local P = A.pose(e)
-  local ax, ay = capeAnchor(e, P)
+  local sc = e.kind == 'elite' and 1.08 or 1
+  local cx, feet = e.x+e.w/2, e.y+e.h
+  -- el enganche sigue al hombro, pero sin los temblores de la postura ni el salto brusco al girar
+  local lx, ly = capeLocal(e, P)
+  local ox, oy = e.face*sc*lx, sc*ly
+  local o = e.capeO
+  if not o then o = {x=ox, y=oy}; e.capeO = o end
+  local ka = 1 - math.exp(-22*min(dt, 1/20))
+  o.x = o.x + (ox-o.x)*ka; o.y = o.y + (oy-o.y)*ka
+  local ax, ay = cx + o.x, feet + o.y
   local c = e.cape
-  if not c then
+  if not c or #c ~= CAPE_N then
     c = {}
-    for i = 1, CAPE_N do c[i] = {x=ax, y=ay+(i-1)*CAPE_SEG, px=ax, py=ay+(i-1)*CAPE_SEG} end
-    e.cape = c
+    for i = 1, CAPE_N do c[i] = {x=ax - e.face*i*0.6, y=ay+(i-1)*CAPE_SEG} end
+    for i = 1, CAPE_N do c[i].px, c[i].py = c[i].x, c[i].y end
+    e.cape = c; e.capeT = 0; e.capeAx, e.capeAy = ax, ay
   end
-  dt = min(dt, 1/30)
-  local floorY = e.ground and (e.y+e.h-2) or 1e9
-  for i = 2, CAPE_N do
-    local pt = c[i]
-    local vx, vy = (pt.x-pt.px)*0.9, (pt.y-pt.py)*0.9
-    pt.px, pt.py = pt.x, pt.y
-    local wind = -e.face*260 + sin(t*5.5 + i*0.9)*420 + (A.windNow or 0)*1700
-    pt.x = pt.x + vx + wind*dt*dt
-    pt.y = pt.y + vy + 1500*dt*dt
-  end
-  c[1].x, c[1].y = ax, ay
-  for _ = 1, 3 do
+  local floorY = e.ground and (feet-1.5) or 1e9
+  local windX = (A.windNow or 0)*520                  -- viento del nivel, en px/s
+  e.capeT = min((e.capeT or 0) + min(dt, 1/20), CAPE_H*10)
+  local steps = math.floor(e.capeT/CAPE_H)
+  if steps < 1 then return end
+  e.capeT = e.capeT - steps*CAPE_H
+  local h = CAPE_H
+  local ax0, ay0 = e.capeAx or ax, e.capeAy or ay
+  for s = 1, steps do
+    local f = s/steps
+    local rx, ry = ax0 + (ax-ax0)*f, ay0 + (ay-ay0)*f   -- el enganche avanza poco a poco dentro del fotograma
     for i = 2, CAPE_N do
-      local a, b = c[i-1], c[i]
-      local dx, dy = b.x-a.x, b.y-a.y
-      local d = sqrt(dx*dx+dy*dy)
-      if d < 0.001 then d = 0.001; dy = 0.001 end
-      b.x = a.x + dx/d*CAPE_SEG; b.y = a.y + dy/d*CAPE_SEG
-      if b.y > floorY then b.y = floorY end
+      local pt = c[i]
+      local u = (i-1)/(CAPE_N-1)
+      local vx, vy = (pt.x-pt.px)/h, (pt.y-pt.py)/h
+      pt.px, pt.py = pt.x, pt.y
+      -- aire: frena el punto respecto al aire que lo rodea; el vuelo de la capa coge más aire que la raíz
+      local kd = 2.2 + 1.8*u
+      local relx, rely = windX - vx, -vy
+      local rel = sqrt(relx*relx + rely*rely)
+      -- flameo: solo cuando hay aire que lo provoque, y viaja de los hombros al borde
+      local fl = min(rel, 1100)*u*(0.55*sin(t*13 - u*7.5) + 0.3*sin(t*21 + u*13))
+      local axx = kd*relx
+      local ayy = 1350 + kd*rely + fl
+      pt.x = pt.x + vx*h + axx*h*h
+      pt.y = pt.y + vy*h + ayy*h*h
+    end
+    c[1].x, c[1].y = rx, ry
+    for it = 1, 5 do
+      -- longitud: los dos puntos ceden por igual (la raíz no cede)
+      for i = 2, CAPE_N do
+        local a, b = c[i-1], c[i]
+        local dx, dy = b.x-a.x, b.y-a.y
+        local d = sqrt(dx*dx+dy*dy)
+        if d > 0.0001 then
+          local k = (d-CAPE_SEG)/d
+          if i == 2 then b.x = b.x - dx*k; b.y = b.y - dy*k
+          else a.x = a.x + dx*k*0.5; a.y = a.y + dy*k*0.5; b.x = b.x - dx*k*0.5; b.y = b.y - dy*k*0.5 end
+        end
+      end
+      -- cuerpo de la tela: no se dobla en pico
+      for i = 3, CAPE_N do
+        local a, b = c[i-2], c[i]
+        local dx, dy = b.x-a.x, b.y-a.y
+        local d = sqrt(dx*dx+dy*dy)
+        local want = CAPE_SEG*1.9
+        if d < want and d > 0.0001 then
+          local k = (want-d)/d*0.18
+          if i > 3 then a.x = a.x - dx*k; a.y = a.y - dy*k end
+          b.x = b.x + dx*k; b.y = b.y + dy*k
+        end
+      end
+      -- cuerpo y suelo: se apoya en la espalda y pasa al otro lado sin saltos
+      for i = 2, CAPE_N do
+        local b = c[i]
+        if b.y > floorY then b.y = floorY; b.x = b.x + (b.px-b.x)*0.3 end
+        if b.y > ry + 4 then
+          local back = (cx - b.x)*e.face          -- cuánto queda por detrás del eje del cuerpo
+          local need = 6.5*sc
+          if back < need then local d = e.face*(need-back)*0.12; b.x = b.x - d; b.px = b.px - d*0.9 end -- empuja sin dar impulso
+        end
+      end
     end
   end
+  e.capeAx, e.capeAy = ax, ay
 end
 
 local function drawCape(e, pal, alpha)
   local c = e.cape
   if not c then return end
-  local L1x, L1y, R1x, R1y = {}, {}, {}, {}
-  for i = 1, CAPE_N do
-    local a, b = c[max(1, i-1)], c[min(CAPE_N, i+1)]
-    local dx, dy = b.x-a.x, b.y-a.y
+  -- curva suave por los puntos (Catmull-Rom)
+  local X, Y = {}, {}
+  for i = 1, CAPE_N-1 do
+    local p0, p1, p2, p3 = c[max(1, i-1)], c[i], c[i+1], c[min(CAPE_N, i+2)]
+    for s = 0, 1 do
+      local u = s*0.5
+      local u2, u3 = u*u, u*u*u
+      X[#X+1] = 0.5*((2*p1.x) + (-p0.x+p2.x)*u + (2*p0.x-5*p1.x+4*p2.x-p3.x)*u2 + (-p0.x+3*p1.x-3*p2.x+p3.x)*u3)
+      Y[#Y+1] = 0.5*((2*p1.y) + (-p0.y+p2.y)*u + (2*p0.y-5*p1.y+4*p2.y-p3.y)*u2 + (-p0.y+3*p1.y-3*p2.y+p3.y)*u3)
+    end
+  end
+  X[#X+1], Y[#Y+1] = c[CAPE_N].x, c[CAPE_N].y
+  local n = #X
+  -- normales promediadas y con el mismo sentido a lo largo de toda la capa, para que el paño no se retuerza
+  local NX, NY = {}, {}
+  for i = 1, n do
+    local a, b = max(1, i-3), min(n, i+3)
+    local dx, dy = X[b]-X[a], Y[b]-Y[a]
     local d = sqrt(dx*dx+dy*dy); if d < 0.001 then d = 1; dx, dy = 0, 1 end
     local nx, ny = -dy/d, dx/d
-    local hw = 5 + (i-1)*1.9
-    L1x[i], L1y[i] = c[i].x+nx*hw, c[i].y+ny*hw
-    R1x[i], R1y[i] = c[i].x-nx*hw, c[i].y-ny*hw
+    if i > 1 and nx*NX[i-1] + ny*NY[i-1] < 0 then nx, ny = -nx, -ny end
+    NX[i], NY[i] = nx, ny
   end
-  for i = 1, CAPE_N-1 do
-    lg.setColor(pal.cape[1], pal.cape[2], pal.cape[3], alpha)
-    lg.polygon('fill', L1x[i], L1y[i], L1x[i+1], L1y[i+1], R1x[i+1], R1y[i+1], R1x[i], R1y[i])
-    -- pliegue en sombra por el centro
-    lg.setColor(pal.cape[1]*0.55, pal.cape[2]*0.55, pal.cape[3]*0.55, alpha*0.8)
-    lg.polygon('fill', c[i].x, c[i].y, c[i+1].x, c[i+1].y, (c[i+1].x+L1x[i+1])/2, (c[i+1].y+L1y[i+1])/2, (c[i].x+L1x[i])/2, (c[i].y+L1y[i])/2)
+  local Lx, Ly, Rx, Ry = {}, {}, {}, {}
+  for i = 1, n do
+    local u = (i-1)/(n-1)
+    local hw = 4.5 + 13*u^0.8
+    Lx[i], Ly[i] = X[i]+NX[i]*hw, Y[i]+NY[i]*hw
+    Rx[i], Ry[i] = X[i]-NX[i]*hw, Y[i]-NY[i]*hw
+  end
+  local cr, cg, cb = pal.cape[1], pal.cape[2], pal.cape[3]
+  for i = 1, n-1 do
+    -- los pliegues se oscurecen donde la tela se curva
+    local j = min(n-1, i+1)
+    local bend = abs((X[j+1]-X[j])*(Y[i+1]-Y[i]) - (Y[j+1]-Y[j])*(X[i+1]-X[i]))
+    local m = 0.98 - min(0.3, bend*0.03)
+    lg.setColor(cr*m, cg*m, cb*m, alpha)
+    lg.polygon('fill', Lx[i], Ly[i], Lx[i+1], Ly[i+1], Rx[i+1], Ry[i+1], Rx[i], Ry[i])
+    lg.setColor(cr*0.52, cg*0.52, cb*0.52, alpha*0.85)
+    lg.polygon('fill', X[i], Y[i], X[i+1], Y[i+1], (X[i+1]*0.3+Lx[i+1]*0.7), (Y[i+1]*0.3+Ly[i+1]*0.7), (X[i]*0.3+Lx[i]*0.7), (Y[i]*0.3+Ly[i]*0.7))
   end
   lg.setColor(pal.capeHi[1], pal.capeHi[2], pal.capeHi[3], alpha*0.9)
   lg.setLineWidth(1.8)
-  local Sx, Sy = R1x, R1y
-  if L1x[CAPE_N] > R1x[CAPE_N] then Sx, Sy = L1x, L1y end
+  local Sx, Sy = Rx, Ry
+  if Lx[n] > Rx[n] then Sx, Sy = Lx, Ly end
   local pts = {}
-  for i = 1, CAPE_N do pts[#pts+1] = Sx[i]; pts[#pts+1] = Sy[i] end
+  for i = 1, n do pts[#pts+1] = Sx[i]; pts[#pts+1] = Sy[i] end
   lg.line(pts)
-  lg.line(L1x[CAPE_N], L1y[CAPE_N], R1x[CAPE_N], R1y[CAPE_N])
+  lg.line(Lx[n], Ly[n], Rx[n], Ry[n])
 end
 
 ---------------------------------------------------------------- espadachines
@@ -338,7 +532,8 @@ local function body(e, P, pal, mode, flat)
   local detail = not mode
 
   -- brazo de atrás
-  local bsx, bsy = at(TORSO-2, -5)
+  local tw = P.tw or 0
+  local bsx, bsy = at(TORSO-2, -5 - tw*3)
   local ex, ey, ox, oy = ik(bsx, bsy, P.ox, P.oy, 15, 14, 1)
   col(pal.body, 0.72); taper(bsx, bsy, ex, ey, 6.8, 5.6); taper(ex, ey, ox, oy, 5.6, 4.4)
   col(pal.leather, 0.8); taper(ex+(ox-ex)*0.62, ey+(oy-ey)*0.62, ox, oy, 5.8, 5); lg.circle('fill', ox, oy, 3)
@@ -348,11 +543,17 @@ local function body(e, P, pal, mode, flat)
     local vx, vy = at(4, -5)
     col(pal.leather, 0.7); lg.setLineWidth(3)
     lg.line(vx, vy, vx-px*26-ux*24+2, vy-py*26-uy*24+3)
+    if P.hide == 'sheath' then -- la ropera, en su vaina: asoma la guarnición
+      local gx, gy = vx+px*5+ux*5, vy+py*5+uy*5
+      col(pal.gold); lg.setLineWidth(1.8); lg.line(vx, vy, gx+px*5+ux*5, gy+py*5+uy*5)
+      lg.circle('fill', gx, gy, 4.2); lg.circle('fill', gx+px*6+ux*6, gy+py*6+uy*6, 2)
+      lg.line(gx-ux*6+px*5, gy-uy*6+py*5, gx+ux*6-px*5, gy+uy*6-py*5)
+    end
   end
 
   local function leg(i, m)
     local fx, fy = (i == 1 and P.f1x or P.f2x), (i == 1 and P.f1y or P.f2y) - 4
-    local lx, ly = hx + (i == 1 and 2.5 or -2.5), hy
+    local lx, ly = hx + (i == 1 and 2.5 or -2.5)*(1 - tw*0.5*(i == 1 and 1 or -1)), hy
     local kx, ky, ax, ay = ik(lx, ly, fx, fy, THIGH, SHIN, -1)
     col(pal.breeches, m); taper(lx, ly, kx, ky, 11.5, 8.2)             -- gregüescos
     col(pal.boots, m); taper(kx, ky, ax, ay, 7.6, 5.4)                 -- caña de la bota
@@ -526,7 +727,7 @@ local function body(e, P, pal, mode, flat)
   lg.pop()
 
   -- brazo de la espada
-  local fsx, fsy = at(TORSO-2, 4)
+  local fsx, fsy = at(TORSO-2, 4 + tw*3)
   local reach = min(P.armL, 28.6)
   local hxx, hyy = fsx + cos(P.armA)*reach, fsy + sin(P.armA)*reach
   local e2x, e2y = ik(fsx, fsy, hxx, hyy, 15, 14, 1)
@@ -551,7 +752,9 @@ local function body(e, P, pal, mode, flat)
     end
   end
 
-  if (halb or monk) and mode ~= 'rim' then
+  if P.hide or P.noW then
+    -- sin arma en la mano: envainada o soltada
+  elseif (halb or monk) and mode ~= 'rim' then
     -- asta larga: alabarda con hacha y pica, o el bastón del monje
     local dx, dy = cos(P.swA), sin(P.swA)
     local nx, ny = -dy, dx
@@ -682,7 +885,8 @@ function A.fighter(e, mode, flat, alpha)
     lg.push()
     if m == 'rim' then lg.translate(cx+1.5, fy-1.2) else lg.translate(cx, fy) end
     lg.scale(e.face*sc, sc)
-    lg.rotate(P.rot)
+    local pv = P.pv or 0
+    lg.translate(0, -pv); lg.rotate(P.rot); lg.translate(0, pv)
     body(e, P, pal, m or nil, m == 'rim' and RIM or flat)
     lg.pop()
   end
@@ -837,6 +1041,8 @@ local HINT = {
   crumble = {kb='Tejas sueltas: no te pares sobre ellas', pad='Tejas sueltas: no te pares sobre ellas', touch='Tejas sueltas: no te pares sobre ellas'},
   gate = {kb='La reja se abre cuando cae el último guardia', pad='La reja se abre cuando cae el último guardia', touch='La reja se abre cuando cae el último guardia'},
   spikes = {kb='Ojo con las púas de los muros', pad='Ojo con las púas de los muros', touch='Ojo con las púas de los muros'},
+  rewind = {kb='R: rebobinar unos segundos. Tres cargas,\nque se reponen en los faroles', pad='Gatillo izquierdo: rebobinar unos segundos.\nTres cargas, que se reponen en los faroles', touch='ATRÁS: rebobinar unos segundos.\nTres cargas, que se reponen en los faroles'},
+  pogo = {kb='En el aire, abajo + X: la punta rebota\nen púas y enemigos', pad='En el aire, abajo + X: la punta rebota\nen púas y enemigos', touch='En el aire, arrastra hacia abajo y pulsa ESPADA:\nla punta rebota en púas y enemigos'},
   belfry = {kb='Sube por dentro del campanario', pad='Sube por dentro del campanario', touch='Sube por dentro del campanario'},
 }
 
@@ -879,6 +1085,8 @@ function A.drawWorld(G, ui, t)
   for _, p in ipairs(L.props or {}) do if not p.back then K.prop[p.kind](p) end end
   for _, h in ipairs(L.hazards or {}) do K.spikes(h.x, h.y, h.w, h.h, h.side) end
   for _, lv in ipairs(L.levers or {}) do K.lever(lv.x, lv.y, G.flags and G.flags[lv.id]) end
+  for _, pl in ipairs(L.plates or {}) do K.plate(pl, G.flags and G.flags[pl.id]) end
+  for _, tr in ipairs(L.traps or {}) do if tr.kind == 'pendulum' then K.pendulum(tr) else K.darts(tr) end end
   K.shade = 1
   drawDoor(G, t)
   for i, c in ipairs(L.checkpoints) do
@@ -983,6 +1191,11 @@ function A.drawWorld(G, ui, t)
     local k = f.life/f.max
     if f.kind == 'dust' then
       lg.setColor(0.95, 0.78, 0.72, k*0.4); lg.circle('fill', f.x, f.y, f.size*(1.6-k*0.6))
+    elseif f.kind == 'blade' then
+      local a = f.rot + (f.max-f.life)*f.spin
+      lg.setColor(0.9, 0.93, 1, min(1, k*3)); lg.setLineWidth(2.6)
+      lg.line(f.x-cos(a)*f.size, f.y-sin(a)*f.size, f.x+cos(a)*f.size, f.y+sin(a)*f.size)
+      lg.setColor(0.88, 0.66, 0.26, min(1, k*3)); lg.circle('fill', f.x-cos(a)*f.size, f.y-sin(a)*f.size, 3.5)
     elseif f.kind == 'drop' then
       lg.setColor(0.8, 0.9, 1, k*0.8); lg.setLineWidth(f.size); lg.line(f.x, f.y, f.x-f.vx*0.03, f.y-f.vy*0.03)
     elseif f.kind == 'tile' then
@@ -1005,6 +1218,11 @@ function A.drawWorld(G, ui, t)
   if G.red > 0 then lg.setColor(0.8, 0.05, 0.05, G.red*0.5); lg.draw(A.vignette, 0, 0, 0, W/96, 720/54) end
   if G.flash > 0 then lg.setColor(1, 0.95, 0.85, G.flash*0.6); lg.rectangle('fill', 0, 0, W, 720) end
   if G.fade > 0 then lg.setColor(0.03, 0.01, 0.06, G.fade); lg.rectangle('fill', 0, 0, W, 720) end
+  if G.rew then -- rebobinando: velo frío y rayas que corren hacia atrás
+    lg.setColor(0.35, 0.55, 0.9, 0.2); lg.rectangle('fill', 0, 0, W, 720)
+    lg.setColor(0.8, 0.9, 1, 0.22)
+    for i = 1, 14 do lg.rectangle('fill', (hash(i, 7)*W + t*900) % W, hash(i, 9)*720, 60+hash(i, 3)*120, 1.5) end
+  end
 end
 
 local function diamond(x, y, r) lg.polygon('fill', x, y-r, x+r*0.8, y, x, y+r, x-r*0.8, y) end
@@ -1024,6 +1242,14 @@ function A.drawHud(G, ui, t)
   lg.setColor(0.98, 0.78, 0.3); lg.circle('fill', gx, y, 10.5)
   lg.setColor(1, 0.95, 0.7); lg.circle('fill', gx-3, y-3, 3.5)
   shadowText(A.fHud, G.gold..' / '..G.goldMax, gx+20, y-15, 200, 'left', 1, 0.92, 0.75)
+  -- cargas de rebobinado: relojes de arena
+  for i = 1, G.rewMax or 0 do
+    local rx = gx + 150 + (i-1)*26
+    local on = i <= (G.rewN or 0)
+    lg.setColor(0.05, 0.02, 0.1, 0.7); lg.polygon('fill', rx-8, y-11, rx+8, y-11, rx+1.5, y+1, rx+8, y+13, rx-8, y+13, rx-1.5, y+1)
+    if on then lg.setColor(0.6, 0.82, 1) else lg.setColor(0.25, 0.28, 0.36) end
+    lg.polygon('fill', rx-6, y-9, rx+6, y-9, rx, y); lg.polygon('fill', rx-6, y+11, rx+6, y+11, rx, y+2)
+  end
   if G.windWarn then shadowText(A.fText, '¡Arrecia el viento!', 0, 150, W, 'center', 0.85, 0.92, 1, 0.6+0.4*sin(t*10)) end
   if G.cpFlash > 0 then
     shadowText(A.fText, 'Farol encendido: aquí volverás', 0, 640, W, 'center', 1, 0.9, 0.7, clamp01(G.cpFlash*2))
@@ -1064,6 +1290,7 @@ function A.drawTitle(G, ui, t)
     local hint = ui.mode == 'touch' and 'Toca a los lados para cambiar de acto' or 'Izquierda / derecha: cambiar de acto'
     shadowText(A.fSmall, hint, 0, 300, W, 'center', 1, 0.93, 0.82, 0.7)
   end
+  shadowText(A.fSmall, require('version'), W-180, 680, 160, 'right', 1, 0.93, 0.82, 0.7)
   local msg = ui.mode == 'touch' and 'Toca en el centro' or 'Pulsa Intro o A'
   shadowText(A.fBig, msg, 0, 344, W, 'center', 1, 0.95, 0.85, 0.55+0.45*sin(t*3.5))
 end

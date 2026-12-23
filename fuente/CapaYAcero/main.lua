@@ -15,15 +15,15 @@ local STEP = 1/120
 ---------------------------------------------------------------- entrada
 local bind = {
   left={'left', 'a'}, right={'right', 'd'}, jump={'space', 'z', 'up', 'w'}, atk={'x', 'j'},
-  dash={'c', 'lshift', 'rshift', 'k'}, parry={'v', 'l', 'down', 's'}, pause={'escape', 'p'}, start={'return', 'kpenter'},
+  dash={'c', 'lshift', 'rshift', 'k'}, parry={'v', 'l'}, down={'down', 's'}, rew={'r', 'q'}, pause={'escape', 'p'}, start={'return', 'kpenter'},
 }
 local padBind = {
-  jump={'a'}, atk={'x'}, dash={'b', 'rightshoulder'}, parry={'y', 'leftshoulder'}, pause={'start'}, start={'start', 'a'},
+  jump={'a'}, atk={'x'}, dash={'b', 'rightshoulder'}, parry={'y', 'leftshoulder'}, rew={'back'}, down={'dpdown'}, pause={'start'}, start={'start', 'a'},
   left={'dpleft'}, right={'dpright'},
 }
 local pressed = {}
 local touches = {}   -- id -> {a=acción, x=, y=}
-local trigPrev = false
+local trigPrev, trigLPrev = false, false
 
 local function anyDown(list) for _, k in ipairs(list) do if love.keyboard.isDown(k) then return true end end return false end
 local function padDown(list)
@@ -56,6 +56,7 @@ local function layout()
   B.dash  = {x=rx, y=by-2*r-gap, r=r}
   B.parry = {x=rx-2*r-gap, y=by-2*r-gap, r=r}
   B.pause = {x=sx+sw-m-4.5*u, y=sy+m+4.5*u, r=4.5*u}
+  B.rew = {x=sx+m+r*0.75, y=by-2*u-2*r-gap, r=r*0.75}
   B.midX = (B.left.x+B.right.x)/2
   B.zoneX, B.zoneY = sx+sw*0.42, sy+sh*0.35
   return B
@@ -63,7 +64,7 @@ end
 
 local function hitButton(x, y)
   local B = layout()
-  for _, a in ipairs{'pause', 'jump', 'atk', 'dash', 'parry'} do
+  for _, a in ipairs{'pause', 'jump', 'atk', 'dash', 'parry', 'rew'} do
     local b = B[a]
     local dx, dy = x-b.x, y-b.y
     if dx*dx+dy*dy <= (b.r*1.2)^2 then return a end
@@ -144,7 +145,7 @@ function love.touchpressed(id, x, y)
     return
   end
   local a = hitButton(x, y)
-  touches[id] = {a=a or 'none', x=x, y=y}
+  touches[id] = {a=a or 'none', x=x, y=y, y0=y}
   if a == 'pause' then togglePause() elseif a and a ~= 'move' then pressed[a] = true end
 end
 function love.touchmoved(id, x, y) local t = touches[id]; if t then t.x, t.y = x, y end end
@@ -193,6 +194,12 @@ function love.update(dt)
   local tm = touchMove(); if tm ~= 0 then mx = tm end
   I.mx = mx
   I.jump = anyDown(bind.jump) or padDown(padBind.jump) or touchHeld('jump')
+  -- abajo: tecla, cruceta, stick o arrastrar hacia abajo el dedo que mueve
+  I.down = anyDown(bind.down) or padDown(padBind.down) or padAxis('lefty') > 0.55
+  for _, t in pairs(touches) do if t.a == 'move' and t.y - (t.y0 or t.y) > 26 then I.down = true end end
+  I.rew = anyDown(bind.rew) or padDown(padBind.rew) or touchHeld('rew') or padAxis('triggerleft') > 0.5
+  I.rewP = pressed.rew or (padAxis('triggerleft') > 0.5 and not trigLPrev)
+  trigLPrev = padAxis('triggerleft') > 0.5
   local trig = padAxis('triggerright') > 0.5
   I.jumpP, I.atkP, I.parryP = pressed.jump, pressed.atk, pressed.parry
   I.dashP = pressed.dash or (trig and not trigPrev)
@@ -203,7 +210,7 @@ function love.update(dt)
   local n = 0
   while acc >= STEP and n < 14 do
     G.step(STEP, I)
-    I.jumpP, I.atkP, I.dashP, I.parryP = false, false, false, false
+    I.jumpP, I.atkP, I.dashP, I.parryP, I.rewP = false, false, false, false, false
     acc = acc - STEP; n = n + 1
   end
   if n == 14 then acc = 0 end
@@ -223,9 +230,10 @@ local function icon(a, x, y, r)
   elseif a == 'atk' then lg.line(x-r*0.32, y+r*0.12, x+r*0.34, y-r*0.42); lg.line(x-r*0.3, y-r*0.14, x-r*0.06, y+r*0.14)
   elseif a == 'dash' then lg.line(x-r*0.34, y-r*0.42, x-r*0.04, y-r*0.14, x-r*0.34, y+r*0.14); lg.line(x+r*0.0, y-r*0.42, x+r*0.3, y-r*0.14, x+r*0.0, y+r*0.14)
   elseif a == 'parry' then lg.polygon('line', x-r*0.28, y-r*0.42, x+r*0.28, y-r*0.42, x+r*0.28, y-r*0.1, x, y+r*0.16, x-r*0.28, y-r*0.1)
+  elseif a == 'rew' then lg.line(x+r*0.05, y-r*0.4, x-r*0.3, y-r*0.1, x+r*0.05, y+r*0.2); lg.line(x+r*0.4, y-r*0.4, x+r*0.05, y-r*0.1, x+r*0.4, y+r*0.2)
   elseif a == 'pause' then lg.rectangle('fill', x-r*0.3, y-r*0.35, r*0.2, r*0.7); lg.rectangle('fill', x+r*0.1, y-r*0.35, r*0.2, r*0.7) end
 end
-local LABEL = {jump='SALTO', atk='ESPADA', dash='CARRERA', parry='PARADA'}
+local LABEL = {jump='SALTO', atk='ESPADA', dash='CARRERA', parry='PARADA', rew='ATRÁS'}
 local padFont, padFontU
 
 local function drawPad()
@@ -233,7 +241,7 @@ local function drawPad()
   local B = layout()
   if padFontU ~= B.u then padFont = lg.newFont('font/LiberationSerif-Bold.ttf', math.max(8, math.floor(B.u*2.5))); padFontU = B.u end
   local tm = touchMove()
-  for _, a in ipairs{'left', 'right', 'jump', 'atk', 'dash', 'parry', 'pause'} do
+  for _, a in ipairs{'left', 'right', 'jump', 'atk', 'dash', 'parry', 'rew', 'pause'} do
     local b = B[a]
     local on = touchHeld(a) or (a == 'left' and tm < 0) or (a == 'right' and tm > 0)
     lg.setColor(0.05, 0.02, 0.1, on and 0.5 or 0.28); lg.circle('fill', b.x, b.y, b.r)

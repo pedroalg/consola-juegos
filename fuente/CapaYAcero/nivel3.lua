@@ -34,7 +34,7 @@ L.solids = {
   {x=5100, y=290, w=200, h=850, kind='floor', name='e3'},
   {x=5300, y=220, w=1700, h=900, kind='floor', name='f2'},
   {x=6580, y=-80, w=80,  h=180, kind='pwall'},
-  {x=6600, y=100, w=40,  h=120, kind='gate', lever='b', name='g3'},
+  {x=6600, y=100, w=40,  h=120, kind='gate', lever='losa', timed=true, name='g3'},
   {x=7000, y=-900, w=300, h=2400, kind='pwall'},
 }
 
@@ -45,7 +45,18 @@ L.hazards = {
 -- palancas: se accionan de un tajo. Cada una abre la reja que lleva su "lever"
 L.levers = {
   {x=1215, y=292, id='a'},
-  {x=5900, y=30,  id='b'},
+}
+
+-- trampas: pendulum (cuchilla que barre; T = periodo) y darts (saetera; dir = hacia dónde tira)
+L.traps = {
+  {kind='pendulum', x=4520, y=290, len=200, T=3.0},
+  {kind='pendulum', x=5520, y=-10, len=200, T=3.0, ph=0.4},
+  {kind='darts', x=3074, y=478, dir=1, T=2.4},
+}
+
+-- losas de presión: al pisarlas abren un rato la reja que lleva su id
+L.plates = {
+  {x=6180, y=220, w=70, id='losa', time=4},
 }
 
 L.props = {
@@ -73,8 +84,7 @@ L.enemies = {
   {x=2100, y=520, kind='halberd', zone='p2'},
   {x=2620, y=520, kind='guard', zone='p2'},
   {x=2720, y=220, kind='archer'},
-  {x=4480, y=520, kind='archer'},
-  {x=5700, y=220, kind='halberd'},
+  {x=5820, y=220, kind='halberd'},
   {x=6120, y=220, kind='guard'},
   {x=6400, y=220, kind='archer'},
 }
@@ -95,6 +105,7 @@ L.hints = {
   {x=1010, y=180, txt='Las palancas se accionan de un tajo'},
   {x=1880, y=380, txt='El alabardero llega lejos y no se arredra:\npárale el golpe o búscale la espalda'},
   {x=3260, y=330, txt='De lámpara en lámpara, sobre las púas'},
-  {x=5800, y=-110, txt='Otra palanca, allá arriba'},
+  {x=4380, y=330, txt='Las cuchillas barren el paso: cruza cuando suben'},
+  {x=6200, y=60, txt='La losa abre la reja unos instantes: ¡corre!'},
 }
 return L

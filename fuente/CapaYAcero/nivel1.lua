@@ -242,6 +242,7 @@ row(22800, -140, 4, 60)
 L.hints = {
   {x=330,  y=430, id='move'},
   {x=800,  y=420, id='jump'},
+  {x=1500, y=400, id='rewind'},
   {x=1990, y=350, id='attack'},
   {x=2480, y=330, id='double'},
   {x=3350, y=250, id='wall'},
@@ -249,6 +250,7 @@ L.hints = {
   {x=4120, y=10,  id='dash'},
   {x=6560, y=440, id='archer'},
   {x=7440, y=370, id='scaffold'},
+  {x=8760, y=200, id='pogo'},
   {x=9300, y=230, id='crumble'},
   {x=10600, y=270, id='belfry'},
   {x=14180, y=120, id='gate'},

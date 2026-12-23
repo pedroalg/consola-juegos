@@ -60,6 +60,14 @@ local function runAct(n)
         return
       end
     end
+    -- cuchillas: esperar a que la hoja pase al otro lado y se aleje
+    for _, tr in ipairs(L.traps or {}) do
+      if tr.kind == 'pendulum' and tr.tx and p.ground and tr.x - cx > 40 and tr.x - cx < 150 and math.abs((tr.y+tr.len)-(p.y+p.h)) < 80 then
+        local away = tr.tx - tr.x > 30 and tr.tx > (tr.ptx or tr.tx)
+        tr.ptx = tr.tx
+        if not away then I.mx = 0; return end
+      elseif tr.kind == 'pendulum' then tr.ptx = tr.tx end
+    end
     local near
     for _, e in ipairs(G.enemies) do
       local d = (e.x+e.w/2)-cx

@@ -102,7 +102,13 @@ local function updatePlatforms(dt)
         p.y = ny - p.h; p.vy = 0; p.ground = true; p.support = s
       end
     end
-    if s.kind == 'gate' and not s.open then
+    if s.kind == 'gate' and s.timed then
+      -- reja de losa: abierta mientras dure el mecanismo; no baja sobre el jugador
+      local want = G.flags[s.lever] and true or false
+      if want and not s.open then s.open = true; s.gone = true; S.play('gate', 0.8)
+      elseif not want and s.open and not overlap(p.x, p.y, p.w, p.h, s.x-4, s.y, s.w+8, s.h) then s.open = false; s.gone = false; S.play('gate', 0.5, 1.3) end
+      s.openT = approach(s.openT or 0, s.open and 1 or 0, dt*1.8)
+    elseif s.kind == 'gate' and not s.open then
       local alive = false
       if s.lever then alive = not G.flags[s.lever]
       else for _, e in ipairs(G.enemies) do if e.zone == s.zone and e.state ~= 'dead' then alive = true; break end end end
@@ -161,7 +167,9 @@ function G.reset()
   end
   G.p = newPlayer()
   G.enemies = {}
-  G.flags = {}
+  G.flags, G.flagT = {}, {}
+  G.hist, G.histT, G.rew, G.rewN, G.rewMax = {}, 0, nil, 3, 3
+  for _, pl in ipairs(L.plates or {}) do pl.down = false end
   local boss = false
   for _, d in ipairs(L.enemies) do G.enemies[#G.enemies+1] = newEnemy(d); if d.kind == 'elite' then boss = true end end
   G.coins = {}
@@ -179,13 +187,14 @@ function G.respawn(full)
   local p, c = G.p, L.checkpoints[G.cp]
   p.x = c.x - p.w/2; p.y = c.y - p.h; p.vx, p.vy = 0, 0
   p.dead = false; p.inv = 1.5; p.hurtT = 0; p.atk = nil; p.dashT = 0; p.parryT = 0; p.ground = true
-  p.jumps = 1; p.airDash = true; p.cape = nil; p.P = nil; p.face = 1; p.rope = nil; p.splashed = nil
+  p.jumps = 1; p.airDash = true; p.cape = nil; p.capeO = nil; p.P = nil; p.face = 1; p.rope = nil; p.splashed = nil
   if c.ride then for _, s in ipairs(L.solids) do if s.name == c.ride then p.y = c.y + (s.y-s.by) - p.h end end end
   G.fade = 1
   G.bolts = {}
   for _, s in ipairs(L.solids) do if s.crumble then s.gone = false; s.ct = nil end end
+  G.hist = {}; G.rew = nil
   if full then
-    p.hp = p.maxhp
+    p.hp = p.maxhp; G.rewN = G.rewMax
     for _, e in ipairs(G.enemies) do
       if e.state ~= 'dead' then
         e.hp = e.maxhp; e.state = 'patrol'; e.t = 0; e.vx = 0; e.chain = 0
@@ -227,7 +236,7 @@ local function hitEnemy(e, dmg, dir, heavy)
   end
   if e.state == 'stun' then dmg = dmg*2 end
   if e.kind == 'halberd' and dir == e.face then dmg = dmg*2 end -- por la espalda
-  e.hp = e.hp - dmg; e.flash = 0.14
+  e.hp = e.hp - dmg; e.flash = 0.14; e.hurtDir = dir
   e.combo = e.combo + 1; e.comboT = 1.1
   local cx, cy = e.x+e.w/2, e.y+e.h*0.4
   sparks(cx, cy, heavy and 12 or 7, dir)
@@ -237,6 +246,9 @@ local function hitEnemy(e, dmg, dir, heavy)
   if e.hp <= 0 then
     setState(e, 'dead'); e.vx = dir*320; e.vy = -340; e.ground = false
     S.play('thud', 0.6, 0.9+rnd()*0.2)
+    e.deathKind = (dir == e.face) and 2 or (rnd() < 0.4 and 3 or 1)
+    fx{kind='blade', x=cx, y=e.y+30, vx=dir*(140+rnd()*160), vy=-420-rnd()*160, life=1.0, max=1.0, grav=1500, size=e.kind == 'halberd' and 46 or 26, rot=rnd()*6, spin=(9+rnd()*8)*dir}
+    p.killT = 1.5
     local n = e.kind == 'elite' and 14 or 5
     sparks(cx, cy, n, dir, true)
     G.shake = max(G.shake, 12); G.hitstop = max(G.hitstop, 0.12)
@@ -261,13 +273,26 @@ local function hurtPlayer(dir)
   end
 end
 
+---------------------------------------------------------------- rebobinar
+-- Se guarda dónde estaba el Capitán los últimos segundos. Rebobinar lo devuelve atrás (con la vida
+-- que tenía) mientras el mundo espera. Tres cargas, que se reponen en los faroles.
+local function startRewind(auto)
+  if G.rew or G.rewN <= 0 or #G.hist < 10 then return false end
+  G.rewN = G.rewN - 1
+  G.rew = {n=0, acc=0, auto=auto}
+  local p = G.p
+  p.dead = false; p.atk = nil; p.dashT = 0; p.parryT = 0; p.rope = nil; p.hurtT = 0; p.sliding = false; p.splashed = nil
+  S.play('dash', 0.7, 0.5)
+  return true
+end
+
 ---------------------------------------------------------------- jugador
-local function startAttack(p, mx)
+local function startAttack(p, mx, down)
   local n
-  if not p.ground then n = 'air' else n = (p.comboT > 0 and p.comboN < 3) and p.comboN+1 or 1 end
+  if not p.ground then n = down and 'down' or 'air' else n = (p.comboT > 0 and p.comboN < 3) and p.comboN+1 or 1 end
   if p.parryOk > 0 and p.ground then n = 3; p.parryOk = 0 end -- respuesta: tras parar, la estocada a fondo sale directa
   if mx ~= 0 then p.face = sign(mx) end
-  p.atk = {n=n, t=0, dur=(n == 3 and 0.44) or (n == 'air' and 0.30) or 0.30, hit={}}
+  p.atk = {n=n, t=0, dur=(n == 3 and 0.44) or (n == 'down' and 0.36) or 0.30, hit={}}
   p.atkQ = false; p.parryT = 0
   if n == 3 then p.vx = p.face*560 elseif n ~= 'air' then p.vx = p.face*230 end
   S.play('swish', 0.45, n == 3 and 0.8 or (0.95+rnd()*0.2))
@@ -277,7 +302,8 @@ local function attackBox(p)
   local a, cx = p.atk, p.x+p.w/2
   local reach, back, top, bot = 96, 6, p.y-24, p.y+p.h
   if a.n == 3 then reach = 128; top = p.y+8; bot = p.y+p.h-14
-  elseif a.n == 'air' then reach = 96; back = 40; top = p.y-34; bot = p.y+p.h+22 end
+  elseif a.n == 'air' then reach = 96; back = 40; top = p.y-34; bot = p.y+p.h+22
+  elseif a.n == 'down' then return cx-32, p.y+p.h-18, 64, 84 end
   local x0 = p.face > 0 and cx-back or cx-reach
   return x0, top, reach+back, bot-top
 end
@@ -325,6 +351,24 @@ local function updatePlayer(dt, I)
   local mx = I.mx or 0
   if abs(mx) < 0.3 then mx = 0 else mx = sign(mx) end
   if p.hurtT > 0 then mx = 0 end
+  -- datos para la animación: giro, frenada, tiempo en el aire, calma
+  local face0, vx0 = p.face, p.vx
+  p.turnT = max(0, (p.turnT or 0)-dt); p.rollT = max(0, (p.rollT or 0)-dt); p.killT = max(0, (p.killT or 0)-dt)
+  p.airT = p.ground and 0 or (p.airT or 0) + dt
+  p.braking = p.ground and mx == 0 and not p.atk and p.parryT <= 0
+  p.calmT = (p.calmT or 0) + dt
+  if p.atk or p.parryT > 0 or p.hurtT > 0 or I.atkP or I.parryP then p.calmT = 0; p.sheathK = 0 end
+  local nearE, look = false, 0
+  for _, e in ipairs(G.enemies) do
+    local ddx, ddy = (e.x-p.x), (e.y-p.y)
+    if e.state ~= 'dead' and abs(ddx) < 560 and abs(ddy) < 240 then
+      nearE = true
+      if ddx*p.face > 0 then look = max(-0.6, min(0.6, math.atan2(ddy, abs(ddx)))) end
+    end
+  end
+  if nearE then p.calmT = 0 end
+  p.look = (p.look or 0) + (look-(p.look or 0))*min(1, dt*6)
+  p.sheathK = approach(p.sheathK or 0, (p.calmT > 3.5) and 1 or 0, dt*(p.calmT > 3.5 and 2.2 or 7))
   if I.jumpP then p.buf = 0.13 end
   local can = p.hurtT <= 0
 
@@ -346,19 +390,36 @@ local function updatePlayer(dt, I)
   end
   -- espada
   if I.atkP and can and p.dashT <= 0 then
-    if p.atk then p.atkQ = true else startAttack(p, mx) end
+    if p.atk then p.atkQ = true else startAttack(p, mx, I.down) end
   end
   if p.atk then
     local a = p.atk
     a.t = a.t + dt
     local f = a.t/a.dur
-    if f > (a.n == 'air' and 0.12 or 0.2) and f < 0.62 then
+    if f > ((a.n == 'air' or a.n == 'down') and 0.1 or 0.2) and f < (a.n == 'down' and 0.9 or 0.62) then
       local bx, by, bw, bh = attackBox(p)
       for _, e in ipairs(G.enemies) do
         if e.state ~= 'dead' and not a.hit[e] and overlap(bx, by, bw, bh, e.x, e.y, e.w, e.h) then
           a.hit[e] = true
           hitEnemy(e, a.n == 3 and 2 or 1, p.face, a.n == 3)
           if a.n == 'air' and p.vy > 0 then p.vy = -260 end -- pequeño rebote aéreo
+          if a.n == 'down' then a.bounce = true end
+        end
+      end
+      if a.n == 'down' and not a.bounced then
+        -- la punta hacia abajo rebota en enemigos, púas y cuchillas
+        for _, h in ipairs(L.hazards or {}) do
+          if not h.side and overlap(bx, by, bw, bh, h.x, h.y, h.w, h.h) then a.bounce = true end
+        end
+        for _, tr in ipairs(L.traps or {}) do
+          if tr.kind == 'pendulum' and tr.tx and overlap(bx, by, bw, bh, tr.tx-22, tr.ty-22, 44, 44) then a.bounce = true end
+        end
+        if a.bounce then
+          a.bounced = true
+          p.vy = -790; p.jumps = 1; p.airDash = true
+          sparks(p.x+p.w/2, p.y+p.h+20, 9, p.face); ring(p.x+p.w/2, p.y+p.h+24, 22)
+          G.hitstop = max(G.hitstop, 0.05)
+          S.play('clang', 0.45, 1.6)
         end
       end
     end
@@ -376,7 +437,7 @@ local function updatePlayer(dt, I)
       local q = p.atkQ
       if a.n ~= 'air' then p.comboN = a.n; p.comboT = 0.32 else p.comboN = 0 end
       p.atk = nil
-      if q then startAttack(p, mx) end
+      if q then startAttack(p, mx, I.down) end
     end
   end
 
@@ -467,10 +528,14 @@ local function updatePlayer(dt, I)
       end
     end
   end
+  if p.face ~= face0 and p.ground and abs(vx0) > 220 and not p.atk then p.turnT = 0.15; dust(p.x+p.w/2, p.y+p.h, 3, -p.face) end
+  p.accK = (p.accK or 0) + ((p.vx-vx0)/max(dt, 1e-4)/4200*p.face - (p.accK or 0))*min(1, dt*10)
+  if p.braking and abs(p.vx) > 200 and rnd() < dt*22 then dust(p.x+p.w/2+p.face*10, p.y+p.h, 1, p.face) end
   if p.ground then
     p.coyote = 0.1; p.jumps = 1; p.airDash = true; p.lockT = 0; p.wjDir = nil
     if not wasGround then
       p.landT = 0.13
+      if vy0 > 1050 and abs(p.vx) > 150 then p.rollT = 0.34; p.landT = 0 end
       if vy0 > 500 then dust(p.x+p.w/2, p.y+p.h, 7); S.play('land', min(0.6, vy0/2200)) end
     end
     local ph0 = p.runPh
@@ -486,6 +551,7 @@ local function updatePlayer(dt, I)
     for i = 1, 14 do fx{kind='drop', x=p.x+p.w/2+(rnd()-0.5)*30, y=L.water, vx=(rnd()-0.5)*260, vy=-200-rnd()*320, life=0.6, max=0.6, grav=1300, size=2+rnd()*2} end
     S.play('splash', 0.7)
   end
+  if p.y > L.killY and startRewind(true) then return end -- caer al vacío gasta una carga en vez de una vida
   if p.y > L.killY then
     p.splashed = nil
     p.hp = p.hp - 1
@@ -504,6 +570,7 @@ local function updateEnemy(e, dt)
   local dx, dy = pcx-cx, (p.y+p.h)-(e.y+e.h)
   local sees = not p.dead and abs(dx) < 560 and abs(dy) < 150
   local st = e.state
+  e.look = (e.look or 0) + ((sees and max(-0.5, min(0.5, math.atan2(dy, abs(dx)))) or 0) - (e.look or 0))*min(1, dt*6)
   -- la guardia se recupera si le das un respiro
   e.gT = e.gT + dt; e.comboT = e.comboT - dt
   if e.comboT <= 0 then e.combo = 0 end
@@ -647,8 +714,43 @@ function G.step(dt, I)
   G.shake = max(0, G.shake - dt*40); G.flash = max(0, G.flash-dt); G.fade = max(0, G.fade-dt*1.6)
   G.red = max(0, G.red-dt); G.cpFlash = max(0, G.cpFlash-dt)
   if G.hitstop > 0 then G.hitstop = G.hitstop - dt; return end
-  G.t = G.t + dt
   local p = G.p
+  if G.rew then
+    local r = G.rew
+    r.acc = r.acc + dt*66
+    while r.acc >= 1 and #G.hist > 0 do
+      r.acc = r.acc - 1
+      local s = table.remove(G.hist)
+      p.x, p.y, p.vx, p.vy, p.face, p.hp, p.ground = s.x, s.y, s.vx, s.vy, s.face, s.hp, s.ground
+      r.n = r.n + 1; r.last = s
+      if r.n % 2 == 0 then
+        local gh = {}
+        for k, v in pairs(p) do if k ~= 'cape' then gh[k] = v end end
+        gh.life = 0.22; G.ghosts[#G.ghosts+1] = gh
+      end
+    end
+    for i = #G.ghosts, 1, -1 do local gh = G.ghosts[i]; gh.life = gh.life - dt; if gh.life <= 0 then table.remove(G.ghosts, i) end end
+    local c = G.cam
+    c.x = max(0, min(L.width-G.W, c.x + (p.x+p.w/2-G.W/2-c.x)*min(1, dt*8)))
+    c.y = max(L.camMinY or -1500, min(L.camMaxY or 130, c.y + ((p.y+p.h)-(L.camFeet or 440)-c.y)*min(1, dt*8)))
+    local s = r.last
+    if #G.hist == 0 or r.n >= 130 or (r.auto and r.n >= 8 and s and s.ground) or (not r.auto and r.n >= 16 and not I.rew) then
+      G.rew = nil
+      p.vx, p.vy = 0, 0; p.inv = 0.8; p.hp = max(1, p.hp); p.dead = false; p.support = nil
+      G.bolts = {}
+      S.play('check', 0.4, 1.5)
+    end
+    return
+  end
+  if I.rewP and startRewind(false) then return end
+  G.histT = G.histT + dt
+  if G.histT >= 1/33 and not p.dead then
+    G.histT = 0
+    local h = G.hist
+    h[#h+1] = {x=p.x, y=p.y, vx=p.vx, vy=p.vy, face=p.face, hp=p.hp, ground=p.ground}
+    if #h > 150 then table.remove(h, 1) end
+  end
+  G.t = G.t + dt
 
   -- rachas de viento
   G.windPush = 0
@@ -713,6 +815,37 @@ function G.step(dt, I)
     if dead then table.remove(G.bolts, i) end
   end
 
+  -- trampas: cuchillas de péndulo y saeteras
+  local pcx = p.x+p.w/2
+  for _, tr in ipairs(L.traps or {}) do
+    if tr.kind == 'pendulum' then
+      local a = (tr.amp or 1.05)*math.sin(2*math.pi*(G.t/tr.T + (tr.ph or 0)))
+      tr.a = a; tr.tx = tr.x + math.sin(a)*tr.len; tr.ty = tr.y + math.cos(a)*tr.len
+      if not p.dead and p.inv <= 0 and overlap(p.x+3, p.y+4, p.w-6, p.h-6, tr.tx-19, tr.ty-19, 38, 38) then
+        hurtPlayer(pcx < tr.tx and -1 or 1)
+      end
+    elseif tr.kind == 'darts' then
+      local k = math.floor(G.t/tr.T + (tr.ph or 0))
+      if tr.k and k ~= tr.k and abs(tr.x-p.x) < 1000 and abs(tr.y-p.y) < 400 then
+        G.bolts[#G.bolts+1] = {x=tr.x+tr.dir*16, y=tr.y, vx=tr.dir*520, vy=0, life=1.7, from='enemy'}
+        S.play('twang', 0.4, 1.2)
+      end
+      tr.k = k
+    end
+  end
+  for id, tt in pairs(G.flagT) do
+    G.flagT[id] = tt - dt
+    if G.flagT[id] <= 0 then G.flagT[id] = nil; G.flags[id] = false end
+  end
+  for _, pl in ipairs(L.plates or {}) do
+    local on = p.ground and not p.dead and abs((p.y+p.h)-pl.y) < 2 and pcx > pl.x and pcx < pl.x+pl.w
+    if on then
+      if not pl.down then S.play('lever', 0.7, 0.8) end
+      G.flags[pl.id] = true; G.flagT[pl.id] = pl.time or 3.5
+    end
+    pl.down = on
+  end
+
   -- púas de forja
   if not p.dead and p.inv <= 0 then
     for _, h in ipairs(L.hazards or {}) do
@@ -737,7 +870,7 @@ function G.step(dt, I)
   for i = G.cp+1, #L.checkpoints do
     local c = L.checkpoints[i]
     if pcx > c.x-70 and p.ground and not p.dead and (not c.ride or (p.support and p.support.name == c.ride)) then
-      G.cp = i; p.hp = p.maxhp; G.cpFlash = 1.2
+      G.cp = i; p.hp = p.maxhp; G.cpFlash = 1.2; G.rewN = G.rewMax
       ring(c.x, c.y-70, 50)
       S.play('check', 0.5)
     end

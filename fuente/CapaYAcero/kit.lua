@@ -847,6 +847,44 @@ function K.solid.gate(s, i)
   for k = 0, 3 do rect(s.x, s.y+14+k*30-up, s.w, 3) end
 end
 
+-- cuchilla de péndulo: cadena, media luna de acero y el rastro del barrido
+function K.pendulum(tr)
+  if not tr.tx or not seen(tr.x-tr.len-30, tr.y-10, tr.len*2+60, tr.len+50) then return end
+  local a = tr.a
+  col('iron', 1.6); rect(tr.x-12, tr.y-8, 24, 10)
+  lg.setColor(0.9, 0.93, 1, 0.07)
+  lg.arc('fill', 'pie', tr.x, tr.y, tr.len+20, pi/2-(tr.amp or 1.05), pi/2+(tr.amp or 1.05), 20)
+  col('iron', 2.4); lg.setLineWidth(3); lg.line(tr.x, tr.y, tr.tx, tr.ty)
+  lg.push(); lg.translate(tr.tx, tr.ty); lg.rotate(-a)
+  col('iron', 3.6); lg.arc('fill', 'pie', 0, -8, 30, 0.15, pi-0.15, 14)
+  col('void'); lg.arc('fill', 'pie', 0, -14, 24, 0.3, pi-0.3, 12)
+  lg.setColor(0.95, 0.97, 1, 0.9); lg.setLineWidth(1.6); lg.arc('line', 'open', 0, -8, 30, 0.2, pi-0.2, 14)
+  col('iron', 2.4); lg.circle('fill', 0, -8, 5)
+  lg.pop()
+end
+
+-- saetera: una boca de piedra en el muro que dispara cada poco
+function K.darts(tr)
+  if not seen(tr.x-30, tr.y-30, 60, 60) then return end
+  col('trim', 0.8); lg.rectangle('fill', tr.x-13, tr.y-17, 26, 34, 5, 5)
+  col('void'); lg.ellipse('fill', tr.x+tr.dir*2, tr.y, 6, 5)
+  col('trim', 0.55); lg.circle('fill', tr.x-5, tr.y-9, 2.5); lg.circle('fill', tr.x+5, tr.y-9, 2.5)
+  local ph = (K.t/tr.T + (tr.ph or 0)) % 1
+  if ph > 0.8 then lg.setColor(1, 0.4, 0.3, (ph-0.8)*5); lg.circle('fill', tr.x+tr.dir*2, tr.y, 4) end
+end
+
+-- losa de presión: se hunde al pisarla
+function K.plate(pl, active)
+  if not seen(pl.x-10, pl.y-10, pl.w+20, 30) then return end
+  local d = pl.down and 4 or 0
+  col('bronze', 0.6); rect(pl.x-3, pl.y-1, pl.w+6, 5)
+  col('bronze', active and 1.5 or 1.0); lg.rectangle('fill', pl.x, pl.y-6+d, pl.w, 7, 2, 2)
+  col('bronze', 0.6); for k = 1, 3 do rect(pl.x+k*pl.w/4, pl.y-6+d, 1.5, 7) end
+  if active and K.lights == nil then
+    lg.setBlendMode('add'); lg.setColor(1, 0.7, 0.3, 0.3); lg.draw(K.glow, pl.x-20, pl.y-36, 0, (pl.w+40)/64, 60/64); lg.setBlendMode('alpha')
+  end
+end
+
 function K.spikes(x, y, w, h, side)
   if side then -- púas que salen de un muro
     if not seen(x, y, w, h) then return end
