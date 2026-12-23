@@ -41,3 +41,4 @@ Para publicar: `cd fuente/Golazo && zip -9 -r -X ../../juegos/Golazo.love . -x '
 - Manejo: quiebro (`feint`), pase al hueco (`throughTo`, botón B toque), cambio de jugador dirigido (`M.switchPlayer` con dirección), portero que sale en el mano a mano.
 - Sprites: 35 poses (0 parado, 1-12 carrera, 13-20 trote, 21 armar, 22 golpeo, 23 plancha, 24 caído, 25 estirada, 26 celebración, 27 saque, 28 guardia, 29 salto, 30 pase, 31 lamento, 32 control, 33 levantarse, 34 portero con balón). La hoja va en bloques de 32 poses (`WRAP` en `sprites.py`, mismo cálculo en `draw.lua`) para no pasar de 4096 px de ancho; caben hasta 64 sin tocar nada más.
 - 3.2: tiro colocado o fuerte según la carga (`M.PLACED`), vaselina (`chip`, `keeperOut`), control orientado en la función de control del balón.
+- `GZ=salida sh probar.sh`: coloca el balón en un central y escribe dónde se pone cada compañero (para revisar la salida de balón).

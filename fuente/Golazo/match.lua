@@ -165,9 +165,23 @@ local function homePos(m, p, kickoffPose)
     -- centrales: siempre por detrás del balón, juntos, sin pasar mucho del centro del campo
     xx = min(xx, bx - (att and 13 or 5), 6 + st.push)
     yy = f[2]*HW*.5 + b.y*.35
+    if att and bx < -8 then
+      -- salida de balón: los centrales se abren para ofrecerse al que la tiene, sin quedarse detrás de él
+      xx = min(max(xx, bx - 6), 6 + st.push)
+      yy = f[2]*HW*.95 + b.y*.2
+    end
   elseif role == 'fb' then
-    if att and bx > -5 and b.y*side > -4 then
-      xx = min(bx + 5, HL - 14); yy = side*(HW - 3)            -- el lateral del lado del balón dobla por fuera
+    local wb = tm.formName == '5-3-2'       -- carrileros: siempre largos
+    local near = b.y*side > -4
+    local o = b.owner
+    if att and bx > -5 and (near or wb or st.high) then
+      xx = min(bx + (near and 5 or -1), HL - 14); yy = side*(HW - 3)            -- el lateral del lado del balón dobla por fuera
+    elseif att and bx > -5 then
+      xx = min(xx, bx - 7); yy = side*HW*.5 + b.y*.3                            -- el del otro lado cierra por dentro por si se pierde
+    elseif att and o ~= p and (near or wb or st.push >= 0) then
+      -- el balón lo tienen atrás: los laterales suben y se pegan a la banda para dar salida
+      xx = min(bx + (near and 13 or 9) + (wb and 3 or 0), 14 + st.push)
+      yy = side*(HW - 2.5)
     else
       xx = min(xx, bx + (att and 2 or -4)); yy = side*HW*.62 + b.y*.3
     end
@@ -181,10 +195,15 @@ local function homePos(m, p, kickoffPose)
     end
   elseif role == 'cm' then
     if att then
-      if p.pivot then xx = bx - 7; yy = b.y*.6 + f[2]*HW*.8                        -- pivote: apoyo por detrás
+      if p.pivot and bx < -15 then xx = bx + 7; yy = b.y*.35 + f[2]*HW*.5         -- pivote en la salida: se ofrece en corto por delante de los centrales
+      elseif p.pivot then xx = bx - 7; yy = b.y*.6 + f[2]*HW*.8                    -- pivote: apoyo por detrás
       elseif p.am then xx = bx + 10; yy = b.y*.4                                   -- mediapunta: entre líneas
       elseif bx > HL - 24 and abs(b.y) > 10 then xx, yy = HL - 19, b.y*.15         -- llega a la frontal para el pase atrás
-      else xx = bx + 6; yy = b.y*.5 + f[2]*HW*.8 end                                        -- interior: se ofrece por delante
+      else
+        -- interiores: se ofrecen por delante, escalonados (uno cerca, otro más arriba) y sin taparse entre ellos
+        xx = bx + (p.idx % 2 == 0 and 6 or 12); yy = b.y*.5 + f[2]*HW*.8
+        if bx < -8 then yy = b.y*.3 + f[2]*HW*1.1 end
+      end
     else
       xx = bx - 9 + min(0, st.push)*.6 + (p.am and 6 or 0); yy = b.y*.55 + f[2]*HW*.45                                      -- cierran por dentro delante de la defensa
     end
@@ -958,7 +977,7 @@ local function teamAI(m, tm, dt)
           local role = q.role
           local qx = q.x*tm.dir
           local d = len(q.x - owner.x, q.y - owner.y)
-          local mid = hum and (role == 'cm' or (role == 'fb' and cx > 0)) and not q.pivot
+          local mid = hum and (role == 'cm' or (role == 'fb' and cx > -34)) and not q.pivot
           if (role == 'st' or role == 'wing' or q.inter or q.am or mid) and d < (hum and 42 or 36) and qx > cx - (hum and 9 or 5) and qx < HL - 11 then
             local sc = rnd() + (role == 'st' and .55 or (mid and .1 or .3)) - d*.012 + (cx > -12 and .3 or 0)
             if hum then
@@ -977,7 +996,9 @@ local function teamAI(m, tm, dt)
       if best and bs > tm.style.runs then
         local rx, ry
         if kind == 'behind' then
-          local tx = clamp(max(dl + 6, best.x*tm.dir + 11), -HL + 10, HL - 7)*tm.dir
+          local far = max(dl + 6, best.x*tm.dir + 11)
+          if best.role == 'fb' or best.role == 'cm' then far = min(far, best.x*tm.dir + 17) end       -- los de atrás no cruzan medio campo de una carrera
+          local tx = clamp(far, -HL + 10, HL - 7)*tm.dir
           local by2, bo
           for _, off in ipairs{-9, -4, 0, 4, 9} do
             local yy = clamp(best.y + off, -HW + 3, HW - 3)

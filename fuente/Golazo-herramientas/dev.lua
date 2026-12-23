@@ -105,6 +105,28 @@ return function(app, ctx)
     love.event.quit()
     return
   end
+  if mode == 'salida' then
+    -- salida de balón: un central humano parado con el balón; ¿dónde se coloca el resto?
+    for _, tc in ipairs{{'4-4-2', 'equilibrado'}, {'4-3-3', 'ofensivo'}, {'5-3-2', 'defensivo'}} do
+      local m = M.new{home=Teams[16], away=Teams[4], humans={true}, diff=2, halfLen=999, teamsMod=Teams, tactics={{form=tc[1], style=tc[2]}}}
+      M.kickoff(m, 1, true)
+      for i = 1, 60*14 do
+        local tm, b = m.teams[1], m.ball
+        local cb = tm.players[4]
+        if i > 200 and m.phase == 'play' then
+          if b.owner and b.owner.team ~= tm then b.owner = nil end
+          if b.owner ~= cb then cb.x, cb.y = -30, 7; b.x, b.y, b.z, b.vx, b.vy, b.vz = -29.5, 7, 0, 0, 0, 0; b.owner = cb; m.poss = tm; tm.ctrl = cb end
+          for _, o in ipairs(m.teams[2].players) do if not o.gk and math.abs(o.x - cb.x) < 6 and math.abs(o.y - cb.y) < 6 then o.x = o.x + 8 end end
+        end
+        M.update(m, 1/60, i < 200 and {{aP = i == 60, a = false}} or {{}})
+      end
+      local t = {}
+      for j, p in ipairs(m.teams[1].players) do t[#t+1] = string.format('%d%s(%.0f,%.0f)', j, p.role, p.x, p.y) end
+      print(tc[1], tc[2], table.concat(t, ' '))
+    end
+    love.event.quit()
+    return
+  end
   if mode == 'anim' then
     -- hoja de la carrera: 12 fotogramas en 4 direcciones, ampliada
     local R, g = ctx.R, love.graphics
