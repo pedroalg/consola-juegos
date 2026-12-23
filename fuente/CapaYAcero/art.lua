@@ -310,83 +310,105 @@ end
 function A.pose(e) return e.P or A.target(e) end
 
 ---------------------------------------------------------------- capa
--- Tela simulada: una cadena de puntos con dos pasadas por fotograma, rigidez a la flexión,
--- resistencia al aire y una onda que la recorre; nunca atraviesa el cuerpo ni el suelo.
-local CAPE_N, CAPE_SEG = 12, 6.3
-local function capeAnchor(e, P)
-  local sc = e.kind == 'elite' and 1.08 or 1
+-- Tela simulada con paso fijo. Sobre cada punto actúan su peso y el aire: la capa cuelga a plomo
+-- cuando el personaje está quieto y solo se levanta y ondea con el aire que encuentra al moverse
+-- (o con el viento). No atraviesa el cuerpo ni el suelo, y al girar pasa al otro lado con suavidad.
+local CAPE_N, CAPE_SEG, CAPE_H = 12, 6.3, 1/180
+local function capeLocal(e, P)
   local ux, uy = sin(P.lean), -cos(P.lean)
-  local lx = P.hx + ux*(TORSO-2) - cos(P.lean)*(6 + (P.tw or 0)*2)
-  local ly = P.hy + uy*(TORSO-2) - sin(P.lean)*6
-  return e.x+e.w/2 + e.face*sc*lx, e.y+e.h + sc*ly
+  return P.hx + ux*(TORSO-2) - cos(P.lean)*6, P.hy + uy*(TORSO-2) - sin(P.lean)*6
 end
 
 function A.updateCape(e, dt, t)
   local P = A.pose(e)
-  local ax, ay = capeAnchor(e, P)
+  local sc = e.kind == 'elite' and 1.08 or 1
+  local cx, feet = e.x+e.w/2, e.y+e.h
+  -- el enganche sigue al hombro, pero sin los temblores de la postura ni el salto brusco al girar
+  local lx, ly = capeLocal(e, P)
+  local ox, oy = e.face*sc*lx, sc*ly
+  local o = e.capeO
+  if not o then o = {x=ox, y=oy}; e.capeO = o end
+  local ka = 1 - math.exp(-22*min(dt, 1/20))
+  o.x = o.x + (ox-o.x)*ka; o.y = o.y + (oy-o.y)*ka
+  local ax, ay = cx + o.x, feet + o.y
   local c = e.cape
   if not c or #c ~= CAPE_N then
     c = {}
-    for i = 1, CAPE_N do c[i] = {x=ax, y=ay+(i-1)*CAPE_SEG, px=ax, py=ay+(i-1)*CAPE_SEG} end
-    e.cape = c
+    for i = 1, CAPE_N do c[i] = {x=ax - e.face*i*0.6, y=ay+(i-1)*CAPE_SEG} end
+    for i = 1, CAPE_N do c[i].px, c[i].py = c[i].x, c[i].y end
+    e.cape = c; e.capeT = 0; e.capeAx, e.capeAy = ax, ay
   end
-  dt = min(dt, 1/30)
-  local floorY = e.ground and (e.y+e.h-2) or 1e9
-  local cx = e.x+e.w/2
-  local gust = (A.windNow or 0)*1900
-  local sub = 2
-  local h = dt/sub
-  for s = 1, sub do
-    local kx, ky = (s/sub), (s/sub)
-    local tx, ty = c[1].x + (ax-c[1].x)*kx, c[1].y + (ay-c[1].y)*ky
+  local floorY = e.ground and (feet-1.5) or 1e9
+  local windX = (A.windNow or 0)*520                  -- viento del nivel, en px/s
+  e.capeT = min((e.capeT or 0) + min(dt, 1/20), CAPE_H*10)
+  local steps = math.floor(e.capeT/CAPE_H)
+  if steps < 1 then return end
+  e.capeT = e.capeT - steps*CAPE_H
+  local h = CAPE_H
+  local ax0, ay0 = e.capeAx or ax, e.capeAy or ay
+  for s = 1, steps do
+    local f = s/steps
+    local rx, ry = ax0 + (ax-ax0)*f, ay0 + (ay-ay0)*f   -- el enganche avanza poco a poco dentro del fotograma
     for i = 2, CAPE_N do
       local pt = c[i]
       local u = (i-1)/(CAPE_N-1)
-      local vx, vy = (pt.x-pt.px), (pt.y-pt.py)
+      local vx, vy = (pt.x-pt.px)/h, (pt.y-pt.py)/h
       pt.px, pt.py = pt.x, pt.y
-      -- el aire frena más el vuelo que la raíz; una onda viaja de los hombros al borde
-      local drag = 1 - (0.05 + 0.07*u)
-      local wave = sin(t*7.5 - u*6.5)*(60 + 150*u) + sin(t*13 + u*11)*40*u
-      local ax2 = -e.face*230 + gust + wave*0.9
-      pt.x = pt.x + vx*drag + ax2*h*h
-      pt.y = pt.y + vy*drag + (1350 + wave*0.25)*h*h
+      -- aire: frena el punto respecto al aire que lo rodea; el vuelo de la capa coge más aire que la raíz
+      local kd = 2.2 + 1.8*u
+      local relx, rely = windX - vx, -vy
+      local rel = sqrt(relx*relx + rely*rely)
+      -- flameo: solo cuando hay aire que lo provoque, y viaja de los hombros al borde
+      local fl = min(rel, 1100)*u*(0.55*sin(t*13 - u*7.5) + 0.3*sin(t*21 + u*13))
+      local axx = kd*relx
+      local ayy = 1350 + kd*rely + fl
+      pt.x = pt.x + vx*h + axx*h*h
+      pt.y = pt.y + vy*h + ayy*h*h
     end
-    c[1].x, c[1].y = (s == sub) and ax or tx, (s == sub) and ay or ty
-    for it = 1, 4 do
+    c[1].x, c[1].y = rx, ry
+    for it = 1, 5 do
+      -- longitud: los dos puntos ceden por igual (la raíz no cede)
       for i = 2, CAPE_N do
         local a, b = c[i-1], c[i]
         local dx, dy = b.x-a.x, b.y-a.y
         local d = sqrt(dx*dx+dy*dy)
-        if d < 0.001 then d = 0.001; dy = 0.001 end
-        b.x = a.x + dx/d*CAPE_SEG; b.y = a.y + dy/d*CAPE_SEG
+        if d > 0.0001 then
+          local k = (d-CAPE_SEG)/d
+          if i == 2 then b.x = b.x - dx*k; b.y = b.y - dy*k
+          else a.x = a.x + dx*k*0.5; a.y = a.y + dy*k*0.5; b.x = b.x - dx*k*0.5; b.y = b.y - dy*k*0.5 end
+        end
       end
-      -- rigidez: cada punto tira un poco de dos más allá para que no se doble en pico
+      -- cuerpo de la tela: no se dobla en pico
       for i = 3, CAPE_N do
         local a, b = c[i-2], c[i]
         local dx, dy = b.x-a.x, b.y-a.y
         local d = sqrt(dx*dx+dy*dy)
-        local want = CAPE_SEG*1.94
-        if d < want and d > 0.001 then
-          local f = (want-d)/d*0.5
-          b.x = b.x + dx*f; b.y = b.y + dy*f
+        local want = CAPE_SEG*1.9
+        if d < want and d > 0.0001 then
+          local k = (want-d)/d*0.18
+          if i > 3 then a.x = a.x - dx*k; a.y = a.y - dy*k end
+          b.x = b.x + dx*k; b.y = b.y + dy*k
         end
       end
+      -- cuerpo y suelo: se apoya en la espalda y pasa al otro lado sin saltos
       for i = 2, CAPE_N do
         local b = c[i]
-        if b.y > floorY then b.y = floorY end
-        -- no cruza por delante del cuerpo
-        local side = (b.x-cx)*e.face
-        local lim = 3 - (i-1)*0.6
-        if side > lim and b.y > ay+6 then b.x = cx + e.face*lim end
+        if b.y > floorY then b.y = floorY; b.x = b.x + (b.px-b.x)*0.3 end
+        if b.y > ry + 4 then
+          local back = (cx - b.x)*e.face          -- cuánto queda por detrás del eje del cuerpo
+          local need = 6.5*sc
+          if back < need then local d = e.face*(need-back)*0.12; b.x = b.x - d; b.px = b.px - d*0.9 end -- empuja sin dar impulso
+        end
       end
     end
   end
+  e.capeAx, e.capeAy = ax, ay
 end
 
 local function drawCape(e, pal, alpha)
   local c = e.cape
   if not c then return end
-  -- curva suave por los puntos (Catmull-Rom) y ancho que se abre hacia el borde
+  -- curva suave por los puntos (Catmull-Rom)
   local X, Y = {}, {}
   for i = 1, CAPE_N-1 do
     local p0, p1, p2, p3 = c[max(1, i-1)], c[i], c[i+1], c[min(CAPE_N, i+2)]
@@ -399,35 +421,33 @@ local function drawCape(e, pal, alpha)
   end
   X[#X+1], Y[#Y+1] = c[CAPE_N].x, c[CAPE_N].y
   local n = #X
-  local Lx, Ly, Rx, Ry = {}, {}, {}, {}
+  -- normales promediadas y con el mismo sentido a lo largo de toda la capa, para que el paño no se retuerza
+  local NX, NY = {}, {}
   for i = 1, n do
-    local a, b = max(1, i-1), min(n, i+1)
+    local a, b = max(1, i-3), min(n, i+3)
     local dx, dy = X[b]-X[a], Y[b]-Y[a]
     local d = sqrt(dx*dx+dy*dy); if d < 0.001 then d = 1; dx, dy = 0, 1 end
     local nx, ny = -dy/d, dx/d
+    if i > 1 and nx*NX[i-1] + ny*NY[i-1] < 0 then nx, ny = -nx, -ny end
+    NX[i], NY[i] = nx, ny
+  end
+  local Lx, Ly, Rx, Ry = {}, {}, {}, {}
+  for i = 1, n do
     local u = (i-1)/(n-1)
-    local hw = 5 + 17*u^0.75
-    Lx[i], Ly[i] = X[i]+nx*hw, Y[i]+ny*hw
-    Rx[i], Ry[i] = X[i]-nx*hw, Y[i]-ny*hw
+    local hw = 4.5 + 13*u^0.8
+    Lx[i], Ly[i] = X[i]+NX[i]*hw, Y[i]+NY[i]*hw
+    Rx[i], Ry[i] = X[i]-NX[i]*hw, Y[i]-NY[i]*hw
   end
   local cr, cg, cb = pal.cape[1], pal.cape[2], pal.cape[3]
   for i = 1, n-1 do
-    local u = (i-1)/(n-1)
-    -- pliegues: el tono varía a lo largo y con la onda
-    local m = 0.88 + 0.16*sin(u*9 + T*3) 
+    -- los pliegues se oscurecen donde la tela se curva
+    local j = min(n-1, i+1)
+    local bend = abs((X[j+1]-X[j])*(Y[i+1]-Y[i]) - (Y[j+1]-Y[j])*(X[i+1]-X[i]))
+    local m = 0.98 - min(0.3, bend*0.03)
     lg.setColor(cr*m, cg*m, cb*m, alpha)
     lg.polygon('fill', Lx[i], Ly[i], Lx[i+1], Ly[i+1], Rx[i+1], Ry[i+1], Rx[i], Ry[i])
-    lg.setColor(cr*0.5, cg*0.5, cb*0.5, alpha*0.85)
-    lg.polygon('fill', X[i], Y[i], X[i+1], Y[i+1], (X[i+1]*0.35+Lx[i+1]*0.65), (Y[i+1]*0.35+Ly[i+1]*0.65), (X[i]*0.35+Lx[i]*0.65), (Y[i]*0.35+Ly[i]*0.65))
-  end
-  -- borde festoneado y canto iluminado
-  lg.setColor(cr*0.75, cg*0.75, cb*0.75, alpha)
-  for k = 0, 3 do
-    local u0, u1 = k/4, (k+1)/4
-    local x0, y0 = Lx[n]+(Rx[n]-Lx[n])*u0, Ly[n]+(Ry[n]-Ly[n])*u0
-    local x1, y1 = Lx[n]+(Rx[n]-Lx[n])*u1, Ly[n]+(Ry[n]-Ly[n])*u1
-    local dx, dy = X[n]-X[n-1], Y[n]-Y[n-1]
-    lg.polygon('fill', x0, y0, x1, y1, (x0+x1)/2+dx*0.9, (y0+y1)/2+dy*0.9)
+    lg.setColor(cr*0.52, cg*0.52, cb*0.52, alpha*0.85)
+    lg.polygon('fill', X[i], Y[i], X[i+1], Y[i+1], (X[i+1]*0.3+Lx[i+1]*0.7), (Y[i+1]*0.3+Ly[i+1]*0.7), (X[i]*0.3+Lx[i]*0.7), (Y[i]*0.3+Ly[i]*0.7))
   end
   lg.setColor(pal.capeHi[1], pal.capeHi[2], pal.capeHi[3], alpha*0.9)
   lg.setLineWidth(1.8)
@@ -436,6 +456,7 @@ local function drawCape(e, pal, alpha)
   local pts = {}
   for i = 1, n do pts[#pts+1] = Sx[i]; pts[#pts+1] = Sy[i] end
   lg.line(pts)
+  lg.line(Lx[n], Ly[n], Rx[n], Ry[n])
 end
 
 ---------------------------------------------------------------- espadachines
