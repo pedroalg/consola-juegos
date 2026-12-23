@@ -135,7 +135,8 @@ local function padLayout()
   local a = {a='a', x=sl + sw - 7*u - ra, y=st + sh - 9*u - ra, r=ra}
   local b = {a='b', x=a.x - ra - rb - 5*u, y=a.y + ra*.45, r=rb}
   local pause = {a='pause', x=sl + sw - 5*u - 5*u, y=st + 5*u + 5*u, r=5*u}
-  return {stick=stk, btns={a, b, pause}, u=u}
+  local ord = {a='order', x=pause.x - 5*u - 5.5*u - 3*u, y=pause.y, r=5.5*u}
+  return {stick=stk, btns={a, b, pause, ord}, u=u}
 end
 
 local function readCtrl(c)
@@ -223,6 +224,16 @@ local function openTactics(mine, rival, back)
 end
 local function applyTactics()
   if match and app.mode == 1 then M.setTactics(match.teams[1], M.FORM_NAMES[app.form], M.STYLE_NAMES[app.style]) end
+end
+
+-- orden rápida sin pausar: -1 replegar, +1 más arriba, o directamente 1..3
+local ORDER_LABEL = {'Replegar', 'Equilibrar', 'Atacar'}
+local function quickOrder(d, abs_)
+  if not match or app.mode ~= 1 then return end
+  local n = abs_ and d or max(1, min(3, app.style + d))
+  app.style = n
+  applyTactics()
+  banner = {text='Orden: ' .. ORDER_LABEL[n], t=1.6}
 end
 
 local function leaveMatch()
@@ -444,6 +455,8 @@ function love.keypressed(k)
   if k == 'f11' then love.window.setFullscreen(not love.window.getFullscreen()) return end
   if playing() then
     if k == 'escape' or k == 'p' then menuAction('pause') return end
+    if k == '1' or k == '2' or k == '3' then quickOrder(tonumber(k), true) return end
+    if k == 'q' then quickOrder(-1) return elseif k == 'e' then quickOrder(1) return end
     for c = 1, 2 do
       local s = keySet(c)
       if inList(s.a, k) then latched[c].a = true end
@@ -463,10 +476,11 @@ function love.gamepadpressed(j, b)
   inputMode = 'pad'
   if playing() then
     if b == 'start' then menuAction('pause') return end
+    if b == 'leftshoulder' then quickOrder(-1) return elseif b == 'rightshoulder' then quickOrder(1) return end
     for c = 1, 2 do
       for _, jj in ipairs(padsFor(c)) do
         if jj == j then
-          if b == 'a' or b == 'y' or b == 'rightshoulder' then latched[c].a = true end
+          if b == 'a' or b == 'y' then latched[c].a = true end
           if b == 'b' or b == 'x' then latched[c].b = true end
         end
       end
@@ -514,7 +528,8 @@ function love.touchpressed(id, x, y)
       if (x - b.x)^2 + (y - b.y)^2 < (b.r*1.3)^2 then
         touches[id] = {kind=b.a}
         if b.a == 'a' then latched[1].a = true elseif b.a == 'b' then latched[1].b = true
-        elseif b.a == 'pause' then menuAction('pause') end
+        elseif b.a == 'pause' then menuAction('pause')
+        elseif b.a == 'order' then quickOrder(app.style >= 3 and 1 or app.style + 1, true) end
         return
       end
     end
@@ -678,6 +693,7 @@ local function controlLines(who)
       {'ENTRADA', 'Cerca del rival: de pie · Lejos: plancha'},
       {'Regate', 'Cambia de golpe de dirección con el balón'},
       {'Proteger', 'Quédate quieto con el balón'},
+      {'DEF·EQU·ATA', 'Botón de arriba: cambia la orden del equipo'},
     }
   elseif inputMode == 'pad' then
     return {
@@ -687,6 +703,7 @@ local function controlLines(who)
       {'A sin balón', 'Cambiar de jugador'},
       {'Regate', 'Cambia de golpe de dirección con el balón'},
       {'Proteger', 'Quédate quieto con el balón'},
+      {'L1 / R1', 'Orden: replegar · atacar'},
       {'Start', 'Pausa'},
     }
   end
@@ -707,6 +724,7 @@ local function controlLines(who)
     {'Z sin balón', 'Cambiar de jugador'},
     {'Regate', 'Cambia de golpe de dirección con el balón'},
     {'Proteger', 'Quédate quieto con el balón'},
+    {'1 · 2 · 3', 'Orden: replegar · equilibrar · atacar'},
     {'Esc / P', 'Pausa'},
   }
 end
@@ -1232,6 +1250,7 @@ local function drawPad()
   g.setColor(1, 1, 1, .45); g.circle('fill', st.x + stick.x*st.r*.6, st.y + stick.y*st.r*.6, st.r*.42)
   local hasBall = match and match.teams[1].ctrl and match.ball.owner == match.teams[1].ctrl
   for _, b in ipairs(L.btns) do
+   if b.a ~= 'order' or app.mode == 1 then
     local down = false
     for _, t in pairs(touches) do if t.kind == b.a then down = true end end
     local col = b.a == 'a' and {.15, .75, .4} or (b.a == 'b' and {.95, .55, .15} or {1, 1, 1})
@@ -1240,8 +1259,9 @@ local function drawPad()
     local label, sub
     if b.a == 'a' then label, sub = hasBall and 'TIRO' or 'CAMBIAR', hasBall and 'toca: pase' or nil
     elseif b.a == 'b' then label = hasBall and 'CENTRO' or 'ENTRADA'
+    elseif b.a == 'order' then label, sub = ({'DEF', 'EQU', 'ATA'})[app.style] or 'EQU', nil
     else label = 'II' end
-    local f = pxFont((b.a == 'pause' and 3.6 or 3.4)*u)
+    local f = pxFont((b.a == 'pause' and 3.6 or (b.a == 'order' and 2.8 or 3.4))*u)
     g.setFont(f); g.setColor(1, 1, 1, .95)
     g.print(label, b.x - f:getWidth(label)/2, b.y - f:getHeight()/2 - (sub and u*1.2 or 0))
     if sub then
@@ -1249,6 +1269,7 @@ local function drawPad()
       g.setFont(f2); g.setColor(1, 1, 1, .8)
       g.print(sub, b.x - f2:getWidth(sub)/2, b.y + u*1.4)
     end
+   end
   end
 end
 
@@ -1256,6 +1277,22 @@ local ROLE_ABBR = {gk='POR', cb='DFC', fb='LAT', cm='MC', wing='EXT', st='DC'}
 local function roleOf(p) return p.pivot and 'MCD' or (p.am and 'MP' or (ROLE_ABBR[p.role] or '')) end
 
 -- presentación del partido: competición, ambiente y las dos alineaciones sobre el campo
+-- atributos en pequeño: tiro, pase, regate, entrada (más claro cuanto mejor) y pie bueno
+local ATTR_L = {'T', 'P', 'R', 'E'}
+local function attrChips(p, x, y, a, dir)
+  if not p.at then return end
+  local v = {p.at.sh, p.at.pa, p.at.dr, p.at.ta}
+  local w = 27
+  if dir < 0 then x = x - 5*w end
+  for i = 1, 4 do
+    local k = v[i]
+    local col = k >= 5 and GOLD or (k >= 4 and WHITE or MUTED)
+    g.setColor(1, 1, 1, (k >= 4 and .12 or .05)*a); g.rectangle('fill', x + (i - 1)*w, y + 6, w - 3, 21, 5)
+    txt(ATTR_L[i] .. k, x + (i - 1)*w + (w - 3)/2, y + 9, 14, col, 'center', (k >= 3 and 1 or .6)*a, false)
+  end
+  txt(p.foot == 'L' and 'ZU' or 'DI', x + 4*w + (w - 3)/2, y + 9, 14, p.foot == 'L' and GOLD or MUTED, 'center', .8*a, false)
+end
+
 local function drawIntro(m)
   local t = intro.t
   local a = min(1, t*3)
@@ -1291,6 +1328,7 @@ local function drawIntro(m)
     end
   end
   -- las dos listas
+  txt('T tiro · P pase · R regate · E entrada · ZU zurdo · DI diestro', W/2, H - 96, 16, MUTED, 'center', a, false)
   for i, tm in ipairs(m.teams) do
     local left = i == 1
     local x0 = left and 50 or W/2 + 160
@@ -1307,10 +1345,12 @@ local function drawIntro(m)
         txt(tostring(p.num or j), x0 + 38, yy + 3, 22, GOLD, 'right', ra, false)
         txt(p.name or '', x0 + 52, yy + 3, 22, WHITE, 'left', ra, false)
         txt(roleOf(p), x0 + cw - 12, yy + 6, 16, MUTED, 'right', ra, false)
+        attrChips(p, x0 + cw - 62, yy, ra, -1)
       else
         txt(tostring(p.num or j), x0 + cw - 38, yy + 3, 22, GOLD, 'left', ra, false)
         txt(p.name or '', x0 + cw - 52, yy + 3, 22, WHITE, 'right', ra, false)
         txt(roleOf(p), x0 + 12, yy + 6, 16, MUTED, 'left', ra, false)
+        attrChips(p, x0 + 62, yy, ra, 1)
       end
     end
   end

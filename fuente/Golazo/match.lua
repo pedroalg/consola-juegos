@@ -119,6 +119,14 @@ function M.new(o)
       p.ws = ({.93, 1.0, 1.08})[tonumber(code:sub(4, 4)) or 2] or 1
       p.hs = p.hs + ((h2 % 3) - 1)*.008
       p.cad = .9 + ((h2*5) % 9)*.025 + (1 - p.hs)*.8
+      -- atributos: tiro, pase, regate, entrada (1..5) y pie bueno
+      local ac = def.attrs and def.attrs[j]
+      if not ac or #ac < 5 then
+        local bs = ({gk='1312', fb='2334', cb='2324', cm='3433', wing='3342', st='4322'})[rl]
+        local k2 = (h2 % 4) + 1
+        ac = bs:sub(1, k2 - 1) .. min(5, tonumber(bs:sub(k2, k2)) + ((h2 % 3 == 0 and not (rl == 'gk')) and 1 or 0)) .. bs:sub(k2 + 1) .. ((j == 2 or h2 == 7) and 'z' or 'd')
+      end
+      M.setAttrs(p, ac)
       p.name = def.players and def.players[j] or ('Nº ' .. NUMS[j])
       if p.gk then p.base = p.base*.96; p.speed = p.base end
       tm.players[j] = p
@@ -147,6 +155,20 @@ function M.new(o)
 end
 
 ---------------------------------------------------------------- utilidades
+-- atributos del jugador a partir de su código ('4352d'); k* = desviación respecto a la media (-2..2)
+function M.setAttrs(p, code)
+  local function n(i) return clamp(tonumber(code:sub(i, i)) or 3, 1, 5) end
+  p.at = {sh=n(1), pa=n(2), dr=n(3), ta=n(4)}
+  p.foot = code:sub(5, 5) == 'z' and 'L' or 'R'
+  p.acode = code
+end
+-- ¿golpea con la pierna mala? (el balón va hacia el lado de su pie malo, abriendo el cuerpo)
+local function weakSide(p, dx, dy)
+  local side = dx*(-p.fy) + dy*p.fx          -- > 0: hacia su derecha
+  if p.foot == 'L' then return side < -.35 end
+  return side > .35
+end
+
 local function busy(p) return p.off or p.stun > 0 or p.slide > 0 or p.down > 0 or p.dive > 0 end
 local function oppGoalX(tm) return HL*tm.dir end
 local function ownGoalX(tm) return -HL*tm.dir end
@@ -360,14 +382,16 @@ local function passTo(m, p, q, lob, human, err)
   if q.run and q.run.kind == 'behind' then tx, ty = tx + (q.run.x - tx)*.3, ty + (q.run.y - ty)*.3 end   -- al espacio
   tx, ty = clamp(tx, -HL + .5, HL - .5), clamp(ty, -HW + .5, HW - .5)
   local dx, dy, d = norm(tx - p.x, ty - p.y)
-  local e = (rnd() - .5)*(err or 0)*.06
+  local pa = p.at and p.at.pa or 3
+  local e = (rnd() - .5)*((err or 0)*.06*(1 - (pa - 3)*.15) + max(0, 3.4 - pa)*.035)
+  if weakSide(p, dx, dy) then e = e*1.3 + (rnd() - .5)*.03 end
   dx, dy = dx*cos(e) - dy*sin(e), dx*sin(e) + dy*cos(e)
   if lob then
     local T = clamp(.75 + d*.02, .9, 1.7)
     local vh = d/T*1.02
     kick(m, p, dx*vh, dy*vh, .5*GRAV*T, human)
   else
-    local v = clamp(9 + d*.62, 12, 28)
+    local v = clamp(9 + d*.62, 12, 28)*(1 + (pa - 3)*.03)
     kick(m, p, dx*v, dy*v, 0, human)
   end
   tm.passTo, tm.passT = q, 0
@@ -429,7 +453,8 @@ local function fkShot(m, p, power, human, ay)
   local tm = p.team
   local gx = oppGoalX(tm)
   local ty = (ay and abs(ay) > .3) and sgn(ay)*(GOAL - .7) or (p.y > 0 and -1 or 1)*(GOAL - .9)
-  if human then ty = ty + (rnd() - .5)*.5 else ty = ty + (rnd() - .5)*tm.aimErr*2 end
+  local fa = 1 - ((p.at and p.at.sh or 3) - 3)*.17
+  if human then ty = ty + (rnd() - .5)*.5*fa else ty = ty + (rnd() - .5)*tm.aimErr*2*fa end
   local dx, dy, d = norm(gx - p.x, ty - p.y)
   local T = d/(18 + 7*power)
   local zg = -1.0 + power*4.0 + (rnd() - .5)*.4
@@ -452,7 +477,10 @@ local function shoot(m, p, dx, dy, power, human, ay)
   if m.phase == 'restart' and m.rs and m.rs.kind == 'freekick' and toGoal < 33 and toGoal > 13 and dx*tm.dir > .3 then
     return fkShot(m, p, power, human, ay)
   end
-  local sp = 20 + 14*power
+  local sh = p.at and p.at.sh or 3
+  local weak = weakSide(p, dx, dy)
+  local acc = (1 - (sh - 3)*.17)*(weak and 1.3 or 1)          -- cuánto se le va el tiro
+  local sp = (20 + 14*power)*(1 + (sh - 3)*.035)*(weak and .94 or 1)
   -- el humano elige: poca carga = colocado (raso, ajustado al palo, con rosca); mucha = fuerte (rápido pero menos preciso)
   local placed = human and power < M.PLACED
   local curl = 0
@@ -461,8 +489,9 @@ local function shoot(m, p, dx, dy, power, human, ay)
     if ay and abs(ay) > .3 then ty = sgn(ay)*(GOAL - (placed and .4 or .55))
     elseif placed then ty = (p.y > 0 and -1 or 1)*(GOAL - .5)          -- sin apuntar: al palo largo
     else ty = clamp(-p.y*.12, -1.5, 1.5) + (rnd() - .5)*1.6 end
-    if not human then ty = ty + (rnd() - .5)*tm.aimErr*((m.rs and m.rs.kind == 'penalty') and .7 or 1.6)
-    elseif not placed then ty = ty + (rnd() - .5)*(power - .3)*2.6*(toGoal/20) end
+    if not human then ty = ty + (rnd() - .5)*tm.aimErr*((m.rs and m.rs.kind == 'penalty') and .7 or 1.6)*acc
+    elseif not placed then ty = ty + (rnd() - .5)*(power - .3)*2.6*(toGoal/20)*acc
+    else ty = ty + (rnd() - .5)*max(0, acc - .75)*1.5*(toGoal/20) end
     dx, dy = norm(gx - p.x, ty - p.y)
     if placed then
       -- rosca hacia dentro: sale abierto y se cierra al palo
@@ -472,7 +501,7 @@ local function shoot(m, p, dx, dy, power, human, ay)
     end
   end
   local vz = 1.2 + 4.6*power*power
-  if placed then sp = 19.5 + 10*power; vz = .5 + 1.6*power end
+  if placed then sp = (19.5 + 10*power)*(1 + (sh - 3)*.03); vz = .5 + 1.6*power end
   if toGoal < 12 then vz = vz*.6 end
   kick(m, p, dx*sp, dy*sp, vz, human)
   m.ball.curl = curl
@@ -747,7 +776,7 @@ local function humanControl(m, tm, inp, dt)
       p.vx, p.vy = p.vx + ux*3.5, p.vy + uy*3.5
       p.pokeA, p.kcd = .28, .3
       local front = -(ux*o.fx + uy*o.fy)
-      local pr = .33 + front*.12 + (tm.assist == 1 and .1 or (tm.assist == 3 and -.07 or 0))
+      local pr = .33 + front*.12 + (tm.assist == 1 and .1 or (tm.assist == 3 and -.07 or 0)) + ((p.at and p.at.ta or 3) - (o.at and o.at.dr or 3))*.045
       if (o.protect or 0) > 0 then pr = pr*.35 end
       if rnd() < pr then
         o.stun = .4
@@ -1524,7 +1553,7 @@ local function contacts(m, dt)
           local d = (len(b.x - q.x, b.y - q.y) + len(o.x + o.fx*.75 - q.x, o.y + o.fy*.75 - q.y))*.5
           local isCtrl = q.team.human and q == q.team.ctrl
           if d < (isCtrl and (q.team.assist == 1 and 1.45 or (q.team.assist == 3 and 1.1 or 1.25)) or .95) then
-            local rate = q.team.steal*(q.role == 'cb' and 1.3 or (q.role == 'st' and .7 or 1))
+            local rate = q.team.steal*(q.role == 'cb' and 1.3 or (q.role == 'st' and .7 or 1))*(1 + ((q.at and q.at.ta or 3) - (o.at and o.at.dr or 3))*.13)
             if q.team.human and not isCtrl then rate = rate*.3 end
             if d > .8 and not isCtrl then rate = rate*.4 end
             if rnd() < rate*dt then

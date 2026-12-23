@@ -63,6 +63,11 @@ for i, t in ipairs(T) do
     t.looks = {}
     for code in asp:gmatch('%S+') do t.looks[#t.looks+1] = {skin=tonumber(code:sub(1, 1)), hair=code:sub(2, 2)} end
   end
+  local atr = names and Liga.atributos and Liga.atributos[t.short]
+  if type(atr) == 'string' then
+    t.attrs = {}
+    for code in atr:gmatch('%S+') do t.attrs[#t.attrs+1] = code end
+  end
   local ras = names and Liga.rasgos and Liga.rasgos[t.short]
   if type(ras) == 'string' then
     t.traits = {}
