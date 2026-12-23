@@ -128,6 +128,13 @@ def frameJoints(kind, ph=0.0):
     if kind == 'rue':        # lamento: manos a la cabeza
         return pose({'L': (.05, .1), 'R': (-.05, .1)}, None, lean=-.04, pelz=.94, stance=.12,
                     armsAbs={'L': (v(-.2, .04, .1), v(.1, 0, .2)), 'R': (v(.2, .04, .1), v(-.1, 0, .2))})
+    if kind == 'trap':       # control: pie adelantado que amortigua, brazos abiertos
+        return pose({'R': (.55, .8), 'L': (-.06, .22)}, {'L': (-.2, .5, .7), 'R': (.15, .5, .7)}, lean=-.03, twist=.15, pelz=.92, stance=.1)
+    if kind == 'kneel':      # levantándose: una rodilla en tierra
+        return pose({'L': (1.25, 1.55), 'R': (-.15, 1.45)}, {'L': (.5, .5, .3), 'R': (.2, .6, .4)}, lean=.38, pelz=.56, stance=.13)
+    if kind == 'hold':       # portero con el balón contra el pecho
+        return pose({'L': (.05, .12), 'R': (-.05, .12)}, None, lean=.05, pelz=.94, stance=.13,
+                    armsAbs={'L': (v(-.08, .12, -.2), v(.16, .14, .06)), 'R': (v(.08, .12, -.2), v(-.16, .14, .06))})
     if kind == 'windup':
         return pose({'R': (-.85, 1.15), 'L': (.25, .3)}, {'L': (.75, .9, .2), 'R': (-.7, .6, .35)}, lean=.1, twist=.3, pelz=.93)
     if kind == 'strike':
@@ -152,7 +159,7 @@ def frameJoints(kind, ph=0.0):
 
 FRAMES = [('idle', 0)] + [('run', i/12*2*math.pi) for i in range(12)] + [('jog', i/8*2*math.pi) for i in range(8)] + \
          [('windup', 0), ('strike', 0), ('slide', 0), ('down', 0), ('dive', 0), ('celebrate', 0), ('throw', 0),
-          ('ready', 0), ('jump', 0), ('pass', 0), ('rue', 0)]
+          ('ready', 0), ('jump', 0), ('pass', 0), ('rue', 0), ('trap', 0), ('kneel', 0), ('hold', 0)]
 
 def heading(J, ang):
     return {k: rotz(p, ang) for k, p in J.items()}
@@ -319,12 +326,15 @@ def common(geo):
     out['shadow'] = (np.zeros_like(tot), np.asarray(shd)/255.0)
     return out
 
+WRAP = 32
 def players(OUT):
     nF = len(FRAMES)
     sheets = {}
     def put(key, di, fi, sh, a):
-        if key not in sheets: sheets[key] = np.zeros((CELL*NDIR, CELL*nF, 2), dtype=np.uint8)
-        cell = sheets[key][di*CELL:(di + 1)*CELL, fi*CELL:(fi + 1)*CELL]
+        # la hoja se parte en bloques de WRAP poses para no pasar de 4096 px de ancho
+        if key not in sheets: sheets[key] = np.zeros((CELL*NDIR*((nF + WRAP - 1)//WRAP), CELL*min(nF, WRAP), 2), dtype=np.uint8)
+        r, c = di + NDIR*(fi//WRAP), fi % WRAP
+        cell = sheets[key][r*CELL:(r + 1)*CELL, c*CELL:(c + 1)*CELL]
         cell[..., 0] = (np.clip(sh, 0, 1)*255).astype(np.uint8)
         cell[..., 1] = (np.clip(a, 0, 1)*255).astype(np.uint8)
     for di in range(NDIR):

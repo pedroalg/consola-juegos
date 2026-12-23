@@ -44,6 +44,7 @@ local STYLES = {
 }
 M.STYLES = STYLES
 M.STYLE_NAMES = {'defensivo', 'equilibrado', 'ofensivo'}
+M.PLACED = .42            -- por debajo de esta carga el tiro es colocado
 
 -- cambia la táctica de un equipo (también a mitad de partido)
 function M.setTactics(tm, form, style)
@@ -250,6 +251,7 @@ local function kick(m, p, vx, vy, vz, human)
   b.owner, b.hold = nil, false
   b.vx, b.vy, b.vz = vx, vy, vz or 0
   b.curl = 0
+  b.chip = nil
   if (vz or 0) > 0 then b.z = max(b.z, .05) end
   p.kcd = .28
   p.kickA = .24
@@ -359,18 +361,55 @@ local function shoot(m, p, dx, dy, power, human, ay)
   local gx = oppGoalX(tm)
   local toGoal = len(gx - p.x, -p.y)
   local sp = 20 + 14*power
+  -- el humano elige: poca carga = colocado (raso, ajustado al palo, con rosca); mucha = fuerte (rápido pero menos preciso)
+  local placed = human and power < M.PLACED
+  local curl = 0
   if dx*tm.dir > .3 and toGoal < 36 then
     local ty
-    if ay and abs(ay) > .3 then ty = sgn(ay)*(GOAL - .55)
+    if ay and abs(ay) > .3 then ty = sgn(ay)*(GOAL - (placed and .4 or .55))
+    elseif placed then ty = (p.y > 0 and -1 or 1)*(GOAL - .5)          -- sin apuntar: al palo largo
     else ty = clamp(-p.y*.12, -1.5, 1.5) + (rnd() - .5)*1.6 end
-    if not human then ty = ty + (rnd() - .5)*tm.aimErr*1.6 end
+    if not human then ty = ty + (rnd() - .5)*tm.aimErr*1.6
+    elseif not placed then ty = ty + (rnd() - .5)*(power - .3)*2.6*(toGoal/20) end
     dx, dy = norm(gx - p.x, ty - p.y)
+    if placed then
+      -- rosca hacia dentro: sale abierto y se cierra al palo
+      curl = sgn(ty - p.y + 1e-3)*tm.dir*.28
+      local c, sn = cos(-curl*.45), sin(-curl*.45)
+      dx, dy = dx*c - dy*sn, dx*sn + dy*c
+    end
   end
   local vz = 1.2 + 4.6*power*power
+  if placed then sp = 19.5 + 10*power; vz = .5 + 1.6*power end
   if toGoal < 12 then vz = vz*.6 end
   kick(m, p, dx*sp, dy*sp, vz, human)
+  m.ball.curl = curl
   m.ball.shotT = m.t
   ev(m, 'shot', tm.id, power)
+end
+
+-- vaselina: por encima del portero que ha salido, a caer en la portería
+local function chip(m, p, human, ay)
+  local tm = p.team
+  local gx = oppGoalX(tm)
+  local ty = (ay and abs(ay) > .3) and sgn(ay)*(GOAL - 1.4) or clamp(-p.y*.1, -1.2, 1.2)
+  if not human then ty = ty + (rnd() - .5)*tm.aimErr*1.4 end
+  local dx, dy, d = norm(gx + tm.dir*.6 - p.x, ty - p.y)
+  local T = clamp(1.02 + d*.016, 1.15, 1.45)      -- pasa por encima del portero y cae bajo el larguero
+  local e = human and (rnd() - .5)*.07 or (rnd() - .5)*.16
+  kick(m, p, dx*d/T*(1 + e), dy*d/T*(1 + e), .5*GRAV*T, human)
+  m.ball.chip = true
+  m.ball.shotT = m.t
+  ev(m, 'chip', tm.id)
+  ev(m, 'shot', tm.id, .4)
+end
+
+-- ¿ha salido el portero rival? (lejos de su línea y cerca del que lleva el balón)
+local function keeperOut(p)
+  local tm = p.team
+  local gx = oppGoalX(tm)
+  local gk = tm.opp.players[1]
+  return len(gx - p.x, p.y) < 32 and len(gk.x - gx, gk.y) > 3.2 and len(gk.x - p.x, gk.y - p.y) < 15
 end
 
 ---------------------------------------------------------------- saques
@@ -461,6 +500,7 @@ end
 
 local function humanControl(m, tm, inp, dt)
   local p = tm.ctrl
+  tm.stickX, tm.stickY = inp.mx or 0, inp.my or 0
   if not p then return end
   local b = m.ball
   tm.aimMate = nil
@@ -523,6 +563,7 @@ local function humanControl(m, tm, inp, dt)
       if tm.bHold >= .2 then
         -- mantener: centro o pase bombeado
         tm.bHold = nil
+        if not taking and dx*tm.dir > .35 and keeperOut(p) then chip(m, p, true, my) return end
         local q = passMate(p, dx, dy, true)
         if q then passTo(m, p, q, true, true)
         else
@@ -686,7 +727,8 @@ local function carrierAI(m, p, dt)
     local gk = tm.opp.players[1]
     if toGoal < 25 and len(gk.x - p.x, gk.y - p.y) < 8.5 and len(gk.x - gx, gk.y) > 3.5 and rnd() < .7 then
       local dx, dy = norm(gx - p.x, -p.y)
-      shoot(m, p, dx, dy, .5 + rnd()*.3, false, (gk.y - p.y) > 0 and -1 or 1)
+      if len(gk.x - p.x, gk.y - p.y) > 4.5 and rnd() < .15 then chip(m, p, false)
+      else shoot(m, p, dx, dy, .5 + rnd()*.3, false, (gk.y - p.y) > 0 and -1 or 1) end
       return
     end
     -- disparo: los delanteros tiran antes y más a menudo
@@ -1058,6 +1100,7 @@ local function updatePlayers(m, dt)
     if p.dribCd and not p.team.human then p.dribCd = p.dribCd - dt end
     if p.kickA then p.kickA = p.kickA - dt end
     if p.passA then p.passA = p.passA - dt end
+    if p.trapA then p.trapA = p.trapA - dt end
     if p.rueT then p.rueT = p.rueT - dt end
     if p.slide > 0 then
       p.slide = p.slide - dt
@@ -1245,6 +1288,8 @@ local function contacts(m, dt)
       local reach = p.gk and inOwnBox(p.team, p.x, p.y) and (p.dive > 0 and 1.5 or 1.15) or .9
       local d = len(b.x - p.x, b.y - p.y)
       local zmax = p.gk and inOwnBox(p.team, p.x, p.y) and 2.7 or 2.4
+      -- a la vaselina no llega el portero mientras le pasa por encima, y a los defensas les supera si va alta
+      if b.chip and p.team ~= b.lastTeam then zmax = p.gk and (b.vz > -3 and .4 or 1.5) or 1.3 end
       if d < reach and b.z < zmax and (not bd or d < bd) then best, bd = p, d end
     end
   end
@@ -1343,6 +1388,24 @@ local function contacts(m, dt)
   if m.poss ~= tm then m.poss = tm end
   clearPass(m)
   if tm.human then tm.ctrl = p end
+  p.trapA = .2
+  if tm.human and not m.demo then
+    -- control orientado: si al recibir tienes el joystick hacia un lado, el primer toque sale hacia allí
+    local sx, sy = tm.stickX or 0, tm.stickY or 0
+    local sl = len(sx, sy)
+    if sl > .5 then
+      sx, sy = sx/sl, sy/sl
+      local turn = p.fx*sx + p.fy*sy
+      p.fx, p.fy = sx, sy
+      p.da = nil
+      local burst = p.speed*(turn < .5 and .75 or .5)
+      if p.vx*sx + p.vy*sy < burst then p.vx, p.vy = sx*burst, sy*burst end
+      b.x, b.y = p.x + sx*.9, p.y + sy*.9
+      p.protect = .75
+      p.touch = 0
+      if turn < .5 then ev(m, 'orient', tm.id) end
+    end
+  end
   ev(m, 'control', tm.id)
 end
 

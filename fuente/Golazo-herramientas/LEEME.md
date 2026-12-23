@@ -39,4 +39,5 @@ Para publicar: `cd fuente/Golazo && zip -9 -r -X ../../juegos/Golazo.love . -x '
 ## 3.0: tácticas, manejo y movimiento
 - Formaciones y actitudes en `match.lua` (`FORMS`, `STYLES`, `M.setTactics`); la táctica habitual de cada equipo en `teams.lua` (`TACT`).
 - Manejo: quiebro (`feint`), pase al hueco (`throughTo`, botón B toque), cambio de jugador dirigido (`M.switchPlayer` con dirección), portero que sale en el mano a mano.
-- Sprites: 32 poses (0 parado, 1-12 carrera, 13-20 trote, 21 armar, 22 golpeo, 23 plancha, 24 caído, 25 estirada, 26 celebración, 27 saque, 28 guardia, 29 salto, 30 pase, 31 lamento). No pasar de 32: la hoja mide 4096 px de ancho, el máximo seguro de textura. `JOG=1 GZ=anim sh probar.sh` saca la hoja de las nuevas.
+- Sprites: 35 poses (0 parado, 1-12 carrera, 13-20 trote, 21 armar, 22 golpeo, 23 plancha, 24 caído, 25 estirada, 26 celebración, 27 saque, 28 guardia, 29 salto, 30 pase, 31 lamento, 32 control, 33 levantarse, 34 portero con balón). La hoja va en bloques de 32 poses (`WRAP` en `sprites.py`, mismo cálculo en `draw.lua`) para no pasar de 4096 px de ancho; caben hasta 64 sin tocar nada más.
+- 3.2: tiro colocado o fuerte según la carga (`M.PLACED`), vaselina (`chip`, `keeperOut`), control orientado en la función de control del balón.

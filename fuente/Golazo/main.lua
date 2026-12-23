@@ -448,6 +448,7 @@ local function handleEvents(m)
     if e[1] == 'whistle' and BANNERS[e[2]] then banner = {text=BANNERS[e[2]], t=1.6} end
     if e[1] == 'save' then banner = {text='¡Paradón!', t=1.2} end
     if e[1] == 'post' then banner = {text='¡Al palo!', t=1.2} end
+    if e[1] == 'chip' then banner = {text='¡Vaselina!', t=1.1} end
     if e[1] == 'tactic' and m.phase == 'play' then
       local nm = m.teams[e[2]].def.name
       banner = {text=e[3] == 'ofensivo' and (nm .. ' se vuelca al ataque') or (e[3] == 'defensivo' and (nm .. ' se cierra atrás') or (nm .. ' se recoloca')), t=2}
@@ -504,16 +505,16 @@ local function controlLines(who)
   if inputMode == 'touch' then
     return {
       {'Mover', 'Joystick (mitad izquierda)'},
-      {'PASE / TIRO', 'Toca: pase  ·  Mantén: tiro'},
-      {'CENTRO', 'Toca: pase al hueco · Mantén: centro'},
+      {'PASE / TIRO', 'Toca: pase · Mantén poco: colocado · mucho: fuerte'},
+      {'CENTRO', 'Toca: al hueco · Mantén: centro o vaselina'},
       {'ENTRADA', 'Sin balón: entrada en plancha'},
       {'Regate', 'Cambia de golpe de dirección con el balón'},
     }
   elseif inputMode == 'pad' then
     return {
       {'Mover', 'Stick izquierdo o cruceta'},
-      {'A', 'Toca: pase  ·  Mantén: tiro'},
-      {'X / B', 'Toca: al hueco · Mantén: centro · Entrada'},
+      {'A', 'Toca: pase · Mantén poco: colocado · mucho: fuerte'},
+      {'X / B', 'Toca: al hueco · Mantén: centro/vaselina · Entrada'},
       {'A sin balón', 'Cambiar de jugador'},
       {'Regate', 'Cambia de golpe de dirección con el balón'},
       {'Start', 'Pausa'},
@@ -523,7 +524,7 @@ local function controlLines(who)
     return {
       {'Jugador 1', 'WASD · Z pase/tiro · X hueco/centro/entrada'},
       {'Jugador 2', 'Flechas · K pase/tiro · L hueco/centro/entrada'},
-      {'Pase / tiro', 'Toca: pase  ·  Mantén: tiro'},
+      {'Pase / tiro', 'Toca: pase · Mantén poco: colocado · mucho: fuerte'},
       {'Sin balón', 'Pase/tiro: cambiar de jugador'},
       {'Efecto', 'Tras chutar, mueve la dirección'},
       {'Esc / P', 'Pausa'},
@@ -531,8 +532,8 @@ local function controlLines(who)
   end
   return {
     {'Flechas / WASD', 'Mover'},
-    {'Z / Espacio', 'Toca: pase  ·  Mantén: tiro'},
-    {'X', 'Toca: al hueco · Mantén: centro · Entrada'},
+    {'Z / Espacio', 'Toca: pase · Mantén poco: colocado · mucho: fuerte'},
+    {'X', 'Toca: al hueco · Mantén: centro/vaselina · Entrada'},
     {'Z sin balón', 'Cambiar de jugador'},
     {'Regate', 'Cambia de golpe de dirección con el balón'},
     {'Esc / P', 'Pausa'},

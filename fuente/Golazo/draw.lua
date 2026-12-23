@@ -40,11 +40,11 @@ local LAYER = {shadow={0, 0}, outline={0, 1}, boots={1, 0}, socks={1, 1}, skin={
   shirt2_solid={3, 1}, shirt2_stripes={4, 0}, shirt2_band={4, 1}, shirt2_sash={5, 0}, hands={5, 1}, hair={6, 0}, spec={6, 1}}
 local shader
 local quads = {}          -- quads[dir][frame]
-local CELL, NF, ND = 128, 32, 8
+local CELL, NF, ND = 128, 35, 8
 local PXM = 48
 local ANCX, ANCY = 64, 64 + .22*PXM
 local F_IDLE, F_RUN, F_JOG, F_WINDUP, F_STRIKE, F_SLIDE, F_DOWN, F_DIVE, F_CELEB, F_THROW, F_READY, F_JUMP = 0, 1, 13, 21, 22, 23, 24, 25, 26, 27, 28, 29
-R.F = {idle=0, run=1, jog=13, windup=21, strike=22, slide=23, down=24, dive=25, celeb=26, throw=27, ready=28, jump=29, pass=30, rue=31}
+R.F = {idle=0, run=1, jog=13, windup=21, strike=22, slide=23, down=24, dive=25, celeb=26, throw=27, ready=28, jump=29, pass=30, rue=31, trap=32, kneel=33, hold=34}
 local curFonts
 local ballImg, ballLight, ballQ, ballLQ = nil, nil, {}, {}
 local grassImg, grassQ
@@ -68,7 +68,7 @@ function R.load()
   local iw, ih = JUG[0]:getDimensions()
   for d = 0, ND - 1 do
     quads[d] = {}
-    for f = 0, NF - 1 do quads[d][f] = g.newQuad(f*CELL, d*CELL, CELL, CELL, iw, ih) end
+    for f = 0, NF - 1 do quads[d][f] = g.newQuad((f % 32)*CELL, (d + ND*floor(f/32))*CELL, CELL, CELL, iw, ih) end
   end
   ballImg = g.newImage('sprites/balon.png')
   ballLight = g.newImage('sprites/balon_luz.png')
@@ -327,11 +327,13 @@ local function poseOf(m, p)
     frame = F_DIVE
     if p.team.dir > 0 then d = 0; flip = p.vy < 0 else d = 4; flip = p.vy > 0 end
     lift = sin(min(1, (.55 - p.dive)/.55)*math.pi)*.5*S*KZ
-  elseif p.down > 0 then frame = F_DOWN
+  elseif p.down > 0 then frame = p.down < .16 and 33 or F_DOWN
   elseif (p.headA or 0) > 0 then
     frame = F_JUMP
     lift = sin(min(1, (.4 - p.headA)/.4)*math.pi)*.55*S*KZ
   elseif (p.kickA or 0) > 0 then frame = (p.passA or 0) > 0 and 30 or F_STRIKE
+  elseif p.gk and b.owner == p and b.hold and not (m.rs and m.rs.kind == 'throw') and sp2 < 9 then frame = 34
+  elseif (p.trapA or 0) > 0 and b.owner == p and sp2 < 30 then frame = 32
   elseif p.team.charge and p.team.charge > .26 and p.team.ctrl == p then frame = F_WINDUP
   elseif m.phase == 'restart' and m.rs and m.rs.ready and m.rs.kind == 'throw' and m.rs.taker == p then frame = F_THROW
   elseif ((p.rueT or 0) > 0 or (m.phase == 'goal' and p.team ~= m.scorer and p.idx % 3 == 1 and m.phaseT > .5)) and sp2 < 3 then frame = 31
@@ -600,8 +602,11 @@ function R.power(p, v, col)
   local w, h = 54, 9
   g.setColor(0, 0, 0, .55); g.rectangle('fill', x - w/2 - 2, y - 2, w + 4, h + 4, 5)
   local f = max(0, min(1, v))
-  g.setColor(1, .25 + .6*(1 - f), .2)
+  -- verde = colocado, rojo = fuerte
+  local cut = require('match').PLACED
+  if f < cut then g.setColor(.3, .9, .45) else g.setColor(1, .25 + .5*(1 - f), .2) end
   g.rectangle('fill', x - w/2, y, w*f, h, 4)
+  g.setColor(1, 1, 1, .8); g.rectangle('fill', x - w/2 + w*cut - 1, y - 1, 2, h + 2)
 end
 
 return R
