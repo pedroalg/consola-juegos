@@ -646,8 +646,9 @@ local function humanControl(m, tm, inp, dt)
       p.tvx, p.tvy = mx/il*s, my/il*s
       p.fx, p.fy = mx/il, my/il
     else p.tvx, p.tvy = 0, 0 end
-  elseif hasBall and b.hold and il > .15 and not p.gk then
-    p.fx, p.fy = mx/il, my/il -- el lanzador de un saque solo gira
+  elseif hasBall and b.hold then
+    if not p.gk or taking then p.tvx, p.tvy = 0, 0 end
+    if il > .15 and not p.gk then p.fx, p.fy = mx/il, my/il end -- el lanzador de un saque solo gira
   end
 
   -- protección: parado con el balón y un rival encima, le da la espalda y lo aguanta un par de segundos
@@ -1852,6 +1853,7 @@ function M.update(m, dt, inputs)
       local slow = rs.kind == 'penalty' or rs.kind == 'freekick'
       if (len(tk.x - sx, tk.y - sy) < .35 and (not slow or rs.t > 1.0)) or rs.t > (slow and 3 or 2.2) + (rs.far or 0) then
         tk.x, tk.y = sx, sy
+        tk.vx, tk.vy, tk.tvx, tk.tvy = 0, 0, 0, 0          -- llega y se queda clavado (si no, seguía con el impulso y se iba patinando)
         rs.ready = true
         b.owner, b.hold = tk, true
         tk.decide = rs.kind == 'kickoff' and .5 or (slow and 1.3 or .65)
@@ -1878,6 +1880,12 @@ function M.update(m, dt, inputs)
     if tm.human and not m.demo then humanControl(m, tm, inputs[tm.id] or {}, dt) end
   end
   updatePlayers(m, dt)
+  if m.phase == 'restart' and m.rs and m.rs.ready and b.owner == m.rs.taker and b.hold then
+    -- el que saca no se mueve del sitio hasta que saca
+    local tk = m.rs.taker
+    local sx, sy = restartSpot(m)
+    tk.x, tk.y, tk.vx, tk.vy = sx, sy, 0, 0
+  end
 
   -- balón
   local px, py = b.x, b.y

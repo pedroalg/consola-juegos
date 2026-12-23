@@ -219,6 +219,28 @@ return function(app, ctx)
       if n >= 24 then love.event.quit() end end
     return
   end
+  if mode == 'deriva' then
+    -- el que saca (humano, sin pulsar botón y con el joystick empujado) no debe separarse del balón
+    for _, kind in ipairs{'throw', 'freekick', 'corner', 'goalkick'} do
+      local worst = 0
+      for k = 1, 8 do
+        local m = M.new{home=Teams[16], away=Teams[4], humans={true}, diff=2, halfLen=999, teamsMod=Teams}
+        for i = 1, 200 do M.update(m, 1/60, {{mx=0, my=0}}); for q in pairs(m.events) do m.events[q] = nil end end
+        local x, y = (k - 4)*9, (k % 2 == 0 and 1 or -1)*M.HW
+        if kind == 'freekick' then y = (k - 4)*6 elseif kind == 'corner' then x = M.HL*m.teams[1].dir elseif kind == 'goalkick' then x, y = -(M.HL - 5.5)*m.teams[1].dir, 4 end
+        M.restart(m, kind, m.teams[1], x, y)
+        for i = 1, 60*5 do
+          M.update(m, 1/60, {{mx=(k % 3 - 1), my=(k % 2 == 0 and 1 or -1)}})
+          for q in pairs(m.events) do m.events[q] = nil end
+          local rs = m.rs
+          if m.phase == 'restart' and rs and rs.ready then worst = math.max(worst, M.len(rs.taker.x - m.ball.x, rs.taker.y - m.ball.y)) end
+        end
+      end
+      print(('deriva %s: el que saca se separa del balón como mucho %.2f m'):format(kind, worst))
+    end
+    love.event.quit()
+    return
+  end
   if mode == 'throw' then
     -- fuerza saques de banda (CPU y humano) y cuenta cuántos se encadenan
     for _, hum in ipairs{false, true} do
