@@ -19,6 +19,10 @@
     {
       "nombre": "Jaque Táctico",
       "archivo": "juegos/JaqueTactico.love"
+    },
+    {
+      "nombre": "Estrellas",
+      "archivo": "juegos/Estrellas.love"
     }
   ]
 }
