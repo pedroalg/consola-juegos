@@ -227,7 +227,7 @@ local function hitEnemy(e, dmg, dir, heavy)
   end
   if e.state == 'stun' then dmg = dmg*2 end
   if e.kind == 'halberd' and dir == e.face then dmg = dmg*2 end -- por la espalda
-  e.hp = e.hp - dmg; e.flash = 0.14
+  e.hp = e.hp - dmg; e.flash = 0.14; e.hurtDir = dir
   e.combo = e.combo + 1; e.comboT = 1.1
   local cx, cy = e.x+e.w/2, e.y+e.h*0.4
   sparks(cx, cy, heavy and 12 or 7, dir)
@@ -237,6 +237,9 @@ local function hitEnemy(e, dmg, dir, heavy)
   if e.hp <= 0 then
     setState(e, 'dead'); e.vx = dir*320; e.vy = -340; e.ground = false
     S.play('thud', 0.6, 0.9+rnd()*0.2)
+    e.deathKind = (dir == e.face) and 2 or (rnd() < 0.4 and 3 or 1)
+    fx{kind='blade', x=cx, y=e.y+30, vx=dir*(140+rnd()*160), vy=-420-rnd()*160, life=1.0, max=1.0, grav=1500, size=e.kind == 'halberd' and 46 or 26, rot=rnd()*6, spin=(9+rnd()*8)*dir}
+    p.killT = 1.5
     local n = e.kind == 'elite' and 14 or 5
     sparks(cx, cy, n, dir, true)
     G.shake = max(G.shake, 12); G.hitstop = max(G.hitstop, 0.12)
@@ -325,6 +328,24 @@ local function updatePlayer(dt, I)
   local mx = I.mx or 0
   if abs(mx) < 0.3 then mx = 0 else mx = sign(mx) end
   if p.hurtT > 0 then mx = 0 end
+  -- datos para la animación: giro, frenada, tiempo en el aire, calma
+  local face0, vx0 = p.face, p.vx
+  p.turnT = max(0, (p.turnT or 0)-dt); p.rollT = max(0, (p.rollT or 0)-dt); p.killT = max(0, (p.killT or 0)-dt)
+  p.airT = p.ground and 0 or (p.airT or 0) + dt
+  p.braking = p.ground and mx == 0 and not p.atk and p.parryT <= 0
+  p.calmT = (p.calmT or 0) + dt
+  if p.atk or p.parryT > 0 or p.hurtT > 0 or I.atkP or I.parryP then p.calmT = 0; p.sheathK = 0 end
+  local nearE, look = false, 0
+  for _, e in ipairs(G.enemies) do
+    local ddx, ddy = (e.x-p.x), (e.y-p.y)
+    if e.state ~= 'dead' and abs(ddx) < 560 and abs(ddy) < 240 then
+      nearE = true
+      if ddx*p.face > 0 then look = max(-0.6, min(0.6, math.atan2(ddy, abs(ddx)))) end
+    end
+  end
+  if nearE then p.calmT = 0 end
+  p.look = (p.look or 0) + (look-(p.look or 0))*min(1, dt*6)
+  p.sheathK = approach(p.sheathK or 0, (p.calmT > 3.5) and 1 or 0, dt*(p.calmT > 3.5 and 2.2 or 7))
   if I.jumpP then p.buf = 0.13 end
   local can = p.hurtT <= 0
 
@@ -467,10 +488,14 @@ local function updatePlayer(dt, I)
       end
     end
   end
+  if p.face ~= face0 and p.ground and abs(vx0) > 220 and not p.atk then p.turnT = 0.15; dust(p.x+p.w/2, p.y+p.h, 3, -p.face) end
+  p.accK = (p.accK or 0) + ((p.vx-vx0)/max(dt, 1e-4)/4200*p.face - (p.accK or 0))*min(1, dt*10)
+  if p.braking and abs(p.vx) > 200 and rnd() < dt*22 then dust(p.x+p.w/2+p.face*10, p.y+p.h, 1, p.face) end
   if p.ground then
     p.coyote = 0.1; p.jumps = 1; p.airDash = true; p.lockT = 0; p.wjDir = nil
     if not wasGround then
       p.landT = 0.13
+      if vy0 > 1050 and abs(p.vx) > 150 then p.rollT = 0.34; p.landT = 0 end
       if vy0 > 500 then dust(p.x+p.w/2, p.y+p.h, 7); S.play('land', min(0.6, vy0/2200)) end
     end
     local ph0 = p.runPh
@@ -504,6 +529,7 @@ local function updateEnemy(e, dt)
   local dx, dy = pcx-cx, (p.y+p.h)-(e.y+e.h)
   local sees = not p.dead and abs(dx) < 560 and abs(dy) < 150
   local st = e.state
+  e.look = (e.look or 0) + ((sees and max(-0.5, min(0.5, math.atan2(dy, abs(dx)))) or 0) - (e.look or 0))*min(1, dt*6)
   -- la guardia se recupera si le das un respiro
   e.gT = e.gT + dt; e.comboT = e.comboT - dt
   if e.comboT <= 0 then e.combo = 0 end
