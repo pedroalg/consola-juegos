@@ -1553,6 +1553,8 @@ local function contacts(m, dt)
       -- a la vaselina no llega el portero mientras le pasa por encima, y a los defensas les supera si va alta
       if b.chip and p.team ~= b.lastTeam then zmax = p.gk and (b.vz > -3 and .4 or 1.5) or 1.3 end
       if b.fk and not p.gk and p.team ~= b.lastTeam then zmax = 1.7 end       -- la barrera salta, pero no llega a todo
+      -- a la falta directa los compañeros la dejan pasar
+      if b.fk and p.team == b.lastTeam and b.vx*b.vx + b.vy*b.vy > 140 then zmax = -1 end
       if d < reach and b.z < zmax and (not bd or d < bd) then best, bd = p, d end
     end
   end
