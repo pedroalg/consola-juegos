@@ -22,13 +22,17 @@ C.ajusta {}
 
 C.PILOTOS = {
   {nombre = 'Tú', num = 1, c1 = {.89, .10, .08}, c2 = {1, .95, .85}},
-  {nombre = 'Coyote', num = 7, c1 = {.96, .62, .05}, c2 = {.12, .11, .12}, linea = 0, brio = 1.00},
-  {nombre = 'Cobra', num = 13, c1 = {.12, .55, .22}, c2 = {.98, .85, .20}, linea = 1.4, brio = .985},
-  {nombre = 'Ventisca', num = 24, c1 = {.10, .32, .80}, c2 = {.95, .97, 1}, linea = -1.4, brio = .97},
-  {nombre = 'Tormenta', num = 32, c1 = {.42, .16, .62}, c2 = {.35, .95, .85}, linea = .7, brio = .955},
-  {nombre = 'Nevera', num = 58, c1 = {.92, .93, .95}, c2 = {.90, .25, .50}, linea = -.7, brio = .94},
+  {nombre = 'Coyote', num = 7, c1 = {.96, .62, .05}, c2 = {.12, .11, .12}, linea = 0, fila = 0},
+  {nombre = 'Cobra', num = 13, c1 = {.12, .55, .22}, c2 = {.98, .85, .20}, linea = 1.4, fila = 1},
+  {nombre = 'Ventisca', num = 24, c1 = {.10, .32, .80}, c2 = {.95, .97, 1}, linea = -1.4, fila = 2},
+  {nombre = 'Tormenta', num = 32, c1 = {.42, .16, .62}, c2 = {.35, .95, .85}, linea = .7, fila = 3},
+  {nombre = 'Nevera', num = 58, c1 = {.92, .93, .95}, c2 = {.90, .25, .50}, linea = -.7, fila = 4},
 }
-C.NIVELES = {{nombre = 'Fácil', ritmo = .84, motor = .92, goma = .07}, {nombre = 'Normal', ritmo = .94, motor = .97, goma = .05}, {nombre = 'Difícil', ritmo = 1.03, motor = 1.015, goma = .02}}
+C.NIVELES = { -- ritmo en curva y motor del mejor rival; paso: lo que pierde cada rival respecto al anterior;
+  -- espera: cuánto afloja el que va muy por delante de ti; fallo: segundos entre despistes
+  {nombre = 'Fácil', ritmo = .83, motor = .87, paso = .017, espera = .05, fallo = 13},
+  {nombre = 'Normal', ritmo = .92, motor = .945, paso = .015, espera = .03, fallo = 20},
+  {nombre = 'Difícil', ritmo = 1.03, motor = 1.015, paso = .014, espera = 0, fallo = 35}}
 
 local function avisa(t, c, v) local a = C.avisos; a[#a + 1] = {t = t, c = c, v = v or 0} end
 
@@ -56,6 +60,9 @@ function C.nueva(o)
     coloca(c, P.d.meta - g[1], g[2])
     c.prog = -g[1]
     if o.demo then c.prog = 0; coloca(c, P.d.meta + 160 - puesto * 9, g[2]) ; c.prog = 160 - puesto * 9; local v = 18; c.vx, c.vy = cos(c.a) * v, sin(c.a) * v end
+    -- cada rival tiene su nivel, con un día mejor o peor en cada carrera
+    c.forma = (p.fila or 1) + (rnd() - .5) * 1.1
+    c.fallo, c.despiste = 6 + rnd() * C.nivel.fallo * 1.5, 0
     C.coches[puesto] = c
     if id == 1 then C.yo = c end
   end
@@ -90,10 +97,14 @@ local function piensa(c, dt)
   local v = sqrt(c.vx * c.vx + c.vy * c.vy)
   local niv = C.nivel
   local s = c.s
-  local ritmo = niv.ritmo * (c.p.brio or .97)
-  -- el grupo se estira o se encoge un poco según dónde vaya el jugador
+  local ritmo = niv.ritmo * (1 - niv.paso * c.forma)
+  -- nadie acelera por ir detrás; solo afloja un poco el que se escapa mucho del jugador
   local goma = 0
-  if not C.demo and not c.humano then goma = max(-1, min(1, (C.yo.prog - c.prog) / 60)) * niv.goma end
+  if not C.demo and not c.humano then goma = -max(0, min(1, (c.prog - C.yo.prog - 45) / 80)) * niv.espera end
+  -- despistes: durante un momento levanta el pie y se abre
+  c.fallo = c.fallo - dt
+  if c.fallo <= 0 and not C.demo then c.fallo = niv.fallo * (.5 + rnd()); c.despiste = .7 + rnd() * .6 end
+  if c.despiste > 0 then c.despiste = c.despiste - dt end
   -- esquiva al de delante
   local meta = c.p.linea or 0
   for _, o in ipairs(C.coches) do
@@ -125,8 +136,9 @@ local function piensa(c, dt)
       if vc < lim * lim then lim = sqrt(vc) end
     end
   end
-  c.potencia = niv.motor * (.93 + .07 * (c.p.brio or 1)) + goma
+  c.potencia = niv.motor * (1 - niv.paso * c.forma) + goma
   if v > lim + 2.2 then c.gas, c.freno = 0, 1 elseif v > lim then c.gas, c.freno = 0, 0 else c.gas, c.freno = 1, 0 end
+  if c.despiste > 0 then c.gas = 0 end
   -- nitro en las rectas
   c.dudo = c.dudo - dt
   if c.dudo <= 0 then

@@ -8,7 +8,7 @@ Carreras de todoterrenos en 3D para LÖVE 11.5. Un circuito, un jugador contra c
 
 ## Pruebas (LÖVE + xvfb)
 
-- `sh probar.sh sim`: carreras completas sin pantalla en los tres niveles. `HUMANO=1` pone en tu coche a un conductor de teclado; `SEM=n` cambia el azar.
+- `sh probar.sh sim`: carreras completas sin pantalla en los tres niveles. `HUMANO=1` pone en tu coche a un conductor de teclado; `TORPE=.9` lo hace más lento y `SEM=n` cambia el azar. «grupo» es la distancia del primer al último rival.
 - `GZ=fotos|menus|toque|portada sh probar.sh`: capturas en `SAL` (por defecto /tmp). `RES=2048x1536`, `TACTIL=1`, `CAM=2`.
 - `portada.py` monta la carátula con la versión de `version.lua`.
 
