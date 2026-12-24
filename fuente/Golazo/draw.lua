@@ -661,6 +661,8 @@ function R.clearFx() parts, confetti = {}, {} end
 ---------------------------------------------------------------- escena
 local items = {}
 function R.liftUnit() return S*KZ end
+-- zoom de la cámara: 1 es lo normal
+function R.setZoom(z) S = 21*(z or 1); R.S = S end
 
 function R.drawMatch(m, fonts, ctrl1, ctrl2)
   camX, camY = m.camX or 0, m.camY or 0

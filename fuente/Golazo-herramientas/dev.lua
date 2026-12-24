@@ -574,9 +574,26 @@ return function(app, ctx)
     end
     return
   end
+  if mode == 'voz' then
+    -- un partido de la máquina a 6x: apunta qué dicen los comentaristas y cuándo
+    local Voz = require 'voz'
+    app.mode = 3; app.dur = 1
+    ctx.startMatch(); love.keypressed('space')
+    local n, t = 0, 0
+    Voz.debug = function(name) n = n + 1; local m = ctx.getMatch(); print(string.format("voz %3d' %-6s %s", m and M.minute(m) or 0, m and m.phase or '', name)) end
+    local ou = love.update
+    love.update = function(dt)
+      for i = 1, 6 do ou(1/60) end
+      t = t + 6/60
+      local m = ctx.getMatch()
+      if not m or m.phase == 'end' and t > 20 or t > 400 then print('frases: ' .. n); love.event.quit() end
+    end
+    return
+  end
   if mode == 'arte' then
     -- capturas del campo en las esquinas, la banda y la portería para revisar gradas, vallas y césped
     app.mode = 3; app.weather = os.getenv('NOCHE') and 3 or 2
+    if os.getenv('ZOOM') then app.zoom = tonumber(os.getenv('ZOOM')); ctx.R.setZoom(({.85, 1, 1.3, 1.6})[app.zoom]) end
     ctx.startMatch()
     local spots = {{M.HL - 2, M.HW - 2, 'esquina'}, {0, -M.HW + 1, 'banda'}, {M.HL - 3, 0, 'porteria'}, {-M.HL + 2, -M.HW + 2, 'esquina2'}, {0, 0, 'centro'}}
     local k, fr = 1, 0
