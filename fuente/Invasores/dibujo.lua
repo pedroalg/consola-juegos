@@ -28,7 +28,7 @@ function D.carga()
   D.anillo = pinta(256, function(r) return r < .97 and math.exp(-((r-.88)/.045)^2)+.16*r^4 or 0 end)
   D.burbuja = pinta(256, function(r) return r < .985 and .1+.85*r^9 or max(0, (1-r)*60) end)
   D.sh = g.newShader(SOMBRA)
-  for _, n in ipairs{ 'nave', 'misil', 'm_doble', 'm_laser', 'm_misil', 'm_escudo', 'm_bomba', 'm_vida' } do D.img[n] = g.newImage('img/'..n..'.png', { mipmaps = true }) end
+  for _, n in ipairs{ 'nave', 'nave2', 'misil', 'm_doble', 'm_laser', 'm_misil', 'm_escudo', 'm_bomba', 'm_vida' } do D.img[n] = g.newImage('img/'..n..'.png', { mipmaps = true }) end
   D.coral = love.image.newImageData('img/coral.png')
   for i = 1, 70 do polvo[i] = { x = rnd()*1500, y = rnd()*900, z = .25+rnd()*.75, f = rnd()*6.28 } end
 end
@@ -52,7 +52,8 @@ local function anillo(x, y, r, vida, c) anillos[#anillos+1] = { x = x, y = y, r 
 local function texto(s, x, y, tam, c, vida) if #textos > 24 then table.remove(textos, 1) end; textos[#textos+1] = { s = s, x = max(60, min(1220, x)), y = y, tam = tam, c = c, t = 0, vida = vida or .8 } end
 D.texto = texto
 local BLANCO, FUEGO, AGUA = { 1, 1, 1 }, { 1, .6, .25 }, { .4, .95, 1 }
-local NOMBRES = { doble = 'Disparo doble', laser = 'Láser', misil = 'Misiles', escudo = 'Escudo', bomba = '+1 bomba', vida = '+1 vida' }
+local NOMBRES = { doble = 'Disparo doble', laser = 'Láser', misil = 'Misiles', escudo = 'Escudo', bomba = '+1 bomba', vida = '+1 vida', rescate = '¡Rescate!' }
+D.COLOR = { { .5, .95, 1 }, { 1, .72, .3 } }                 -- color de cada jugador
 function D.aviso(a)
   local t, x, y = a.t, a.x, a.y
   if t == 'muere' then local c = a.a.color; chispa(x, y, c, 16, 330, .6, 9); chispa(x, y, BLANCO, 5, 190, .35, 7); anillo(x, y, a.a.ancho*.95, .32, c); D.sacude = max(D.sacude, 2.5)
@@ -63,8 +64,9 @@ function D.aviso(a)
   elseif t == 'puntos' then texto(tostring(a.a), x, y-26, a.a >= 500 and 40 or 20, { 1, .92, .55 }, a.a >= 500 and 1.4 or .7)
   elseif t == 'mult' then texto('Puntos x'..a.a, x, y-54, 32, { .5, 1, .85 }, 1.1)
   elseif t == 'mejora' then anillo(x, y, 120, .4, AGUA); chispa(x, y, AGUA, 14, 260, .5, 8); texto(NOMBRES[a.a], x, y-50, 28, BLANCO, 1.1)
-  elseif t == 'herido' or t == 'perdido' then chispa(x, y, FUEGO, 34, 460, .8, 12); chispa(x, y, BLANCO, 10, 260, .5, 9); anillo(x, y, 260, .5, FUEGO); D.sacude = 16; D.fogonazo = .45; D.rojo = true
+  elseif t == 'herido' or t == 'perdido' then chispa(x, y, FUEGO, 34, 460, .8, 12); chispa(x, y, BLANCO, 10, 260, .5, 9); anillo(x, y, 260, .5, FUEGO); D.sacude = 16; if not (a.a and J.naves[2] and J.eligio) or a.a == J.nave.i then D.fogonazo = .45; D.rojo = true end
   elseif t == 'sinescudo' then chispa(x, y, { .5, 1, .7 }, 22, 380, .6, 9); anillo(x, y, 170, .4, { .5, 1, .7 }); D.sacude = 8
+  elseif t == 'vuelve' then anillo(x, y, 240, .5, D.COLOR[a.a] or AGUA); chispa(x, y, D.COLOR[a.a] or AGUA, 26, 380, .7, 10)
   elseif t == 'estalla' then chispa(x, y, FUEGO, 20, 420, .7, 14); chispa(x, y, { 1, .4, .75 }, 10, 300, .7, 10); anillo(x, y, 170, .4, FUEGO); D.sacude = max(D.sacude, 9)
   elseif t == 'bomba' then anillo(x, y, 1100, .8, AGUA); anillo(x, y, 700, .6, BLANCO); chispa(x, y, AGUA, 50, 900, .8, 13); D.sacude = 18; D.fogonazo = .55; D.rojo = false
   elseif t == 'jefe' then D.sacude = 22; D.fogonazo = .8; D.rojo = false; anillo(x, y, 900, .9, FUEGO)
@@ -140,12 +142,13 @@ local function rayo()
 end
 
 ---------------------------------------------------------------- mi nave
-function D.nave(x, y, ancho, vx, escudo)
+function D.nave(x, y, ancho, vx, escudo, cual)
   local ang = max(-.22, min(.22, (vx or 0)*.0004)); local k = ancho/100
-  g.setBlendMode('add'); luz(x, y+8*k, 90*k, { .3, .85, 1 }, .3)
+  local c = cual == 2 and { 1, .6, .25 } or { .35, .8, 1 }
+  g.setBlendMode('add'); luz(x, y+8*k, 90*k, c, .3)
   for s = -1, 1, 2 do local l = 1+.25*sin(D.t*47+s)+.15*sin(D.t*31)
-    g.push(); g.translate(x, y); g.rotate(ang); g.setColor(.35, .8, 1, .8); g.draw(D.luz, s*13*k, 60*k, 0, .2*k, .62*k*l, 48, 34); g.setColor(1, 1, 1, .9); g.draw(D.luz, s*13*k, 54*k, 0, .1*k, .34*k*l, 48, 34); g.pop() end
-  g.setBlendMode('alpha'); g.setColor(1, 1, 1); pon(D.img.nave, x, y, ancho*1.08, ang, 1-abs(ang)*.7, 1)
+    g.push(); g.translate(x, y); g.rotate(ang); g.setColor(c[1], c[2], c[3], .8); g.draw(D.luz, s*13*k, 60*k, 0, .2*k, .62*k*l, 48, 34); g.setColor(1, 1, 1, .9); g.draw(D.luz, s*13*k, 54*k, 0, .1*k, .34*k*l, 48, 34); g.pop() end
+  g.setBlendMode('alpha'); g.setColor(1, 1, 1); pon(cual == 2 and D.img.nave2 or D.img.nave, x, y, ancho*1.08, ang, 1-abs(ang)*.7, 1)
   if escudo then g.setBlendMode('add'); g.setColor(.4, 1, .65, .75+.15*sin(D.t*5)); local r = 74*k/128; g.draw(D.burbuja, x, y, 0, r, r, 128, 128); g.setBlendMode('alpha') end
 end
 
@@ -161,16 +164,19 @@ function D.campo()
   g.setBlendMode('add')
   for _, s in ipairs(J.tiros) do
     if s.misil then luz(s.x-s.vx*.03, s.y-s.vy*.03, 22, FUEGO, .9)
-    elseif s.laser then luz(s.x, s.y, 40, { 1, .3, .95 }, .5); g.setColor(1, .35, .95, .75); g.rectangle('fill', s.x-s.g/2, s.y-34, s.g, 78, s.g/2); g.setColor(1, 1, 1, .9); g.rectangle('fill', s.x-s.g/5, s.y-30, s.g/2.5, 70, 1)
-    else luz(s.x, s.y, 24, { .2, .8, 1 }, .7); g.setColor(.6, 1, 1); g.draw(D.disco, s.x, s.y, math.atan2(s.vy, s.vx), 30/64, 8/64, 32, 32) end
+    elseif s.laser then local o = s.n.i == 2; luz(s.x, s.y, 40, o and { 1, .5, .15 } or { 1, .3, .95 }, .5); g.setColor(1, o and .55 or .35, o and .15 or .95, .75); g.rectangle('fill', s.x-s.g/2, s.y-34, s.g, 78, s.g/2); g.setColor(1, 1, 1, .9); g.rectangle('fill', s.x-s.g/5, s.y-30, s.g/2.5, 70, 1)
+    else local o = s.n.i == 2; luz(s.x, s.y, 24, o and { 1, .6, .15 } or { .2, .8, 1 }, .7); g.setColor(o and 1 or .6, o and .85 or 1, o and .45 or 1); g.draw(D.disco, s.x, s.y, math.atan2(s.vy, s.vx), 30/64, 8/64, 32, 32) end
   end
   g.setBlendMode('alpha'); g.setColor(1, 1, 1)
   for _, s in ipairs(J.tiros) do if s.misil then pon(D.img.misil, s.x, s.y, 20, math.atan2(s.vy, s.vx)+pi/2) end end
   dibujaEnemigos(); rayo()
-  for _, m in ipairs(J.mejoras) do g.setBlendMode('add'); luz(m.x, m.y, 74, { .6, .9, 1 }, .45); g.setBlendMode('alpha'); g.setColor(1, 1, 1); pon(D.img['m_'..m.q], m.x, m.y, 66+3*sin(m.t*6)) end
-  local n = J.nave
-  if J.fin ~= 'perdido' and not (n.inv > 0 and J.golpes > 0 and floor(n.inv*12)%2 == 0) then
-    D.nave(n.x, J.YNAVE-(J.fin == 'ganado' and max(0, J.tfin-.7)^2*700 or 0), 100, n.vx, n.escudo) end
+  for _, m in ipairs(J.mejoras) do g.setBlendMode('add'); luz(m.x, m.y, 74, { .6, .9, 1 }, .45); g.setBlendMode('alpha'); g.setColor(1, 1, 1)
+    if m.q ~= 'rescate' then pon(D.img['m_'..m.q], m.x, m.y, 66+3*sin(m.t*6))
+    else local q = 1; for _, n in ipairs(J.naves) do if n.caida then q = n.i end end
+      pon(q == 2 and D.img.nave2 or D.img.nave, m.x, m.y, 48); g.setBlendMode('add'); local c = D.COLOR[q]; g.setColor(c[1], c[2], c[3]); local r = (46+4*sin(m.t*6))/128; g.draw(D.burbuja, m.x, m.y, 0, r, r, 128, 128); g.setBlendMode('alpha') end end
+  for i = 1, #J.naves do local n = J.naves[i]; if i == 1 and J.naves[2] and n == J.nave then n = J.naves[2] elseif i == 2 and J.nave == J.naves[1] then n = J.nave end   -- la mía, encima
+    if not n.caida and not (n.inv > 0 and n.golpes > 0 and floor(n.inv*12)%2 == 0) then
+    D.nave(n.x, J.YNAVE-(J.fin == 'ganado' and max(0, J.tfin-.7)^2*700 or 0), 100, n.vx, n.escudo, n.i) end end
   g.setBlendMode('add')
   for _, b in ipairs(J.balas) do luz(b.x, b.y, 27, COLBALA[b.tipo], .8) end
   g.setBlendMode('alpha')

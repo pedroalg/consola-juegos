@@ -18,15 +18,31 @@ J.YNAVE = 640
 J.MEJORAS = { 'doble', 'laser', 'misil', 'escudo', 'bomba', 'vida' }
 
 local function avisa(t, x, y, a, b) J.avisos[#J.avisos+1] = { t = t, x = x, y = y, a = a, b = b } end
+local function blanco(x)                             -- la nave en pie más cercana
+  local q, d; for _, n in ipairs(J.naves) do if not n.caida and (not d or abs(n.x-x) < d) then q, d = n, abs(n.x-x) end end
+  return q or J.naves[1]
+end
+local function alguna()                              -- una nave en pie al azar
+  local l = {}; for _, n in ipairs(J.naves) do if not n.caida then l[#l+1] = n end end
+  return l[#l > 1 and rnd(#l) or 1] or J.naves[1]
+end
+local function nuevoId() J.nid = J.nid%3200+1; return J.nid end
+local function idBala() J.nb = J.nb%30000+1; return J.nb end
 local function quita(l, i) l[i] = l[#l]; l[#l] = nil end
 
 ---------------------------------------------------------------- formaciones
+local EXTRA = { m = .5, r = .5, e = 1, n = 2 }                        -- a dobles aguantan más y vienen más
+local function filasDobles(td)
+  local l = {}; for i, f in ipairs(td.filas) do l[i] = f end
+  if td.mov == 'circulo' then l[#l] = l[#l]..'mmm' elseif #l < 4 then table.insert(l, 1, (l[#l]:gsub('[ecn]', 'm'))) end
+  return l
+end
 local function nuevaTanda()
   J.tanda = J.tanda+1
-  local td = J.nivel.tandas[J.tanda]; if not td then return end
+  local td = J.tandas[J.tanda]; if not td then return end
   local f = { mov = td.mov, t = 0, ox = 0, oy = 0, dir = 1, k = 0 }; J.forma = f
   local n = 0
-  for fila, s in ipairs(td.filas) do
+  for fila, s in ipairs(J.duo and filasDobles(td) or td.filas) do
     local L = #s
     local puestos = 0; if td.mov == 'circulo' then for _ in s:gmatch('%S') do puestos = puestos+1 end end
     local iz = 0
@@ -34,7 +50,8 @@ local function nuevaTanda()
       local k = s:sub(c, c)
       if k ~= ' ' then
         local tp = J.TIPOS[k]
-        local e = { k = k, tp = tp, vida = tp.vida, esc = tp.escudo or 0, escMax = tp.escudo or 0, x = -200, y = -200, st = 'entra', golpe = 0, fase = rnd()*6.28, ang = 0, tn = 2+rnd()*2.5 }
+        local es = tp.escudo and tp.escudo+(J.duo and 2 or 0) or 0
+        local e = { id = nuevoId(), k = k, tp = tp, vida = tp.vida+(J.duo and EXTRA[k] or 0), esc = es, escMax = es, x = -200, y = -200, st = 'entra', golpe = 0, fase = rnd()*6.28, ang = 0, tn = 2+rnd()*2.5 }
         if td.mov == 'circulo' then e.rad = fila*95+(fila > 1 and 15 or -10); e.a0 = iz/puestos*2*pi; e.giro = fila%2 == 0 and -1 or 1; iz = iz+1
         else e.sx = (c-(L+1)/2)*min(96, 900/L); e.sy = 112+(fila-1)*82 end
         local lado = td.entra == 'izq' and -1 or td.entra == 'der' and 1 or td.entra == 'ambos' and (c <= L/2 and -1 or 1) or 0
@@ -45,7 +62,7 @@ local function nuevaTanda()
       end
     end
   end
-  avisa('tanda', 640, 200, J.tanda, #J.nivel.tandas)
+  avisa('tanda', 640, 200, J.tanda, #J.tandas)
 end
 local function puesto(e)                             -- sitio de cada uno en la formación ahora mismo
   local f = J.forma
@@ -74,55 +91,80 @@ local function mueveForma()
 end
 
 ---------------------------------------------------------------- daños y premios
-local function bala(x, y, vx, vy, r, tipo) if #J.balas < 260 then J.balas[#J.balas+1] = { x = x, y = y, vx = vx, vy = vy, r = r or 9, tipo = tipo or 'gota', t = 0 } end end
+local function bala(x, y, vx, vy, r, tipo) if #J.balas < 260 then J.balas[#J.balas+1] = { id = idBala(), x = x, y = y, vx = vx, vy = vy, r = r or 9, tipo = tipo or 'gota', t = 0 } end end
+function J.mueveBala(b, dt)                           -- true si ya ha salido del campo
+  b.t = b.t+dt; if b.tipo == 'espina' then b.vy = b.vy+420*dt end
+  b.x, b.y = b.x+b.vx*dt, b.y+b.vy*dt; return b.y > J.H+30 or b.x < -30 or b.x > J.W+30 or b.y < -60
+end
 local function sueltaMejora(x, y, fija)
-  local n, bolsa = J.nave, {}
+  local n, bolsa = alguna(), {}
   local function mete(q, p) for _ = 1, p do bolsa[#bolsa+1] = q end end
   mete('doble', n.arma == 'doble' and n.nivel >= 3 and 0 or 5); mete('laser', n.arma == 'laser' and n.nivel >= 3 and 0 or 4)
   mete('misil', n.misiles >= 2 and 0 or 4); mete('escudo', n.escudo and 0 or 4); mete('bomba', n.bombas >= 3 and 0 or 3)
-  mete('vida', J.vidas < 3 and 3 or 0)
-  J.mejoras[#J.mejoras+1] = { q = fija or #bolsa > 0 and bolsa[rnd(#bolsa)] or 'bomba', x = max(60, min(J.W-60, x)), y = y, t = 0 }
+  mete('vida', n.vidas < 3 and 3 or 0)
+  J.mejoras[#J.mejoras+1] = { id = nuevoId(), q = fija or #bolsa > 0 and bolsa[rnd(#bolsa)] or 'bomba', x = max(60, min(J.W-60, x)), y = y, t = 0 }
 end
 J.sueltaMejora = sueltaMejora
-local function puntos(p, x, y) p = p*J.mult; J.puntos = J.puntos+p; avisa('puntos', x, y, p) end
-local function matar(i)
+local function puntos(p, x, y, n) p = p*n.mult; n.puntos = n.puntos+p; avisa('puntos', x, y, p) end
+local function matar(i, n)
   local e = J.enemigos[i]; quita(J.enemigos, i)
-  puntos(e.tp.pts, e.x, e.y); avisa('muere', e.x, e.y, e.tp, e.k)
-  J.racha = J.racha+1; J.muertos = J.muertos+1
-  local m = min(5, 1+floor(J.racha/12)); if m > J.mult then J.mult = m; avisa('mult', e.x, e.y, m) end
+  puntos(e.tp.pts, e.x, e.y, n); avisa('muere', e.x, e.y, e.tp, e.k)
+  n.racha = n.racha+1; n.muertos = n.muertos+1
+  local m = min(5, 1+floor(n.racha/12)); if m > n.mult then n.mult = m; avisa('mult', e.x, e.y, m) end
   if e.k == 'e' then for s = -1, 1, 2 do
-    J.enemigos[#J.enemigos+1] = { k = 'i', tp = J.TIPOS.i, vida = 1, esc = 0, escMax = 0, x = e.x+s*18, y = e.y, st = 'cae', vx = s*190, vy = -170, golpe = 0, fase = 0, ang = 0 }
+    J.enemigos[#J.enemigos+1] = { id = nuevoId(), k = 'i', tp = J.TIPOS.i, vida = 1, esc = 0, escMax = 0, x = e.x+s*18, y = e.y, st = 'cae', vx = s*190, vy = -170, golpe = 0, fase = 0, ang = 0 }
   end end
   J.hasta = J.hasta-1
   if e.k == 'p' then sueltaMejora(e.x, e.y) elseif J.hasta <= 0 then J.hasta = 9+rnd(0, 4); sueltaMejora(e.x, e.y) end
 end
-local function danaEnemigo(i, d)                     -- devuelve true si muere
+local function danaEnemigo(i, d, n)                     -- devuelve true si muere
   local e = J.enemigos[i]
+  if J.eco then e.golpe = 1; avisa(e.esc > 0 and 'coraza' or 'toque', e.x, e.y, e.tp.color); return false end  -- la invitada solo lo pinta
   if e.esc > 0 then e.esc = max(0, e.esc-d); e.golpe = 1; avisa(e.esc == 0 and 'rompe' or 'coraza', e.x, e.y); return false end
   e.vida = e.vida-d; e.golpe = 1
-  if e.vida <= 0 then matar(i); return true end
+  if e.vida <= 0 then matar(i, n); return true end
   avisa('toque', e.x, e.y, e.tp.color); return false
 end
-local function herir()
-  local n = J.nave
-  if n.inv > 0 or J.fin then return end
-  J.racha, J.mult = 0, 1
-  if n.escudo then n.escudo = false; n.inv = 1.2; avisa('sinescudo', n.x, J.YNAVE); return end
-  J.vidas = J.vidas-1; J.golpes = J.golpes+1; n.inv = 2.4
+local function quedanNaves() for _, n in ipairs(J.naves) do if not n.caida then return true end end end
+local function herir(n)
+  if n.inv > 0 or n.caida or J.fin then return end
+  n.racha, n.mult = 0, 1
+  if n.escudo then n.escudo = false; n.inv = 1.2; avisa('sinescudo', n.x, J.YNAVE, n.i); return end
+  n.vidas = n.vidas-1; n.golpes = n.golpes+1; n.inv = 2.4
   n.nivel = max(1, n.nivel-1); if n.misiles > 0 and n.nivel == 1 then n.misiles = n.misiles-1 end
-  avisa('herido', n.x, J.YNAVE)
-  J.limpia = true                                     -- las balas cercanas se borran al final del paso
-  if J.vidas <= 0 then J.fin = 'perdido'; J.tfin = 0; avisa('perdido', n.x, J.YNAVE) end
+  avisa('herido', n.x, J.YNAVE, n.i)
+  J.limpia = J.limpia or {}; J.limpia[#J.limpia+1] = n.x  -- las balas cercanas se borran al final del paso
+  if n.vidas <= 0 then
+    n.caida = true; J.rescate = 5; avisa('caida', n.x, J.YNAVE, n.i)
+    if not quedanNaves() then J.fin = 'perdido'; J.tfin = 0; avisa('perdido', n.x, J.YNAVE) end
+  end
 end
-local function coge(m)
-  local n, q = J.nave, m.q
+J.herir = herir
+-- qué está tocando a una nave ahora mismo. A dobles por red, cada consola lo mira para la suya.
+function J.toca(n)
+  if n.inv > 0 or n.caida or J.fin then return end
+  for i, b in ipairs(J.balas) do if (b.x-n.x)^2+(b.y-J.YNAVE)^2 < (b.r+17)^2 then return 'bala', i end end
+  for i, e in ipairs(J.enemigos) do if (e.x-n.x)^2+(e.y-J.YNAVE)^2 < (e.tp.r+20)^2 then return 'enemigo', i end end
+  local b = J.jefe; if not b or b.muere then return end
+  if b.at and b.at.q == 'rayo' and b.at.on and abs(n.x-b.at.x) < 46 then return 'rayo' end
+  for _, p in ipairs(b.pinzas) do if p.vida > 0 and abs(p.x-n.x) < 74 and p.y > 510 then return 'pinza' end end
+end
+function J.golpeRemoto(n, id, ib)                        -- la otra consola avisa de que le han dado (y con qué criatura o bala)
+  if n.inv > .4 or n.caida or J.fin then return end
+  n.inv = 0; herir(n); for i, e in ipairs(J.enemigos) do if e.id == id then matar(i, n) break end end
+  for i, b in ipairs(J.balas) do if b.id == ib then quita(J.balas, i) break end end
+end
+local function coge(m, n)
+  local q = m.q
   if q == 'doble' or q == 'laser' then
     if n.arma == q then n.nivel = min(3, n.nivel+1) else n.arma = q; n.nivel = max(q == 'doble' and 2 or 1, n.nivel) end
   elseif q == 'misil' then n.misiles = min(2, n.misiles+1)
   elseif q == 'escudo' then n.escudo = true
   elseif q == 'bomba' then n.bombas = min(3, n.bombas+1)
-  elseif q == 'vida' then J.vidas = min(5, J.vidas+1) end
-  J.puntos = J.puntos+50; avisa('mejora', m.x, m.y, q)
+  elseif q == 'vida' then n.vidas = min(5, n.vidas+1)
+  elseif q == 'rescate' then for _, o in ipairs(J.naves) do if o.caida then
+      o.caida = false; o.vidas = 2; o.inv = 3; o.escudo = true; o.arma = 'doble'; o.nivel = max(2, o.nivel); if not o.remota then o.x = max(60, min(J.W-60, n.x+(n.x < 640 and 130 or -130))) end; avisa('vuelve', o.x, J.YNAVE, o.i) end end end
+  n.puntos = n.puntos+50; avisa('mejora', m.x, m.y, q)
 end
 
 ---------------------------------------------------------------- corales (se rompen de verdad, por píxeles)
@@ -144,19 +186,21 @@ local function muerde(c, px, py, r)
   end end
   c.sucio = true
 end
+local function rompe(c, px, py, r) muerde(c, px, py, r); avisa('muerde', c.i, px, py, r) end
+function J.muerde(i, px, py, r) local c = J.corales[i]; if c then muerde(c, px, py, r) end end
 
 ---------------------------------------------------------------- jefe: la Reina del Arrecife
 local OJO, RO = -32, 56                              -- altura del ojo respecto al centro y radio en el que cuenta
 J.OJO = OJO
 local function nuevaReina()
-  J.jefe = { x = 640, y = -260, t = 0, vida = 150, max = 150, fase = 1, golpe = 0, at = nil, espera = 2.4, n = 0, pinzas = {} }
-  for i, s in ipairs{ -1, 1 } do J.jefe.pinzas[i] = { s = s, vida = 34, max = 34, x = 640+s*330, y = -200, golpe = 0, st = 'quieta', t = 0 } end
+  J.jefe = { x = 640, y = -260, t = 0, vida = J.duo and 300 or 150, max = J.duo and 300 or 150, fase = 1, golpe = 0, at = nil, espera = 2.4, n = 0, pinzas = {} }
+  for i, s in ipairs{ -1, 1 } do J.jefe.pinzas[i] = { s = s, vida = J.duo and 58 or 34, max = J.duo and 58 or 34, x = 640+s*330, y = -200, golpe = 0, st = 'quieta', t = 0 } end
   avisa('rugido', 640, 200)
 end
 local ATAQUES = { { 'abanico', 'zarpazo', 'cria', 'zarpazo' }, { 'espiral', 'zarpazo', 'cria', 'abanico' }, { 'rayo', 'abanico', 'espiral', 'zarpazo' } }
 local function abanico(x, y, n, abre, v, tipo, dir) dir = dir or pi/2; for i = 1, n do local a = dir+(i-(n+1)/2)*abre; bala(x, y, cos(a)*v, sin(a)*v, 10, tipo) end end
 local function mueveReina()
-  local b, n = J.jefe, J.nave
+  local b = J.jefe; if not b.obj or b.obj.caida then b.obj = alguna() end; local n = b.obj
   b.t = b.t+DT; b.golpe = max(0, b.golpe-DT*8)
   if b.muere then
     b.muere = b.muere+DT; b.y = b.y+14*DT; b.boom = (b.boom or 0)-DT
@@ -165,7 +209,7 @@ local function mueveReina()
     return
   end
   local fase = b.vida > b.max*.66 and 1 or b.vida > b.max*.33 and 2 or 3
-  if fase ~= b.fase then b.fase = fase; b.at = nil; b.espera = 1.6; avisa('rugido', b.x, b.y); sueltaMejora(b.x, b.y+120, not n.escudo and 'escudo' or nil); J.balas = {} end
+  if fase ~= b.fase then b.fase = fase; b.at = nil; b.espera = 1.6; avisa('rugido', b.x, b.y); sueltaMejora(b.x, b.y+120, not J.duo and not n.escudo and 'escudo' or nil); J.balas = {} end
   b.y = b.y+(228+sin(b.t*1.3)*12-b.y)*min(1, DT*1.6)
   local quieta = b.at and (b.at.q == 'rayo' or b.at.q == 'espiral')
   if not quieta then b.mov = (b.mov or 0)+DT*(.45+.12*b.fase) end
@@ -174,7 +218,7 @@ local function mueveReina()
   if not b.at then
     b.espera = b.espera-DT
     if b.espera <= 0 then
-      b.n = b.n+1; local l = ATAQUES[b.fase]; local q = l[(b.n-1)%#l+1]
+      b.obj = alguna(); n = b.obj; b.n = b.n+1; local l = ATAQUES[b.fase]; local q = l[(b.n-1)%#l+1]
       if q == 'zarpazo' then
         local p; for _, v in ipairs(b.pinzas) do if v.vida > 0 and v.st == 'quieta' and (not p or abs(v.x-n.x) < abs(p.x-n.x)) then p = v end end
         if p then p.st = 'apunta'; p.t = 0; p.dx = max(90, min(J.W-90, n.x)); avisa('picado', p.x, p.y) else q = 'abanico' end
@@ -188,7 +232,7 @@ local function mueveReina()
     elseif a.q == 'cria' then
       if a.t > .4+a.k*.3 then a.k = a.k+1; local s = a.k%2 == 0 and 1 or -1
         local k = b.fase == 1 and 'm' or 'r'; local tp = J.TIPOS[k]
-        J.enemigos[#J.enemigos+1] = { k = k, tp = tp, vida = 1, esc = 0, escMax = 0, x = b.x+s*200, y = b.y+60, st = 'pica', vx = s*320, vy = -60, golpe = 0, fase = rnd()*6, ang = 0, suelto = true }
+        J.enemigos[#J.enemigos+1] = { id = nuevoId(), k = k, tp = tp, vida = 1, esc = 0, escMax = 0, x = b.x+s*200, y = b.y+60, st = 'pica', vx = s*320, vy = -60, golpe = 0, fase = rnd()*6, ang = 0, suelto = true }
         avisa('tiro', b.x+s*200, b.y+60); acaba = a.k >= 4 end
     elseif a.q == 'espiral' then
       if a.t > .6+a.k*.12 then a.k = a.k+1; for s = 1, b.fase do local g = a.k*.23+s*2*pi/b.fase; bala(b.x, b.y+OJO, cos(g)*165, sin(g)*165, 9, 'tinta') end
@@ -199,7 +243,6 @@ local function mueveReina()
       elseif a.t > 1.3 then
         if not a.on then a.on = true; avisa('rayo', a.x, 400) end
         local d = n.x-a.x; a.x = a.x+max(-150, min(150, d*3))*DT
-        if abs(n.x-a.x) < 46 then herir() end
         acaba = a.t > 3.7
       end
     elseif a.q == 'zarpazo' then acaba = a.t > 1.4 end
@@ -213,22 +256,21 @@ local function mueveReina()
     elseif p.st == 'baja' then p.y = p.y+1150*DT; if p.y > 600 then p.y = 600; p.st = 'sube'; p.t = 0; avisa('golpazo', p.x, 660)
         for s = -1, 1, 2 do bala(p.x, 640, s*300, -190, 9, 'espina') end end
     elseif p.st == 'sube' and p.t > .3 then p.st = 'quieta' end
-    if abs(p.x-n.x) < 74 and p.y > 510 then herir() end
   end end
 end
 local function disparoAlJefe(s)                      -- true si el disparo se gasta
   local b = J.jefe; if not b or b.muere or b.y < 60 then return false end
   if (s.x-b.x)^2+(s.y-b.y-OJO)^2 < RO*RO and not s.jefe then
     b.vida = b.vida-s.d; b.golpe = 1; s.jefe = true; avisa('toque', s.x, s.y, { 1, .75, .3 })
-    if b.vida <= 0 then
-      b.muere = 0; J.balas = {}; puntos(5000, b.x, b.y); avisa('jefe', b.x, b.y)
+    if b.vida <= 0 and not J.eco then
+      b.muere = 0; J.balas = {}; puntos(5000, b.x, b.y, s.n); avisa('jefe', b.x, b.y)
       for i = #J.enemigos, 1, -1 do local e = J.enemigos[i]; avisa('muere', e.x, e.y, e.tp, e.k); quita(J.enemigos, i) end
     end
     return true
   end
   for _, p in ipairs(b.pinzas) do if p.vida > 0 and abs(s.x-p.x) < 74 and abs(s.y-p.y) < 90 and s.pinza ~= p then
     p.vida = p.vida-s.d; p.golpe = 1; s.pinza = p; avisa('coraza', s.x, s.y)
-    if p.vida <= 0 then puntos(500, p.x, p.y); avisa('estalla', p.x, p.y); avisa('estalla', p.x+20, p.y+50); sueltaMejora(p.x, p.y) end
+    if p.vida <= 0 and not J.eco then puntos(500, p.x, p.y, s.n); avisa('estalla', p.x, p.y); avisa('estalla', p.x+20, p.y+50); sueltaMejora(p.x, p.y) end
     return not s.laser
   end end
   if abs(s.x-b.x) > RO and abs(s.x-b.x) < 235 and s.y < b.y+110-abs(s.x-b.x)*.25 then if not s.rebota then s.rebota = true; avisa('coraza', s.x, s.y) end; return true end
@@ -236,59 +278,81 @@ local function disparoAlJefe(s)                      -- true si el disparo se ga
 end
 
 ---------------------------------------------------------------- empezar
-function J.empieza(nivel, arsenal, coral)
+local function nuevaNave(i, x, a, vidas)
+  a = a or {}
+  return { i = i, x = x, vx = 0, cd = 0, cm = 1, inv = 1.5, arma = a.arma or 'doble', nivel = a.nivel or 1, misiles = a.misiles or 0, bombas = a.bombas or 1, escudo = false,
+    vidas = vidas, puntos = 0, golpes = 0, racha = 0, mult = 1, muertos = 0 }
+end
+-- arsenal2 activa el modo de dos naves. yo: cuál es la de esta consola. remota: la 2 la lleva la otra consola.
+function J.empieza(nivel, arsenal, coral, arsenal2, yo, remota)
   J.nivel = nivel; J.t, J.tanda, J.forma = 0, 0, nil
   J.enemigos, J.tiros, J.balas, J.mejoras, J.corales, J.avisos = {}, {}, {}, {}, {}, {}
-  J.puntos, J.vidas, J.golpes, J.racha, J.mult, J.muertos = 0, nivel.jefe and 5 or 3, 0, 0, 1, 0
   J.salio, J.apuro, J.regalo = false, false, nil
   J.fin, J.tfin, J.jefe, J.hasta, J.tf, J.tp, J.pausaTanda, J.pez = nil, 0, nil, 6, 3.5, 5, 1.1, 11
-  local a = arsenal or {}
-  J.nave = { x = 640, vx = 0, cd = 0, cm = 1, inv = 1.5, arma = a.arma or 'doble', nivel = a.nivel or 1, misiles = a.misiles or 0, bombas = a.bombas or 1, escudo = false }
+  J.nid, J.nb, J.rescate, J.limpia, J.eco, J.duo = 0, 0, nil, nil, false, arsenal2 ~= nil
+  J.tandas = {}; for i, td in ipairs(nivel.tandas) do J.tandas[i] = td end
+  if J.duo and #J.tandas > 0 then                     -- a dobles, una tanda más: la primera, abriéndose en pinza
+    local a, f = nivel.tandas[1], {}; for i, l in ipairs(nivel.tandas[#nivel.tandas].mov == 'circulo' and a.filas or nivel.tandas[#nivel.tandas].filas) do f[i] = l end
+    if a.mov == 'circulo' then f = { 'rmm  mmr', 'cmm  mmc' } end
+    J.tandas[#J.tandas+1] = { mov = 'pinza', entra = 'ambos', filas = f }
+  end
+  local v = nivel.jefe and 5 or 3
+  J.naves = { nuevaNave(1, J.duo and 480 or 640, arsenal, v) }
+  if J.duo then J.naves[2] = nuevaNave(2, 800, arsenal2, v); J.naves[2].remota = remota end
+  J.nave = J.naves[yo or 1]
   if coral then for i = 0, 2 do
-    local d = coral:clone(); J.corales[#J.corales+1] = { x = 290+i*350-107, y = 478, w = 214, h = 112, datos = d, iw = d:getWidth(), ih = d:getHeight(), sucio = true }
+    local d = coral:clone(); J.corales[#J.corales+1] = { i = i+1, x = 290+i*350-107, y = 478, w = 214, h = 112, datos = d, iw = d:getWidth(), ih = d:getHeight(), sucio = true }
   end end
 end
-function J.arsenal() local n = J.nave; return { arma = n.arma, nivel = n.nivel, misiles = n.misiles, bombas = n.bombas } end
-function J.estrellas() return J.golpes == 0 and 3 or J.golpes == 1 and 2 or 1 end
+function J.arsenal(n) n = n or J.nave; return { arma = n.arma, nivel = n.nivel, misiles = n.misiles, bombas = n.bombas } end
+function J.total() local p, h, v = 0, 0, 0; for _, n in ipairs(J.naves) do p, h, v = p+n.puntos, h+n.golpes, v+n.vidas end; return p, h, v end
+function J.estrellas() local _, h = J.total(); return h == 0 and 3 or h <= #J.naves and 2 or 1 end
+function J.sueltaPareja()                            -- la otra consola se ha ido: sigue la primera nave sola
+  if not J.naves[2] then return end; J.duo = false; J.naves[2].caida = true; J.naves[2] = nil; J.nave = J.naves[1]
+  if J.naves[1].caida then J.fin = 'perdido'; J.tfin = 0 end
+end
 
-function J.bomba()
-  local n = J.nave; if n.bombas <= 0 or J.fin or J.t < .8 then return end
+function J.bomba(n)
+  n = n or J.nave; if n.bombas <= 0 or n.caida or J.fin or J.t < .8 then return end
   n.bombas = n.bombas-1; J.balas = {}; n.inv = max(n.inv, 1); avisa('bomba', n.x, J.YNAVE-120)
-  for i = #J.enemigos, 1, -1 do local e = J.enemigos[i]; if e.y > -30 then e.esc = 0; danaEnemigo(i, 5) end end
+  for i = #J.enemigos, 1, -1 do local e = J.enemigos[i]; if e.y > -30 then e.esc = 0; danaEnemigo(i, 5, n) end end
   local b = J.jefe; if b and not b.muere then b.vida = max(1, b.vida-14); b.golpe = 1 end
 end
 
 ---------------------------------------------------------------- un paso
-function J.paso(ct)
-  local n = J.nave
-  J.t = J.t+DT
-  if J.fin then J.tfin = J.tfin+DT end
-  -- nave
-  if J.fin ~= 'perdido' then
-    if ct.destino then local d = max(45, min(J.W-45, ct.destino))-n.x; n.vx = max(-1500, min(1500, d*16))
-    else n.vx = n.vx+((ct.x or 0)*640-n.vx)*min(1, DT*14) end
-    n.x = max(45, min(J.W-45, n.x+n.vx*DT)); n.inv = max(0, n.inv-DT); n.cd = n.cd-DT; n.cm = n.cm-DT
-    if ct.fuego and n.cd <= 0 and not J.fin then
-      local y = J.YNAVE-48
-      if n.arma == 'laser' then
-        n.cd = .27; local d = ({ 1.5, 2, 2.5 })[n.nivel]
-        if n.nivel == 3 then for s = -1, 1, 2 do J.tiros[#J.tiros+1] = { x = n.x+s*16, y = y, vx = 0, vy = -1300, d = 1.5, laser = true, g = 7, dados = {} } end
-        else J.tiros[#J.tiros+1] = { x = n.x, y = y, vx = 0, vy = -1300, d = d, laser = true, g = 5+3*n.nivel, dados = {} } end
-        avisa('laser', n.x, y)
-      else
-        n.cd = .185
-        if n.nivel == 1 then J.tiros[#J.tiros+1] = { x = n.x, y = y, vx = 0, vy = -1000, d = 1 }
-        else for s = -1, 1, 2 do J.tiros[#J.tiros+1] = { x = n.x+s*15, y = y+8, vx = 0, vy = -1000, d = .75 } end end
-        if n.nivel == 3 then for s = -1, 1, 2 do J.tiros[#J.tiros+1] = { x = n.x+s*24, y = y+20, vx = s*170, vy = -980, d = .6 } end end
-        avisa('disparo', n.x, y)
-      end
-      if n.misiles > 0 and n.cm <= 0 then
-        n.cm = 1.5; for s = -1, 1, 2 do if n.misiles == 2 or s == J.lado then J.tiros[#J.tiros+1] = { x = n.x+s*34, y = J.YNAVE, vx = s*160, vy = -160, d = 2, misil = true, t = 0 } end end
-        J.lado = -(J.lado or 1); avisa('misil', n.x, y)
-      end
+local dispara
+local function mueveNave(n, ct)
+  if n.caida then return end
+  if ct.pon then local x = max(45, min(J.W-45, ct.pon)); n.vx = n.vx+((x-n.x)/DT*.35-n.vx)*.4; n.x = n.x+(x-n.x)*.55-n.vx*DT
+  elseif ct.destino then local d = max(45, min(J.W-45, ct.destino))-n.x; n.vx = max(-1500, min(1500, d*16))
+  else n.vx = n.vx+((ct.x or 0)*640-n.vx)*min(1, DT*14) end
+  n.x = max(45, min(J.W-45, n.x+n.vx*DT)); n.inv = max(0, n.inv-DT)
+  dispara(n, ct.fuego)
+end
+dispara = function(n, fuego)
+  n.cd = n.cd-DT; n.cm = n.cm-DT
+  if fuego and n.cd <= 0 and not J.fin then
+    local y = J.YNAVE-48
+    if n.arma == 'laser' then
+      n.cd = .27; local d = ({ 1.5, 2, 2.5 })[n.nivel]
+      if n.nivel == 3 then for s = -1, 1, 2 do J.tiros[#J.tiros+1] = { n = n, x = n.x+s*16, y = y, vx = 0, vy = -1300, d = 1.5, laser = true, g = 7, dados = {} } end
+      else J.tiros[#J.tiros+1] = { n = n, x = n.x, y = y, vx = 0, vy = -1300, d = d, laser = true, g = 5+3*n.nivel, dados = {} } end
+      avisa('laser', n.x, y)
+    else
+      n.cd = .185
+      if n.nivel == 1 then J.tiros[#J.tiros+1] = { n = n, x = n.x, y = y, vx = 0, vy = -1000, d = 1 }
+      else for s = -1, 1, 2 do J.tiros[#J.tiros+1] = { n = n, x = n.x+s*15, y = y+8, vx = 0, vy = -1000, d = .75 } end end
+      if n.nivel == 3 then for s = -1, 1, 2 do J.tiros[#J.tiros+1] = { n = n, x = n.x+s*24, y = y+20, vx = s*170, vy = -980, d = .6 } end end
+      avisa('disparo', n.x, y)
+    end
+    if n.misiles > 0 and n.cm <= 0 then
+      n.cm = 1.5; for s = -1, 1, 2 do if n.misiles == 2 or s == n.lado then J.tiros[#J.tiros+1] = { n = n, x = n.x+s*34, y = J.YNAVE, vx = s*160, vy = -160, d = 2, misil = true, t = 0 } end end
+      n.lado = -(n.lado or 1); avisa('misil', n.x, y)
     end
   end
-  -- mis disparos
+end
+J.mueveNave, J.dispara = mueveNave, dispara
+local function mueveTiros()
   for i = #J.tiros, 1, -1 do
     local s = J.tiros[i]; local fuera = false
     if s.misil then
@@ -305,13 +369,20 @@ function J.paso(ct)
     if not fuera then
       for k = #J.enemigos, 1, -1 do local e = J.enemigos[k]
         if e.y > -20 and abs(s.x-e.x) < e.tp.r+(s.g or 5) and abs(s.y-e.y) < e.tp.r+12 and not (s.dados and s.dados[e]) then
-          if s.dados then s.dados[e] = true; danaEnemigo(k, s.d) else danaEnemigo(k, s.d); fuera = true; break end
+          if s.dados then s.dados[e] = true; danaEnemigo(k, s.d, s.n) else danaEnemigo(k, s.d, s.n); fuera = true; break end
         end
       end
       if not fuera and disparoAlJefe(s) then fuera = true end
     end
     if fuera then quita(J.tiros, i) end
   end
+end
+J.mueveTiros = mueveTiros
+function J.paso(ct, ct2)
+  J.t = J.t+DT
+  if J.fin then J.tfin = J.tfin+DT end
+  mueveNave(J.naves[1], ct); if J.naves[2] then mueveNave(J.naves[2], ct2 or {}) end
+  mueveTiros()
   -- enemigos
   mueveForma()
   local enforma = 0
@@ -323,6 +394,7 @@ function J.paso(ct)
       e.x, e.y = a*e.p0[1]+b*e.p1[1]+c*sx, a*e.p0[2]+b*e.p1[2]+c*sy; if e.tt >= 1.7 then e.st = 'forma' end
     elseif e.st == 'forma' then e.x, e.y = puesto(e); enforma = enforma+1
     elseif e.st == 'pica' then
+      if not e.obj or e.obj.caida then e.obj = blanco(e.x) end; local n = e.obj
       e.vy = min(e.vy+620*DT, 400)
       if e.y < 540 then e.vx = e.vx+max(-520, min(520, (n.x-e.x)*3))*DT; e.vx = max(-300, min(300, e.vx)) end
       e.x, e.y = e.x+e.vx*DT, e.y+e.vy*DT
@@ -337,17 +409,16 @@ function J.paso(ct)
     e.incl = (e.incl or 0)+(max(-.35, min(.35, (e.x-x0)/DT*.0011))-(e.incl or 0))*.15
     if e.k == 'n' and e.st == 'forma' and not J.fin then e.tn = e.tn-DT
       if e.tn <= 0 then e.tn = 3.6+rnd()*1.6; abanico(e.x, e.y+24, 5, .27, 215, 'tinta'); avisa('tiro', e.x, e.y); e.golpe = .4 end end
-    if J.enemigos[i] == e and (e.x-n.x)^2+(e.y-J.YNAVE)^2 < (e.tp.r+20)^2 and n.inv <= 0 and not J.fin then herir(); if J.enemigos[i] == e then matar(i) end end
-    if J.enemigos[i] == e and (e.st == 'pica' or e.st == 'cae') then local c, px, py = coralEn(e.x, e.y+e.tp.r*.6); if c then muerde(c, px, py, e.k == 'i' and 24 or 30); avisa('coral', e.x, e.y+20); if e.k == 'i' then quita(J.enemigos, i) end end end
+    if J.enemigos[i] == e and (e.st == 'pica' or e.st == 'cae') then local c, px, py = coralEn(e.x, e.y+e.tp.r*.6); if c then rompe(c, px, py, e.k == 'i' and 24 or 30); avisa('coral', e.x, e.y+20); if e.k == 'i' then quita(J.enemigos, i) end end end
   end
   -- disparos y picados de la formación
   if not J.fin and enforma > 0 then
     J.tf = J.tf-DT; J.tp = J.tp-DT
-    local prisa = (J.apuro and .6 or 1)
+    local prisa = (J.apuro and .6 or 1)*(J.duo and .5 or 1)
     if J.tf <= 0 then
       J.tf = J.nivel.fuego*(.6+rnd()*.8)*prisa*(enforma > 12 and .8 or 1)
       local l = {}; for _, e in ipairs(J.enemigos) do if e.st == 'forma' and e.y > 20 then l[#l+1] = e end end
-      local e = l[rnd(#l)]; if e then local dx = max(-.45, min(.45, (n.x-e.x)/(J.YNAVE-e.y)*.7)); local v = 250; bala(e.x, e.y+26, dx*v, v, 9, 'gota'); avisa('tiro', e.x, e.y) end
+      local e = l[rnd(#l)]; if e then local n = blanco(e.x); local dx = max(-.45, min(.45, (n.x-e.x)/(J.YNAVE-e.y)*.7)); local v = 250; bala(e.x, e.y+26, dx*v, v, 9, 'gota'); avisa('tiro', e.x, e.y) end
     end
     local pocos = #J.enemigos <= 4                    -- cuando quedan pocos atacan todos, para no perseguir al último
     if J.tp <= 0 and (J.nivel.picado or pocos or J.apuro) then
@@ -360,7 +431,7 @@ function J.paso(ct)
   J.pez = J.pez-DT
   if J.pez <= 0 and not J.nivel.jefe and not J.fin then
     J.pez = 24+rnd()*8; local s = rnd() < .5 and -1 or 1
-    J.enemigos[#J.enemigos+1] = { k = 'p', tp = J.TIPOS.p, vida = 1, esc = 0, escMax = 0, x = 640-s*740, y = 74, vx = s*170, st = 'cruza', golpe = 0, fase = 0, ang = 0 }; avisa('pez', 640, 80)
+    J.enemigos[#J.enemigos+1] = { id = nuevoId(), k = 'p', tp = J.TIPOS.p, vida = 1, esc = 0, escMax = 0, x = 640-s*740, y = 74, vx = s*170, st = 'cruza', golpe = 0, fase = 0, ang = 0 }; avisa('pez', 640, 80)
   end
   if J.jefe then mueveReina() end
   if J.jefe and not J.jefe.muere then                 -- contra la jefa cae una burbuja cada poco
@@ -368,16 +439,22 @@ function J.paso(ct)
   end
   -- balas enemigas
   for i = #J.balas, 1, -1 do
-    local b = J.balas[i]; b.t = b.t+DT; if b.tipo == 'espina' then b.vy = b.vy+420*DT end
-    b.x, b.y = b.x+b.vx*DT, b.y+b.vy*DT
-    if b.y > J.H+30 or b.x < -30 or b.x > J.W+30 or b.y < -60 then quita(J.balas, i)
-    elseif (b.x-n.x)^2+(b.y-J.YNAVE)^2 < (b.r+17)^2 and n.inv <= 0 and not J.fin then quita(J.balas, i); herir()
-    elseif b.y > 470 and b.y < 600 then local c, px, py = coralEn(b.x, b.y); if c then muerde(c, px, py, 19); avisa('coral', b.x, b.y); quita(J.balas, i) end end
+    local b = J.balas[i]
+    if J.mueveBala(b, DT) then quita(J.balas, i)
+    elseif b.y > 470 and b.y < 600 then local c, px, py = coralEn(b.x, b.y); if c then rompe(c, px, py, 19); avisa('coral', b.x, b.y); quita(J.balas, i) end end
   end
-  if J.limpia then J.limpia = nil; for i = #J.balas, 1, -1 do local b = J.balas[i]; if (b.x-n.x)^2+(b.y-J.YNAVE)^2 < 260^2 then quita(J.balas, i) end end end
+  for _, n in ipairs(J.naves) do if not n.remota then
+    local q, i = J.toca(n); if q then herir(n); if q == 'bala' then quita(J.balas, i) elseif q == 'enemigo' then matar(i, n) end end end end
+  if J.limpia then for _, x in ipairs(J.limpia) do for i = #J.balas, 1, -1 do local b = J.balas[i]; if (b.x-x)^2+(b.y-J.YNAVE)^2 < 260^2 then quita(J.balas, i) end end end; J.limpia = nil end
+  -- si alguien ha caído, cada poco baja la burbuja que lo trae de vuelta
+  if J.rescate and not J.fin then
+    local falta = false; for _, n in ipairs(J.naves) do falta = falta or n.caida end
+    if not falta then J.rescate = nil else J.rescate = J.rescate-DT; if J.rescate <= 0 then J.rescate = 11; sueltaMejora(200+rnd()*880, -30, 'rescate') end end
+  end
   -- burbujas
   for i = #J.mejoras, 1, -1 do local m = J.mejoras[i]; m.t = m.t+DT; m.y = m.y+135*DT; m.x = m.x+sin(m.t*2.4)*22*DT
-    if abs(m.x-n.x) < 66 and abs(m.y-J.YNAVE) < 62 and J.fin ~= 'perdido' then coge(m); quita(J.mejoras, i) elseif m.y > J.H+50 then quita(J.mejoras, i) end end
+    local de; for _, n in ipairs(J.naves) do if not n.caida and abs(m.x-n.x) < 66 and abs(m.y-J.YNAVE) < 62 and (not de or abs(m.x-n.x) < abs(m.x-de.x)) then de = n end end
+    if de and J.fin ~= 'perdido' then coge(m, de); quita(J.mejoras, i) elseif m.y > J.H+50 then quita(J.mejoras, i) end end
   -- tandas y final
   if not J.fin then
     local quedan = 0; for _, e in ipairs(J.enemigos) do if e.k ~= 'p' and e.st ~= 'cae' then quedan = quedan+1 end end
@@ -387,9 +464,9 @@ function J.paso(ct)
     elseif quedan == 0 then
       J.pausaTanda = J.pausaTanda-DT
       if J.pausaTanda <= 0 then J.pausaTanda = .9; J.forma = nil
-        if J.tanda < #J.nivel.tandas then nuevaTanda() elseif #J.enemigos == 0 then J.fin = 'ganado' end end
+        if J.tanda < #J.tandas then nuevaTanda() elseif #J.enemigos == 0 then J.fin = 'ganado' end end
     end
-    if J.fin == 'ganado' then J.tfin = 0; J.balas = {}; J.bonoVidas = J.vidas*250; J.puntos = J.puntos+J.bonoVidas; avisa('ganado', 640, 300) end
+    if J.fin == 'ganado' then J.tfin = 0; J.balas = {}; for _, n in ipairs(J.naves) do n.puntos = n.puntos+n.vidas*250 end; avisa('ganado', 640, 300) end
   end
 end
 return J
