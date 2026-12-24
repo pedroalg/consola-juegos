@@ -1011,14 +1011,18 @@ function A.init()
   K.init()
   S.init()
   A.glow, A.gradUp = K.glow, K.gradUp
-  A.fTitle = lg.newFont('font/LiberationSerif-Bold.ttf', 104)
-  A.fBig   = lg.newFont('font/LiberationSerif-Bold.ttf', 54)
-  A.fHud   = lg.newFont('font/LiberationSerif-Bold.ttf', 26)
-  A.fText  = lg.newFont('font/LiberationSerif-Italic.ttf', 27)
-  A.fSmall = lg.newFont('font/LiberationSerif-Italic.ttf', 21)
-  A.fSay   = lg.newFont('font/LiberationSerif-Regular.ttf', 28)
-  A.fName  = lg.newFont('font/LiberationSerif-Bold.ttf', 21)
-  A.fBub   = lg.newFont('font/LiberationSerif-Regular.ttf', 25)
+  -- IM Fell English: letra copiada de imprentas del siglo XVII (licencia libre OFL)
+  local RM, IT, SC = 'font/IMFeENrm28P.ttf', 'font/IMFeENit28P.ttf', 'font/IMFeENsc28P.ttf'
+  A.fTitle = lg.newFont(SC, 104)
+  A.fBig   = lg.newFont(SC, 54)
+  A.fMid   = lg.newFont(SC, 34)
+  A.fHud   = lg.newFont(RM, 28)
+  A.fText  = lg.newFont(IT, 29)
+  A.fSmall = lg.newFont(IT, 23)
+  A.fSay   = lg.newFont(RM, 30)
+  A.fName  = lg.newFont(SC, 22)
+  A.fBub   = lg.newFont(RM, 27)
+  A.fCap   = lg.newFont(RM, 84)
   local vw, vh = 96, 54
   local id = love.image.newImageData(vw, vh)
   for y = 0, vh-1 do for x = 0, vw-1 do
@@ -1272,7 +1276,7 @@ function A.drawWorld(G, ui, t)
     local d = abs(h.x - (p.x+p.w/2))
     if d < 240 and G.st == 'play' then
       local a = clamp01((240-d)/90)
-      shadowText(A.fText, h.txt or HINT[h.id][ui.mode], h.x-300, h.y, 600, 'center', 1, 0.93, 0.8, a)
+      E.tip((h.txt or HINT[h.id][ui.mode]):gsub('\n', ' '), a)   -- lo dice el cronista, abajo
     end
   end
 
@@ -1451,7 +1455,7 @@ function A.drawHud(G, ui, t)
   end
   if G.windWarn then shadowText(A.fText, '¡Arrecia el viento!', 0, 150, W, 'center', 0.85, 0.92, 1, 0.6+0.4*sin(t*10)) end
   if G.cpFlash > 0 then
-    shadowText(A.fText, 'Farol encendido: aquí volverás', 0, 640, W, 'center', 1, 0.9, 0.7, clamp01(G.cpFlash*2))
+    E.tip('Farol encendido: aquí volverás', clamp01(G.cpFlash*2))
   end
   -- vida del Alguacil
   for _, e in ipairs(G.enemies) do

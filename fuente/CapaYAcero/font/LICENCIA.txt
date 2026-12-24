@@ -1,2 +1,2 @@
-Liberation Serif (Bold, Italic) - Copyright (c) Red Hat, Inc.
-Distribuida bajo la SIL Open Font License 1.1: https://openfontlicense.org
+IM Fell English e IM Fell English SC - Copyright (c) 2010 Igino Marini (www.iginomarini.com)
+Distribuidas bajo la SIL Open Font License 1.1: ver LICENCIA-IMFell.txt

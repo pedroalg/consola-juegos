@@ -272,7 +272,7 @@ local padFont, padFontU
 local function drawPad()
   if not showPad or G.st ~= 'play' then return end
   local B = layout()
-  if padFontU ~= B.u then padFont = lg.newFont('font/LiberationSerif-Bold.ttf', math.max(8, math.floor(B.u*2.5))); padFontU = B.u end
+  if padFontU ~= B.u then padFont = lg.newFont('font/IMFeENsc28P.ttf', math.max(8, math.floor(B.u*2.5))); padFontU = B.u end
   local tm = touchMove()
   for _, a in ipairs{'left', 'right', 'jump', 'atk', 'dash', 'parry', 'rew', 'pause'} do
     local b = B[a]

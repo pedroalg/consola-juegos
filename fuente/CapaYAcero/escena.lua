@@ -120,6 +120,8 @@ function E.speaker(who)
   local e = E.story and E.story.who and E.story.who(G, E, who)
   if e and not e.hidden then return e end
 end
+-- ayuda de este fotograma (la pide art.lua cuando pasas junto a un cartel); gana la más cercana
+function E.tip(txt, a) if not E.tipNow or a > E.tipNow.a then E.tipNow = {txt=txt, a=a} end end
 function E.once(id) if E.seen[id] then return false end E.seen[id] = true; return true end
 function E.flag(text, secs) E.banner = {txt=text, t=0, dur=secs or 4} end
 
@@ -223,7 +225,7 @@ function E.step(dt)
     E.line.t = E.line.t + dt
     local sp = E.speaker(E.line.who); if sp then sp.talkT = 0.25 end
     if E.line.t >= E.line.dur then E.line = nil end
-  elseif E.q[1] and not (E.goal and E.goalT < 2.5) then   -- el cartel del objetivo va primero
+  elseif E.q[1] and not (E.goal and E.goalT < 1.2) then   -- el objetivo se anuncia primero
     E.line = table.remove(E.q, 1)
     E.line.t = 0; E.line.dur = 1.3 + #E.line.txt*0.045
   end
@@ -300,7 +302,7 @@ local function inkStroke(W, k)
 end
 
 ---------------------------------------------------------------- bocadillos de cómic
-local INK, PAPER = {0.09, 0.06, 0.07}, {0.995, 0.975, 0.91}
+local INK, PAPER = {0.2, 0.12, 0.08}, {0.96, 0.91, 0.76}
 -- bocadillo con el pico hacia (tx, ty). cx: centro deseado; edge: borde de la caja más cercano al pico (arriba o abajo).
 -- o = {who=, a=, maxw=, lo=, hi=, shout=, down=} (down: la caja va por debajo del pico)
 function E.bubble(A, cx, edge, tx, ty, txt, o)
@@ -353,10 +355,46 @@ function E.bubble(A, cx, edge, tx, ty, txt, o)
     lg.setColor(1, 1, 1, a); lg.draw(sk.img, sk.q.head, px, py+2, 0, sc, sc, sk.face[1]-b[1], sk.face[2]-b[2])
   end
   local ty0 = y + 10
-  if o.who then lg.setFont(A.fName); lg.setColor(0.62, 0.16, 0.12, a); lg.printf(o.who, x+18+fpad, ty0-2, w-36-fpad, 'center'); ty0 = ty0 + nameH end
+  if o.who then lg.setFont(A.fName); lg.setColor(0.56, 0.13, 0.1, a); lg.printf(o.who, x+18+fpad, ty0-2, w-36-fpad, 'center'); ty0 = ty0 + nameH end
   lg.setFont(font); lg.setColor(INK[1], INK[2], INK[3], a); lg.printf(txt, x+18+fpad, ty0, w-36-fpad, 'center')
   lg.pop()
   return x, y, w, h
+end
+
+-- el cronista: medallón con pluma y una cinta de pergamino que se desenrolla, abajo en el centro
+local PAPEL, SEPIA, ROJO = {0.9, 0.82, 0.63}, {0.22, 0.13, 0.08}, {0.56, 0.13, 0.1}
+local function ribbon(A, W, txt, k, a, strong)
+  local font = strong and A.fSay or A.fText
+  local tw = min(font:getWidth(txt), W-300)
+  local _, lines = font:getWrap(txt, tw + 2)
+  local h = #lines*font:getHeight()*1.02 + 18
+  local w = (tw + 64)*k
+  local cx, y = W/2 + 24, 648 - h
+  local x = cx - w/2
+  -- sombra, papel y bordes roídos
+  lg.setColor(0, 0, 0, 0.35*a); lg.rectangle('fill', x+4, y+6, w, h, 3, 3)
+  lg.setColor(PAPEL[1], PAPEL[2], PAPEL[3], a); lg.rectangle('fill', x, y, w, h, 3, 3)
+  lg.setColor(0.78, 0.68, 0.48, a); lg.rectangle('fill', x, y, w, 4); lg.rectangle('fill', x, y+h-4, w, 4)
+  lg.setColor(0.62, 0.5, 0.33, 0.7*a); lg.setLineWidth(1); lg.line(x+10, y+7, x+w-10, y+7); lg.line(x+10, y+h-7, x+w-10, y+h-7)
+  -- extremo derecho enrollado
+  lg.setColor(0.7, 0.58, 0.38, a); lg.rectangle('fill', x+w-4, y-4, 15, h+8, 6, 6)
+  lg.setColor(0.86, 0.76, 0.56, a); lg.rectangle('fill', x+w-1, y-4, 6, h+8, 3, 3)
+  lg.setColor(0.45, 0.34, 0.2, a); lg.setLineWidth(1.5); lg.rectangle('line', x+w-4, y-4, 15, h+8, 6, 6)
+  if k > 0.97 then
+    lg.setFont(font); lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], a); lg.printf(txt, cx - tw/2 + 8, y + 9, tw + 2, 'center')
+  end
+  -- medallón del cronista: pluma y tintero
+  local mx, my, r = x - 12, y + h/2, 31
+  lg.setColor(0, 0, 0, 0.35*a); lg.circle('fill', mx+3, my+5, r+3)
+  lg.setColor(0.3, 0.2, 0.11, a); lg.circle('fill', mx, my, r+4)
+  lg.setColor(0.78, 0.62, 0.3, a); lg.circle('fill', mx, my, r+1.5)
+  lg.setColor(0.93, 0.86, 0.68, a); lg.circle('fill', mx, my, r-2)
+  lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], a)
+  lg.rectangle('fill', mx-17, my+6, 15, 13, 3, 3); lg.rectangle('fill', mx-14, my+2, 9, 5)        -- tintero
+  lg.setLineWidth(2); lg.line(mx-9, my+6, mx+15, my-19)                                             -- cañón de la pluma
+  lg.setColor(ROJO[1], ROJO[2], ROJO[3], a)
+  lg.polygon('fill', mx-1, my-3, mx+7, my-21, mx+19, my-25, mx+16, my-12)                           -- barbas
+  lg.setColor(0.93, 0.86, 0.68, a); lg.setLineWidth(1); lg.line(mx+2, my-5, mx+16, my-21)
 end
 
 -- pergamino con un título y unas líneas
@@ -435,15 +473,6 @@ function E.drawOverlay(g, ui, t, A)
   end
   if E.goal then
     local gt = E.goalT
-    if gt < 2.6 then
-      -- cartel del objetivo nuevo: grande un par de segundos
-      local a = min(1, gt*5, (2.6-gt)*3)
-      local tw = A.fBig:getWidth(E.goal) + 90
-      local yy = 128 - (1-min(1, gt*5))*20
-      lg.setColor(INK[1], INK[2], INK[3], a); lg.rectangle('fill', W/2-tw/2-4, yy-4, tw+8, 84)
-      lg.setColor(0.98, 0.86, 0.5, a); lg.rectangle('fill', W/2-tw/2, yy, tw, 76)
-      lg.setFont(A.fBig); lg.setColor(INK[1], INK[2], INK[3], a); lg.printf(E.goal, W/2-tw/2, yy+7, tw, 'center')
-    end
     local gx, gy = goalPos()
     if gx then
       local sx, sy = gx - g.cam.x, gy - g.cam.y
@@ -474,6 +503,16 @@ function E.drawOverlay(g, ui, t, A)
         lg.setColor(INK[1], INK[2], INK[3], 0.82*a); lg.rectangle('fill', lx, ey+32, lw, 28, 8, 8)
         lg.setFont(A.fName); lg.setColor(1, 0.9, 0.62, a); lg.printf(lab, lx, ey+34, lw, 'center')
       end
+    end
+  end
+  -- el cronista dice el objetivo nuevo (unos segundos) o, si no, la ayuda del lugar
+  do
+    local gt, tp = E.goalT, E.tipNow
+    E.tipNow = nil
+    if E.goal and gt < 4.2 then
+      ribbon(A, W, E.goal, min(1, gt*3.5, (4.2-gt)*4), min(1, gt*6, (4.2-gt)*5), true)
+    elseif tp then
+      ribbon(A, W, tp.txt, 1, tp.a)
     end
   end
   local b = E.banner
@@ -521,29 +560,57 @@ function E.draw(g, ui, t, A)
   elseif s.paper then
     paper(A, W, s.paper, min(1, c.t*3))
   elseif s.brief then
-    -- pantalla de misión: de qué va el nivel, sobre el propio nivel
+    -- pantalla de misión: una página de libro antiguo, con su letra capital, sobre el propio nivel
     local B = s.brief
     local a = min(1, c.t*3)
-    local w, x = 780, W/2-390
-    local nl = 0
-    for _, l in ipairs(B) do local _, ls = A.fSay:getWrap(l, w-80); nl = nl + #ls end
-    local h = 250 + nl*36
-    local y = 360 - h/2
-    lg.setColor(0.02, 0.01, 0.04, 0.55*a); lg.rectangle('fill', 0, 64, W, 656)
-    lg.setColor(0.95, 0.74, 0.36, a); lg.rectangle('fill', x-3, y-3, w+6, h+6, 12, 12)
-    lg.setColor(0.06, 0.035, 0.09, a); lg.rectangle('fill', x, y, w, h, 10, 10)
-    text(A.fName, B.chapter, x, y+24, w, 'center', 0.95, 0.74, 0.36, a)
-    text(A.fBig, B.title, x, y+48, w, 'center', 1, 0.93, 0.82, a)
-    lg.setColor(0.95, 0.74, 0.36, 0.6*a); lg.rectangle('fill', x+w/2-120, y+120, 240, 2)
-    local ly = y + 138
-    for _, l in ipairs(B) do
-      local _, ls = A.fSay:getWrap(l, w-80)
-      text(A.fSay, l, x+40, ly, w-80, 'center', 0.92, 0.9, 0.95, a); ly = ly + #ls*36
+    local w = 720
+    local x = W/2 - w/2
+    local font = A.fSay
+    local lh = font:getHeight()*1.08
+    local cap, rest = B.text:sub(1, 1), B.text:sub(2)
+    -- las tres primeras líneas dejan sitio a la capital
+    local capW, capLines = 104, 3
+    local first, l2, line, n = {}, {}, '', 1
+    for word in rest:gmatch('%S+') do
+      local try = line == '' and word or line..' '..word
+      if font:getWidth(try) > (n <= capLines and w-120-capW or w-120) and line ~= '' then
+        if n <= capLines then first[#first+1] = line else l2[#l2+1] = line end
+        n = n + 1; line = word
+      else line = try end
     end
-    text(A.fHud, 'Objetivo: '..B.goal, x, y+h-98, w, 'center', 1, 0.82, 0.32, a)
+    if line ~= '' then if n <= capLines then first[#first+1] = line else l2[#l2+1] = line end end
+    local h = 300 + max(capLines, #first)*lh + #l2*lh
+    local y = 372 - h/2
+    lg.setColor(0.02, 0.01, 0.04, 0.6*a); lg.rectangle('fill', 0, 64, W, 656)
+    lg.setColor(0, 0, 0, 0.45*a); lg.rectangle('fill', x+8, y+10, w, h, 4, 4)
+    lg.setColor(0.91, 0.84, 0.66, a); lg.rectangle('fill', x, y, w, h, 4, 4)
+    lg.setColor(0.82, 0.73, 0.53, a); lg.rectangle('fill', x, y, 26, h, 4, 4)                       -- lomo
+    lg.setColor(0.45, 0.3, 0.16, 0.8*a); lg.setLineWidth(2); lg.rectangle('line', x+40, y+18, w-58, h-36)
+    lg.setLineWidth(1); lg.rectangle('line', x+46, y+24, w-70, h-48)
+    for _, c4 in ipairs{{x+43, y+21}, {x+w-21, y+21}, {x+43, y+h-21}, {x+w-21, y+h-21}} do            -- florones de esquina
+      lg.setColor(0.91, 0.84, 0.66, a); lg.circle('fill', c4[1], c4[2], 9)
+      lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.polygon('fill', c4[1], c4[2]-7, c4[1]+7, c4[2], c4[1], c4[2]+7, c4[1]-7, c4[2])
+    end
+    local tx, tw = x+60, w-120
+    lg.setFont(A.fName); lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.printf(B.chapter, tx, y+44, tw, 'center')
+    lg.setFont(A.fBig); lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], a); lg.printf(B.title, tx, y+66, tw, 'center')
+    local oy = y + 142
+    lg.setColor(0.45, 0.3, 0.16, a); lg.setLineWidth(1.5); lg.line(tx+tw/2-150, oy, tx+tw/2-14, oy); lg.line(tx+tw/2+14, oy, tx+tw/2+150, oy)
+    lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.polygon('fill', tx+tw/2, oy-7, tx+tw/2+8, oy, tx+tw/2, oy+7, tx+tw/2-8, oy)
+    -- letra capital en su recuadro
+    local py = oy + 26
+    lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.rectangle('fill', tx, py+4, capW-14, capW-14)
+    lg.setColor(0.91, 0.84, 0.66, a); lg.setLineWidth(1.5); lg.rectangle('line', tx+5, py+9, capW-24, capW-24)
+    lg.setFont(A.fCap); lg.setColor(0.96, 0.9, 0.72, a); lg.print(cap, tx + (capW-14)/2 - A.fCap:getWidth(cap)/2, py + 4 + (capW-14)/2 - A.fCap:getHeight()/2)
+    lg.setFont(font); lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], a)
+    for i, l in ipairs(first) do lg.print(l, tx+capW, py + (i-1)*lh) end
+    local ty2 = py + max(capLines, #first)*lh
+    for i, l in ipairs(l2) do lg.print(l, tx, ty2 + (i-1)*lh) end
+    ty2 = ty2 + #l2*lh + 14
+    lg.setFont(A.fText); lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.printf('Objetivo: '..B.goal, tx, ty2, tw, 'center')
     if c.t > 0.6 then
       local how = ui.mode == 'touch' and 'Toca para empezar' or (ui.mode == 'pad' and 'Pulsa A para empezar' or 'Pulsa X para empezar')
-      text(A.fSmall, how, x, y+h-48, w, 'center', 1, 0.95, 0.86, 0.6 + 0.4*sin(t*5))
+      lg.setFont(A.fSmall); lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], (0.5 + 0.4*sin(t*5))*a); lg.printf(how, tx, y+h-58, tw, 'center')
     end
   elseif s.prompt then
     local k = max(0, 1 - (c.t-(c.pt or -1))*5)
