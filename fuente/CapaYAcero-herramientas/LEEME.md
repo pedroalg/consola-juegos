@@ -115,3 +115,10 @@ El botón de descarga de fontesk es /download/42180/ (el otro enlace es publicid
 - Tras la campana, la Urraca (`C.urraca2`) guía la huida: tabla `GUIDE` en cap1.lua (puntos, saltos, condición de reja, frase).
   Espera a que estés a menos de 360 px y corre al siguiente punto; el objetivo «Sigue a la Urraca» apunta a ella.
   En el desván se despide y el objetivo pasa a «Llega a la iglesia».
+
+## 2.9: alguacil y Urraca
+
+- Pedro: «tener que parar más la espada al alguacil». Desde la fase 2 desvía todos los golpes salvo aturdido por una parada
+  (o en `recover` tras una carga, en la fase 3). Suceso `bossblock`; a los tres golpes desviados el cronista avisa (`E.note`).
+- Pedro: la Urraca se movía «torpe». `npcStep`: los saltos duran lo que una caída real y su altura crece con la distancia,
+  la carrera tiene inercia, pose de salto según suba o baje y encaja la caída (`landT`). El pozo lo sube de pared en pared.

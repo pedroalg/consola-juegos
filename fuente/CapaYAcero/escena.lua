@@ -32,7 +32,7 @@ end
 -- al cargar o reiniciar un nivel
 function E.load()
   E.seen, E.q, E.line, E.cur, E.banner, E.inkT, E.npcs, E.card, E.goal = {}, {}, nil, nil, nil, 0, {}, nil, nil
-  E.goalAt, E.goalT, E.goalShort = nil, 0, nil
+  E.goalAt, E.goalT, E.goalShort, E.noteNow = nil, 0, nil, nil
   E.story = nil
   if L.story then
     package.loaded[L.story] = nil
@@ -77,22 +77,38 @@ local function npcStep(n, dt)
   local pa = n.path
   if not pa then return end
   local a, b = pa.pts[pa.i], pa.pts[pa.i+1]
+  n.landT = max(0, (n.landT or 0) - dt)
   if not b then
     n.path = nil; n.vx = 0; n.vy = 0; n.ground = true; n.state = 'idle'
     if pa.done then pa.done(n) end
     return
   end
-  local len = max(1, abs(b[1]-a[1]) + abs(b[2]-a[2])*0.5)
-  pa.u = pa.u + dt*pa.speed/len
-  local u, h = min(1, pa.u), b.h or 0
-  n.x = a[1] + (b[1]-a[1])*u - n.w/2
-  n.y = a[2] + (b[2]-a[2])*u - 4*h*u*(1-u) - n.h
-  if b[1] ~= a[1] then n.face = b[1] > a[1] and 1 or -1 end
+  local dx, dy = b[1]-a[1], b[2]-a[2]
+  local h = b.h or 0
+  local slope = 0
+  if h > 0 then
+    -- salto: la altura crece con la distancia y dura lo que dura una caída de verdad
+    h = max(h, abs(dx)*0.2)
+    local T = max(0.34, math.sqrt(8*(h + abs(dy)*0.35)/2100))
+    pa.u = pa.u + dt/T
+    slope = (dy - 4*h*(1-2*min(1, pa.u)))/T
+  else
+    -- carrera: arranca y frena con un poco de inercia
+    pa.v = min(pa.speed, (pa.v or pa.speed*0.35) + pa.speed*3*dt)
+    pa.u = pa.u + dt*pa.v/max(1, abs(dx) + abs(dy)*0.5)
+  end
+  local u = min(1, pa.u)
+  n.x = a[1] + dx*u - n.w/2
+  n.y = a[2] + dy*u - 4*h*u*(1-u) - n.h
+  if abs(dx) > 4 then n.face = dx > 0 and 1 or -1 end
   n.ground = h == 0
-  n.vx = n.face*pa.speed; n.vy = h > 0 and (u < 0.5 and -400 or 400) or 0
-  if n.ground then n.runPh = n.runPh + pa.speed*dt/27 end
+  n.vx = n.face*pa.speed; n.vy = slope
+  if n.ground then n.runPh = n.runPh + (pa.v or pa.speed)*dt/27 end
   n.state = h > 0 and 'air' or 'run'
-  if u >= 1 then pa.i = pa.i + 1; pa.u = 0 end
+  if u >= 1 then
+    pa.i = pa.i + 1; pa.u = 0
+    if h > 0 then n.landT = 0.14; pa.v = pa.speed*0.6 end
+  end
 end
 
 ---------------------------------------------------------------- frases sueltas
@@ -122,6 +138,8 @@ function E.speaker(who)
 end
 -- ayuda de este fotograma (la pide art.lua cuando pasas junto a un cartel); gana la más cercana
 function E.tip(txt, a) if not E.tipNow or a > E.tipNow.a then E.tipNow = {txt=txt, a=a} end end
+-- aviso del cronista que dura unos segundos
+function E.note(txt, secs) E.noteNow = {txt=txt, t=0, dur=secs or 4} end
 function E.once(id) if E.seen[id] then return false end E.seen[id] = true; return true end
 function E.flag(text, secs) E.banner = {txt=text, t=0, dur=secs or 4} end
 
@@ -231,6 +249,7 @@ function E.step(dt)
   end
   if E.card then E.card.t = E.card.t + dt; if E.card.t > 6 then E.card = nil end end
   if not (E.line or E.q[1]) then E.goalT = E.goalT + dt end   -- primero hablan los personajes; luego el cronista dice el objetivo
+  if E.noteNow then E.noteNow.t = E.noteNow.t + dt; if E.noteNow.t > E.noteNow.dur then E.noteNow = nil end end
   if E.banner then E.banner.t = E.banner.t + dt; if E.banner.t > E.banner.dur then E.banner = nil end end
   if p.dead or G.rew then return end
   -- nombres escondidos
@@ -513,6 +532,9 @@ function E.drawOverlay(g, ui, t, A)
       -- hay un globo en pantalla: la cinta espera
     elseif E.goal and gt < 4.2 then
       ribbon(A, W, E.goal, min(1, gt*3.5, (4.2-gt)*4), min(1, gt*6, (4.2-gt)*5), true)
+    elseif E.noteNow then
+      local nn = E.noteNow
+      ribbon(A, W, nn.txt, min(1, nn.t*3.5, (nn.dur-nn.t)*4), min(1, nn.t*6, (nn.dur-nn.t)*5), true)
     elseif tp then
       ribbon(A, W, tp.txt, 1, tp.a)
     end

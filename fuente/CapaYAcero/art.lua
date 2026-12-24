@@ -213,13 +213,18 @@ local function enemyPose(e, P, t)
       runLegs(P, e.runPh, 22, 16)
       set(P, {lean=0.28, armA=1.0, armL=18, swA=0.6, ox=-10 + cos(e.runPh)*10, oy=-56, rate=30, tw=sin(e.runPh)*0.7})
     elseif st == 'air' then
-      set(P, {lean=0.12, f1x=12, f1y=-20, f2x=-12, f2y=-8, armA=-0.6, armL=20, ox=-14, oy=-78, rate=30})
+      -- salto: sube recogida y con los brazos arriba; baja estirando las piernas para caer
+      local k = clamp01(((e.vy or 0) + 420)/840)
+      local function mix(u, v) return u + (v-u)*k end
+      set(P, {lean=mix(0.26, 0.04), head=mix(-0.18, 0.16), f1x=mix(15, 13), f1y=mix(-30, -6), f2x=mix(-8, -13), f2y=mix(-16, -1),
+        armA=mix(-0.9, 0.6), armL=20, ox=mix(14, -20), oy=mix(-100, -74), rate=26, tw=mix(0.3, -0.2)})
     else
       -- de pie: cambia el peso de pierna, mira, y gesticula al hablar
       P.hy = -HIP + sin(t*2.2)*1.1
       set(P, {hx=sin(t*0.9)*2, lean=sin(t*0.9)*0.03, head=sin(t*0.7)*0.12, f1x=8, f2x=-8, armA=1.2, armL=22, ox=-8 + sin(t*1.8)*2, oy=-50 + sin(t*2.2)*1.5, rate=14})
       if talk then P.ox = 18 + sin(t*8)*7; P.oy = -62 + cos(t*6.3)*9; P.armL = 20; P.head = -0.1 + sin(t*5)*0.06; P.rate = 24 end
     end
+    if (e.landT or 0) > 0 and e.ground then P.hy = (P.hy or -HIP) + 12*(e.landT/0.14); P.lean = (P.lean or 0) + 0.12 end   -- encaja la caída
   elseif st == 'kneel' then
     set(P, {hy=-33, lean=0.16, head=0.5, f1x=14, f1y=0, f2x=-20, f2y=0, armA=1.5, armL=18, ox=10, oy=-22, noW=true, rate=14})
   elseif st == 'charge' then

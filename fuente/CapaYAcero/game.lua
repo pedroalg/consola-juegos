@@ -245,6 +245,16 @@ local function hitEnemy(e, dmg, dir, heavy)
     return
   end
   if e.state == 'still' then e.guard = 0; setState(e, 'stun'); e.alert = 0.6 end -- golpe por sorpresa
+  if e.boss and (e.phase or 1) >= 2 and e.state ~= 'stun' and not (e.phase == 3 and e.state == 'recover') then
+    -- al alguacil no se le entra a golpes: lo desvía todo hasta que le paras la espada (o, ya furioso, cuando falla una carga)
+    e.flash = 0.05
+    sparks(e.x+e.w/2-dir*14, e.y+34, 6, -dir)
+    G.hitstop = max(G.hitstop, 0.05); G.shake = max(G.shake, 3)
+    if p.ground then p.vx = -dir*300 end
+    S.play('block', 0.7, 0.9+rnd()*0.2)
+    E.event('bossblock', e)
+    return
+  end
   -- ¿lo para? De frente y en guardia, el rival bloquea: el monje siempre; los demás, cuando insistes
   local st = e.state
   local monk = e.kind == 'monk'
@@ -792,7 +802,7 @@ local function updateEnemy(e, dt)
           sparks((cx+pcx)/2, p.y+30, 16, p.face); ring((cx+pcx)/2, p.y+30, 34)
           G.hitstop = 0.11; G.shake = max(G.shake, 7); G.flash = max(G.flash, 0.12)
           S.play('clang', 0.7, 1.25)
-          if e.gmax > 0 and e.guard <= 0 then setState(e, 'stun') else setState(e, 'recover') end
+          if e.gmax > 0 and e.guard <= 0 and not e.boss then setState(e, 'stun') else setState(e, 'recover') end
         elseif p.parryT > PARRY_T-PARRY_WIN then
           e.struck = true
           setState(e, 'stun'); e.vx = -e.face*220; e.chain = 0; e.guard = 0

@@ -27,11 +27,11 @@ local GUIDE = {
   {x=12780, y=-200, pts={{12080, -380}, {12360, -200, h=140}}},
   {x=13220, y=0, pts={{12880, -200}, {13140, 0, h=150}}},
   {x=14250, y=300, pts={{13250, 0}, {13480, 0, h=90}, {13580, 0}, {13745, 130, h=70}, {13960, 300, h=90}}, say='Guardias. Tú peleas, yo miro.'},
-  {x=15630, y=260, pts={{14900, 300}, {15010, 300}, {15330, 240, h=120}}, hop=110, cond=gateOpen('g1'), say='Hay una salida por la iglesia de San Felipe.'},
+  {x=15630, y=260, pts={{14900, 300}}, hop=150, cond=gateOpen('g1'), say='Hay una salida por la iglesia de San Felipe.'},
   {x=16110, y=40, hop=230},
   {x=16460, y=-60, hop=150},
   {x=17480, y=100, pts={{17130, 100, h=200}}},
-  {x=18380, y=-560, pts={{17670, 100}, {17690, -250, h=40}, {17860, -560, h=90}}, say='Otra reja. Ya sabes qué hacer.'},
+  {x=18380, y=-560, pts={{17640, 100}, {17750, -70, h=50}, {17590, -240, h=50}, {17750, -410, h=50}, {17860, -560, h=60}}, say='Otra reja. Ya sabes qué hacer.'},
   {x=20500, y=-40, pts={{18600, -560}, {18775, -500, h=60}, {19015, -420, h=70}, {19345, -340, h=80}, {19595, -240, h=70}, {19845, -140, h=70}, {20080, -40, h=70}}, cond=gateOpen('g2')},
   {x=20990, y=120, pts={{20690, -40}, {20950, 120, h=90}}, say='Por el desván no quepo. ¡Te espero fuera!', last=true},
 }
@@ -133,7 +133,13 @@ C.triggers = {
 ---------------------------------------------------------------- sucesos
 C.on = {
   turno = function(G, E) if E.once('turno') then E.say(B, 'Primero, mis hombres.') end end,
-  fase2 = function(G, E) E.q = {}; E.say(B, 'Ahora yo. Aviso cada golpe: así de bueno soy.') end,
+  fase2 = function(G, E) E.q = {}; C.blocks = 0; E.say(B, 'Ahora yo. Aviso cada golpe: así de bueno soy.') end,
+  bossblock = function(G, E)
+    C.blocks = (C.blocks or 0) + 1
+    if C.blocks == 2 then E.say(B, 'Así no me tocas.') end
+    if C.blocks % 4 == 3 then E.note('Párale la espada cuando grite y contraataca', 4.5) end
+  end,
+  parry = function(G, E, e) if e and e.boss then C.blocks = 0 end end,
   fase3 = function(G, E) E.q = {}; E.say(B, '¡Se acabaron las reglas!') end,
   bossdown = function(G, E)
     C.urraca3.hidden = false
