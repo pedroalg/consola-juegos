@@ -418,6 +418,32 @@ local function pintaMenu(x, y, w, alto, hueco, n)
 end
 
 -- Marcador -------------------------------------------------------------------------
+-- cara del piloto con un marco de su color
+local function cara(id, x, y, l)
+  local p, i = C.PILOTOS[id], Mu.caras[id]
+  local b = max(2, l * .035)
+  lg.setColor(p.c2); lg.rectangle('fill', x - b, y - b, l + 2 * b, l + 2 * b, l * .15 + b)
+  lg.setColor(1, 1, 1); lg.draw(i, x, y, 0, l / i:getWidth())
+end
+local function nombre(c) return C.nombre and C.nombre[c.id] or c.p.nombre end
+-- los pilotos entran uno a uno antes de la cuenta atrás, en el orden de la parrilla
+local function presentacion()
+  local n, hueco = #C.coches, 26
+  local l = min(158, (W - 30) / n - hueco)
+  local t, queda = C.CUENTA - C.cuenta, C.cuenta - C.PRESENTA
+  local x0 = W / 2 - (n * l + (n - 1) * hueco) / 2
+  local fuera = 1 - min(1, queda * 5)
+  for i, c in ipairs(C.coches) do
+    local k = 1 - max(0, min(1, (t - .1 - (i - 1) * .11) * 4))
+    local x, y = x0 + (i - 1) * (l + hueco), H - 104 - l + (k * k * k + fuera * fuera) * 330
+    panel(x - 10, y - 10, l + 20, l + 62, .82)
+    cara(c.id, x, y, l)
+    texto(c.p.num, x + l - 8, y + 20, 34, BLANCO, 'd', .09)
+    texto(nombre(c), x + l / 2, y + l + 27, 28, c == C.yo and AMAR or BLANCO, 'c')
+  end
+  texto(P.d.nombre, W / 2, 150, 64, {AMAR[1], AMAR[2], AMAR[3], min(1, t * 4) * (1 - fuera)}, 'c', .05)
+end
+local function saltaPresentacion() if not R.dentro and C.presentando() then C.cuenta = C.PRESENTA end end
 local mini = {}
 local function trazo(i, esc)
   local k = i .. '/' .. esc
@@ -483,7 +509,8 @@ local function marcador()
     lg.setColor(AZUL); lg.rectangle('fill', cx - 98, H - 74, 196 * max(0, c.nitro / C.manejo.nitroT), 8, 4)
   end
   if (c.contra or 0) > .8 and floor(J.t * 3) % 3 > 0 then texto('¡Sentido contrario!', cx, 190, 60, ROJO, 'c', .05) end
-  if C.estado == 'cuenta' then
+  if C.presentando() then presentacion()
+  elseif C.estado == 'cuenta' then
     local q = C.cuenta - .6
     local n = math.ceil(q)
     if n >= 1 and n <= 3 then local f = q - floor(q); if f == 0 then f = 1 end; texto(n, cx, H * .34, 150 + 60 * f * f, AMAR, 'c', .04)
@@ -574,17 +601,20 @@ function J.dibuja()
     texto(J.menu[J.sel].ayuda or '', W / 2, H - 30, 24, BLANCO, 'c', .07)
   elseif p == 'final' then
     local w = 720
-    local x, y = W / 2 - w / 2, 150
+    local x, y = max(W / 2 - w / 2, 258), 150      -- a la izquierda va la cara del ganador
     local yo = C.yo
     texto(yo.puesto == 1 and '¡Has ganado!' or 'Has llegado ' .. yo.puesto .. 'º', W / 2, 90, 80, yo.puesto == 1 and AMAR or BLANCO, 'c', .04)
     panel(x, y, w, 356)
+    local g = C.orden[1]
+    panel(x - 238, y, 222, 280); cara(g.id, x - 222, y + 16, 190)
+    texto(g == yo and '¡Ganas tú!' or 'Gana ' .. nombre(g), x - 127, y + 244, 27, AMAR, 'c')
     texto('Tiempo', x + w - 210, y + 28, 22, GRIS, 'd'); texto('Mejor vuelta', x + w - 26, y + 28, 22, GRIS, 'd')
     for i, c in ipairs(C.orden) do
       local yy = y + 72 + (i - 1) * 48
       if c == yo then lg.setColor(.93, .24, .16, .85); lg.rectangle('fill', x + 10, yy - 23, w - 20, 46, 12) end
       texto(i .. 'º', x + 62, yy, 30, i == 1 and AMAR or BLANCO, 'd')
-      lg.setColor(c.p.c2); lg.rectangle('fill', x + 82, yy - 15, 30, 30, 8); lg.setColor(c.p.c1); lg.rectangle('fill', x + 85, yy - 12, 24, 24, 6)
-      texto(C.nombre and C.nombre[c.id] or c.p.nombre, x + 130, yy, 30, BLANCO)
+      cara(c.id, x + 78, yy - 20, 40)
+      texto(nombre(c), x + 134, yy, 30, BLANCO)
       texto(c.final and tiempo(c.final) or 'En pista', x + w - 210, yy, 30, BLANCO, 'd'); texto(tiempo(c.mejor), x + w - 26, yy, 30, BLANCO, 'd')
     end
     if record and C.modo ~= 'equipo' then texto('¡Nuevo récord de vuelta!  ' .. tiempo(mejorVuelta), W / 2, 534, 32, AMAR, 'c', .06) end
@@ -600,7 +630,7 @@ function J.dibuja()
     pintaMenu(W / 2 - 180, 562, 360, 60, 10, 30)
   end
   lg.pop()
-  if tactil and p == 'carrera' then pintaPad() end
+  if tactil and p == 'carrera' and not C.presentando() then pintaPad() end
 end
 
 -- LÖVE --------------------------------------------------------------------------------
@@ -638,6 +668,7 @@ function love.draw() J.dibuja() end
 function love.keypressed(k)
   tactil = false
   if J.pantalla == 'carrera' then
+    if k == 'space' or k == 'return' or k == 'z' then saltaPresentacion() end
     if k == 'x' or k == 'lshift' or k == 'rshift' then C.usaNitro(C.yo)
     elseif k == 'escape' or k == 'p' then pausa(); S.menu(true)
     elseif k == 'c' then aj.camara = 3 - aj.camara; tocado() end
@@ -652,6 +683,7 @@ end
 function love.gamepadpressed(j, b)
   tactil = false
   if J.pantalla == 'carrera' then
+    if b == 'a' then saltaPresentacion() end
     if b == 'b' or b == 'x' or b == 'rightshoulder' then C.usaNitro(C.yo)
     elseif b == 'start' and not j:isGamepadDown 'back' then pausa(); S.menu(true)
     elseif b == 'y' then aj.camara = 3 - aj.camara; tocado() end
@@ -690,6 +722,7 @@ function love.touchpressed(id, x, y)
   if J.pantalla == 'espera' then return end
   if J.pantalla ~= 'carrera' then pulsaMenu(x, y) return end
   if (x - pad.px) ^ 2 + (y - pad.py) ^ 2 < (pad.pr * 1.6) ^ 2 then pausa(); S.menu(true) return end
+  saltaPresentacion()
   if x < lg.getWidth() * .5 then
     for _, d in pairs(dedos) do if d.tipo == 'stick' then return end end
     -- la palanca nace donde cae el pulgar

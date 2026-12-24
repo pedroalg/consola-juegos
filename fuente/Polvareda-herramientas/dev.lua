@@ -49,7 +49,8 @@ return function(J, aj)
       love.keypressed 'right'; pasa(40); love.graphics.origin(); J.dibuja()
       di('circuito ' .. P.d.nombre .. string.format('  texturas %.0f MB', love.graphics.getStats().texturememory / 1e6), P.i == i % 4 + 1)
     end
-    J.sel = 1; love.keypressed 'return'; love.graphics.origin(); J.dibuja(); pasa(260)
+    J.sel = 1; love.keypressed 'return'; love.graphics.origin(); J.dibuja(); pasa(20); di('presentación', C.presentando() and C.cuenta > 6)
+    love.touchpressed(9, w * .8, h * .4, 0, 0, 1); love.touchreleased(9); pasa(1); di('un toque la salta', not C.presentando() and C.estado == 'cuenta'); pasa(260)
     love.touchpressed(1, ax, ay, 0, 0, 1); pasa(30); di('gas con el pulgar', C.yo.gas == 1 and C.yo.vf > 2)
     love.touchmoved(1, ax - 7 * u, ay - 23 * u); pasa(2); di('rodar al nitro sin soltar gas', C.yo.nitro > 0 and C.yo.gas == 1 and C.yo.nitros == 2)
     love.touchpressed(2, 120, h - 100); love.touchmoved(2, 120 + 12 * u, h - 100); pasa(10); di('palanca a la derecha', C.yo.mando > .9)
@@ -69,7 +70,7 @@ return function(J, aj)
       k = k + 1
       if not T[k] then love.event.quit() return end
       if k == 1 then J.corre(); C.yo.humano = false end
-      while C.t + (3.8 - C.cuenta) < T[k] do J.tic(1 / 60) end
+      while C.t + (3.8 - math.min(3.8, C.cuenta)) < T[k] do J.tic(1 / 60) end
       local y, c = C.yo, Mu.cam
       c.x, c.y, c.z = y.x - math.cos(y.a) * .6, y.y - math.sin(y.a) * .6, y.z - .15
       c.rumbo, c.incl, c.dist, c.temblor = y.a + math.pi + .62, math.rad(24), 17, 0
@@ -83,7 +84,7 @@ return function(J, aj)
     k = k + 1
     if not T[k] then love.event.quit() return end
     if k == 1 then aj.camara = tonumber(os.getenv 'CAM' or 1); J.corre(); C.yo.humano = false; J.pad(os.getenv 'TACTIL') end
-    while C.t + (3.8 - C.cuenta) < T[k] do J.tic(1 / 60) end
+    while C.t + (3.8 - math.min(3.8, C.cuenta)) < T[k] do J.tic(1 / 60) end
     J.dibuja(); foto(string.format('foto%02d', k))
   end
 end

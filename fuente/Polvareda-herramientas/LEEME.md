@@ -10,7 +10,9 @@ Carreras de todoterrenos en 3D para LÖVE 11.5. Cuatro circuitos, un jugador con
 
 - `sh probar.sh sim`: carreras completas sin pantalla en los tres niveles. `HUMANO=1` pone en tu coche a un conductor de teclado; `TORPE=.9` lo hace más lento y `SEM=n` cambia el azar. «grupo» es la distancia del primer al último rival.
 - `GZ=fotos|menus|toque|portada sh probar.sh`: capturas en `SAL` (por defecto /tmp). `RES=2048x1536`, `TACTIL=1`, `CAM=2`, `CIR=1..4` (circuito, también en `sim`).
-- `portada.py` monta la carátula con la versión de `version.lua`.
+- `portada.py` monta la carátula con la versión de `version.lua`. Desde la 0.7 la base es una ilustración: `python3 portada.py <originales>/caratula.png`.
+- `imagenes.py <originales>` prepara los retratos (`datos/pilotos/n.png`) y el detalle repetible del suelo (`pista.jpg` y `campo.jpg` de cada circuito: 128 = sin cambio, el color lo sigue poniendo `color.jpg`). `mascara.png`, que hornea `circuito.py`, dice dónde va cada uno.
+- La salida dura `C.CUENTA` segundos: presentación de pilotos hasta `C.PRESENTA` (se salta con un toque, menos en dobles) y luego 3, 2, 1.
 
 Empaquetar: `cd fuente/Polvareda && zip -9 -r -X ../../juegos/Polvareda.love . -x '.*'`
 

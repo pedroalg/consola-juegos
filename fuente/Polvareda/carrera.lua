@@ -20,6 +20,8 @@ function C.ajusta(a)
 end
 C.ajusta {}
 
+C.CUENTA = 6.6                                   -- segundos hasta salir: presentación de los pilotos y luego 3, 2, 1
+C.PRESENTA = 3.6                                 -- la presentación dura hasta que quedan estos
 C.PILOTOS = {
   {nombre = 'Tú', num = 1, c1 = {.89, .10, .08}, c2 = {1, .95, .85}},
   {nombre = 'Coyote', num = 7, c1 = {.96, .62, .05}, c2 = {.12, .11, .12}, linea = 0, fila = 0},
@@ -75,7 +77,7 @@ end
 function C.nueva(o)
   C.nivel = C.NIVELES[o.nivel or 2]
   C.vueltas = o.vueltas or 3
-  C.t, C.cuenta, C.estado, C.fin = 0, o.demo and 0 or 3.8, o.demo and 'corre' or 'cuenta', 0
+  C.t, C.cuenta, C.estado, C.fin = 0, o.demo and 0 or C.CUENTA, o.demo and 'corre' or 'cuenta', 0
   C.demo = o.demo
   C.coches, C.avisos = {}, {}
   C.modo = o.modo                                    -- nil, 'equipo', 'todos' o 'duelo'
@@ -354,6 +356,7 @@ function C.recibe(c, m, edad)
 end
 function C.busca(id) for _, c in ipairs(C.coches) do if c.id == id then return c end end end
 -- corrige el reloj (invitada)
+function C.presentando() return C.estado == 'cuenta' and C.cuenta > C.PRESENTA end
 function C.adelanta(d) if C.estado == 'cuenta' then C.cuenta = C.cuenta - d else C.t = max(0, C.t + d) end end
 -- se corta la conexión: lo que llevaba la otra consola pasa a la máquina
 function C.suelta()

@@ -33,6 +33,7 @@ local TERRENO = [[
   #endif
   #ifdef PIXEL
   uniform sampler2D tColor; uniform sampler2D tLuz; uniform sampler2D tGrano; uniform sampler2D tOndas; uniform sampler2D tSombra; uniform sampler2D tRodera;
+  uniform sampler2D tMascara; uniform sampler2D tPista; uniform sampler2D tCampo;
   uniform highp vec2 tam; uniform highp vec4 zs; uniform vec3 sol; uniform highp vec3 ojo; uniform highp float t; uniform vec3 cAgua; uniform vec3 cReflejo;
   ]] .. LUZ .. [[
   vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) {
@@ -41,7 +42,12 @@ local TERRENO = [[
     vec4 l = texture2D(tLuz, uv);
     float g = texture2D(tGrano, vP.xy * 0.19).r * 0.65 + texture2D(tGrano, vP.yx * 0.071).r * 0.35;
     a *= a;
-    a *= 0.42 + 1.16 * g;
+    a *= 0.71 + 0.58 * g;
+    // detalle dibujado del suelo (128 = sin cambio); el campo mezcla dos giros para que no se note la repetición
+    float gr = clamp((texture2D(tGrano, vP.xy * 0.011).r - 0.5) * 5.0 + 0.5, 0.0, 1.0);
+    vec3 dc = mix(texture2D(tCampo, vP.xy * 0.143).rgb, texture2D(tCampo, vec2(vP.x * 0.092 - vP.y * 0.078, vP.x * 0.078 + vP.y * 0.092)).rgb, gr);
+    vec3 dt = mix(texture2D(tPista, vP.xy * 0.143).rgb, dc, texture2D(tMascara, uv).r) * 1.992;
+    a *= dt * dt;
     float ro = texture2D(tRodera, uv).r;
     a *= 1.0 - ro * 0.62;
     highp vec2 su = (vP.xy - zs.xy) * zs.z + 0.5;
@@ -187,6 +193,8 @@ function Mu.carga()
     local k = #indice
     indice[k + 1], indice[k + 2], indice[k + 3], indice[k + 4], indice[k + 5], indice[k + 6] = a, a + 1, a + n + 1, a, a + n + 1, a + n
   end end
+  Mu.caras = {}
+  for id = 1, #C.PILOTOS do Mu.caras[id] = lg.newImage('datos/pilotos/' .. id .. '.png', {mipmaps = true}) end
   mCoches, mRueda = {}, malla 'rueda.bin'
   for i, m in ipairs(C.MODELOS) do mCoches[i] = malla('coche_' .. m.id .. '.bin') end
   lSombra = lg.newCanvas(RS, RS, {dpiscale = 1})
@@ -227,8 +235,9 @@ function Mu.circuito()
   if D == P.d then return end
   D = P.d
   local dir = D.id .. '/'
-  if losas then for _, l in ipairs(losas) do l.m:release() end; deco:release(); tex.color:release(); tex.luz:release() end
-  Mu.textura('color', dir .. 'color.jpg'); Mu.textura('luz', dir .. 'luz.png')
+  if losas then for _, l in ipairs(losas) do l.m:release() end; deco:release(); for _, k in ipairs{'color', 'luz', 'mascara', 'pista', 'campo'} do tex[k]:release() end end
+  Mu.textura('color', dir .. 'color.jpg'); Mu.textura('luz', dir .. 'luz.png'); Mu.textura('mascara', dir .. 'mascara.png')
+  Mu.textura('pista', dir .. 'pista.jpg', true); Mu.textura('campo', dir .. 'campo.jpg', true)
   local n = D.losa + 1
   local d, b = datos(dir .. 'terreno.bin'), n * n * 16
   losas = {}
@@ -246,7 +255,7 @@ function Mu.circuito()
     s:send('sol', D.sol); s:send('tam', {D.ancho, D.alto}); s:send('tLuz', tex.luz)
     s:send('cSol', D.luz.sol); s:send('cSuelo', D.luz.suelo); s:send('cCielo', D.luz.cielo); s:send('noche', D.noche and 1 or 0)
   end
-  for k, v in pairs{tColor = 'color', tGrano = 'grano', tOndas = 'ondas'} do sT:send(k, tex[v]) end
+  for k, v in pairs{tColor = 'color', tGrano = 'grano', tOndas = 'ondas', tMascara = 'mascara', tPista = 'pista', tCampo = 'campo'} do sT:send(k, tex[v]) end
   sT:send('cAgua', D.luz.agua); sT:send('cReflejo', D.luz.reflejo)
   TIERRA, SUELO, BARRO = D.luz.polvo, D.luz.polvo2, D.luz.gota
   Mu.limpia()
