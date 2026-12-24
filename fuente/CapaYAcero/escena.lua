@@ -195,8 +195,9 @@ function E.step(dt)
     if E.line.t >= E.line.dur then E.line = nil end
   elseif E.q[1] then
     E.line = table.remove(E.q, 1)
-    E.line.t = 0; E.line.dur = 1.5 + #E.line.txt*0.05
+    E.line.t = 0; E.line.dur = 1.3 + #E.line.txt*0.045
   end
+  if E.card then E.card.t = E.card.t + dt; if E.card.t > 6 then E.card = nil end end
   if E.banner then E.banner.t = E.banner.t + dt; if E.banner.t > E.banner.dur then E.banner = nil end end
   if p.dead or G.rew then return end
   -- nombres escondidos
@@ -204,9 +205,7 @@ function E.step(dt)
     if not E.found[nm.id] and abs(nm.x-pcx) < 34 and abs(nm.y-(p.y+p.h/2)) < 52 then
       E.found[nm.id] = true; writeFound()
       S.play('check', 0.6, 0.8); S.play('coin', 0.4, 0.7)
-      local k, n = E.count()
-      E.play{{paper={title=nm.name, sub=nm.role, nm.txt, foot=string.format('Nombres encontrados: %d de %d en este capítulo', k, n)}}}
-      return
+      E.card = {nm=nm, t=0}   -- tarjeta que no detiene el juego
     end
   end
   -- disparadores por lugar
@@ -327,6 +326,19 @@ function E.drawOverlay(g, ui, t, A)
     lg.setColor(0.03, 0.01, 0.06, 0.55*a); lg.rectangle('fill', W/2-440, y, 880, h, 8, 8)
     if l.who then text(A.fName, l.who..(l.off and '  (voz)' or ''), W/2-410, y+7, 820, 'center', 0.95, 0.74, 0.36, a); y = y + 28 end
     text(font, l.txt, W/2-410, y+8, 820, 'center', 1, 0.95, 0.86, a)
+  end
+  local cd = E.card
+  if cd then
+    -- nombre encontrado: tarjeta arriba a la derecha
+    local a = min(1, cd.t*4, (6-cd.t)*2)
+    local x, y, w = W-430-(ui.safeR or 0), 84, 410
+    local _, lines = A.fSmall:getWrap(cd.nm.txt, w-36)
+    local h = 82 + #lines*25
+    lg.setColor(0, 0, 0, 0.4*a); lg.rectangle('fill', x+5, y+6, w, h, 6, 6)
+    lg.setColor(0.86, 0.78, 0.6, 0.96*a); lg.rectangle('fill', x, y, w, h, 6, 6)
+    lg.setFont(A.fHud); lg.setColor(0.2, 0.1, 0.07, a); lg.printf(cd.nm.name, x+18, y+10, w-36, 'left')
+    lg.setFont(A.fSmall); lg.setColor(0.45, 0.16, 0.1, a); lg.printf(cd.nm.role, x+18, y+42, w-36, 'left')
+    lg.setColor(0.17, 0.11, 0.1, a); lg.printf(cd.nm.txt, x+18, y+70, w-36, 'left')
   end
   local b = E.banner
   if b then

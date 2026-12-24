@@ -62,3 +62,10 @@ El guion completo está en el documento «El Capitán de las Sombras: Biblia y c
 - prueba.lua pasa todas las escenas dibujándolas y luego el autómata recorre el nivel saltándolas.
 - Sin hacer del guion del capítulo 1: voces grabadas, sonidos nuevos (matracas, pluma, saeta, viola), remates
   según el lugar, procesión en la calle, patada a la antorcha, corchetes que se rinden en vez de caer.
+
+## 2.1: la historia mientras se juega
+
+A Pedro la 2.0 le pareció «mucho texto e interrupción». Desde la 2.1 solo tres escenas detienen el juego (apertura,
+campana y final, las tres acortadas); todo lo demás son frases sueltas de `cap1.lua` (`say` en los disparadores) y los
+nombres escondidos salen en una tarjeta que no para la partida (`E.card`). Regla para los capítulos siguientes:
+no añadir escenas que paren el juego salvo al abrir y cerrar el capítulo o si se juegan.

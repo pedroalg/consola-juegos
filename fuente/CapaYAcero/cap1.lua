@@ -34,218 +34,49 @@ local function nightfall(G, E)
   E.flag('La villa está despierta', 3)
 end
 
+-- Solo tres escenas paran el juego: la apertura, la campana y el final. Todo lo demás se dice mientras se juega.
 C.scenes = {
   intro = {
-    {img='caida'}, {wait=1.4},
+    {img='caida'}, {wait=1.2},
     off(CE, 'Aquí consta que os matasteis.'),
-    off(M, 'Eso es más adelante. Y no fue así.'),
-    off(CE, 'Está escrito.'),
-    off(M, 'Pues tachad.'),
+    off(M, 'Eso es más adelante. Y no fue así. Tachad.'),
     {ink=true},
     {img='celda'}, {title='Madrid, 21 de diciembre de 1628', sub='Cárcel de Corte'},
-    say(CE, 'Nombre.'),
-    say(M, 'Lázaro Montiel.'),
-    say(CE, 'Lázaro Montiel, capitán. Muerto en noviembre de 1625.'),
-    say(M, 'Ya. No me sentó bien.'),
-    note('El escribano se detiene. Lee la línea otra vez. Algo le cambia en la cara.'),
-    say(CE, 'Un muerto no puede declarar.'),
-    say(M, '¿Y puede estar preso?'),
-    say(CE, 'Eso no está previsto.'),
-    say(M, 'Pues escribid despacio, a ver si se dan cuenta.'),
+    say(CE, 'Lázaro Montiel, capitán. Muerto en noviembre de 1625. Un muerto no puede declarar.'),
+    say(M, '¿Y puede estar preso? Escribid despacio, a ver si se dan cuenta.'),
     say(CE, 'Empezad por el principio.'),
-    say(M, 'Jueves Santo. Al caer el sol. Yo estaba en un tejado, cometiendo un pecado mortal.'),
-    say(CE, '¿Cuál?'),
-    {img=false}, {title='Ocho meses antes', sub='Jueves Santo, 20 de abril de 1628. Tejados de San Nicolás'},
-    note('No suena una sola campana: solo el traqueteo de las matracas. Abajo, en la calle Mayor, avanza una procesión, y todo Madrid mira hacia allí.'),
-    off(M, 'Carne. En Jueves Santo.'),
-    off(CE, '¿De cerdo?'),
-    off(M, 'Para que no hubiera dudas.'),
-    {paper={'Un hombre os esperará en el campanario de San Salvador cuando se ponga el sol.', 'Lleva un libro. Traédmelo.', 'Encenderá un farol tres veces.', 'Cincuenta ducados.', foot='Nadie.'}},
-    note('A lo lejos, en la torre, un farol se enciende y se apaga. Una. Dos. La tercera no llega: una sombra tapa la luz.'),
-    say(M, 'Vaya.'),
-    off(CE, '¿Qué hicisteis?'),
-    off(M, 'Llegar tarde. Es mi especialidad.'),
-    {fn=function(G, E) E.flag('Llega al campanario', 4) end},
-  },
-
-  corchete1 = {
-    note('Un corchete, sentado en el caballete, come un huevo duro a escondidas. Es Jueves Santo para todos.'),
-    say('CORCHETE', '¡Alto a la ronda!'),
-    say(M, 'Se os ha caído cáscara.'),
-    say('CORCHETE', '¿Qué hace vuestra merced en un tejado?'),
-    say(M, 'Penitencia. ¿Y vos?'),
-    say('CORCHETE', 'Me mandan parar a un hombre con antifaz.'),
-    say(M, 'Pues qué mala suerte habéis tenido.'),
-  },
-
-  urraca1 = {
-    note('En el tejado ya hay alguien. Una muchacha sentada en el borde cuenta monedas.'),
-    say(U, 'Este está ocupado.'),
-    say(M, 'Solo voy hasta arriba.'),
-    say(U, 'Eso dicen todos. ¿Vos sois el de los cincuenta ducados?'),
-    say(M, '¿Quién os ha dicho eso?'),
-    say(U, 'Vuestra carta. Buena letra. Mala firma.'),
-    note('Montiel se palpa el guante. Vacío.'),
-    say(M, 'Devolvedme eso.'),
-    say(U, 'La carta, sí. La bolsa, os la guardo. Hay mucho ladrón.'),
-    {fn=function(G, E) C.urraca.hidden = true; S.play('rope', 0.6) end},
-    note('Se deja caer hacia atrás, agarrada a una soga, y desaparece.'),
-    say(M, '...Bien hecho.'),
+    say(M, 'Jueves Santo. Al caer el sol. Un tal Nadie me pagaba cincuenta ducados por recoger un libro en el campanario de San Salvador.'),
+    {img=false, fn=function(G, E) E.flag('Llega al campanario', 4) end},
   },
 
   contador = {
-    note('Arriba, un hombre sentado contra el muro se aprieta el vientre con las dos manos. A su lado, un farol volcado.'),
-    say(I, '¿Os manda Nadie?'),
-    say(M, 'Eso pone en la carta.'),
-    say(I, 'Lleváis retraso.'),
-    say(M, 'Me entretuvieron. Dejadme ver eso.'),
-    say(I, 'No lo miréis mucho. Yo ya lo he mirado.'),
-    note('Le da un libro pequeño, negro, atado con bramante.'),
-    say(I, 'Son mil ciento cuarenta y tres.'),
-    say(M, '¿Mil ciento cuarenta y tres qué?'),
-    say(I, 'Muertos. Cobran el día uno. Son muy puntuales.'),
-    note('Montiel se queda quieto. Por primera vez no tiene una frase.'),
-    say(I, 'Encontré a mi vecino. Andrés Polo, zapatero. Lo enterré yo, llevé la caja por delante. Y aquí está, alabardero en Milán, tres escudos al mes.'),
-    say(I, '¿Sabéis lo que hice?'),
-    say(M, 'Callar.'),
-    say(I, 'Cuatro años. Se calla muy bien con un sueldo. Decidle a mi mujer...'),
-    say(M, '¿Qué le digo?'),
-    say(I, 'Que no era por otra.'),
+    say(I, '¿Os manda Nadie? Lleváis retraso.'),
+    say(I, 'Tomad el libro. Son mil ciento cuarenta y tres muertos. Cobran el día uno. Son muy puntuales.'),
+    say(I, 'Yo callé cuatro años. Se calla muy bien con un sueldo. Decidle a mi mujer... que no era por otra.'),
     {fn=function(G, E) if C.ibarra then C.ibarra.state = 'dead' end end},
-    note('Muere. Abajo, voces, botas en la escalera.'),
-    say('VOZ DE BRACAMONTE', '¡Cercad la iglesia! ¡Nadie sube, nadie baja! ¡Bracamonte lo manda!'),
-    say(M, 'Nadie ya ha subido.'),
-    note('Dos docenas de corchetes rodean la torre. No hay salida. Queda la campana, atada desde la mañana: en Jueves Santo no se toca. Tocarla es sacrilegio, y toda la villa mirará.'),
+    say('VOZ DE BRACAMONTE', '¡Cercad la iglesia! ¡Nadie sube, nadie baja!'),
+    note('No hay salida. Queda la campana, que en Jueves Santo no se toca: toda la villa mirará.'),
     {prompt='Tira de la soga', n=3, each=function(G, E, n)
       if n < 3 then S.play('rope', 0.7, 0.8); G.shake = 6
       else S.play('bell', 1); G.shake = 16; G.flash = 0.7 end
     end},
-    note('Una sola campanada cruza Madrid. La procesión se para. Las matracas callan. Cien mil caras miran hacia arriba, y también los corchetes.'),
-    note('Un virote corta la soga. Montiel pierde pie y cae por la ventana, de espaldas.'),
-    {img='caida'}, {wait=1.2},
+    {img='caida'}, {wait=0.8},
     off(CE, 'Aquí consta que os matasteis.'),
     {prompt='Tacha', need='rew'},
     {ink=true},
     {img=false, fn=nightfall},
-    off(M, 'Me solté antes. Quería ver si estabais atento.'),
-  },
-
-  vecinos2 = {
-    note('En los corredores aplauden. Montiel se quita el sombrero.'),
-    say('VIEJA DEL CANDIL', '¿Sois el que ha tocado la campana?'),
-    say(M, 'No, señora.'),
-    say('VIEJA DEL CANDIL', 'Lástima. Llevaba yo todo el día echándola de menos.'),
-  },
-
-  tregua = {
-    note('En el andamio está la Urraca, tumbada boca arriba.'),
-    say(U, 'Lo de la campana ha sido feo.'),
-    say(M, 'Funcionó.'),
-    say(U, 'Mi madre decía que si suena en Jueves Santo es que alguien muerto pide paso.'),
-    say(M, 'Vuestra madre sabía cosas.'),
-    say(U, '¿El gordo de la torre?'),
-    note('Montiel no contesta. Ella deja de sonreír.'),
-    say(U, 'Lo vi pasar esta tarde. Resbalaba en todas las tejas. Me reí. Le robaron las monedas antes que yo.'),
-    say(M, 'Se le caían.'),
-    say(U, 'Entonces no se las robaba nadie. Las estaba dejando. Para que lo encontrarais.'),
-    note('Silencio. Los dos miran el rastro de doblones, hacia atrás.'),
-    say(U, 'En San Felipe hay una puerta que no cierra. No se lo digáis a nadie.'),
-    say(M, 'Precisamente trabajo para él.'),
-  },
-
-  mujer = {
-    note('Abajo, la procesión ha vuelto a andar. Entre la gente, una mujer con manto es la única que no mira al Cristo. Mira al tejado.'),
-    note('Levanta una mano enguantada, con tres dedos. Los baja uno a uno y se pierde entre los hachones.'),
-    say(M, 'Así que Nadie lleva guantes.'),
-  },
-
-  desvan = {
-    note('Un almacén de cofradía: sayones de madera a tamaño natural, con espadas de palo, en fila.'),
-    say(M, 'Buenas noches, caballeros.'),
-    note('Nadie contesta. Una figura traga saliva.'),
-    say(M, 'Tú no. Tú estás muy bien tallado.'),
-    say('FIGURA', '¿Se me nota?'),
-    say(M, 'Los de cedro no sudan.'),
-  },
-
-  bracamonte = {
-    note('El alguacil espera de perfil, con la mano en la cadera, para que le dé bien la luz. Ha trazado con tiza un círculo en el suelo.'),
-    say(B, 'Cuatrocientos pasos desde San Salvador. Bracamonte los ha contado. Os esperaba hace media hora.'),
-    say(M, 'Había procesión.'),
-    say(B, 'Hernán Bracamonte, alguacil de Casa y Corte. Entregad el libro y la espada. Por ese orden.'),
-    say(M, '¿Qué libro?'),
-    say(B, 'El que os hace andar torcido del lado izquierdo.'),
-    say(M, 'Han matado al hombre que lo traía.'),
-    say(B, 'Un ladrón.'),
-    say(M, 'Un contador.'),
-    say(B, 'A Bracamonte le han dicho un ladrón.'),
-    say(M, '¿Y quién ha mandado tirar?'),
-    note('Bracamonte mira a sus corchetes. Ninguno le sostiene la mirada. Él tampoco lo sabe. Decide no saberlo.'),
-    say(B, 'Entrad en el círculo, señor mío. La destreza es una ciencia. Si os movéis bien, duraréis.'),
-    say(M, '¿Y si me muevo mal?'),
-    say(B, 'Entonces seréis un ejemplo.'),
-  },
-
-  desenlace = {
-    note('La espada cara sale volando y se clava, temblando, en la puerta. Bracamonte queda de rodillas. Se le ha caído el bigote de un lado: parte era postizo.'),
-    say(B, 'Hacedlo. Bracamonte no pide.'),
-    say(M, 'Contestadme y nos vamos los dos a cenar. ¿Quién os mandó aquí?'),
-    say(B, 'Una orden sellada. Sin nombre. Las sin nombre son las que más corren.'),
-    say(M, '¿Y vos corréis con ellas?'),
-    say(B, 'Debo el cargo. Debo la espada. Debo hasta la pluma.'),
-    note('Montiel baja el acero. Recoge del suelo la pluma roja, la sopla y se la devuelve.'),
-    say(M, 'Pues que no se os moje.'),
-    say(B, '¿Quién sois?'),
-    say(M, 'El capitán Lázaro Montiel.'),
-    say(B, 'Lázaro Montiel está muerto.'),
-    say(M, 'Me lo dicen todos los jueves.'),
-    note('Bracamonte, solo en su círculo borrado, mira la tiza. Luego mira hacia San Salvador.'),
-    say(B, 'Un contador...'),
   },
 
   final = {
     {img='sacristia'}, {title='Sacristía de San Felipe'},
-    note('Montiel echa el cerrojo, que efectivamente no cierra. Pone una silla. La Urraca está sentada en la cajonera, comiendo obleas sin consagrar.'),
-    say(U, 'No habéis mirado arriba.'),
-    say(M, 'Estoy mayor para mirar arriba.'),
-    say(U, '¿Qué es?'),
-    say(M, 'Un libro de cuentas.'),
-    say(U, '¿Y por eso matan?'),
+    say(U, '¿Un libro de cuentas? ¿Y por eso matan?'),
     say(M, 'Por eso, más que por nada.'),
-    note('Corta el bramante. Pasa hojas: columnas de nombres, cifras y firmas. Su dedo baja, rápido, sin interés. Se detiene.'),
-    {paper={title='Santa Brígida', sub='Compañía del capitán Montiel', 'Cuéllar, Antón. Cobrado.', 'Machuca, Pero. Cobrado.', 'Arteta, Martín. Cobrado.', 'Arteta, Juan. Cobrado.', 'Leal, Gaspar. Cobrado.', foot='Y así, uno tras otro, cuarenta y tres nombres.'}},
-    say(U, '¿Los conocéis?'),
-    say(M, 'Los enterré. A casi todos.'),
-    say(U, 'Aquí dice que cobraron en marzo.'),
-    say(M, 'Aquí dice muchas cosas.'),
-    note('Los demás tienen una cruz por firma, todas de la misma mano. El diecisiete no.'),
-    {paper={title='Número 17', 'Nuño Salcedo, alférez.', 'Recibí en Sevilla, a 2 de abril de 1628.', foot='Firmado, con una rúbrica en forma de espada.'}},
-    say(U, '¿Qué tiene ese?'),
-    say(M, 'Le enseñé yo a hacer esa rúbrica.'),
-    say(U, '¿Y?'),
-    say(M, 'Que los muertos no firman.'),
-    {paper={'En la última línea, con otra tinta:', 'Lázaro Montiel, capitán.', 'Difunto. Cobrado.'}},
+    {paper={title='Santa Brígida', sub='Compañía del capitán Montiel', 'Cuarenta y tres nombres. Junto a cada uno, la palabra «cobrado».', 'Número 17. Nuño Salcedo, alférez. Recibí en Sevilla, a 2 de abril de 1628.', foot='Lázaro Montiel, capitán. Difunto. Cobrado.'}},
+    say(M, 'Los enterré. A casi todos. Y los muertos no firman.'),
     say(U, 'Estáis muerto y cobráis. Ese oficio lo quiero yo.'),
-    note('Él se ríe, a su pesar. Una risa corta que se le rompe al final. Un golpe en la puerta. La silla cruje.'),
-    say('VOZ', '¡Cerrad las puertas de la villa! ¡Que no salga nadie!'),
-    say(U, 'Os quieren mucho. ¿Tenéis dónde ir?'),
-    say(M, 'Tengo un amigo con una taberna.'),
-    say(U, '¿De fiar?'),
-    say(M, 'Como mi propia mano.'),
-    note('La mano izquierda. La de los dos dedos que no doblan.'),
-    {img='celda'},
-    note('El escribano ha dejado de escribir. Tiene delante el número diecisiete, recién copiado.'),
-    say(M, '¿Voy muy deprisa?'),
-    say(CE, 'No. ¿Quién os dio por muerto, capitán?'),
-    say(M, 'Un tribunal, en Milán. Hicieron un papel muy bonito. Con buena letra.'),
-    note('Cerrillo se mira la mano. La esconde bajo la mesa.'),
-    say(CE, 'Seguid.'),
     {img='gabinete'},
-    note('En un gabinete, una mano enguantada acerca una carta a la llama. La firma arde la última: Nadie.'),
-    say('EL MARQUÉS', '¿Ha sonado una campana?'),
-    say('INÉS', 'Sí, padre.'),
-    say('EL MARQUÉS', 'En Jueves Santo. ¿Quién habrá sido?'),
-    say('INÉS', 'Nadie.'),
+    say('EL MARQUÉS', '¿Ha sonado una campana? En Jueves Santo. ¿Quién habrá sido?'),
+    say('INÉS', 'Nadie, padre.'),
     {img='negro', snd={'bell', 0.8}}, {title='Capítulo segundo', sub='La Sirena Tuerta'},
     {fn=function(G, E) G.st = 'end'; G.endT = 0; S.play('fanfare', 0.6) end},
   },
@@ -258,39 +89,46 @@ local function zoneDead(G, z)
 end
 
 C.triggers = {
-  {id='corchete1', x0=1990, x1=2250, y0=470, y1=490, scene='corchete1'},
+  {id='corchete1', x0=1990, x1=2250, y0=470, y1=490, say={
+    {'CORCHETE', '¡Alto a la ronda! Me mandan parar a un hombre con antifaz.'}, {M, 'Pues qué mala suerte habéis tenido.'}}},
   {id='casaalta', x0=3500, x1=3800, y0=150, y1=170, say={
-    {'CORCHETE PRIMERO', '¡Este es el del antifaz!'}, {'CORCHETE SEGUNDO', '¿Y si es otro?'},
-    {'CORCHETE PRIMERO', '¿Cuántos crees que hay?'}, {'CORCHETE SEGUNDO', 'En Madrid, yo no apostaría.'}}},
-  {id='callemayor', x0=4080, x1=4200, y0=150, y1=170, say={
-    {nil, 'Abajo pasa la procesión. Un nazareno levanta la cabeza. Montiel se lleva un dedo a los labios; el nazareno se santigua y sigue.'}}},
-  {id='urraca1', x0=8704, x1=8900, y0=370, y1=390, scene='urraca1'},
+    {'CORCHETE', '¡Este es el del antifaz!'}, {'OTRO CORCHETE', '¿Y si es otro? En Madrid, yo no apostaría.'}}},
+  {id='urraca1', x0=8704, x1=8900, y0=370, y1=390, fn=function(G, E)
+    E.walk(C.urraca, {{8790, 380}, {8935, 380}, {9110, 380, h=90}, {9335, 380}}, 400)
+  end, say={
+    {U, '¿Vos sois el de los cincuenta ducados? La bolsa os la guardo yo. Hay mucho ladrón.'}, {M, '...Bien hecho.'}}},
   {id='urraca2', x0=9120, air=true, fn=function(G, E)
-    local u = C.urraca
-    E.walk(u, {{9335, 380}, {9495, 400, h=70}, {9695, 350, h=90}, {9895, 400, h=70}, {10135, 420, h=90}, {10270, 420}, {10330, 130, h=30}}, 410,
+    E.walk(C.urraca, {{C.urraca.x+14, 380}, {9335, 380}, {9495, 400, h=70}, {9695, 350, h=90}, {9895, 400, h=70}, {10135, 420, h=90}, {10270, 420}, {10330, 130, h=30}}, 410,
       function(n) n.hidden = true end)
-    E.say{{U, '¡Pesan mucho los difuntos!'}, {M, '¿Qué sabéis vos de difuntos?'}, {U, '¡Que corren poco!'}}
+    E.q = {}
+    E.say{{U, '¡Pesan mucho los difuntos!'}}
   end},
   {id='bolsa', x0=10110, x1=10500, y0=410, y1=430, fn=function(G, E)
     if C.coin then C.coin.hidden = false end
     E.q = {}
-    E.say{{nil, 'Ella engancha un garfio en el alero y sube a donde él no llega. Deja caer la bolsa. Está vacía, salvo una moneda.'}, {U, 'Para una vela. Por vuestra alma.'}}
+    E.say{{U, 'Os dejo una moneda. Para una vela, por vuestra alma.'}}
   end},
   {id='contador', x0=11060, x1=11260, sup='p5', scene='contador'},
-  {id='vecina', x0=11480, x1=12000, y0=-390, y1=-370, cond=function(G) return G.night end, say={
-    {'VECINA', '¿Se acaba el mundo?'}, {M, '¡Hoy no, señora!'}, {'VECINA', '¡Pues qué maneras!'},
-    {'CORCHETE', '¡Ha tocado la campana! ¡En Jueves Santo!'}, {M, '¿Y qué pena tiene eso?'}, {'CORCHETE', '...¡Ninguna escrita!'}, {M, 'Entonces no corráis tanto.'}}},
+  {id='vecina', x0=11400, x1=12000, y0=-390, y1=-370, cond=function(G) return G.night end, say={
+    {M, 'Me solté antes. Quería ver si estabais atento.', off=true},
+    {'VECINA', '¿Se acaba el mundo?'}, {M, '¡Hoy no, señora!'}}},
   {id='cuantos', x0=12340, x1=12900, y0=-210, y1=-190, say={off=true,
-    {CE, '¿Cuántos os seguían?'}, {M, 'Sesenta.'}, {CE, 'El parte del alguacil dice once.'}, {M, 'Contaría los que volvieron.'}}},
+    {CE, '¿Cuántos os seguían?'}, {M, 'Sesenta.'}, {CE, 'El parte dice once.'}, {M, 'Contaría los que volvieron.'}}},
   {id='vecinos1', x0=13960, x1=14800, y0=290, y1=310, fn=function(G, E) C.showT = G.t end, say={
-    {'VECINO GORDO', '¡Mirad, gratis!'}, {'VIEJA DEL CANDIL', '¿Cuál es el bueno?'}, {'VECINO GORDO', 'El de la pluma. Los malos siempre van en grupo.'}}},
-  {id='tregua', x0=15560, x1=15700, sup='r1', scene='tregua'},
+    {'VIEJA DEL CANDIL', '¿Cuál es el bueno?'}, {'VECINO GORDO', 'El de la pluma. Los malos siempre van en grupo.'}}},
+  {id='tregua', x0=15560, x1=15700, sup='r1', say={
+    {U, 'El gordo de la torre no perdía las monedas. Las iba dejando, para que lo encontrarais.'},
+    {U, 'En San Felipe hay una puerta que no cierra. No se lo digáis a nadie.'}, {M, 'Precisamente trabajo para él.'}}},
   {id='presentes', x0=17800, x1=18100, y0=-570, y1=-550, fn=function(G, E) E.q = {} end, say={
-    {M, 'Presentes.', off=true}, {CE, 'Eso no lo habéis declarado.', off=true}, {M, 'No.', off=true},
-    {'CORCHETE TERCERO', 'Date preso.'}, {M, '¿Acusado de qué?'}, {'CORCHETE TERCERO', 'De... ¿De qué está acusado?'}, {'CORCHETE CUARTO', 'De huir.'}}},
-  {id='mujer', x0=20090, x1=20600, y0=-50, y1=-30, scene='mujer'},
-  {id='desvan', x0=21040, x1=21200, y0=110, y1=130, scene='desvan'},
-  {id='bracamonte', x0=22750, x1=23000, y0=-110, y1=-90, scene='bracamonte'},
+    {M, 'Presentes.', off=true}, {CE, 'Eso no lo habéis declarado.', off=true},
+    {'CORCHETE', 'Date preso.'}, {M, '¿Acusado de qué?'}, {'CORCHETE', 'De... de huir.'}}},
+  {id='mujer', x0=20090, x1=20600, y0=-50, y1=-30, say={
+    {nil, 'Abajo, entre la gente, una mujer con manto no mira al Cristo. Mira al tejado.'}, {M, 'Así que Nadie lleva guantes.'}}},
+  {id='desvan', x0=21040, x1=21200, y0=110, y1=130, say={
+    {M, 'Buenas noches, caballeros. Tú no: tú estás muy bien tallado.'}, {'FIGURA', '¿Se me nota?'}, {M, 'Los de cedro no sudan.'}}},
+  {id='bracamonte', x0=22750, x1=23000, y0=-110, y1=-90, say={
+    {B, 'Hernán Bracamonte, alguacil de Casa y Corte. Entregad el libro y la espada. Por ese orden.'},
+    {B, 'Entrad en el círculo. La destreza es una ciencia.'}}},
 }
 
 ---------------------------------------------------------------- sucesos
@@ -298,7 +136,7 @@ local TACHAR = {
   {{CE, 'Aquí consta que caísteis.'}, {M, 'Pues conste mal.'}},
   {{CE, 'Os habéis vuelto a matar.'}, {M, 'Es la costumbre.'}},
   {{CE, 'El papel es caro.'}, {M, 'La vida también, y mirad lo que dura.'}},
-  {{CE, '¿Os dio la flecha?'}, {M, 'Me rozó.'}, {CE, '¿Dónde?'}, {M, 'En el orgullo.'}},
+  {{CE, '¿Os dio la flecha?'}, {M, 'Me rozó. En el orgullo.'}},
   {{CE, 'Tachado va. Otra vez.'}},
   {{CE, 'Decidme al menos cómo fue.'}, {M, 'Mejor.'}},
   {{CE, 'Llevo tres plumas gastadas.'}, {M, 'Yo, tres capas.'}},
@@ -341,14 +179,14 @@ C.on = {
   end,
   fase3 = function(G, E) E.q = {}; E.say{{nil, 'Montiel lo saca del círculo de un empujón. Bracamonte mira la raya de tiza bajo sus pies.'}, {B, 'Eso no viene.'}} end,
   tiro = function(G, E) E.q = {}; E.say(B, '¡En Jueves Santo! ¡Mirad lo que me hacéis hacer!') end,
-  bossdown = function(G, E) C.downT = 1.1 end,
+  bossdown = function(G, E)
+    E.q = {}
+    E.say{{B, 'Hacedlo. Bracamonte no pide.'}, {M, 'Me basta con la puerta. Que no se os moje la pluma.'}, {B, 'Lázaro Montiel está muerto.'}, {M, 'Me lo dicen todos los jueves.'}}
+  end,
   respawn = function(G, E, full)
     if full and G.L.checkpoints[G.cp].x >= 22700 and E.seen.bracamonte then E.say{off=true, {CE, '¿Os venció un alguacil?'}, {M, 'Tachadlo dos veces.'}} end
   end,
-  door = function(G, E)
-    if C.downT then C.downT = nil; return E.play('desenlace', function() E.play('final') end) end -- si corre a la puerta, el alguacil habla antes
-    return E.play('final')
-  end,
+  door = function(G, E) return E.play('final') end,
 }
 
 ---------------------------------------------------------------- vida del capítulo
@@ -373,17 +211,13 @@ function C.update(G, E, dt)
   local p = G.p
   -- vecinos de la corrala
   if C.showT and not E.seen.v_fin then
-    if zoneDead(G, 'a1') and p.ground and p.x > 13900 and p.x < 14920 then E.seen.v_fin = true; E.play('vecinos2'); return end
+    if zoneDead(G, 'a1') and p.x > 13900 and p.x < 14920 then E.seen.v_fin = true; E.q = {}; E.say{{'VIEJA DEL CANDIL', '¿Sois el que ha tocado la campana? Llevaba yo todo el día echándola de menos.'}} end
     if G.t - C.showT > 60 and inShow(G) and E.once('v_tarde') then E.say('VIEJA DEL CANDIL', 'Hijo, que mañana hay oficios.') end
   end
   -- la memoria de la nieve, mientras sube el pozo
   G.memo = max(0, min(1, (G.memo or 0) + (inWell(G) and dt*1.5 or -dt*0.8)))
   -- Bracamonte da instrucciones mientras pelean los suyos
-  if E.seen.bracamonte and inDuel(G) and not zoneDead(G, 'jefe') and not E.line and E.once('medida') then E.say(B, '¡Medida, Gómez, medida! ¡No, la otra!') end
-  if C.downT then
-    C.downT = C.downT - dt
-    if C.downT <= 0 and p.ground then C.downT = nil; E.play('desenlace') end
-  end
+  if E.seen.bracamonte and inDuel(G) and not zoneDead(G, 'jefe') and not E.line and not E.q[1] and E.once('medida') then E.say(B, '¡Medida, Gómez, medida! ¡No, la otra!') end
 end
 
 ---------------------------------------------------------------- dibujo propio del capítulo
