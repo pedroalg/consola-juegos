@@ -154,7 +154,7 @@ end
 local PROP = {cone='o_cone', barrel='o_barrel', rack='o_rack', bones='o_bones', rubble='o_rubble', crates='o_crates', boat='o_boat', buoy='o_buoy', lighthouse='o_lighthouse', cactus='o_cactus', derrick='o_derrick', statue='o_statue', amphora='o_amphora', palm='o_palm', stall='o_stall'}
 function Sc.build()
   th = L.theme; Sc.theme = th
-  local t = th; local kinds = {gato=true, pez=true, corazon=true, vecina=true, [t.dog or 'perro']=true, [t.rat or 'rata']=true, [t.fly or 'cuervo']=true}
+  local t = th; local kinds = {gato=true, pez=true, corazon=true, vecina=true, [t.dog or 'perro']=true, [t.rat or 'rata']=true, [t.fly or 'cuervo']=true, cuervo=L.n <= 3 or t.fly == nil or t.fly == 'cuervo', pezoro=L.golds > 0, mastin=L.n == 3, nube=Sc.co or L.n == 2 or L.n == 3}
   D.drop({[t.far[1]]=true, [t.far[1]..'_z']=true, [t.mid and t.mid[1] or '']=true, [(t.mid and t.mid[1] or '')..'_z']=true}, kinds); D.clearTex()
   Sc.list, Sc.lights, Sc.emit, Sc.front, Sc.smoke, Sc.fires = {}, {}, {}, {}, {}, {}
   local pits = {}
@@ -230,10 +230,11 @@ function Sc.lightmap(X, Y, t, G)
   for _, l in ipairs(Sc.lights) do local k = l.k; if l.fire then k = k*(.86+.14*sin(t*13+l.ph)*sin(t*7.3+l.ph)) elseif l.blink then k = k*max(0, sin(t*2.4+l.ph)) end; li(l.x, l.y, l.r, l.c, k) end
   for i, cp in ipairs(L.cps) do if G.lit[i] then local x, y = cp.x*16+8, (cp.y or L.GY)*16; local fl = th.lamp == 'l_torch' and .9+.1*sin(t*12+i) or 1; li(x, y-(th.lamp == 'l_lamp' and 58 or 42), 100, th.lampc, 1*fl); li(x, y-6, 62, th.lampc, .45*fl, 30) end end
   for _, e in ipairs(G.ents) do
-    if e.t == 'fish' and not e.dead then li(e.x+6, e.y+4, 20, '#60b8ff', .5) elseif e.t == 'milk' then li(e.x+3, e.y+5, 20, '#ffffff', .5)
+    if e.t == 'gold' then li(e.x+6, e.y+4, 34, '#ffc040', .8) elseif e.t == 'ember' or e.t == 'thief' then li(e.x+6, e.y+6, 90, '#ff9a40', 1.2)
+    elseif e.t == 'fish' and not e.dead then li(e.x+6, e.y+4, 20, '#60b8ff', .5) elseif e.t == 'milk' then li(e.x+3, e.y+5, 20, '#ffffff', .5)
     elseif e.t == 'nb' and e.show > 0 then li(e.x+7, e.y+8, 44, '#ffc070', .9)
     elseif e.hp and not e.dead then li(e.x+e.w/2, e.y+e.h/2, 30, '#e8e0ff', .42) end end
-  local p = G.pl; li(p.x+5, p.y+6, 62, th.under and '#fff0dc' or th.rim, th.under and .62 or .4)
+  for _, p in ipairs(G.pls) do li(p.x+5, p.y+6, 62, th.under and '#fff0dc' or th.rim, th.under and .62 or .4) end
   for _, q in ipairs(G.parts) do if q.kind == 'spark' or q.kind == 'flash' or q.kind == 'star' then li(q.x, q.y, 20, q.kind == 'spark' and '#90c8ff' or '#ffd080', (q.kind == 'flash' and .7 or .10)*q.l/q.m) end end
   g.setBlendMode('alpha'); g.pop()
 end

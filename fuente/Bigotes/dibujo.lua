@@ -61,7 +61,7 @@ function D.clearTex() for _, t in pairs(DT.w) do if t.rep then t.q = {} end end 
 function D.frame(c, a, i, x, y, sx, sy, r)
   local f = DT.anim[c] and DT.anim[c][a] and DT.anim[c][a].f[i]; if not f then return end
   local im = D.img(f[1]); if not f.q then f.q = g.newQuad(f[2], f[3], f[4], f[5], im:getDimensions()) end
-  g.draw(im, f.q, x, y, r or 0, sx*K, (sy or 1)*K, -f[6]/K, -f[7]/K); return f
+  local u = DT.unit and DT.unit[c] or K; g.draw(im, f.q, x, y, r or 0, sx*u, (sy or 1)*u, -f[6]/u, -f[7]/u); return f
 end
 function D.at(c, a, ticks) local A = DT.anim[c] and DT.anim[c][a]; if not A then return 1 end; local n = #A.f; local i = math.floor(ticks/60*A.fps); return A.loop and i%n+1 or math.min(i, n-1)+1 end
 

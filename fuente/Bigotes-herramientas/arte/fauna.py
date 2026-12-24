@@ -1,4 +1,5 @@
 """Enemigos y objetos animados. python3 fauna.py salida/ [bicho...]"""
+import kit3d
 from bichos import *
 tp = 2*pi
 def spin(nm, n, f, fps=24, loop=True): return dict(n=n, f=f, fps=fps, loop=loop)
@@ -6,6 +7,7 @@ def spin(nm, n, f, fps=24, loop=True): return dict(n=n, f=f, fps=fps, loop=loop)
 # ------------------------------------------------------------------ PERRO (cuatro patas). tipo: calle, guardia, chacal
 DS = dict(calle=dict(a='#a8703c', b='#7a4a26', c='#ecd2a4', d='#4a2c1a', slim=1., ear='flop', col='#c0282c'),
           guardia=dict(a='#3c3a48', b='#26242e', c='#b8703a', d='#16141c', slim=1.06, ear='up', col='#5a5f6a'),
+          mastin=dict(a='#7a5648', b='#4a3038', c='#e0b088', d='#2c1c24', slim=1.3, ear='flop', col='#a81c24'),
           chacal=dict(a='#d29c54', b='#a8743a', c='#f4e0b4', d='#5a3a20', slim=.8, ear='tall', col='#2f8a8a'))
 def perro(kind):
     def mk():
@@ -20,10 +22,10 @@ def perro(kind):
         H = Mesh(); H.ball((0, 0, 0), (.27, .225*s, .235*s), 20, 14); r.add('rump', furry(H, bc, 1500, .085, .012, cm, .4, 2))
         N_ = Mesh(); N_.lathe([(.16*s, -.05), (.19*s, .1), (.165*s, .3), (.13, .36)], seg=18); r.add('neck', furry(N_, lambda p: q['a'], 900, .1, .012, (0, 0, -1), .45, 3))
         C = Mesh(); C.tube([(.185*s*cos(a), .185*s*sin(a), .16+.02*cos(a)) for a in np.linspace(0, tp, 28)], .035, 8); X = Mesh()
-        if kind == 'guardia':
+        if kind in ('guardia', 'mastin'):
             for a in range(12): v = np.array([cos(a*tp/12), sin(a*tp/12), 0]); X.tube([v*.2+[0, 0, .16], v*.31+[0, 0, .16]], [.028, .002], 8)
         else: X.lathe([(.001, .0), (.045, .01), (.045, .03), (.001, .04)], (.22*s, 0, .08), 14)
-        r.add('collar', C.obj(col, True), X.obj(plain('metal', '#d8c070' if kind != 'guardia' else '#b8c0cc', .25, .9), True))
+        r.add('collar', C.obj(col, True), X.obj(plain('metal', '#d8c070' if kind not in ('guardia', 'mastin') else '#b8c0cc', .25, .9), True))
         E = Mesh(); E.ball((0, 0, 0), (.245, .235*s, .225), 22, 14); E.ball((.06, 0, .06), (.18, .2*s, .16), 18, 12)
         def hc(p):
             if p[2] < -.08 and p[0] > 0: return q['c']
@@ -228,12 +230,13 @@ def corazon():
     r = Rig(); M = Mesh(); pts = [(.38*(sin(t)**3), .38*(13*cos(t)-5*cos(2*t)-2*cos(3*t)-cos(4*t))/16) for t in np.linspace(0, tp, 40)[:-1]]; M.poly(pts, -.09, .09); r.add('h', M.obj(plain('rojo', '#e02c40', .15, .8, coat=1), False, bevel=.07)); return r
 LIST = dict(
   perro=(perro('calle'), pose_perro, an_perro, (-1.35, 1.35, -.15, 1.65), 5), guardia=(perro('guardia'), pose_perro, an_perro, (-1.35, 1.35, -.15, 1.65), 5), chacal=(perro('chacal'), pose_perro, an_perro, (-1.35, 1.35, -.15, 1.75), 5),
+  mastin=(perro('mastin'), pose_perro, an_perro, (-1.35, 1.35, -.15, 1.65), 5),
   rata=(rata, pose_rata, an_rata, (-1.15, .85, -.1, 1.0), 5), cangrejo=(cangrejo, pose_cang, an_cang, (-1, 1, -.1, 1.15), 5), escarabajo=(escarabajo, pose_esc, an_esc, (-.75, .75, -.1, .75), 5),
   cuervo=(ave('cuervo'), pose_ave, an_ave, (-1, 1, -.4, 1.4), 5), gaviota=(ave('gaviota'), pose_ave, an_ave, (-1, 1, -.4, 1.4), 5), murcielago=(ave('murcielago'), pose_ave, an_ave, (-1, 1, -.4, 1.4), 5),
-  vecina=(vecina, pose_vec, an_vec, (-.8, .8, -.1, 1.65), 5), pez=(pez, pose_pez, an_pez, (-.75, .75, 0, 1), 0), corazon=(corazon, lambda r, p: (setattr(r, 'root', T3(0, 0, .5)@RZ(p['a'])), r.set('h', Matrix())), lambda: dict(spin=spin('', 1, lambda t: dict(a=.35))), (-.55, .55, 0, 1.05), 0))
+  vecina=(vecina, pose_vec, an_vec, (-.8, .8, -.1, 1.65), 5), pez=(pez, pose_pez, an_pez, (-.75, .75, 0, 1), 0), pezoro=(pez, pose_pez, an_pez, (-.75, .75, 0, 1), 0), corazon=(corazon, lambda r, p: (setattr(r, 'root', T3(0, 0, .5)@RZ(p['a'])), r.set('h', Matrix())), lambda: dict(spin=spin('', 1, lambda t: dict(a=.35))), (-.55, .55, 0, 1.05), 0))
 if __name__ == '__main__':
     out = sys.argv[1]
     for nm in (sys.argv[2:] or LIST):
-        setup(int(os.environ.get('SPP', '20'))); f, p, a, box, tl = LIST[nm]; random.seed(4); An = a()
+        kit3d.CMAP.clear(); kit3d.CMAP.update({'#f0f8ff': '#fff4c0', '#7cc4ec': '#ffc83c', '#1f66b0': '#d07a10', '#123a70': '#8a4a08', '#3a90d8': '#ffb020'} if nm == 'pezoro' else {}); setup(int(os.environ.get('SPP', '20'))); f, p, a, box, tl = LIST[nm]; random.seed(4); An = a()
         if os.environ.get('TEST'): An = {k: {**d, 'n': 1, 'f': (lambda t, d=d: d['f'](.3))} for k, d in An.items()}
-        render_all(nm, f, p, An, box, out, tilt=radians(tl))
+        render_all(nm, f, p, An, box, out, tilt=radians(tl), ppt=170 if nm == 'mastin' else PPT)
