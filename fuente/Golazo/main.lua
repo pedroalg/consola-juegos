@@ -1031,9 +1031,25 @@ local function arrowBtn(x, y, dir, fn)
   hit(x - 24, y - 24, 48, 48, fn)
 end
 
+-- fondo de los menús: el estadio de noche (o, si falta la imagen, el partido de exhibición)
+local fondoImg
+local function backdrop()
+  if fondoImg == nil then
+    fondoImg = love.filesystem.getInfo('fondo.jpg') and g.newImage('fondo.jpg') or false
+    if fondoImg then fondoImg:setFilter('linear', 'linear') end
+  end
+  if not fondoImg then R.drawMatch(demo, fonts) return end
+  local iw, ih = fondoImg:getDimensions()
+  local k = max(W/iw, H/ih)*1.04
+  -- un vaivén muy lento para que no quede como una foto fija
+  local ox = sin(app.t*.11)*W*.015
+  g.setColor(1, 1, 1)
+  g.draw(fondoImg, W/2 + ox, H/2, 0, k, k, iw/2, ih/2)
+end
+
 local function drawTitle()
-  R.drawMatch(demo, fonts)
-  g.setColor(.03, .05, .1, .62); g.rectangle('fill', 0, 0, W, H)
+  backdrop()
+  g.setColor(.03, .05, .1, fondoImg and .45 or .62); g.rectangle('fill', 0, 0, W, H)
   drawLogo(380, 52, 1)
   local items = {
     {'Competición', KINDS[app.kind]}, {'Modo', app.kind == 1 and MODES[app.mode] or MODES[1]},
@@ -1088,7 +1104,7 @@ local function drawTitle()
 end
 
 local function drawOptions()
-  R.drawMatch(demo, fonts)
+  backdrop()
   g.setColor(.03, .05, .1, .7); g.rectangle('fill', 0, 0, W, H)
   txt('Opciones', W/2, 40, 52, WHITE, 'center')
   local rows = {
@@ -1145,7 +1161,7 @@ local function drawTeamCard(i, x, y, w, h, selected, taken)
 end
 
 local function drawTeams()
-  R.drawMatch(demo, fonts)
+  backdrop()
   g.setColor(.03, .05, .1, .8); g.rectangle('fill', 0, 0, W, H)
   local title
   if app.kind > 1 then title = 'Elige tu equipo para la ' .. KINDS[app.kind]:lower()
@@ -1207,7 +1223,7 @@ local function miniPitch(x, y, w, h, mine, rival)
 end
 
 local function drawTactics()
-  R.drawMatch(demo, fonts)
+  backdrop()
   g.setColor(.03, .05, .1, .84); g.rectangle('fill', 0, 0, W, H)
   local mine, rival = Teams[app.tact.mine], Teams[app.tact.rival]
   txt('Tu táctica', W/2, 14, 46, WHITE, 'center')
@@ -1366,7 +1382,7 @@ local function drawCopa()
 end
 
 local function drawComp()
-  R.drawMatch(demo, fonts)
+  backdrop()
   g.setColor(.03, .05, .1, .84); g.rectangle('fill', 0, 0, W, H)
   if app.comp.kind == 'liga' then drawLiga() else drawCopa() end
   compButtons()

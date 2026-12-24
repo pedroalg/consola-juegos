@@ -10,7 +10,7 @@ d = ImageDraw.Draw(im)
 s = 'v' + ver
 l, t, r, b = d.textbbox((0, 0), s, font=font)
 w, h = r - l + 32, 50
-x, y = 22, 150
+x, y = 22, 440
 d.rounded_rectangle((x, y, x + w, y + h), 16, fill=(12, 16, 26, 235), outline=(255, 214, 51, 255), width=3)
 d.text((x + 16 - l, y + h/2 - (t + b)/2), s, font=font, fill=(255, 255, 255, 255))
 im.convert('RGB').save(os.path.join(here, '..', 'Golazo', 'cover.png'))

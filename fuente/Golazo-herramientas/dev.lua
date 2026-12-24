@@ -574,6 +574,30 @@ return function(app, ctx)
     end
     return
   end
+  if mode == 'arte' then
+    -- capturas del campo en las esquinas, la banda y la portería para revisar gradas, vallas y césped
+    app.mode = 3; app.weather = os.getenv('NOCHE') and 3 or 2
+    ctx.startMatch()
+    local spots = {{M.HL - 2, M.HW - 2, 'esquina'}, {0, -M.HW + 1, 'banda'}, {M.HL - 3, 0, 'porteria'}, {-M.HL + 2, -M.HW + 2, 'esquina2'}, {0, 0, 'centro'}}
+    local k, fr = 1, 0
+    local ou, od2 = love.update, love.draw
+    love.update = function(dt)
+      ou(dt)
+      local m, sp = ctx.getMatch(), spots[k]
+      if m and sp then m.ball.x, m.ball.y, m.ball.vx, m.ball.vy, m.ball.owner = sp[1], sp[2], 0, 0, nil; ctx.R.cam(m, 0, true) end
+    end
+    love.draw = function()
+      od2(); fr = fr + 1
+      if fr % 20 == 0 then
+        local sp = spots[k]
+        if not sp then love.event.quit() return end
+        local n = 'arte-' .. sp[3] .. '.png'
+        love.graphics.captureScreenshot(function(d) d:encode('png', n) end)
+        k = k + 1
+      end
+    end
+    return
+  end
   if mode == 'keys' then
     -- pulsa todas las teclas en cada pantalla, con y sin toques, para cazar errores
     local KEYS = {'up', 'down', 'left', 'right', 'w', 'a', 's', 'd', 'z', 'x', 'k', 'l', 'space', 'return', 'kpenter', 'escape', 'p', 'm',
