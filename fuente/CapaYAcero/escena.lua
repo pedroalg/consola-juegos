@@ -225,12 +225,12 @@ function E.step(dt)
     E.line.t = E.line.t + dt
     local sp = E.speaker(E.line.who); if sp then sp.talkT = 0.25 end
     if E.line.t >= E.line.dur then E.line = nil end
-  elseif E.q[1] and not (E.goal and E.goalT < 1.2) then   -- el objetivo se anuncia primero
+  elseif E.q[1] then
     E.line = table.remove(E.q, 1)
     E.line.t = 0; E.line.dur = 1.3 + #E.line.txt*0.045
   end
   if E.card then E.card.t = E.card.t + dt; if E.card.t > 6 then E.card = nil end end
-  E.goalT = E.goalT + dt
+  if not (E.line or E.q[1]) then E.goalT = E.goalT + dt end   -- primero hablan los personajes; luego el cronista dice el objetivo
   if E.banner then E.banner.t = E.banner.t + dt; if E.banner.t > E.banner.dur then E.banner = nil end end
   if p.dead or G.rew then return end
   -- nombres escondidos
@@ -509,7 +509,9 @@ function E.drawOverlay(g, ui, t, A)
   do
     local gt, tp = E.goalT, E.tipNow
     E.tipNow = nil
-    if E.goal and gt < 4.2 then
+    if E.line then
+      -- hay un globo en pantalla: la cinta espera
+    elseif E.goal and gt < 4.2 then
       ribbon(A, W, E.goal, min(1, gt*3.5, (4.2-gt)*4), min(1, gt*6, (4.2-gt)*5), true)
     elseif tp then
       ribbon(A, W, tp.txt, 1, tp.a)

@@ -114,11 +114,18 @@ C.on = {
   fase3 = function(G, E) E.q = {}; E.say(B, '¡Se acabaron las reglas!') end,
   bossdown = function(G, E)
     C.urraca3.hidden = false
-    E.walk(C.urraca3, {{23120, -100}, {G.L.door.x-86, -100}}, 380)
+    E.walk(C.urraca3, {{23120, -100}, {G.L.door.x-130, -100}}, 380)
     E.q = {}; E.setGoal('Sal por la puerta', {x=G.L.door.x, y=G.L.door.y-60}, 'Puerta')
     E.say{{B, 'Me rindo. Vete.'}}
   end,
-  door = function(G, E) E.setGoal(nil); return E.play('final') end,
+  door = function(G, E)
+    -- cada uno en su sitio: Montiel en la puerta, la Urraca a su lado y el alguacil, vencido, más atrás
+    local u, p, dx = C.urraca3, G.p, G.L.door.x
+    u.hidden = false; u.path = nil; u.state = 'idle'; u.ground = true; u.vx, u.vy = 0, 0
+    u.x = dx - 130 - u.w/2; u.y = -100 - u.h; u.face = 1
+    p.x = dx + 6 - p.w/2; p.face = -1; p.vx = 0
+    for _, e in ipairs(G.enemies) do if e.boss then e.x = min(e.x, dx - 300); e.face = 1 end end
+    E.setGoal(nil); return E.play('final') end,
 }
 
 ---------------------------------------------------------------- vida del capítulo
@@ -151,6 +158,10 @@ end
 
 function C.update(G, E, dt)
   local p = G.p
+  -- el alguacil vencido se aparta de la puerta arrastrándose
+  for _, e in ipairs(G.enemies) do
+    if e.boss and e.state == 'kneel' and e.x > G.L.door.x - 300 then e.x = e.x - 90*dt end
+  end
   C.swing = max(0, (C.swing or 0) - dt)
   if (C.stage == 'book' or C.stage == 'guards') and not C.told then
     C.tt = C.tt + dt
