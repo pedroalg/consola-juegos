@@ -113,7 +113,8 @@ function love.load()
   love.keyboard.setKeyRepeat(false)
   D, Scene, A = require 'dibujo', require 'scene', require 'actors'
   for _, s in ipairs{32, 64, 160} do fonts[s] = g.newFont('font/baloo2-bold.ttf', s); fonts[s]:setFilter('linear', 'linear') end
-  blur = g.newShader[[
+  Scene.init()
+  blur = D.shader[[
     extern vec2 dir; extern float cut;
     vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
       vec3 s = Texel(tex, tc).rgb*0.227;
@@ -121,7 +122,7 @@ function love.load()
       s += (Texel(tex, tc+dir*3.231).rgb+Texel(tex, tc-dir*3.231).rgb)*0.0703;
       return vec4(max(s-vec3(cut), 0.0)/(1.0-cut), 1.0);
     }]]
-  final = g.newShader[[
+  final = D.shader[[
     extern Image bloom; extern float gy; extern float px; extern float time; extern float refl; extern vec3 grade; extern float hurt;
     float h2(vec2 p) { p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
     float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
@@ -145,7 +146,6 @@ function love.load()
       return vec4(c, 1.0)*color;
     }]]
   Snd.load(); G.sfx = function(n, x) Snd.play(n, x and (x-G.cam.x-G.VW/2)/G.VW) end
-  Scene.init()
   local function theme() TH = Scene.theme; Snd.theme(TH); A.resetScarf() end
   G.onLevel = function() Scene.build(); theme(); G.banner = 200 end
   load(); resize(); Scene.build(); theme(); G.respawn()
@@ -215,7 +215,7 @@ local function world()
   -- se ilumina y se posa sobre el fondo
   g.setCanvas(Scene.main); g.setBlendMode('alpha', 'premultiplied'); local s = Scene.luz; g.setShader(s)
   s:send('lm', Scene.lm); local m = TH.moon; s:send('off', {(m and m[1] < .5 and -1 or 1)*.8/W, -.9/VH}); local r = D.hex(TH.rim); s:send('rim', {r[1], r[2], r[3]}); s:send('flash', Scene.flash or 0)
-  g.setColor(1, 1, 1); g.draw(Scene.P); g.setShader(); g.setBlendMode('alpha')
+  g.setColor(1, 1, 1); g.draw(Scene.P); g.setShader(D.base); g.setBlendMode('alpha')
   -- lo que brilla
   g.push(); g.scale(S); g.translate(-X, -Y)
   Scene.drawEmit(X, Y, t, G); g.setBlendMode('add')
@@ -250,7 +250,7 @@ local function hud(k)
   for i = 0, 3 do A.heart(m+13+i*13, 13, 1.12, i < pl.hp) end
   g.push(); g.translate(m+75, 22); g.scale(.55); A.cat(0, 0, 1, 'idle', 0); g.pop(); txt('×'..math.max(G.lives, 0), m+84, 5.5, 11)
   A.fish(m+107, 9, .15); txt(G.fish..'/'..L.fishTotal, m+124, 5.5, 11)
-  txt(tostring(G.score), W-9-((showPad and not portrait) and 34 or 0), 5.5, 11, '#ffffff', 'right')
+  txt(tostring(G.score), W-9-((showPad and not portrait) and math.max(34, (g.getWidth()-(sx+W*k))/k+58) or 0), 5.5, 11, '#ffffff', 'right')
 end
 local function overlay()
   local W, t, c = G.VW, time, G.VW/2
@@ -299,13 +299,14 @@ local function pad()
     local on = false; for _, t in pairs(touches) do if t == b.a then on = true end end
     g.setColor(.12, .1, .3, on and .75 or .42); g.circle('fill', b.x, b.y, b.r, 48)
     g.setColor(1, .9, .75, on and 1 or .6); g.setLineWidth(math.max(1.5, b.r*.05)); g.circle('line', b.x, b.y, b.r, 48)
-    if b.txt then local f = fonts[32]; local k = b.r*.46/32; g.setFont(f); g.print(b.txt, b.x, b.y, 0, k, k, f:getWidth(b.txt)/2, f:getHeight()/2)
+    if b.a == 'pause' then local q = b.r*.34; g.rectangle('fill', b.x-q, b.y-q, q*.66, q*2, q*.15); g.rectangle('fill', b.x+q*.34, b.y-q, q*.66, q*2, q*.15)
+    elseif b.txt then local f = fonts[32]; local k = b.r*.46/32; g.setFont(f); g.print(b.txt, b.x, b.y, 0, k, k, f:getWidth(b.txt)/2, f:getHeight()/2)
     else local q = b.r*.42; g.push(); g.translate(b.x, b.y); g.rotate(b.d); g.polygon('fill', q, 0, -q*.7, -q, -q*.7, q); g.pop() end
   end
 end
 function love.draw()
   if G.auto then time = G.frame/60; steps = G.dsteps or 1 end
-  g.setLineStyle('smooth'); g.setLineJoin('bevel')
+  g.setLineStyle('smooth'); g.setLineJoin('bevel'); g.setShader(D.base)
   local X, Y = world()
   g.setCanvas()
   local bw, bh, sw, shh = b1:getWidth(), b1:getHeight(), scene:getWidth(), scene:getHeight()
@@ -315,7 +316,7 @@ function love.draw()
   blur:send('dir', {2.6/bw, 0}); g.setCanvas(b1); g.draw(b2); blur:send('dir', {0, 2.6/bh}); g.setCanvas(b2); g.draw(b1)
   g.setCanvas(); g.setShader(final)
   final:send('bloom', b2); final:send('gy', (GYP+6-Y)/VH); final:send('px', X/G.VW); final:send('time', time%600); final:send('refl', TH.refl or 0); final:send('grade', TH.grade or {1, 1, 1}); final:send('hurt', G.pl.hp == 1 and G.st == 'play' and .35+.2*math.sin(time*5) or G.pl.acts == 'hurt' and .32 or 0)
-  g.draw(scene, sx, sy, 0, scaleOut); g.setShader(); g.setBlendMode('alpha')
+  g.draw(scene, sx, sy, 0, scaleOut); g.setShader(D.base); g.setBlendMode('alpha')
   local k = scaleOut*S
   g.push(); g.translate(sx, sy); g.scale(k)
   if G.st ~= 'title' then hud(k) end

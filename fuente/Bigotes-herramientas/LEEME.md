@@ -23,5 +23,7 @@ El empaquetado necesita todos los renders; con dos núcleos tardan alrededor de 
 - `luajit check.lua ../Bigotes [nivel]`: comprueba con la física real que cada nivel se puede terminar y que todos los pescados se alcanzan.
 - `luajit bichos_prueba.lua ../Bigotes`: un jugador torpe recorre los niveles; cuenta qué hacen los enemigos y cuánto daño reciben.
 
+- **Antes de publicar, prueba con `LOVE_GRAPHICS_USE_OPENGLES=1 love .`**: reproduce la precisión reducida de los efectos en iPhone y iPad. Los efectos se crean siempre con `D.shader`, no con `love.graphics.newShader`.
+
 Los mapas están en `../Bigotes/levels.lua`, los ambientes en `themes.lua`, las reglas y la inteligencia de los enemigos en `game.lua`, y el decorado, las luces y el tiempo en `scene.lua`.
 Para publicar: `cd fuente/Bigotes && zip -9 -r -X ../../juegos/Bigotes.love . -x '.*'`

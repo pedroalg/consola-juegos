@@ -12,7 +12,7 @@ Sc.hs = hs
 
 function Sc.init()
   D.init()
-  Sc.sky = g.newShader[[
+  Sc.sky = D.shader[[
     extern vec3 c1; extern vec3 c2; extern vec4 moon; extern vec3 mc; extern vec3 cc; extern float ca; extern float stars; extern float t; extern float px; extern float flash; extern float asp;
     float h2(vec2 p) { p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
     float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
@@ -36,7 +36,7 @@ function Sc.init()
       c += vec3(0.75, 0.82, 1.0)*flash*(0.35+cl);
       return vec4(c, 1.0);
     }]]
-  Sc.bg = g.newShader[[
+  Sc.bg = D.shader[[
     extern Image zmap; extern Image lm; extern vec2 res; extern vec3 tint; extern vec3 fog; extern vec2 fk; extern vec2 hy; extern float lit; extern float flash; extern vec2 gs;
     vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
       float z = Texel(zmap, tc).r; float a = smoothstep(0.02, 0.24, z); if (a <= 0.0) discard;
@@ -47,7 +47,7 @@ function Sc.init()
       c = mix(c, fog*(1.0+flash*1.6), f)+warm*vec3(1.0, 0.78, 0.5)*(1.0-f*0.72)*(lit > 0.5 ? 0.12 : 0.6);
       return vec4(c, a)*color;
     }]]
-  Sc.luz = g.newShader[[
+  Sc.luz = D.shader[[
     extern Image lm; extern vec2 off; extern vec3 rim; extern float flash;
     vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
       vec4 c = Texel(tex, tc); if (c.a <= 0.003) discard;
@@ -55,7 +55,7 @@ function Sc.init()
       vec3 o = c.rgb*(l+flash*vec3(0.6, 0.7, 0.9))+rim*(e*0.42+e2*0.16)*(0.35+dot(c.rgb, vec3(0.6)));
       return vec4(o, c.a);
     }]]
-  Sc.agua = g.newShader[[
+  Sc.agua = D.shader[[
     extern float t; extern vec2 org; extern vec3 c1; extern vec3 c2;
     vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
       float x = tc.x*org.x+org.y, y = tc.y; float w = sin(x*0.35+t*1.6)*0.5+sin(x*0.13-t*1.1+y*6.0)*0.5;
@@ -144,8 +144,8 @@ end
 local function pit(d)
   local x, w = d.x*16, d.w*16; local k = d.k or th.pit
   if th.pit == 'water' or k == 'oil' then
-    local c = hex(th.water or '#1c4c70'); local gm = g.newMesh({{x-10, GYP+4, 0, 0}, {x+w+10, GYP+4, 1, 0}, {x+w+10, LH+4, 1, 1}, {x-10, LH+4, 0, 1}}, 'fan', 'static')
-    Sc.front[#Sc.front+1] = {x0=x, x1=x+w, f=function(t) local s = Sc.agua; g.setShader(s); s:send('t', t); s:send('org', {w+20, x}); s:send('c1', {c[1]*1.5, c[2]*1.5, c[3]*1.5}); s:send('c2', {c[1]*.35, c[2]*.35, c[3]*.4}); g.setColor(1, 1, 1); g.draw(gm); g.setShader() end}
+    local c = hex(th.water or '#1c4c70'); local gm = g.newMesh({{x, GYP+4, 0, 0}, {x+w, GYP+4, 1, 0}, {x+w, LH+4, 1, 1}, {x, LH+4, 0, 1}}, 'fan', 'static')
+    Sc.front[#Sc.front+1] = {x0=x, x1=x+w, f=function(t) local s = Sc.agua; g.setShader(s); s:send('t', t); s:send('org', {w, x}); s:send('c1', {c[1]*1.5, c[2]*1.5, c[3]*1.5}); s:send('c2', {c[1]*.35, c[2]*.35, c[3]*.4}); g.setColor(1, 1, 1); g.draw(gm); g.setShader(D.base) end}
   else
     add(4, x, x+w, function() D.shade(x, LH, w, -52, .95); D.hshade(x, GYP+5, 14, LH-GYP, .8); D.hshade(x+w, GYP+5, -14, LH-GYP, .8) end)
   end
@@ -242,7 +242,7 @@ local function layer(b, px, X, Y, y, k, t)
   local s = Sc.bg; g.setShader(s); s:send('zmap', z); s:send('lm', Sc.lm); s:send('res', {Sc.P:getDimensions()}); s:send('tint', v3(b[2])); s:send('fog', v3(b[3])); s:send('fk', {b[4], b[5]}); s:send('lit', k); s:send('gs', th.under and {1.15, .42} or px > .2 and {1.35, .62} or {1.6, .8}); s:send('hy', th.under and {2, 3} or {.35, 1.05}); if s:hasUniform('flash') then s:send('flash', Sc.flash) end
   g.setColor(1, 1, 1); local w = bw*un; local x = -((X*px)%w)
   while x < W do g.draw(i, x, y, 0, un); x = x+w end
-  g.setShader()
+  g.setShader(D.base)
 end
 local function mist(X, Y, t, y, a, px, h)
   g.setBlendMode('add'); for i = 0, 6 do local w = 200; local x = (i*110-X*px+t*(5+i%3*2))%(W+260)-130; D.glow(th.mist[1], x, y+sin(t*.3+i*1.9)*5+(i%2)*9, w*.8, a, h) end g.setBlendMode('alpha')
@@ -252,7 +252,7 @@ function Sc.drawBack(X, Y, t, G)
   if not th.under then
     g.setCanvas(Sc.skyC); g.push(); g.origin(); g.setShader(sh); local m = th.moon
     sh:send('c1', v3(th.sky[1])); sh:send('c2', v3(th.sky[2])); sh:send('moon', m and {m[1]-X*.00002, m[2]+(172-Y)*.0003, m[3], 0} or {0, 0, 0, 0}); sh:send('mc', v3(th.moonc or '#ffffff')); sh:send('cc', v3(th.clouds[1])); sh:send('ca', th.clouds[2]); sh:send('stars', th.stars); sh:send('t', t); sh:send('px', X*.0004); sh:send('flash', Sc.flash); sh:send('asp', W/H)
-    g.setColor(1, 1, 1); g.draw(D.px, 0, 0, 0, Sc.skyC:getWidth()/2, Sc.skyC:getHeight()/2); g.setShader(); g.pop()
+    g.setColor(1, 1, 1); g.draw(D.px, 0, 0, 0, Sc.skyC:getWidth()/2, Sc.skyC:getHeight()/2); g.setShader(D.base); g.pop()
     g.setCanvas(Sc.main); g.setColor(1, 1, 1); g.draw(Sc.skyC, 0, 0, 0, W/Sc.skyC:getWidth(), H/Sc.skyC:getHeight())
     local up = 172-Y
     layer(th.far, .10, X, Y, H-304+64+up*.10, .0, t); mist(X, Y, t, 128+up*.12, th.mist[2]*.8, .16, 34)

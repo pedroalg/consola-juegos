@@ -53,7 +53,7 @@ function D.tex(n, x, y, w, h, vy)
   local i, t = D.img(n), DT.w[n]
   if not t.rep then i:setWrap('repeat', n:sub(1, 2) == 'g_' and 'clamp' or 'repeat'); t.rep = true; t.q = {} end
   local k = x..':'..y..':'..w..':'..h; local q = t.q[k]; local iw, ih = i:getDimensions()
-  if not q then q = g.newQuad(x/t.u*iw, (vy or y)/t.v*ih, w/t.u*iw, h/t.v*ih, iw, ih); t.q[k] = q end
+  if not q then q = g.newQuad((x%t.u)/t.u*iw, n:sub(1, 2) == 'g_' and 0 or ((vy or y)%t.v)/t.v*ih, w/t.u*iw, h/t.v*ih, iw, ih); t.q[k] = q end
   g.draw(i, q, x, y, 0, t.u/iw, t.v/ih)
 end
 function D.clearTex() for _, t in pairs(DT.w) do if t.rep then t.q = {} end end end
@@ -65,8 +65,20 @@ function D.frame(c, a, i, x, y, sx, sy, r)
 end
 function D.at(c, a, ticks) local A = DT.anim[c] and DT.anim[c][a]; if not A then return 1 end; local n = #A.f; local i = math.floor(ticks/60*A.fps); return A.loop and i%n+1 or math.min(i, n-1)+1 end
 
+-- En iPhone y iPad los efectos se calculan por defecto con 16 bits: las cuentas grandes se desbordan (pantalla negra)
+-- y las texturas grandes se ven a saltos. D.shader pasa todo el cálculo a alta precisión. Úsalo siempre en vez de newShader.
+function D.shader(code)
+  code = code:gsub('vec4 effect%(vec4 color, Image tex, vec2 tc, vec2 sc%)', 'vec4 calcula(vec4 color, Image tex, vec2 tc, vec2 sc)')
+  return g.newShader('#ifdef GL_ES\nprecision highp float;\n#endif\n'..code..[[
+
+#ifdef GL_ES
+precision mediump float;
+#endif
+vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) { return calcula(color, tex, VaryingTexCoord.st, love_PixelCoord); }]])
+end
 local function make(fn, s, s2) local d = love.image.newImageData(s, s2 or s); d:mapPixel(fn); local i = g.newImage(d); i:setFilter('linear', 'linear'); return i end
 function D.init()
+  D.base = D.shader('vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) { return Texel(tex, tc)*color; }')
   D.soft = make(function(x, y) local dx, dy = (x+.5)/64-1, (y+.5)/64-1; return 1, 1, 1, math.max(0, 1-math.sqrt(dx*dx+dy*dy))^2 end, 128)
   D.cone = make(function(x, y) local v = (y+.5)/128; local u = math.abs((x+.5)/64-1); local w = .10+.9*v; local e = math.max(0, 1-u/w); return 1, 1, 1, (e*e*(3-2*e))*(1-v)^1.3 end, 128)
   D.vgrad = make(function(_, y) return 1, 1, 1, 1-(y+.5)/64 end, 4, 64)
