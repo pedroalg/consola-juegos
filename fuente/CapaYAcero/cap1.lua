@@ -19,11 +19,30 @@ C.names = {
 }
 
 ---------------------------------------------------------------- escenas
+-- la Urraca guía la huida: espera en cada punto a que llegues y entonces corre al siguiente (ver C.update)
+-- pts: por dónde va hasta el punto siguiente {x, y, h=altura del salto}; cond: no sigue hasta que se cumpla
+local function gateOpen(name) return function(G) for _, s in ipairs(G.L.solids) do if s.name == name then return s.gone end end return true end end
+local GUIDE = {
+  {x=11760, y=-380},
+  {x=12780, y=-200, pts={{12080, -380}, {12360, -200, h=140}}},
+  {x=13220, y=0, pts={{12880, -200}, {13140, 0, h=150}}},
+  {x=14250, y=300, pts={{13250, 0}, {13480, 0, h=90}, {13580, 0}, {13745, 130, h=70}, {13960, 300, h=90}}, say='Guardias. Tú peleas, yo miro.'},
+  {x=15630, y=260, pts={{14900, 300}, {15010, 300}, {15330, 240, h=120}}, hop=110, cond=gateOpen('g1'), say='Hay una salida por la iglesia de San Felipe.'},
+  {x=16110, y=40, hop=230},
+  {x=16460, y=-60, hop=150},
+  {x=17480, y=100, pts={{17130, 100, h=200}}},
+  {x=18380, y=-560, pts={{17670, 100}, {17690, -250, h=40}, {17860, -560, h=90}}, say='Otra reja. Ya sabes qué hacer.'},
+  {x=20500, y=-40, pts={{18600, -560}, {18775, -500, h=60}, {19015, -420, h=70}, {19345, -340, h=80}, {19595, -240, h=70}, {19845, -140, h=70}, {20080, -40, h=70}}, cond=gateOpen('g2')},
+  {x=20990, y=120, pts={{20690, -40}, {20950, 120, h=90}}, say='Por el desván no quepo. ¡Te espero fuera!', last=true},
+}
+
 local ROPE = {x=11066, y=-386, bx=11000, by=-548}   -- la soga va de la campana a una argolla en el tablón
 
 -- cae la campana: tumba a los guardias de la torre, abre la ventana y se hace de noche
 local function bellFalls(G, E)
-  C.stage = 'fall'; C.bellV = 0
+  C.stage = 'fall'; C.bellV = 0; C.climb = {}
+  if C.bell then C.bell.yoke = -640 end
+  for i = 1, 10 do G.fx[#G.fx+1] = {kind='tile', x=ROPE.bx+(i-5)*9, y=-640, vx=(i-5.5)*50, vy=-120-i*14, life=0.9, max=0.9, grav=1500, size=5+i % 4} end
   G.flags.campana = true
   for _, e in ipairs(G.enemies) do if e.zone == 'torre' then G.slay(e, e.x < 11160 and -1 or 1) end end
   S.play('bell', 1); S.play('crumble', 0.8); G.shake = 20; G.flash = 0.7
@@ -31,8 +50,13 @@ local function bellFalls(G, E)
   for i, c in ipairs(G.L.checkpoints) do if c.x == 11390 then G.cp = max(G.cp, i) end end
   if C.ibarra then C.ibarra.state = 'dead' end
   E.q = {}
-  E.say(M, '¡Por la ventana!')
-  E.setGoal('Escapa por los tejados', {x=22800, y=-140}, 'Salida')
+  E.say(U, '¡Capitán! ¡Por la ventana!')
+  -- la Urraca aparece en el tejado de enfrente y hace de guía
+  local u = C.urraca2
+  u.hidden = false; u.state = 'idle'; u.path = nil
+  u.x = GUIDE[1].x - u.w/2; u.y = GUIDE[1].y - u.h
+  C.gi = 1
+  E.setGoal('Sigue a la Urraca', function() return C.urraca2 end, 'La Urraca')
 end
 
 -- Lenguaje llano y frases cortas (lo pidió Pedro). Solo paran el juego el arranque (una frase), la campana y el final.
@@ -101,7 +125,6 @@ C.triggers = {
     C.stage = 'book'; C.tt = 0; C.cuts = 0; C.spawnT = 0; C.told = false
     E.setGoal(nil)
   end, say={{I, 'Toma el libro. Prueba que alguien cobra la paga de soldados muertos.'}, {I, '¡Ya suben a por ti!'}, {I, 'Corta la soga. La campana los aplastará y romperá la reja.'}}},
-  {id='tregua', x0=15560, x1=15700, sup='r1', say={{U, 'Conozco una salida: la iglesia de San Felipe. Sigue por los tejados.'}}},
   {id='desvan', x0=21040, x1=21200, y0=110, y1=130, say={{M, 'Estatuas de madera... Alguna respira.'}}},
   {id='bracamonte', x0=22750, x1=23000, y0=-110, y1=-90, fn=function(G, E) E.setGoal('Vence al alguacil', function(G) for _, e in ipairs(G.enemies) do if e.boss then return e end end end) end, say={
     {B, 'Soy el alguacil Bracamonte. Dame el libro y la espada.'}}},
@@ -132,12 +155,13 @@ C.on = {
 function C.setup(G, E)
   G.night = false; G.memo = 0; E.goal = nil
   C.urraca = E.npc('urraca', 8790, 380, 'sit', -1)
-  C.urraca2 = E.npc('urraca', 15668, 260, 'sit', -1)
+  C.urraca2 = E.npc('urraca', 11760, -380, 'idle', -1); C.urraca2.hidden = true   -- la guía de la huida
+  C.gi, C.climb = nil, {}
   C.ibarra = E.npc('ibarra', 11228, -380, 'slump', -1)
   C.urraca3 = E.npc('urraca', 23120, -100, 'idle', 1); C.urraca3.hidden = true
   -- la torre: campana, soga y la reja de la ventana (cerrada hasta que cae la campana)
   C.stage, C.cuts, C.swing, C.told = nil, 0, 0, false
-  for _, pr in ipairs(G.L.props) do if pr.kind == 'bell' and pr.x == 11000 then C.bell = pr; pr.y = -640 end end
+  for _, pr in ipairs(G.L.props) do if pr.kind == 'bell' and pr.x == 11000 then C.bell = pr; pr.y = -640; pr.rot = nil; pr.yoke = nil end end
   C.gate = nil
   for _, sd in ipairs(G.L.solids) do if sd.name == 'reja_torre' then C.gate = sd end end
   if not C.gate then
@@ -163,6 +187,30 @@ function C.update(G, E, dt)
     if e.boss and e.state == 'kneel' and e.x > G.L.door.x - 300 then e.x = e.x - 90*dt end
   end
   C.swing = max(0, (C.swing or 0) - dt)
+  if C.bell and C.stage ~= 'fall' and C.stage ~= 'done' then C.bell.rot = sin(C.swing*13)*C.swing*0.32 end
+  -- la guía
+  local u, gi = C.urraca2, C.gi
+  if gi and not u.path then
+    local nx = GUIDE[gi+1]
+    local d = (u.x + u.w/2) - (p.x + p.w/2)
+    if gi > 1 or d < 900 then
+      if abs(d) > 220 and d > 0 then u.talkT = 0.25 end                       -- te hace señas mientras espera
+    end
+    if nx and d < 360 and (not nx.cond or nx.cond(G)) and not p.dead then
+      local pts = {{u.x + u.w/2, u.y + u.h}}
+      for _, q in ipairs(nx.pts or {}) do pts[#pts+1] = q end
+      pts[#pts+1] = {nx.x, nx.y, h=nx.hop or (nx.pts and 0) or 100}
+      C.gi = gi + 1
+      E.walk(u, pts, 540, function(n)
+        if nx.say then E.say(U, nx.say) end
+        if nx.last then
+          C.gi = nil
+          E.walk(n, {{nx.x, nx.y}, {21040, -330, h=60}, {21120, -700, h=60}}, 520, function(m) m.hidden = true end)
+          E.setGoal('Llega a la iglesia', {x=22800, y=-140}, 'Iglesia')
+        end
+      end)
+    end
+  end
   if (C.stage == 'book' or C.stage == 'guards') and not C.told then
     C.tt = C.tt + dt
     if C.tt > 10 or (not E.line and not E.q[1] and C.tt > 1) then C.told = true; E.setGoal('Corta la soga', {x=ROPE.x-14, y=ROPE.y-70}) end
@@ -171,12 +219,20 @@ function C.update(G, E, dt)
     if C.tt > 3 then C.stage = 'guards'; C.spawnT = 0.2 end
   elseif C.stage == 'guards' then
     -- guardias que no se acaban: suben por la escalera mientras la campana siga colgada
-    local alive = 0
+    local alive = #C.climb
+    for i = #C.climb, 1, -1 do
+      local cl = C.climb[i]
+      cl.t = cl.t + dt
+      if cl.t >= 1.1 then
+        table.remove(C.climb, i)
+        local e = G.addEnemy{kind='guard', x=11092, y=-380, zone='torre', minX=11064, maxX=11222}
+        e.alert = 0.6
+      end
+    end
     for _, e in ipairs(G.enemies) do if e.zone == 'torre' and e.state ~= 'dead' then alive = alive + 1 end end
     C.spawnT = C.spawnT - dt
     if alive < 2 and C.spawnT <= 0 then
-      local e = G.addEnemy{kind='guard', x=11092, y=-380, zone='torre', minX=11064, maxX=11222}
-      e.flash = 0.2; e.alert = 0.6; C.spawnT = 3.4
+      C.climb[#C.climb+1] = {t=0}; C.spawnT = 3.6; alive = alive + 1   -- sube por la escalera; al llegar arriba, pelea
       if E.once('suben') then E.say('GUARDIA', '¡Arriba! ¡Está arriba!') end
     end
     -- tajos a la soga
@@ -184,15 +240,21 @@ function C.update(G, E, dt)
     local pcx = p.x + p.w/2
     if a and a.t > 0.06 and not a.hit.rope and p.face == -1 and pcx > ROPE.x-10 and pcx < ROPE.x+96 and abs(p.y+p.h-ROPE.y) < 70 then
       a.hit.rope = true
-      C.cuts = C.cuts + 1; C.swing = 0.5
+      C.cuts = C.cuts + 1; C.swing = 1.1
       S.play('rope', 0.8, 0.8 + C.cuts*0.15); S.play('hit', 0.4, 1.4); G.shake = max(G.shake, 7)
       if C.cuts >= 3 then bellFalls(G, E) end
     end
   elseif C.stage == 'fall' and C.bell then
     C.bellV = C.bellV + 2600*dt
     C.bell.y = C.bell.y + C.bellV*dt
+    C.bell.rot = (C.bell.rot or 0) + dt*0.9
+    G.fx[#G.fx+1] = {kind='dust', x=11000+(math.random()-0.5)*80, y=C.bell.y+60, vx=(math.random()-0.5)*160, vy=-60, life=0.5, max=0.5, size=7}
     if C.bell.y >= 308 then
-      C.bell.y = 308; C.stage = 'done'
+      C.bell.y = 308; C.stage = 'done'; C.bell.rot = 0.42
+      for i = 1, 16 do
+        G.fx[#G.fx+1] = {kind='tile', x=11000+(i-8)*10, y=400, vx=(i-8.5)*70, vy=-300-(i*37 % 260), life=1.1, max=1.1, grav=1500, size=6+i % 5}
+        G.fx[#G.fx+1] = {kind='dust', x=11000+(i-8)*14, y=412, vx=(i-8.5)*60, vy=-40-(i*13 % 50), life=0.9, max=0.9, size=10+i % 6}
+      end
       S.play('bell', 0.9, 0.7); S.play('thud', 0.9, 0.6); G.shake = max(G.shake, 16)
     end
   end
@@ -257,13 +319,21 @@ function C.draw(G, E, t, A, x0, x1)
       local fx, fy = ROPE.bx + (ROPE.x-ROPE.bx)*u + k, ROPE.by + (ROPE.y-ROPE.by)*u + 12
       lg.setColor(0.85, 0.75, 0.5); lg.setLineWidth(2); lg.line(fx, fy, fx+9, fy-7); lg.line(fx, fy, fx+10, fy+3)
     end
-    -- escalera de mano por la que suben
+  end
+  -- escalera de mano por la que suben los guardias, y los que van trepando
+  if x1 > 10900 and x0 < 11300 then
     lg.setColor(0.3, 0.2, 0.12); lg.setLineWidth(5)
-    lg.line(11066, -380, 11066, -330); lg.line(11088, -380, 11088, -330)
-    lg.setLineWidth(3); lg.line(11066, -352, 11088, -352)
+    lg.line(11066, -396, 11066, -100); lg.line(11090, -396, 11090, -100)
+    lg.setLineWidth(3); for yy = -372, -110, 26 do lg.line(11066, yy, 11090, yy) end
+    for _, cl in ipairs(C.climb or {}) do
+      local k = min(1, cl.t/1.1)
+      local f = {kind='guard', state='patrol', x=11078-14, y=-380-90 + (1-k)*150, w=28, h=90, vx=0, vy=-1, face=1, ground=true,
+        t=0.3, wind=0.5, animT=cl.t*6, runPh=cl.t*14, flash=0, alert=0, home=11078}
+      A.fighter(f)
+    end
   end
   -- moneda con la que juega la Urraca sentada
-  for _, n in ipairs{C.urraca, C.urraca2} do
+  for _, n in ipairs{C.urraca} do
     if n and not n.hidden and n.state == 'sit' and (n.talkT or 0) <= 0 and n.x > x0-60 and n.x < x1+60 then
       local ph = (t*1.5 + n.x) % 1
       local cx, cy = n.x + n.w/2 + n.face*17, n.y + n.h - 36 - 4*ph*(1-ph)*46

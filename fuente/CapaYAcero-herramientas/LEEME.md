@@ -107,3 +107,11 @@ de libro con letra capital (`brief.text`), y los globos son de papel. Los númer
 Pedro propuso la fuente Torre Farfán (fontesk.com/torre-farfan-font, OFL, de un libro de Sevilla de 1671). Solo tiene redonda
 y le falta algún signo («·»): `tf()` en art.lua la carga con IM Fell de reserva; la cursiva sigue siendo IM Fell.
 El botón de descarga de fontesk es /download/42180/ (el otro enlace es publicidad).
+
+## 2.8: la torre y la Urraca guía
+
+- Torre: los guardias trepan por la escalera (`C.climb`, 1,1 s) antes de pelear; la campana se mece a cada tajo (`prop.rot`),
+  y al caer deja el yugo arriba (`prop.yoke`), suelta polvo y revienta el suelo.
+- Tras la campana, la Urraca (`C.urraca2`) guía la huida: tabla `GUIDE` en cap1.lua (puntos, saltos, condición de reja, frase).
+  Espera a que estés a menos de 360 px y corre al siguiente punto; el objetivo «Sigue a la Urraca» apunta a ella.
+  En el desván se despide y el objetivo pasa a «Llega a la iglesia».

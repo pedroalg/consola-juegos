@@ -1119,10 +1119,10 @@ function K.interior(x, top, w, h)
 end
 
 -- campana grande con su yugo, meciéndose
-function K.bell(x, y)
+function K.bell(x, y, extra, yokeY)
   if not seen(x-90, y-40, 180, 200) then return end
-  col('wood', 0.8); rect(x-110, y-22, 220, 14)
-  if K.sprite('bell', x, y-12, 100, 124, 0.5, 0.02, 0.95, sin(K.t*1.1)*0.09) then return end
+  col('wood', 0.8); rect(x-110, (yokeY or y)-22, 220, 14)   -- el yugo se queda arriba si la campana cae
+  if K.sprite('bell', x, y-12, 100, 124, 0.5, 0.02, 0.95, sin(K.t*1.1)*0.09 + (extra or 0)) then return end
   lg.push(); lg.translate(x, y-10); lg.rotate(sin(K.t*1.1)*0.09)
   col('wood', 1.1); rect(-34, -4, 68, 16)
   col('bronze', 0.75)
@@ -1142,7 +1142,7 @@ K.prop = {
   barrel = function(p) K.barrel(p.x, p.y, p.x) end,
   ivy = function(p) K.ivy(p.x, p.y, p.w or 60, p.len or 100, p.x) end,
   stork = function(p) K.stork(p.x, p.y, p.x) end,
-  bell = function(p) K.bell(p.x, p.y) end,
+  bell = function(p) K.bell(p.x, p.y, p.rot, p.yoke) end,
   spire = function(p) if seen(p.x-p.w, p.y-p.h-60, p.w*2, p.h+80) then K.spire(p.x, p.y, p.w, p.h, p.x) end end,
   chimney = function(p)
     if not seen(p.x-40, p.y-340, 260, 360) then return end
