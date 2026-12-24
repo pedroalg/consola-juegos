@@ -69,3 +69,11 @@ A Pedro la 2.0 le pareció «mucho texto e interrupción». Desde la 2.1 solo tr
 campana y final, las tres acortadas); todo lo demás son frases sueltas de `cap1.lua` (`say` en los disparadores) y los
 nombres escondidos salen en una tarjeta que no para la partida (`E.card`). Regla para los capítulos siguientes:
 no añadir escenas que paren el juego salvo al abrir y cerrar el capítulo o si se juegan.
+
+## 2.2: historia simple
+
+Pedro: «no se entiende, lenguaje excesivo y rebuscado»; el hilo le vale. Desde la 2.2: castellano llano y actual, unas
+doce frases en el capítulo, sin cárcel ni escribano (rebobinar es rebobinar), arranque directo en el tejado con una
+frase, y un objetivo siempre a la vista (`E.goal`). Quedan sin usar en cap1: vecinos hablando, voces de la memoria.
+El guion largo sigue en el documento como referencia de la historia, no del texto en pantalla.
+En esta máquina LÖVE con llvmpipe falla («Illegal instruction»): usar `GALLIUM_DRIVER=softpipe` (lento).

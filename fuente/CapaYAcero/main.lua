@@ -266,7 +266,7 @@ local function icon(a, x, y, r)
   elseif a == 'rew' then lg.line(x+r*0.05, y-r*0.4, x-r*0.3, y-r*0.1, x+r*0.05, y+r*0.2); lg.line(x+r*0.4, y-r*0.4, x+r*0.05, y-r*0.1, x+r*0.4, y+r*0.2)
   elseif a == 'pause' then lg.rectangle('fill', x-r*0.3, y-r*0.35, r*0.2, r*0.7); lg.rectangle('fill', x+r*0.1, y-r*0.35, r*0.2, r*0.7) end
 end
-local LABEL = {jump='SALTO', atk='ESPADA', dash='CARRERA', parry='PARADA', rew='TACHAR'}
+local LABEL = {jump='SALTO', atk='ESPADA', dash='CARRERA', parry='PARADA', rew='ATRÁS'}
 local padFont, padFontU
 
 local function drawPad()

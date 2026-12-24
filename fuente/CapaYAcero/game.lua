@@ -741,7 +741,7 @@ local function updateEnemy(e, dt)
             e.plan = e.feint and 1 or ((e.phase == 3 and rnd() < 0.55) and 3 or (rnd() < 0.45 and 2 or 1))
             if e.phase == 2 then
               e.wind = max(e.wind, 0.46)
-              if not e.feint then e.shout = e.plan == 2 and '¡Uno!' or '¡Recto!'; e.shoutT = 1 end
+              if not e.feint then e.shout = e.plan == 2 and '¡Doble!' or '¡Golpe!'; e.shoutT = 1 end
             else e.wind = e.wind*0.85 end
           end
         end
@@ -802,7 +802,7 @@ local function updateEnemy(e, dt)
       else again = ((elite and rnd() < 0.6) or e.kind == 'monk') and e.chain == 0 end
       if again and sees then
         e.chain = e.chain + 1; setState(e, 'windup'); e.wind = 0.3
-        if e.boss and e.phase == 2 then e.shout = '...dos'; e.shoutT = 0.8 end
+        if e.boss and e.phase == 2 then e.shout = '¡Y otro!'; e.shoutT = 0.8 end
         if dx ~= 0 then e.face = sign(dx) end
       else
         setState(e, 'recover')

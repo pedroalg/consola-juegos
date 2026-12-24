@@ -1167,7 +1167,7 @@ local HINT = {
   crumble = {kb='Tejas sueltas: no te pares sobre ellas', pad='Tejas sueltas: no te pares sobre ellas', touch='Tejas sueltas: no te pares sobre ellas'},
   gate = {kb='La reja se abre cuando cae el último guardia', pad='La reja se abre cuando cae el último guardia', touch='La reja se abre cuando cae el último guardia'},
   spikes = {kb='Ojo con las púas de los muros', pad='Ojo con las púas de los muros', touch='Ojo con las púas de los muros'},
-  rewind = {kb='R: tachar lo dicho y volver unos segundos atrás.\nTres cargas, que se reponen en los faroles', pad='Gatillo izquierdo: tachar lo dicho y volver atrás.\nTres cargas, que se reponen en los faroles', touch='TACHAR: volver unos segundos atrás.\nTres cargas, que se reponen en los faroles'},
+  rewind = {kb='R: rebobinar unos segundos. Tres cargas,\nque se reponen en los faroles', pad='Gatillo izquierdo: rebobinar unos segundos.\nTres cargas, que se reponen en los faroles', touch='ATRÁS: rebobinar unos segundos.\nTres cargas, que se reponen en los faroles'},
   pogo = {kb='En el aire, abajo + X: la punta rebota\nen púas y enemigos', pad='En el aire, abajo + X: la punta rebota\nen púas y enemigos', touch='En el aire, arrastra hacia abajo y pulsa ESPADA:\nla punta rebota en púas y enemigos'},
   belfry = {kb='Sube por dentro del campanario', pad='Sube por dentro del campanario', touch='Sube por dentro del campanario'},
 }

@@ -30,7 +30,7 @@ end
 
 -- al cargar o reiniciar un nivel
 function E.load()
-  E.seen, E.q, E.line, E.cur, E.banner, E.inkT, E.npcs, E.card = {}, {}, nil, nil, nil, 0, {}, nil
+  E.seen, E.q, E.line, E.cur, E.banner, E.inkT, E.npcs, E.card, E.goal = {}, {}, nil, nil, nil, 0, {}, nil, nil
   E.story = nil
   if L.story then
     package.loaded[L.story] = nil
@@ -340,6 +340,7 @@ function E.drawOverlay(g, ui, t, A)
     lg.setFont(A.fSmall); lg.setColor(0.45, 0.16, 0.1, a); lg.printf(cd.nm.role, x+18, y+42, w-36, 'left')
     lg.setColor(0.17, 0.11, 0.1, a); lg.printf(cd.nm.txt, x+18, y+70, w-36, 'left')
   end
+  if E.goal then text(A.fSmall, 'Objetivo: '..E.goal, (ui.hudX or 84)-16, 62, 500, 'left', 1, 0.93, 0.82, 0.9) end
   local b = E.banner
   if b then
     local a = min(1, b.t*3, (b.dur-b.t)*2)

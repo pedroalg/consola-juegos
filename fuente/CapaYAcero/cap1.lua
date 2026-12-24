@@ -10,15 +10,12 @@ local function say(who, txt) return {who=who, txt=txt} end
 local function note(txt) return {txt=txt} end
 
 ---------------------------------------------------------------- nombres escondidos
+-- soldados de la compañía de Montiel, muertos y todavía en nómina
 C.names = {
-  {id='c1_cuellar', x=3130, y=-6, name='Antón de Cuéllar', role='Atambor. Quince años.',
-   txt='Tocaba a retirada mejor que nadie, porque era el toque que más le gustaba. Su madre vende castañas en la Puerta de Guadalajara y todavía pregunta por la paga.'},
-  {id='c1_machuca', x=11005, y=-575, name='Pero Machuca', role='Cocinero, que no sabía cocinar.',
-   txt='Quemaba hasta el agua. Nadie se quejó dos veces: repartía lo suyo cuando faltaba, y faltaba siempre.'},
-  {id='c1_arteta', x=17480, y=-690, name='Martín Arteta', role='Piquero. Hermano de otro Arteta.',
-   txt='Se alistó para vigilar a Juan, el pequeño. Juan se alistó para que Martín no fuera solo. Están los dos en la lista.'},
-  {id='c1_leal', x=21940, y=14, name='Gaspar Leal', role='Mosquetero, que cantaba mal.',
-   txt='Cantaba en las guardias para no dormirse, y no dejaba dormir a nadie. La última noche no cantó. Lo echamos de menos todos.'},
+  {id='c1_cuellar', x=3130, y=-6, name='Antón de Cuéllar', role='Tambor. Quince años.', txt='Uno de tus cuarenta y tres soldados muertos.'},
+  {id='c1_machuca', x=11005, y=-575, name='Pero Machuca', role='Cocinero.', txt='Uno de tus cuarenta y tres soldados muertos.'},
+  {id='c1_arteta', x=17480, y=-690, name='Martín Arteta', role='Piquero.', txt='Uno de tus cuarenta y tres soldados muertos.'},
+  {id='c1_leal', x=21940, y=14, name='Gaspar Leal', role='Mosquetero.', txt='Uno de tus cuarenta y tres soldados muertos.'},
 }
 
 ---------------------------------------------------------------- escenas
@@ -31,53 +28,40 @@ local function nightfall(G, E)
   for i, c in ipairs(G.L.checkpoints) do if c.x == 11390 then G.cp = max(G.cp, i) end end
   G.snapCamera()
   if C.ibarra then C.ibarra.state = 'dead' end
-  E.flag('La villa está despierta', 3)
+  E.goal = 'Escapa por los tejados'
 end
 
--- Solo tres escenas paran el juego: la apertura, la campana y el final. Todo lo demás se dice mientras se juega.
+-- Lenguaje llano y frases cortas (lo pidió Pedro). Solo paran el juego el arranque (una frase), la campana y el final.
 C.scenes = {
   intro = {
-    {img='caida'}, {wait=1.2},
-    off(CE, 'Aquí consta que os matasteis.'),
-    off(M, 'Eso es más adelante. Y no fue así. Tachad.'),
-    {ink=true},
-    {img='celda'}, {title='Madrid, 21 de diciembre de 1628', sub='Cárcel de Corte'},
-    say(CE, 'Lázaro Montiel, capitán. Muerto en noviembre de 1625. Un muerto no puede declarar.'),
-    say(M, '¿Y puede estar preso? Escribid despacio, a ver si se dan cuenta.'),
-    say(CE, 'Empezad por el principio.'),
-    say(M, 'Jueves Santo. Al caer el sol. Un tal Nadie me pagaba cincuenta ducados por recoger un libro en el campanario de San Salvador.'),
-    {img=false, fn=function(G, E) E.flag('Llega al campanario', 4) end},
+    {title='Madrid, 1628'},
+    say(M, 'Me pagan por recoger un libro en esa torre.'),
+    {fn=function(G, E) E.goal = 'Llega a la torre' end},
   },
 
   contador = {
-    say(I, '¿Os manda Nadie? Lleváis retraso.'),
-    say(I, 'Tomad el libro. Son mil ciento cuarenta y tres muertos. Cobran el día uno. Son muy puntuales.'),
-    say(I, 'Yo callé cuatro años. Se calla muy bien con un sueldo. Decidle a mi mujer... que no era por otra.'),
+    say(I, 'Toma el libro. Alguien cobra la paga de mil soldados muertos.'),
+    say(I, 'Me han matado por saberlo. Ahora irán a por ti.'),
     {fn=function(G, E) if C.ibarra then C.ibarra.state = 'dead' end end},
-    say('VOZ DE BRACAMONTE', '¡Cercad la iglesia! ¡Nadie sube, nadie baja!'),
-    note('No hay salida. Queda la campana, que en Jueves Santo no se toca: toda la villa mirará.'),
+    note('Los guardias rodean la torre. Toca la campana para distraerlos.'),
     {prompt='Tira de la soga', n=3, each=function(G, E, n)
       if n < 3 then S.play('rope', 0.7, 0.8); G.shake = 6
       else S.play('bell', 1); G.shake = 16; G.flash = 0.7 end
     end},
     {img='caida'}, {wait=0.8},
-    off(CE, 'Aquí consta que os matasteis.'),
-    {prompt='Tacha', need='rew'},
-    {ink=true},
+    note('La soga se rompe y caes al vacío.'),
+    {prompt='Rebobina', need='rew'},
     {img=false, fn=nightfall},
   },
 
   final = {
-    {img='sacristia'}, {title='Sacristía de San Felipe'},
-    say(U, '¿Un libro de cuentas? ¿Y por eso matan?'),
-    say(M, 'Por eso, más que por nada.'),
-    {paper={title='Santa Brígida', sub='Compañía del capitán Montiel', 'Cuarenta y tres nombres. Junto a cada uno, la palabra «cobrado».', 'Número 17. Nuño Salcedo, alférez. Recibí en Sevilla, a 2 de abril de 1628.', foot='Lázaro Montiel, capitán. Difunto. Cobrado.'}},
-    say(M, 'Los enterré. A casi todos. Y los muertos no firman.'),
-    say(U, 'Estáis muerto y cobráis. Ese oficio lo quiero yo.'),
+    {img='sacristia'},
+    say(M, 'En el libro están mis cuarenta y tres soldados. Todos muertos. Todos cobrando.'),
+    say(U, '¿Y quién se queda el dinero?'),
+    say(M, 'Eso voy a averiguar. Uno de ellos firmó en Sevilla hace un mes. Está vivo.'),
     {img='gabinete'},
-    say('EL MARQUÉS', '¿Ha sonado una campana? En Jueves Santo. ¿Quién habrá sido?'),
-    say('INÉS', 'Nadie, padre.'),
-    {img='negro', snd={'bell', 0.8}}, {title='Capítulo segundo', sub='La Sirena Tuerta'},
+    note('En un palacio de Madrid, alguien ya sabe que tienes el libro.'),
+    {img='negro', snd={'bell', 0.8}}, {title='Capítulo 2', sub='Sevilla'},
     {fn=function(G, E) G.st = 'end'; G.endT = 0; S.play('fanfare', 0.6) end},
   },
 }
@@ -89,110 +73,39 @@ local function zoneDead(G, z)
 end
 
 C.triggers = {
-  {id='corchete1', x0=1990, x1=2250, y0=470, y1=490, say={
-    {'CORCHETE', '¡Alto a la ronda! Me mandan parar a un hombre con antifaz.'}, {M, 'Pues qué mala suerte habéis tenido.'}}},
-  {id='casaalta', x0=3500, x1=3800, y0=150, y1=170, say={
-    {'CORCHETE', '¡Este es el del antifaz!'}, {'OTRO CORCHETE', '¿Y si es otro? En Madrid, yo no apostaría.'}}},
+  {id='corchete1', x0=1990, x1=2250, y0=470, y1=490, say={{'GUARDIA', '¡Alto! ¡El del antifaz!'}}},
   {id='urraca1', x0=8704, x1=8900, y0=370, y1=390, fn=function(G, E)
     E.walk(C.urraca, {{8790, 380}, {8935, 380}, {9110, 380, h=90}, {9335, 380}}, 400)
-  end, say={
-    {U, '¿Vos sois el de los cincuenta ducados? La bolsa os la guardo yo. Hay mucho ladrón.'}, {M, '...Bien hecho.'}}},
+  end, say={{U, 'Te he quitado la bolsa. ¡Cógeme si puedes!'}}},
   {id='urraca2', x0=9120, air=true, fn=function(G, E)
     E.walk(C.urraca, {{C.urraca.x+14, 380}, {9335, 380}, {9495, 400, h=70}, {9695, 350, h=90}, {9895, 400, h=70}, {10135, 420, h=90}, {10270, 420}, {10330, 130, h=30}}, 410,
       function(n) n.hidden = true end)
-    E.q = {}
-    E.say{{U, '¡Pesan mucho los difuntos!'}}
   end},
   {id='bolsa', x0=10110, x1=10500, y0=410, y1=430, fn=function(G, E)
     if C.coin then C.coin.hidden = false end
-    E.q = {}
-    E.say{{U, 'Os dejo una moneda. Para una vela, por vuestra alma.'}}
-  end},
+  end, say={{U, 'Corres bien. Toma, te dejo una moneda.'}}},
   {id='contador', x0=11060, x1=11260, sup='p5', scene='contador'},
-  {id='vecina', x0=11400, x1=12000, y0=-390, y1=-370, cond=function(G) return G.night end, say={
-    {M, 'Me solté antes. Quería ver si estabais atento.', off=true},
-    {'VECINA', '¿Se acaba el mundo?'}, {M, '¡Hoy no, señora!'}}},
-  {id='cuantos', x0=12340, x1=12900, y0=-210, y1=-190, say={off=true,
-    {CE, '¿Cuántos os seguían?'}, {M, 'Sesenta.'}, {CE, 'El parte dice once.'}, {M, 'Contaría los que volvieron.'}}},
-  {id='vecinos1', x0=13960, x1=14800, y0=290, y1=310, fn=function(G, E) C.showT = G.t end, say={
-    {'VIEJA DEL CANDIL', '¿Cuál es el bueno?'}, {'VECINO GORDO', 'El de la pluma. Los malos siempre van en grupo.'}}},
-  {id='tregua', x0=15560, x1=15700, sup='r1', say={
-    {U, 'El gordo de la torre no perdía las monedas. Las iba dejando, para que lo encontrarais.'},
-    {U, 'En San Felipe hay una puerta que no cierra. No se lo digáis a nadie.'}, {M, 'Precisamente trabajo para él.'}}},
-  {id='presentes', x0=17800, x1=18100, y0=-570, y1=-550, fn=function(G, E) E.q = {} end, say={
-    {M, 'Presentes.', off=true}, {CE, 'Eso no lo habéis declarado.', off=true},
-    {'CORCHETE', 'Date preso.'}, {M, '¿Acusado de qué?'}, {'CORCHETE', 'De... de huir.'}}},
-  {id='mujer', x0=20090, x1=20600, y0=-50, y1=-30, say={
-    {nil, 'Abajo, entre la gente, una mujer con manto no mira al Cristo. Mira al tejado.'}, {M, 'Así que Nadie lleva guantes.'}}},
-  {id='desvan', x0=21040, x1=21200, y0=110, y1=130, say={
-    {M, 'Buenas noches, caballeros. Tú no: tú estás muy bien tallado.'}, {'FIGURA', '¿Se me nota?'}, {M, 'Los de cedro no sudan.'}}},
-  {id='bracamonte', x0=22750, x1=23000, y0=-110, y1=-90, say={
-    {B, 'Hernán Bracamonte, alguacil de Casa y Corte. Entregad el libro y la espada. Por ese orden.'},
-    {B, 'Entrad en el círculo. La destreza es una ciencia.'}}},
+  {id='tregua', x0=15560, x1=15700, sup='r1', say={{U, 'Conozco una salida: la iglesia de San Felipe. Sigue por los tejados.'}}},
+  {id='desvan', x0=21040, x1=21200, y0=110, y1=130, say={{M, 'Estatuas de madera... Alguna respira.'}}},
+  {id='bracamonte', x0=22750, x1=23000, y0=-110, y1=-90, fn=function(G, E) E.goal = 'Vence al alguacil' end, say={
+    {B, 'Soy el alguacil Bracamonte. Dame el libro y la espada.'}}},
 }
 
 ---------------------------------------------------------------- sucesos
-local TACHAR = {
-  {{CE, 'Aquí consta que caísteis.'}, {M, 'Pues conste mal.'}},
-  {{CE, 'Os habéis vuelto a matar.'}, {M, 'Es la costumbre.'}},
-  {{CE, 'El papel es caro.'}, {M, 'La vida también, y mirad lo que dura.'}},
-  {{CE, '¿Os dio la flecha?'}, {M, 'Me rozó. En el orgullo.'}},
-  {{CE, 'Tachado va. Otra vez.'}},
-  {{CE, 'Decidme al menos cómo fue.'}, {M, 'Mejor.'}},
-  {{CE, 'Llevo tres plumas gastadas.'}, {M, 'Yo, tres capas.'}},
-  {{CE, 'Quisiera yo poder tachar así.'}},
-}
-local VOCES = {'Leal, Gaspar.', 'Arteta, Martín.', 'Arteta, Juan.', 'Machuca.', 'Cuéllar, señor.'}
-
-local function inShow(G) local x = G.p.x; return C.showT and x > 13900 and x < 14920 and not zoneDead(G, 'a1') end
-local function inWell(G) local p = G.p; return p.x > 17540 and p.x < 17790 and p.y < 40 and p.y > -660 end
-local function inDuel(G) return G.p.x > 22640 end
-
 C.on = {
-  rewind = function(G, E)
-    E.inkT = 0.9
-    C.nTacha = (C.nTacha or 0) + 1
-    if C.nTacha <= #TACHAR then E.q = {}; local l = TACHAR[C.nTacha]; l.off = true; E.say(l) end
-  end,
-  jump2 = function(G, E)
-    if E.once('jump2') then E.say{off=true, {CE, '¿Dos veces? ¿En el aire?'}, {M, 'Escribid que salté bien.'}} end
-  end,
-  walljump = function(G, E)
-    if inWell(G) then
-      C.nVoz = (C.nVoz or 0) + 1
-      if VOCES[C.nVoz] then E.q = {}; E.line = {who='UNA VOZ', txt=VOCES[C.nVoz], t=0, dur=1.3} end
-    end
-  end,
-  parry = function(G, E)
-    if inShow(G) and E.once('v_parry') then E.say('VIEJA DEL CANDIL', '¡Eso, con gracia!') end
-  end,
-  hurt = function(G, E)
-    if inShow(G) and E.once('v_hurt') then E.say('NIÑO', 'Madre, el de la pluma pelea peor que tío Blas.') end
-  end,
-  guardbreak = function(G, E)
-    if inShow(G) and E.once('v_break') then E.say('VECINO GORDO', '¡Vítor!') end
-  end,
-  turno = function(G, E) if E.once('turno') then E.say(B, 'A su turno.') end end,
-  fase2 = function(G, E) E.q = {}; E.say(B, 'Dos ayudantes. Dieciséis reales al mes. Tirados.') end,
-  bosshit = function(G, E, e)
-    if e.phase == 2 and e.hp <= 7 and E.once('cap4') then E.say{{B, '¡Ángulo recto! ¡Capítulo cuarto!'}, {M, '¿Cómo acaba?'}, {B, '¡No lo desvelo!'}} end
-  end,
-  fase3 = function(G, E) E.q = {}; E.say{{nil, 'Montiel lo saca del círculo de un empujón. Bracamonte mira la raya de tiza bajo sus pies.'}, {B, 'Eso no viene.'}} end,
-  tiro = function(G, E) E.q = {}; E.say(B, '¡En Jueves Santo! ¡Mirad lo que me hacéis hacer!') end,
+  turno = function(G, E) if E.once('turno') then E.say(B, 'Primero, mis hombres.') end end,
+  fase2 = function(G, E) E.q = {}; E.say(B, 'Ahora yo. Aviso cada golpe: así de bueno soy.') end,
+  fase3 = function(G, E) E.q = {}; E.say(B, '¡Se acabaron las reglas!') end,
   bossdown = function(G, E)
-    E.q = {}
-    E.say{{B, 'Hacedlo. Bracamonte no pide.'}, {M, 'Me basta con la puerta. Que no se os moje la pluma.'}, {B, 'Lázaro Montiel está muerto.'}, {M, 'Me lo dicen todos los jueves.'}}
+    E.q = {}; E.goal = 'Sal por la puerta'
+    E.say{{B, 'Me rindo. Vete.'}}
   end,
-  respawn = function(G, E, full)
-    if full and G.L.checkpoints[G.cp].x >= 22700 and E.seen.bracamonte then E.say{off=true, {CE, '¿Os venció un alguacil?'}, {M, 'Tachadlo dos veces.'}} end
-  end,
-  door = function(G, E) return E.play('final') end,
+  door = function(G, E) E.goal = nil; return E.play('final') end,
 }
 
 ---------------------------------------------------------------- vida del capítulo
 function C.setup(G, E)
-  C.nTacha, C.nVoz, C.showT, C.downT = 0, 0, nil, nil
-  G.night = false; G.memo = 0
+  G.night = false; G.memo = 0; E.goal = nil
   C.urraca = E.npc('urraca', 8790, 380, 'sit', -1)
   C.urraca2 = E.npc('urraca', 15668, 260, 'sit', -1)
   C.ibarra = E.npc('ibarra', 11228, -380, 'slump', -1)
@@ -207,18 +120,7 @@ function C.setup(G, E)
   end
 end
 
-function C.update(G, E, dt)
-  local p = G.p
-  -- vecinos de la corrala
-  if C.showT and not E.seen.v_fin then
-    if zoneDead(G, 'a1') and p.x > 13900 and p.x < 14920 then E.seen.v_fin = true; E.q = {}; E.say{{'VIEJA DEL CANDIL', '¿Sois el que ha tocado la campana? Llevaba yo todo el día echándola de menos.'}} end
-    if G.t - C.showT > 60 and inShow(G) and E.once('v_tarde') then E.say('VIEJA DEL CANDIL', 'Hijo, que mañana hay oficios.') end
-  end
-  -- la memoria de la nieve, mientras sube el pozo
-  G.memo = max(0, min(1, (G.memo or 0) + (inWell(G) and dt*1.5 or -dt*0.8)))
-  -- Bracamonte da instrucciones mientras pelean los suyos
-  if E.seen.bracamonte and inDuel(G) and not zoneDead(G, 'jefe') and not E.line and not E.q[1] and E.once('medida') then E.say(B, '¡Medida, Gómez, medida! ¡No, la otra!') end
-end
+function C.update(G, E, dt) end
 
 ---------------------------------------------------------------- dibujo propio del capítulo
 local WOOD = {0.36, 0.26, 0.17, 1}
