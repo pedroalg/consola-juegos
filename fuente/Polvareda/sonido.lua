@@ -10,7 +10,7 @@ function S.carga()
     if ok then fx[n] = {s}; for i = 2, k do fx[n][i] = s:clone() end end
   end
   for _, n in ipairs{'motor1', 'motor2', 'tierra', 'publico', 'rival', 'musica'} do
-    local ok, s = pcall(love.audio.newSource, 'snd/' .. (n == 'rival' and 'motor2' or n) .. '.ogg', n == 'musica' and 'stream' or 'static')
+    local ok, s = pcall(love.audio.newSource, 'snd/' .. n .. '.ogg', n == 'musica' and 'stream' or 'static')
     if ok then s:setLooping(true); s:setVolume(n == 'musica' and .5 or 0); bucle[n] = s end
   end
 end
@@ -53,7 +53,7 @@ function S.carrera(dt)
   local carga = c.gas > 0 and 1 or .62
   local x = max(0, min(1, (rpm - .25) / .45))
   vol('motor1', .50 * carga * (1 - x), .7 + rpm * 1.75)
-  vol('motor2', .42 * carga * x, .34 + rpm * .98)
+  vol('motor2', .42 * carga * x, .50 + rpm * .84)
   local t = c.aire <= 0 and C.estado ~= 'cuenta' and min(.55, v * .007 + c.desl * .06) or 0
   vsuelo = vsuelo + (t - vsuelo) * (1 - math.exp(-dt * 14))
   vol('tierra', vsuelo, .85 + v * .012)

@@ -23,3 +23,9 @@ La anfitriona elige modo, circuito, nivel, vueltas y manejo: `prepara`, la invit
 Pausa compartida. Si se corta o uno se va, `C.suelta()` pasa sus coches a la máquina. Coche 1 = anfitriona, 7 = invitada.
 
 Prueba con dos copias en la misma máquina: `SAL=/tmp/r PERDIDA=.1 RETARDO=.03 MODO=1 CIR=4 sh probar_red.sh` (guion en `dev_red.lua`).
+
+## Sonidos
+
+`sonidos.py` hace los sintetizados (cuenta, verde, bote, menu, ok, vuelta, pierde siguen siendo suyos). Desde la 0.5 los motores, rival, tierra, público, nitro, cae,
+golpe, agua, gana y la música son de ElevenLabs: `TRAMO=1.57,30.37 python3 sonidos_eleven.py <mp3>` los recorta, iguala y cierra en bucle.
+Si se vuelve a ejecutar `sonidos.py` los pisa. motor1 suena a 78 Hz y motor2 a 134 Hz; `sonido.lua` los cruza cuando ambos dan 120 Hz.
