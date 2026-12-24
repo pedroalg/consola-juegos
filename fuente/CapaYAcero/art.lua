@@ -1000,6 +1000,7 @@ function A.init()
   A.fSmall = lg.newFont('font/LiberationSerif-Italic.ttf', 21)
   A.fSay   = lg.newFont('font/LiberationSerif-Regular.ttf', 28)
   A.fName  = lg.newFont('font/LiberationSerif-Bold.ttf', 21)
+  A.fBub   = lg.newFont('font/LiberationSerif-Regular.ttf', 25)
   local vw, vh = 96, 54
   local id = love.image.newImageData(vw, vh)
   for y = 0, vh-1 do for x = 0, vw-1 do
@@ -1307,7 +1308,7 @@ function A.drawWorld(G, ui, t)
         end
       end
       if e.shout and (e.shoutT or 0) > 0 then
-        shadowText(A.fHud, e.shout, e.x+e.w/2-120, e.y-78, 240, 'center', 1, 0.95, 0.8, clamp01(e.shoutT*4))
+        E.bubble(A, e.x+e.w/2, e.y-48, e.x+e.w/2, e.y-14, e.shout, {shout=true, a=clamp01(e.shoutT*4)})
       elseif e.state == 'pistol' then
         -- pistola de rueda: la línea marca el tiro
         local k = clamp01(e.t/0.95)

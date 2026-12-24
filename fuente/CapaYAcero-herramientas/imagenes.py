@@ -32,5 +32,6 @@ d.text((79, 129), ver, font=ImageFont.truetype(F, 27), fill=(255, 219, 128), anc
 # ilustraciones de las escenas (esc_*.png), a 1280x720
 for f in sorted(os.listdir(D)):
     if f.startswith('esc_') and f.endswith('.png'):
-        Image.open(f'{D}/{f}').convert('RGB').resize((1280, 720), Image.LANCZOS).save(f'{SAL}/{f[:-4]}.jpg', quality=88)
+        im = Image.open(f'{D}/{f}').convert('RGB')   # las viñetas (esc_v_*) son cuadradas
+        im.resize((900, 900) if im.width == im.height else (1280, 720), Image.LANCZOS).save(f'{SAL}/{f[:-4]}.jpg', quality=88)
         print(f)

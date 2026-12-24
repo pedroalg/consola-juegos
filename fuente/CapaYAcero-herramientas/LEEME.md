@@ -77,3 +77,11 @@ doce frases en el capítulo, sin cárcel ni escribano (rebobinar es rebobinar), 
 frase, y un objetivo siempre a la vista (`E.goal`). Quedan sin usar en cap1: vecinos hablando, voces de la memoria.
 El guion largo sigue en el documento como referencia de la historia, no del texto en pantalla.
 En esta máquina LÖVE con llvmpipe falla («Illegal instruction»): usar `GALLIUM_DRIVER=softpipe` (lento).
+
+## 2.3: cómic
+
+Pedro: la 2.2 «mucho mejor, aunque un poco simple y seco»; eligió bocadillos, viñetas y objetivo en el mundo.
+- `E.bubble`: bocadillo con pico. Las frases sueltas salen sobre quien habla (`C.who` dice quién es); los gritos del jefe, con borde de picos.
+- Páginas de cómic en las escenas: `{page={anchos}}`, un paso `{panel={img=, cap=, foot=, says={...}}}` por viñeta y `{page=false}`.
+  Las viñetas nuevas son cuadradas (`esc_v_*.png`, 337 créditos cada una: el descuento se acabó).
+- `E.setGoal(texto, destino, nombre corto)`: cartel grande 2,5 s y flecha dorada (en el borde con metros, o botando sobre el destino).

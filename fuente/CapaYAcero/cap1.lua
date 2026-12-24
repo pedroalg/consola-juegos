@@ -28,43 +28,68 @@ local function nightfall(G, E)
   for i, c in ipairs(G.L.checkpoints) do if c.x == 11390 then G.cp = max(G.cp, i) end end
   G.snapCamera()
   if C.ibarra then C.ibarra.state = 'dead' end
-  E.goal = 'Escapa por los tejados'
+  E.setGoal('Escapa por los tejados', {x=22800, y=-140}, 'Salida')
 end
 
 -- Lenguaje llano y frases cortas (lo pidió Pedro). Solo paran el juego el arranque (una frase), la campana y el final.
+-- Las tres se cuentan como páginas de cómic: {page={anchos}} y luego una viñeta por paso.
+-- En says: {quién, frase, x=, y= (a dónde apunta el pico, en fracción de la viñeta), at= (borde de la caja), cx=}
 C.scenes = {
   intro = {
-    {title='Madrid, 1628'},
-    say(M, 'Me pagan por recoger un libro en esa torre.'),
-    {fn=function(G, E) E.goal = 'Llega a la torre' end},
+    {page={1}},
+    {panel={img='v_torre', fy=0, cap='Madrid, 1628', big=true,
+      says={{M, 'Me pagan por recoger un libro en esa torre.', x=0.4, y=0.22, at=0.36, cx=0.6}}}},
+    {page=false, fn=function(G, E) E.setGoal('Llega a la torre', {x=11160, y=-430}, 'Torre') end},
   },
 
   contador = {
-    say(I, 'Toma el libro. Alguien cobra la paga de mil soldados muertos.'),
-    say(I, 'Me han matado por saberlo. Ahora irán a por ti.'),
-    {fn=function(G, E) if C.ibarra then C.ibarra.state = 'dead' end end},
-    note('Los guardias rodean la torre. Toca la campana para distraerlos.'),
-    {prompt='Tira de la soga', n=3, each=function(G, E, n)
-      if n < 3 then S.play('rope', 0.7, 0.8); G.shake = 6
-      else S.play('bell', 1); G.shake = 16; G.flash = 0.7 end
-    end},
-    {img='caida'}, {wait=0.8},
-    note('La soga se rompe y caes al vacío.'),
-    {prompt='Rebobina', need='rew'},
-    {img=false, fn=nightfall},
+    {page={1, 1, 1}},
+    {panel={img='v_libro', fx=0.4, says={
+      {I, 'Toma el libro. Alguien cobra la paga de mil soldados muertos.', x=0.2, y=0.4, at=0.58, cx=0.42},
+      {I, 'Me han matado por saberlo. Ahora irán a por ti.', x=0.2, y=0.4, at=0.82, cx=0.5, notail=true}}},
+      fn=function(G, E) if C.ibarra then C.ibarra.state = 'dead' end end},
+    {panel={img='v_campana', fx=0.3, cap='Los guardias rodean la torre.',
+      says={{M, '¡La campana los distraerá!', x=0.24, y=0.36, at=0.62, cx=0.45}}},
+      prompt='Tira de la soga', n=3, each=function(G, E, n)
+        if n < 3 then S.play('rope', 0.7, 0.8); G.shake = 6
+        else S.play('bell', 1); G.shake = 16; G.flash = 0.7 end
+      end},
+    {panel={img='caida', fx=0.29, foot='La soga se rompe. ¡Caes al vacío!'}, prompt='Rebobina', need='rew'},
+    {page=false, fn=nightfall},
   },
 
   final = {
-    {img='sacristia'},
-    say(M, 'En el libro están mis cuarenta y tres soldados. Todos muertos. Todos cobrando.'),
-    say(U, '¿Y quién se queda el dinero?'),
-    say(M, 'Eso voy a averiguar. Uno de ellos firmó en Sevilla hace un mes. Está vivo.'),
-    {img='gabinete'},
-    note('En un palacio de Madrid, alguien ya sabe que tienes el libro.'),
-    {img='negro', snd={'bell', 0.8}}, {title='Capítulo 2', sub='Sevilla'},
+    {page={1.25, 0.85, 1.1}},
+    {panel={img='sacristia', says={
+      {M, 'En el libro están mis 43 soldados. Muertos. Y todos cobran.', x=0.42, y=0.5, at=0.6, cx=0.4},
+      {U, '¿Y quién se queda el dinero?', x=0.86, y=0.3, at=0.25, cx=0.68}}}},
+    {panel={img='v_cuentas', fx=0.6, says={
+      {M, 'Uno firmó hace un mes, en Sevilla. ¡Está vivo!', x=0.75, y=0.06, at=0.16, cx=0.5}}}},
+    {panel={img='gabinete', fx=0.3, cap='En un palacio de Madrid...', foot='Alguien ya sabe que tienes el libro.'}},
+    {page=false, img='negro', snd={'bell', 0.8}}, {title='Capítulo 2', sub='Sevilla'},
     {fn=function(G, E) G.st = 'end'; G.endT = 0; S.play('fanfare', 0.6) end},
   },
 }
+
+-- quién dice cada frase suelta, para ponerle el bocadillo encima
+function C.who(G, E, who)
+  local p = G.p
+  if who == M then return p end
+  if who == I then return C.ibarra end
+  if who == U then
+    local a, b = C.urraca, C.urraca2
+    if not a or a.hidden then return b end
+    return (b and abs(b.x-p.x) < abs(a.x-p.x)) and b or a
+  end
+  local best, bd
+  for _, e in ipairs(G.enemies) do
+    if e.state ~= 'dead' and ((who == B) == (e.boss and true or false)) then
+      local d = abs(e.x-p.x)
+      if d < 1100 and (not bd or d < bd) then best, bd = e, d end
+    end
+  end
+  return best
+end
 
 ---------------------------------------------------------------- disparadores por lugar
 local function zoneDead(G, z)
@@ -87,7 +112,7 @@ C.triggers = {
   {id='contador', x0=11060, x1=11260, sup='p5', scene='contador'},
   {id='tregua', x0=15560, x1=15700, sup='r1', say={{U, 'Conozco una salida: la iglesia de San Felipe. Sigue por los tejados.'}}},
   {id='desvan', x0=21040, x1=21200, y0=110, y1=130, say={{M, 'Estatuas de madera... Alguna respira.'}}},
-  {id='bracamonte', x0=22750, x1=23000, y0=-110, y1=-90, fn=function(G, E) E.goal = 'Vence al alguacil' end, say={
+  {id='bracamonte', x0=22750, x1=23000, y0=-110, y1=-90, fn=function(G, E) E.setGoal('Vence al alguacil', function(G) for _, e in ipairs(G.enemies) do if e.boss then return e end end end) end, say={
     {B, 'Soy el alguacil Bracamonte. Dame el libro y la espada.'}}},
 }
 
@@ -97,10 +122,10 @@ C.on = {
   fase2 = function(G, E) E.q = {}; E.say(B, 'Ahora yo. Aviso cada golpe: así de bueno soy.') end,
   fase3 = function(G, E) E.q = {}; E.say(B, '¡Se acabaron las reglas!') end,
   bossdown = function(G, E)
-    E.q = {}; E.goal = 'Sal por la puerta'
+    E.q = {}; E.setGoal('Sal por la puerta', {x=G.L.door.x, y=G.L.door.y-60}, 'Puerta')
     E.say{{B, 'Me rindo. Vete.'}}
   end,
-  door = function(G, E) E.goal = nil; return E.play('final') end,
+  door = function(G, E) E.setGoal(nil); return E.play('final') end,
 }
 
 ---------------------------------------------------------------- vida del capítulo
@@ -148,6 +173,13 @@ function C.draw(G, E, t, A, x0, x1)
         end
       end
     end
+  end
+  -- la torre brilla mientras sea el objetivo
+  if E.goal == 'Llega a la torre' and x1 > 10700 and x0 < 11600 then
+    lg.setBlendMode('add')
+    lg.setColor(1, 0.78, 0.35, 0.35 + 0.12*sin(t*3)); lg.draw(A.glow, 11160-190, -470-190, 0, 380/64)
+    lg.setColor(1, 0.9, 0.6, 0.5 + 0.2*sin(t*4.3)); lg.draw(A.glow, 11160-70, -470-70, 0, 140/64)
+    lg.setBlendMode('alpha')
   end
   -- figuras del desván
   for _, s in ipairs(C.statues or {}) do
