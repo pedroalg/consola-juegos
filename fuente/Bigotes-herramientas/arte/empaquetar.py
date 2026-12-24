@@ -59,12 +59,12 @@ for f in sorted(glob.glob(BI+'/*.npz')):
     c, a = os.path.basename(f)[:-4].split('_'); crs.setdefault(c, []).append((a, f))
 small = Atlas('fx')
 for c, l in crs.items():
-    A = small if c in ('rata', 'cangrejo', 'escarabajo', 'pez', 'corazon', 'cuervo', 'gaviota', 'murcielago', 'vecina') else Atlas(c); D['anim'][c] = {}
+    A = small if c in ('rata', 'cangrejo', 'escarabajo', 'pez', 'pezoro', 'corazon', 'cuervo', 'gaviota', 'murcielago', 'vecina') else Atlas(c); D['anim'][c] = {}
     for a, f in l:
-        z = np.load(f); fr = z['f']; x0, x1, z0, z1 = z['box']; n = len(fr); m = dict(fps=int(z['fps']), loop=bool(z['loop']), f=[None]*n); D['anim'][c][a] = m; nk = z['neck']
+        z = np.load(f); fr = z['f']; x0, x1, z0, z1 = z['box']; n = len(fr); u = 16/float(z['ppt']); D.setdefault('unit', {})[c] = round(u, 6); m = dict(fps=int(z['fps']), loop=bool(z['loop']), f=[None]*n); D['anim'][c][a] = m; nk = z['neck']
         for i in range(n):
-            t, ax, cy = trim(fr[i]); ex = [round(float(nk[i][0])*16, 2), round(-float(nk[i][2]+nk[i][1]*.087)*16, 2)] if c == 'gato' else []
-            A.add(t, (lambda m, i, t, ox, oy, ex: lambda P, x, y: m['f'].__setitem__(i, [P, x, y, t.shape[1], t.shape[0], ox, oy]+ex))(m, i, t, round(x0*16+ax*U, 2), round(-z1*16+cy*U, 2), ex))
+            t, ax, cy = trim(fr[i]); ex = [round(float(nk[i][0])*16, 2), round(-float(nk[i][2]+nk[i][1]*.087)*16, 2)] if c in ('gato', 'nube') else []
+            A.add(t, (lambda m, i, t, ox, oy, ex: lambda P, x, y: m['f'].__setitem__(i, [P, x, y, t.shape[1], t.shape[0], ox, oy]+ex))(m, i, t, round(x0*16+ax*u, 2), round(-z1*16+cy*u, 2), ex))
     if A is not small: A.build()
 small.build()
 for f in sorted(glob.glob(FO+'/*_z.png')):

@@ -20,7 +20,9 @@ def reset(samples=48):
     cam.data.type = 'ORTHO'; cam.data.clip_end = 500
     return s
 
+CMAP = {}  # cambios de color para sacar variantes de un personaje
 def hexc(h, k=1):
+    h = CMAP.get(h, h)
     c = [int(h[i:i+2], 16)/255 for i in (1, 3, 5)]
     return tuple((x/12.92 if x <= .04045 else ((x+.055)/1.055)**2.4)*k for x in c)+(1,)
 

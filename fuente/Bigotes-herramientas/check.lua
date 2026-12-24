@@ -18,7 +18,7 @@ local function node(p) return math.floor((p.x+p.w/2)/TS), math.floor((p.y+p.h+1)
 local results = {}
 local function sim(sx, sy, script, onPos)
   local p = G.newPlayer(sx*TS+3, sy*TS-18); p.ground = true; p.inv = 0
-  G.pl = p; G.st = 'play'; G.ents = {}; G.stop = 0; G.crates = {}; G.parts = {}; G.pops = {}
+  G.pl = p; G.st = 'play'; G.ents = {}; G.stop = 0; G.pls = {p}; G.crates = {}; G.parts = {}; G.pops = {}
   clearI()
   local land = {}
   local moved = false
@@ -58,7 +58,7 @@ scripts[#scripts+1] = function(f, p) if f < 3 then return {down=true, jump=true,
 local function check(n)
   G.loadLevel(n)
   local fishes, goal = {}, nil
-  for _, s in ipairs(L.spawns) do if s.t == 'fish' or s.t == 'milk' then fishes[#fishes+1] = s elseif s.t == 'goal' then goal = s end end
+  for _, s in ipairs(L.spawns) do if s.t == "fish" or s.t == "milk" or s.t == "gold" then fishes[#fishes+1] = s elseif s.t == 'goal' then goal = s end end
   local got = {}
   local reachedGoal = false
   local function onPos(p)

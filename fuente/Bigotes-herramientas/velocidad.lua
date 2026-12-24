@@ -5,7 +5,7 @@ local L, G = require 'level', require 'game'; local I = G.I
 local function run(name, key)
   G.newGame(1)
   for y = 0, L.ROWS-1 do for x = 0, L.COLS-1 do L.map[y][x] = y >= L.GY and 1 or 0; L.lad[y][x] = nil end end
-  G.ents, G.crates = {}, {}; local p = G.newPlayer(40, L.GY*16-18); G.pl = p; G.cpi = 99
+  G.ents, G.crates = {}, {}; local p = G.newPlayer(40, L.GY*16-18); G.pl = p; G.pls = {p}; G.cpi = 99
   local top, jumps, jx, far, high, x0, was = 0, 0, nil, 0, 0, p.x, true
   for f = 1, 420 do
     for _, a in ipairs{'left','right','up','down','jump','act','start','pause','mute'} do local v = key(a, f, p); I[a..'P'] = v and not I[a]; I[a] = v end

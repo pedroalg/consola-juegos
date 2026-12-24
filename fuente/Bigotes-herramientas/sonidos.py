@@ -85,7 +85,9 @@ def nota(s):
     m = N_[s[0]]; i = 1
     while i < len(s) and s[i] in '#-': m += 1 if s[i] == '#' else -1; i += 1
     return m+12*(int(s[i:])+1)
+SOLO = os.environ.get('SOLO') # SOLO=jefe: rehace solo esa pieza
 def tocar(nombre, bpm, pistas, compases, tiempos=4, swing=0., pk=.6, gan=.55):
+    if SOLO and nombre != SOLO: return
     """pistas: (programa, canal, volumen, panorama, [(tiempo, nota o lista, duración, fuerza)])"""
     mid = mido.MidiFile(ticks_per_beat=480); tr = mido.MidiTrack(); mid.tracks.append(tr); tr.append(mido.MetaMessage('set_tempo', tempo=mido.bpm2tempo(bpm))); ev = []; tot = compases*tiempos
     for prog, ch, vol, pan, ns in pistas:
@@ -149,5 +151,15 @@ def musica():
     A2 = "g4:0.5 c5:0.5 e5:0.5 d5:0.5 c5:1 g4:1 a4:0.5 c5:0.5 e5:0.5 d5:0.5 c5:1.5 r:0.5 b4:0.5 d5:0.5 f5:0.5 e5:0.5 d5:1 b4:1 c5:1.5 g4:0.5 e4:1 r:1"; B2 = "e5:1 d5:0.5 c5:0.5 d5:1 g4:1 f5:1 e5:0.5 d5:0.5 e5:1.5 r:0.5 g5:1 f5:0.5 e5:0.5 d5:0.5 e5:0.5 f5:0.5 d5:0.5 c5:2.5 r:1.5"
     a2, _ = mel(A2, 80); b2, _ = mel(B2, 82); q1 = [('c', '6'), ('a', 'm7'), ('g', '7'), ('c', '6')]; q2 = [('c', 'M7'), ('d', 'm7'), ('g', '7'), ('c', '6')]; pr = q1+q1+q2+q1
     tocar('casa', 112, [(32, 0, 110, 60, andante(pr)), (26, 1, 90, 84, [(i*4+q, voces(acorde(*c), 55), d, v) for i, c in enumerate(pr) for q, d, v in ((0, .5, 48), (1.5, .3, 44), (3, .5, 46))]), (71, 2, 100, 48, des(a2, 0)+des(b2, 32)), (11, 3, 92, 74, des(a2, 16)+des(a2, 48)), (0, PJ, 74, 64, escobillas(16))], 16, 4, swing=.16)
-efectos(); ambientes(); musica()
+def jefe(): # persecución: bajo en corcheas, metales y tambores
+    random.seed(5); P_ = [('c', 'm'), ('c', 'm'), ('a-', 'M'), ('g', '7'), ('c', 'm'), ('f', 'm'), ('d', 'd'), ('g', '7')]*2; bs = []
+    for i, c in enumerate(P_):
+        x = 36+((acorde(*c)[0]-4) % 12)+4-4*0; bs += [(i*4+q*.5, x+(12 if q in (3, 6) else 0)+(1 if q == 7 else 0), .42, 104-10*(q % 2)) for q in range(8)]
+    a, _ = mel("c5:0.5 r:0.5 c5:0.5 e-5:0.5 d5:0.5 c5:0.5 g4:1 r:1 c5:0.5 e-5:0.5 f#5:1 f5:0.5 e-5:0.5 e-5:1.5 c5:0.5 a-4:1 c5:1 b4:0.5 d5:0.5 f5:0.5 a-5:0.5 g5:2 g5:1 f5:0.5 e-5:0.5 d5:0.5 e-5:0.5 c5:1 f5:1 e-5:0.5 d5:0.5 c5:0.5 d5:0.5 f5:1 a-5:1 g5:0.5 f5:0.5 e-5:0.5 d5:0.5 c5:1 b4:1 d5:1 g4:1 b4:0.5 c5:0.5", 92)
+    st = [(i*4+q, voces(acorde(*c)[:3], 55), .25, 88) for i, c in enumerate(P_) for q in (0, 1.5, 3)]
+    dr = [(i*4+q, n, .15, v) for i in range(16) for q, n, v in ((0, 36, 108), (1.5, 36, 84), (2, 36, 96), (1, 38, 104), (3, 38, 106), (3.75, 38, 60), (0, 42, 60), (.5, 42, 44), (1, 42, 58), (1.5, 42, 44), (2, 42, 60), (2.5, 42, 44), (3, 42, 58), (3.5, 46, 54))]+[(28+q, n, .2, 100) for q, n in ((2, 47), (2.5, 45), (3, 43), (3.5, 41))]+[(60+q, n, .2, 100) for q, n in ((2, 47), (2.5, 45), (3, 43), (3.5, 41))]+[(0, 49, 1, 90), (32, 49, 1, 90)]
+    tocar('jefe', 152, [(33, 0, 112, 60, bs), (61, 1, 88, 78, st), (56, 2, 88, 50, des(a, 0)), (71, 3, 92, 52, des(a, 32)), (48, 4, 60, 64, [(i*4, voces(acorde(*c)[:3], 48), 3.9, 62) for i, c in enumerate(P_)]), (0, 9, 100, 64, dr)], 16, 4)
+def rebote(): d = .28; x = t(d); save('boing1', np.sin(2*np.pi*np.cumsum(glide([(0, 170), (.25, 420), (1, 300)], d)*(1+.12*np.sin(2*np.pi*26*x)))/SR)*env(d, .004, 4), .42)
+if not SOLO: efectos(); ambientes(); musica()
+rebote(); jefe()
 print(len(os.listdir(OUT)), sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT))/1e6, 'MB')

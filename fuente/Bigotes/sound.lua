@@ -13,7 +13,7 @@ function M.load()
   end
   if fx.purr then purr = fx.purr[1]:clone(); purr:setLooping(true); purr:setVolume(0) end
 end
-local alias = {grab='grab', die='die', stomp='stomp'}
+local alias = {boing='boing', grab='grab', die='die', stomp='stomp'}
 function M.play(n, pan)
   if M.muted then return end
   n = alias[n] or n; local l = fx[n]; if not l then return end
@@ -26,6 +26,7 @@ function M.play(n, pan)
   if pan and s:getChannelCount() == 1 then s:setRelative(true); s:setPosition(math.max(-1, math.min(1, pan))*.8, 0, -.6) end
   s:play()
 end
+function M.boss(on, th) M.theme({music=on and 'jefe' or th.music, amb_s=th.amb_s}) end
 function M.theme(th)
   if not love.audio then return end
   if M.mn ~= th.music then if mus then mus:stop() end; mus = src('snd/mus_'..th.music..'.ogg', 'stream'); M.mn = th.music; if mus then mus:setLooping(true); mus:setVolume(0); mus:play() end end
