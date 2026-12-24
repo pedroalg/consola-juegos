@@ -34,7 +34,7 @@ end
 ---------------------------------------------------------------- Bigotes
 function A.cat(x, y, face, an, at, o)
   o = o or {}
-  local i = D.at('gato', an, at); if an == 'turn' then i = max(1, 3-floor(at/2.4)) end
+  local i = o.cyc and floor(o.cyc*#D.data.anim.gato[an].f)+1 or D.at('gato', an, at); if an == 'turn' then i = max(1, 3-floor(at/2.4)) end
   local f = D.data.anim.gato[an].f[i]; local sq = o.sq or 0; local sx, sy = face*(1+sq), 1-sq
   if o.scarf then A.scarf(x+(f[8]-2.2)*sx, y+(f[9]+2.6)*sy, face, o.t or 0, o.wind, o.scarf) end
   g.setColor(o.c or {1, 1, 1}); if o.scarf and an ~= 'climb' then A.drawScarf(); g.setColor(o.c or {1, 1, 1}) end
@@ -52,10 +52,9 @@ function A.enemy(e, t)
   local x, y = e.x+e.w/2, e.y+e.h; local k = e.t == 'rat' and 1.12 or 1; local r = 0
   if e.t == 'fly' then y = e.y+e.h+(e.s == 'perch' and 0 or 4) end
   if e.dead then r = e.rot or 0; y = y-e.h/2 end
-  local at = e.at*(a == 'run' and max(.5, abs(e.vx)/(e.t == 'dog' and 2 or 1.2)) or a == 'walk' and max(.4, abs(e.vx)/.7) or 1)
-  if e.t == 'dog' or e.t == 'rat' then e.cyc = (e.cyc or 0)+(e.an == e.dan and (at-(e.lat or 0)) or 0) end
-  e.dan = e.an
-  local i = D.at(e.kind, a, at); local b = e.hit > 0 and 0 or 0
+  -- patas al ritmo de la distancia recorrida
+  local cy = e.t == 'dog' and (a == 'run' and 50 or a == 'walk' and 15 or a == 'sniff' and 11) or e.t == 'rat' and (a == 'run' and 17 or a == 'roll' and 26)
+  local i = cy and floor((e.dist or 0)/cy%1*#set[a].f)+1 or D.at(e.kind, a, e.at)
   g.setColor(1, 1, 1, e.fade or 1)
   local sx = e.dir*k; if e.dead then D.frame(e.kind, a, i, x, y+e.h/2, sx, -k, 0) else D.frame(e.kind, a, i, x, y+(e.t == 'fly' and e.s == 'perch' and 3 or 0), sx, k, r) end
   if e.hit > 0 then g.setBlendMode('add'); g.setColor(1, 1, 1, e.hit/8); D.frame(e.kind, a, i, x, y, sx, k, r); g.setBlendMode('alpha') end

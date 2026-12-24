@@ -205,7 +205,7 @@ local function world()
     local wind = (TH.wind or 0)+(TH.rain or 0)*.3
     if G.st == 'dead' and not G.fell then A.cat(pl.x+5, pl.y+pl.h, pl.face, 'hurt', 0, {t=t, scarf=st, wind=wind, r=(100-G.tmr)*.07*pl.face})
     elseif not G.fell then
-      A.cat(pl.x+5, pl.y+pl.h, pl.face, pl.an, pl.an == 'run' and pl.at*math.max(.75, math.abs(pl.vx)/1.95) or pl.at, {t=t, scarf=st, wind=wind, sq=sq, c=pl.inv > 0 and pl.acts ~= 'hurt' and G.st == 'play' and math.floor(G.frame/4)%2 == 1 and {1, 1, 1, .4} or nil, white=pl.acts == 'hurt' and pl.act > 11 and .7 or nil})
+      A.cat(pl.x+5, pl.y+pl.h, pl.face, pl.an, pl.at, {cyc=(pl.an == 'run' or pl.an == 'walk' or pl.an == 'crun' or pl.an == 'crawl') and pl.cyc or nil, t=t, scarf=st, wind=wind, sq=sq, c=pl.inv > 0 and pl.acts ~= 'hurt' and G.st == 'play' and math.floor(G.frame/4)%2 == 1 and {1, 1, 1, .4} or nil, white=pl.acts == 'hurt' and pl.act > 11 and .7 or nil})
     end
     if pl.carry and pl.an ~= 'pick' then local k = pl.carry; A.crate(k.x+pl.face*.5, k.y-k.lift+(pl.an == 'crun' and math.sin(pl.at*.36)*.6 or 0), 0) end
   end
