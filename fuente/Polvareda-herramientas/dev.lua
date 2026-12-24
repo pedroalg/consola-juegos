@@ -10,7 +10,7 @@ return function(J, aj)
   aj.circuito = tonumber(os.getenv 'CIR' or 1)
   if modo == 'menus' then
     local pasos = {
-      function() end, function() love.keypressed 'down'; love.keypressed 'down'; love.keypressed 'down'; love.keypressed 'return' end,
+      function() end, function() J.sel = 2; love.keypressed 'right'; love.keypressed 'right' end, function() J.sel = 1 end, function() J.sel = #J.menu; love.keypressed 'return' end,
       function() love.keypressed 'escape'; J.sel = 1; love.keypressed 'return'; for _ = 1, 100 do love.update(1 / 60) end end,
       function() for _ = 1, 260 do love.update(1 / 60) end; love.touchpressed(1, 120, love.graphics.getHeight() - 90); love.touchmoved(1, 160, love.graphics.getHeight() - 90) end,
       function() love.keypressed 'p' end,
@@ -19,6 +19,18 @@ return function(J, aj)
     function love.draw() k = k + 1; if not pasos[k] then love.event.quit() return end; pasos[k](); J.dibuja(); foto('menu' .. k) end
     local u = love.update; love.update = function(dt) end; local real = u
     for i, f in ipairs(pasos) do pasos[i] = function() love.update = real; f(); love.update = function() end end end
+    return
+  end
+  if modo == 'coches' then                        -- todos los modelos, por delante y por detrás
+    love.update = function() end
+    local v = {.6, 2.6, 4.2}
+    function love.draw()
+      k = k + 1
+      if k > 3 then love.event.quit() return end
+      J.dibuja(); love.graphics.origin(); love.graphics.clear(.55, .50, .45); love.graphics.setColor(1, 1, 1); love.graphics.setBlendMode('alpha', 'premultiplied')
+      for i = 1, #C.MODELOS do love.graphics.draw(Mu.vitrina(i, i, 0, v[k]), ((i - 1) % 4) * 480, math.floor((i - 1) / 4) * 350, 0, 480 / 660) end
+      love.graphics.setBlendMode 'alpha'; foto('coches' .. k)
+    end
     return
   end
   if modo == 'red' then return require 'dev_red' (J, aj, foto) end
@@ -32,7 +44,7 @@ return function(J, aj)
     local function di(n, ok) print((ok and 'bien  ' or 'MAL   ') .. n) end
     love.graphics.origin(); J.dibuja()
     local P = require 'pista'
-    J.sel = 2
+    J.sel = 3
     for i = 1, 5 do
       love.keypressed 'right'; pasa(40); love.graphics.origin(); J.dibuja()
       di('circuito ' .. P.d.nombre .. string.format('  texturas %.0f MB', love.graphics.getStats().texturememory / 1e6), P.i == i % 4 + 1)

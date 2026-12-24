@@ -29,6 +29,33 @@ C.PILOTOS = {
   {nombre = 'Nevera', num = 58, c1 = {.92, .93, .95}, c2 = {.90, .25, .50}, linea = -.7, fila = 4},
   {nombre = 'Dos', num = 2, c1 = {.0, .70, .68}, c2 = {1, .95, .85}},          -- el jugador de la otra consola
 }
+-- Carrocerías: solo cambian el aspecto, todas corren igual. El piloto n lleva la n, salvo que la elija un jugador.
+-- ruedas delante y detrás: diámetro, ancho (1 = la de la camioneta) y separación al centro
+C.MODELOS = {
+  {id = 'camioneta', nombre = 'Camioneta', rd = 1, ad = 1, sd = 1, rt = 1, at = 1, st = 1},
+  {id = 'buggy', nombre = 'Buggy', rd = .92, ad = .72, sd = 1.02, rt = 1.10, at = 1.25, st = 1.02},
+  {id = 'bolido', nombre = 'Bólido', rd = .88, ad = .70, sd = 1.02, rt = 1.14, at = 1.35, st = 1.02},
+  {id = 'flecha', nombre = 'Flecha', rd = .92, ad = .85, sd = 1.03, rt = .92, at = .85, st = 1.03},
+  {id = 'mariquita', nombre = 'Mariquita', rd = 1, ad = .85, sd = .96, rt = 1.06, at = 1.05, st = .96},
+  {id = 'furgoneta', nombre = 'Furgoneta', rd = .94, ad = .80, sd = 1.02, rt = .94, at = .80, st = 1.02},
+  {id = 'todoterreno', nombre = 'Todoterreno', rd = 1.08, ad = 1.10, sd = 1.03, rt = 1.08, at = 1.10, st = 1.03},
+}
+-- reparte las carrocerías: a = la del jugador 1, b = la del jugador de la otra consola (o nil)
+function C.viste(a, b)
+  local usada = {[a] = true}
+  if b then usada[b] = true end
+  for _, c in ipairs(C.coches) do
+    if c.id > 1 and c.id < 7 and not usada[c.id] then c.mod = c.id; usada[c.id] = true
+    elseif c.id > 1 and c.id < 7 then c.mod = nil end
+  end
+  for id = 2, 6 do
+    local c = C.busca(id)
+    if c and not c.mod then
+      for k = 1, #C.MODELOS do if not usada[k] then c.mod = k; usada[k] = true break end end
+    end
+  end
+  for _, c in ipairs(C.coches) do if c.id == 1 then c.mod = a elseif c.id == 7 then c.mod = b or 7 end end
+end
 C.NIVELES = { -- ritmo en curva y motor del mejor rival; paso: lo que pierde cada rival respecto al anterior;
   -- espera: cuánto afloja el que va muy por delante de ti; fallo: segundos entre despistes
   {nombre = 'Fácil', ritmo = .83, motor = .87, paso = .017, espera = .05, fallo = 13},
@@ -76,6 +103,7 @@ function C.nueva(o)
     local x, y = P.en(s, b[2])
     C.botes[k] = {x = x, y = y, z = P.altura(x, y), t = 0}
   end
+  C.viste(o.coche or 1, o.coche2)
   C.clasifica()
 end
 

@@ -7,7 +7,7 @@ local VERSION = require 'version'
 local J = {pantalla = 'portada', t = 0}
 
 -- Ajustes y récords ----------------------------------------------------------
-local FABRICA = {velocidad = 5, giro = 5, derrape = 5, saltos = 5, zoom = 5, camara = 1, auto = 0, musica = 1, nivel = 2, vueltas = 3, circuito = 1, modo = 1}
+local FABRICA = {velocidad = 5, giro = 5, derrape = 5, saltos = 5, zoom = 5, camara = 1, auto = 0, musica = 1, nivel = 2, vueltas = 3, circuito = 1, modo = 1, coche = 1}
 local aj, mejorVuelta, mejores = {}, nil, {}
 local MODOS = {'En equipo', 'Todos contra todos', 'Solo los dos', 'Un jugador'}
 local CLAVE = {'equipo', 'todos', 'duelo'}
@@ -26,7 +26,7 @@ local function guarda()
   for id, v in pairs(mejores) do t[#t + 1] = 'mejor_' .. id .. '=' .. v end
   love.filesystem.write('ajustes.txt', table.concat(t, '\n'))
 end
-local LIM = {velocidad = {1, 9}, giro = {1, 9}, derrape = {1, 9}, saltos = {1, 9}, zoom = {1, 9}, camara = {1, 2}, auto = {0, 1}, musica = {0, 1}, nivel = {1, 3}, vueltas = {1, 9}, circuito = {1, #P.lista}, modo = {1, 4}}
+local LIM = {velocidad = {1, 9}, giro = {1, 9}, derrape = {1, 9}, saltos = {1, 9}, zoom = {1, 9}, camara = {1, 2}, auto = {0, 1}, musica = {0, 1}, nivel = {1, 3}, vueltas = {1, 9}, circuito = {1, #P.lista}, modo = {1, 4}, coche = {1, #C.MODELOS}}
 local function lee()
   for k, v in pairs(FABRICA) do aj[k] = v end
   local s = love.filesystem.read('ajustes.txt') or ''
@@ -161,7 +161,7 @@ local function empieza(demo)
   C.nombre = nil
   ponCircuito()
   R.dentro, manejoRed = false, nil
-  C.ajusta(aj); C.nueva{nivel = aj.nivel, vueltas = aj.vueltas, demo = demo}
+  C.ajusta(aj); C.nueva{nivel = aj.nivel, vueltas = aj.vueltas, demo = demo, coche = aj.coche}
   Mu.limpia(); Mu.modo = demo and 1 or aj.camara
   carteles = {}; record = false
   if demo then for _ = 1, 40 do C.paso(1 / 60) end C.avisos = {} end
@@ -176,7 +176,7 @@ local function montaRed(m)
   manejoRed = m.manejo; C.ajusta(manejoRed)
   local rem = {}
   for _, id in ipairs(m.orden) do rem[id] = host and id == 7 or not host and id ~= 7 end
-  C.nueva{nivel = m.nivel, vueltas = m.vueltas, orden = m.orden, yo = host and 1 or 7, remotos = rem, modo = CLAVE[m.modo]}
+  C.nueva{nivel = m.nivel, vueltas = m.vueltas, orden = m.orden, yo = host and 1 or 7, remotos = rem, modo = CLAVE[m.modo], coche = m.coche, coche2 = aj.coche}
   C.nombre = {[1] = host and 'Tú' or R.nombre(), [7] = host and R.nombre() or 'Tú'}
   R.carrera, R.dentro = m.n, true
   Mu.limpia(); Mu.modo = aj.camara; carteles = {}; record = false
@@ -189,7 +189,7 @@ local function correRed()
   numero_ = numero_ + 1
   local a, b = 1, 7
   if numero_ % 2 == 0 then a, b = b, a end       -- se turnan para salir el último
-  local m = {t = 'prepara', n = numero_ + 1000 * love.math.random(1, 900), circuito = aj.circuito, nivel = aj.nivel, vueltas = aj.vueltas, modo = aj.modo,
+  local m = {t = 'prepara', n = numero_ + 1000 * love.math.random(1, 900), circuito = aj.circuito, nivel = aj.nivel, vueltas = aj.vueltas, modo = aj.modo, coche = aj.coche,
     orden = aj.modo == 3 and {a, b} or {2, 3, 4, 5, a, b}, manejo = {velocidad = aj.velocidad, giro = aj.giro, derrape = aj.derrape, saltos = aj.saltos}}
   montaRed(m); R.envia(m)
 end
@@ -250,6 +250,7 @@ J.menus = {
   portada = {
     {n = 'Correr', a = J.corre, grande = true},
     {n = 'Dobles', v = function() return MODOS[aj.modo] end, c = function(d) aj.modo = (aj.modo - 1 + d) % 4 + 1 end, ancho = true, solo = 'red'},
+    {n = 'Coche', v = function() return C.MODELOS[aj.coche].nombre end, c = function(d) aj.coche = (aj.coche - 1 + d) % #C.MODELOS + 1; if C.demo then C.viste(aj.coche) end end, ancho = true, coche = true},
     {n = 'Circuito', v = function() return P.lista[aj.circuito].nombre end, c = function(d) aj.circuito = (aj.circuito - 1 + d) % #P.lista + 1; pendiente = .45 end, ancho = true},
     lista('Rivales', 'nivel', {'Fácil', 'Normal', 'Difícil'}),
     {n = 'Vueltas', v = function() return aj.vueltas end, c = function(d) aj.vueltas = (aj.vueltas - 1 + d) % 9 + 1 end},
@@ -279,7 +280,7 @@ J.menus = {
 J.menu, J.sel = J.menus.portada, 1
 -- con otra consola conectada, la anfitriona ve la fila «Dobles» y la invitada solo espera
 local completo = J.menus.portada
-local conRed, sinRed, espero = completo, {}, {completo[#completo]}
+local conRed, sinRed, espero = completo, {}, {completo[3], completo[#completo]}
 for _, f in ipairs(completo) do if f.solo ~= 'red' then sinRed[#sinRed + 1] = f end end
 local function menuPortada()
   local m = invitada() and espero or R.listo() and R.anfitrion() and conRed or sinRed
@@ -350,10 +351,14 @@ R.al('prepara', function(m)
     if not v or v < 1 or v > 9 then return end
     m.manejo[k] = v
   end
+  if type(m.coche) ~= 'number' or not C.MODELOS[m.coche] then m.coche = 1 end
   elegido = {circuito = m.circuito, nivel = m.nivel, vueltas = m.vueltas, modo = m.modo}
-  montaRed(m); R.envia{t = 'lista', n = m.n}
+  montaRed(m); R.envia{t = 'lista', n = m.n, coche = aj.coche}
 end)
-R.al('lista', function(m) if R.anfitrion() and J.pantalla == 'espera' and m.n == R.carrera then R.envia{t = 'ya', n = m.n}; sale() end end)
+R.al('lista', function(m) if R.anfitrion() and J.pantalla == 'espera' and m.n == R.carrera then
+  C.viste(aj.coche, type(m.coche) == 'number' and C.MODELOS[m.coche] and m.coche or 7)
+  R.envia{t = 'ya', n = m.n}; sale()
+end end)
 R.al('ya', function(m) if J.pantalla == 'espera' and m.n == R.carrera then sale() end end)
 R.al('pausa', function(m)
   if not R.dentro then return end
@@ -524,6 +529,11 @@ function J.dibuja()
     -- dibujo del circuito elegido, a la izquierda del menú
     local mx, my, mw = W / 2 - 452, 226, 330
     panel(mx, my, mw, 378, .74)
+    if J.menu[J.sel].coche then
+      lg.setColor(1, 1, 1); lg.setBlendMode('alpha', 'premultiplied'); lg.draw(Mu.vitrina(aj.coche, invitada() and 7 or 1, J.t), mx + 2, my + 66, 0, 326 / 660); lg.setBlendMode('alpha')
+      texto(C.MODELOS[aj.coche].nombre, mx + mw / 2, my + 34, 30, AMAR, 'c')
+      texto('Todos corren igual', mx + mw / 2, my + 346, 24, GRIS, 'c')
+    else
     lg.push(); lg.translate(mx + 24, my + 62); lg.setLineJoin('bevel')
     local t = trazo(el.circuito, 282 / 330)
     lg.setColor(.09, .06, .05); lg.setLineWidth(16); lg.line(t)
@@ -534,19 +544,20 @@ function J.dibuja()
     local m = mejores[d.id]
     if P.d == d then m = mejorVuelta end
     texto(m and 'Mejor vuelta ' .. tiempo(m) or 'Sin récord todavía', mx + mw / 2, my + 346, 24, GRIS, 'c')
+    end
     if invitada() then
       local x, y, w = W / 2 - 102, 226, 554
-      panel(x, y, w, 300, .74)
+      panel(x, y, w, 262, .74)
       texto('Conectado con ' .. R.nombre(), x + w / 2, y + 42, 32, AMAR, 'c')
-      texto('Elige y empieza la carrera la otra consola', x + w / 2, y + 88, 24, BLANCO, 'c')
+      texto('Elige y empieza la carrera la otra consola', x + w / 2, y + 82, 24, BLANCO, 'c')
       for i, q in ipairs{{'Dobles', MODOS[el.modo]}, {'Rivales', el.modo == 3 and 'Ninguno' or C.NIVELES[el.nivel].nombre}, {'Vueltas', el.vueltas}} do
-        texto(q[1], x + 60, y + 100 + i * 48, 28, GRIS); texto(q[2], x + w - 60, y + 100 + i * 48, 28, BLANCO, 'd')
+        texto(q[1], x + 60, y + 88 + i * 46, 28, GRIS); texto(q[2], x + w - 60, y + 88 + i * 46, 28, BLANCO, 'd')
       end
-      pintaMenu(x, y + 312, w, 66, 12, 30)
+      pintaMenu(x, y + 272, w, 48, 10, 30)
     else
       local n = #J.menu
-      pintaMenu(W / 2 - 102, 226, 554, n > 5 and 55 or 66, n > 5 and 9.6 or 12, 30)
-      if n > 5 then texto('Conectado con ' .. R.nombre(), W / 2, 196, 24, BLANCO, 'c', .07) end
+      pintaMenu(W / 2 - 102, 226, 554, n > 6 and 47 or 55, n > 6 and 8.1 or 9.6, 30)
+      if n > 6 then texto('Conectado con ' .. R.nombre(), W / 2, 196, 24, BLANCO, 'c', .07) end
     end
     if (J.avisoT or 0) > 0 then texto(J.aviso, W / 2, 196, 26, AMAR, 'c', .07) end
     texto(tactil and 'Palanca: dirección, abajo frena   ·   Gas   ·   Nitro' or 'Flechas: conducir y frenar   ·   Espacio o A: gas   ·   X o B: nitro   ·   P: pausa', W / 2, H - 50, 24, BLANCO, 'c', .07)

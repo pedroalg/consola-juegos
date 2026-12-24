@@ -155,7 +155,7 @@ local ACABADO = [[
 Mu.SHADERS = {TERRENO, OBJETO, SOMBRA, ACABADO}
 
 local sT, sO, sS, sA, tex, losas, deco, indice
-local mCoche, mRueda, loteP, qPolvo, qGota
+local mCoches, mRueda, loteP, qPolvo, qGota
 local lienzo, fondo, lSombra, lRodera, placas
 local lw, lh = 0, 0
 
@@ -187,7 +187,8 @@ function Mu.carga()
     local k = #indice
     indice[k + 1], indice[k + 2], indice[k + 3], indice[k + 4], indice[k + 5], indice[k + 6] = a, a + 1, a + n + 1, a, a + n + 1, a + n
   end end
-  mCoche, mRueda = malla 'coche.bin', malla 'rueda.bin'
+  mCoches, mRueda = {}, malla 'rueda.bin'
+  for i, m in ipairs(C.MODELOS) do mCoches[i] = malla('coche_' .. m.id .. '.bin') end
   lSombra = lg.newCanvas(RS, RS, {dpiscale = 1})
   lRodera = lg.newCanvas(RW, RH, {dpiscale = 1})
   loteP = lg.newSpriteBatch(tex.polvo, 900, 'stream')
@@ -334,6 +335,8 @@ local function pintaCoche(c, sh, soloSombra)
   local ca, sa = cos(a), sin(a)
   local cab, ala = c.cab, c.ala
   local base = c.z
+  local M = C.MODELOS[c.mod]
+  local mCoche = mCoches[c.mod]
   matriz(c.x, c.y, base + (c.cz + .02) * e, a, cab, ala)
   for i = 1, 11 do if i % 4 ~= 0 then mt[i] = mt[i] * e end end
   sh:send('modelo', mt)
@@ -344,15 +347,17 @@ local function pintaCoche(c, sh, soloSombra)
   end
   lg.draw(mCoche)
   for i = 1, 4 do
-    local lx, ly = EJES[i][1] * e, EJES[i][2] * e
+    local r, an, sep = M.rd, M.ad, M.sd
+    if i > 2 then r, an, sep = M.rt, M.at, M.st end
+    local lx, ly = EJES[i][1] * e, EJES[i][2] * e * sep
     local x, y = c.x + ca * lx - sa * ly, c.y + sa * lx + ca * ly
     local z = base + lx * cab + ly * ala
-    local s = P.altura(x, y)
+    local s = c.vitrina and base or P.altura(x, y)
     if c.aire > 0 then z = max(s, z - .16) else z = max(s - .02, min(z + .22, s)) end
     local giro = i < 3 and a + c.dir * .48 or a
     -- la rueda gira sobre su eje: cabeceo = -giroR
-    matriz(x, y, z + .56 * e, giro, -c.giroR, 0)
-    for k = 1, 11 do if k % 4 ~= 0 then mt[k] = mt[k] * e end end
+    matriz(x, y, z + .56 * e * r, giro, -c.giroR / r, 0)
+    for k = 1, 11 do local q = k % 4; if q ~= 0 then mt[k] = mt[k] * e * (q == 2 and an or r) end end
     sh:send('modelo', mt)
     lg.draw(mRueda)
   end
@@ -564,6 +569,32 @@ function Mu.dibuja(t)
   lg.setColor(1, 1, 1); lg.draw(loteP)
   if D.clima then Mu.clima(w, h, t) end
   lg.pop()
+end
+
+-- Un coche solo, girando despacio, para el menú (deja la imagen en un lienzo y la devuelve)
+local vit, vitF
+local expuesto = {id = 1, vitrina = true, x = 0, y = 0, z = 0, cz = 0, cab = 0, ala = 0, aire = 0, dir = .5, giroR = 0, freno = 0}
+function Mu.vitrina(mod, id, t, a)
+  if not vit then
+    local ms = min(4, lg.getSystemLimits().canvasmsaa)
+    vit = lg.newCanvas(660, 480, {dpiscale = 1, msaa = ms})
+    vitF = lg.newCanvas(660, 480, {dpiscale = 1, msaa = ms, format = fondo:getFormat(), readable = false})
+  end
+  local c = expuesto
+  c.mod, c.id, c.p, c.a = mod, id, C.PILOTOS[id], a or t * .6
+  local s = {cam.x, cam.y, cam.z, cam.rumbo, cam.incl, cam.dist, cam.temblor}
+  cam.x, cam.y, cam.z, cam.rumbo, cam.incl, cam.dist, cam.temblor = 0, 0, .35, -pi / 2, math.rad(24), 12.2, 0
+  camara(660, 480)
+  lg.push('all'); lg.reset(); lg.setCanvas{vit, depthstencil = vitF}; lg.clear(0, 0, 0, 0, true, 1)
+  lg.setDepthMode('lequal', true); lg.setBlendMode('replace'); lg.setShader(sO)
+  sO:send('vp', vp); sO:send('ojo', {ex, ey, ez}); sO:send('vivo', 0); sO:send('sombraP', 1); sO:send('zs', {1e6, 1e6, 1, 0})
+  sO:send('sol', {.42, .56, .714}); sO:send('cSol', {1.25, 1.12, .92}); sO:send('cSuelo', {.30, .24, .20}); sO:send('cCielo', {.46, .54, .66}); sO:send('noche', 0)
+  pintaCoche(c, sO)
+  sO:send('sol', D.sol); sO:send('cSol', D.luz.sol); sO:send('cSuelo', D.luz.suelo); sO:send('cCielo', D.luz.cielo); sO:send('noche', D.noche and 1 or 0)
+  lg.pop()
+  cam.x, cam.y, cam.z, cam.rumbo, cam.incl, cam.dist, cam.temblor = s[1], s[2], s[3], s[4], s[5], s[6], s[7]
+  camara(lw, lh)
+  return vit
 end
 
 -- lluvia o nieve por delante de la cámara; se desplaza con ella para que no parezca pegada

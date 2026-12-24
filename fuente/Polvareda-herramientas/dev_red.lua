@@ -4,6 +4,7 @@ local falsa = require 'consola.red'
 return function(J, aj, foto)
   local rol = os.getenv 'ROL'
   local host = rol == 'host'
+  aj.coche = host and 2 or 3
   aj.circuito, aj.modo, aj.vueltas = host and tonumber(os.getenv 'CIR' or 4) or 2, tonumber(os.getenv 'MODO' or 1), 1
   local limite = tonumber(os.getenv 'T' or 100)
   local t, hecho, corr, ncorr, maxc, saltos = 0, {}, 0, 0, 0, 0
@@ -23,7 +24,7 @@ return function(J, aj, foto)
     local p = J.pantalla
     una('menu', R.listo() and t > 3, function() di('conectado; pantalla ' .. p .. ', filas ' .. #J.menu); fotos.menu = true end)
     if host then
-      una('cambia', t > 4, function() J.sel = 3; love.keypressed 'right'; love.keypressed 'left' end)
+      una('cambia', t > 4, function() J.sel = 4; love.keypressed 'right'; love.keypressed 'left' end)
       una('corre', t > 5.5, function() J.sel = 1; love.keypressed 'return' end)
       una('pausa', p == 'carrera' and C.t > 6, function() love.keypressed 'p'; hecho.pt = t; di 'pausa puesta' end)
       una('sigue', hecho.pausa and J.pantalla == 'pausa' and t > hecho.pt + 2, function() di('sigo, estaba en ' .. J.pantalla .. string.format(' t=%.2f', C.t)); love.keypressed 'escape' end)
@@ -37,6 +38,7 @@ return function(J, aj, foto)
         local l = {}; for _, c in ipairs(C.coches) do l[#l + 1] = string.format('%d:%.0f', c.id, c.prog) end; table.sort(l)
         di(string.format('t=%d  %s', s, table.concat(l, ' '))) end) end
     end
+    if p == 'carrera' and R.dentro then una('ropa', C.t > 2, function() local l = {}; for i = 1, 7 do local c = C.busca(i); if c then l[#l + 1] = i .. ':' .. C.MODELOS[c.mod].id end end; di(table.concat(l, ' ')) end) end
     if p == 'final' then
       una('final', true, function() fotos.final1 = true end)
       una('final2', C.fin > 7, function()

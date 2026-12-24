@@ -4,7 +4,7 @@ Carreras de todoterrenos en 3D para LÖVE 11.5. Cuatro circuitos, un jugador con
 
 - `carrera.lua`: física, choques, nitro, vueltas y rivales. No dibuja ni suena (deja avisos en `C.avisos`), así vale para un futuro modo en red. Valores del manejo en `BASE`; los ajustes del menú (1 a 9) los multiplican en `C.ajusta`.
 - `pista.lua`: lee el circuito horneado. `mundo.lua`: dibujo 3D, cámara, sombras, roderas y polvo. `sonido.lua`, `main.lua` (menús, controles, marcador).
-- `datos/`: todo generado. Relieve, muros, trazada, decorado y color salen de `circuito.py [id]` (unos 30 s los cuatro). Trazado, saltos, charcos, colores y luz de cada uno están en `circuitos.py`; para añadir otro, una entrada allí y su id en `P.lista` de `pista.lua`. Suelo: 0 pista, 1 fuera, 2 agua, 3 hielo. En `luz.png`: sombra, oclusión, agua y farolas. El coche, de `coche.py`; el polvo, de `humo.py`; los sonidos, de `sonidos.py`. Hacen falta numpy, scipy, pillow y ffmpeg.
+- `datos/`: todo generado. Relieve, muros, trazada, decorado y color salen de `circuito.py [id]` (unos 30 s los cuatro). Trazado, saltos, charcos, colores y luz de cada uno están en `circuitos.py`; para añadir otro, una entrada allí y su id en `P.lista` de `pista.lua`. Suelo: 0 pista, 1 fuera, 2 agua, 3 hielo. En `luz.png`: sombra, oclusión, agua y farolas. Los siete coches y la rueda, de `coche.py` (uno por función; ruedas y nombres en `C.MODELOS` de `carrera.lua`; `GZ=coches RES=1920x700` los enseña todos); el polvo, de `humo.py`; los sonidos, de `sonidos.py`. Hacen falta numpy, scipy, pillow y ffmpeg.
 
 ## Pruebas (LÖVE + xvfb)
 
