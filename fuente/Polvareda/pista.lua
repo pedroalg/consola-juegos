@@ -1,8 +1,9 @@
--- Datos del circuito: relieve, suelo, muros y trazada. Lo hornea Polvareda-herramientas/circuito.py.
-local D = require 'datos.circuito'
+-- Datos del circuito elegido: relieve, suelo, muros y trazada. Los hornea Polvareda-herramientas/circuito.py.
+local D
 local floor, min, max, sqrt = math.floor, math.min, math.max, math.sqrt
-local P = {d = D, L = D.L, W = D.ancho, H = D.alto, medio = D.medio, borde = D.borde}
-local W1 = D.ancho + 1
+local P = {lista = {}}
+for i, id in ipairs{'canon', 'barro', 'nieve', 'playa'} do P.lista[i] = require('datos.' .. id .. '.circuito') end
+local W1
 
 local function leeFloats(f)
   local s, t, n = love.filesystem.read('datos/' .. f), {}, 0
@@ -26,7 +27,7 @@ local function leeBytes(f)
   end
   return t
 end
-local alt, muro, suelo = leeFloats 'alturas.bin', leeBytes 'muro.bin', leeBytes 'suelo.bin'
+local alt, muro, suelo
 
 local function bil(t, x, y)
   x, y = max(0, min(D.ancho - .001, x)), max(0, min(D.alto - .001, y))
@@ -40,25 +41,42 @@ end
 function P.altura(x, y) return bil(alt, x, y) end
 -- distancia al muro en metros (negativa = fuera)
 function P.muro(x, y) return (bil(muro, x, y) - 127) / 15 end
--- 0 pista, 1 fuera de pista, 2 agua
+-- 0 pista, 1 fuera de pista, 2 agua, 3 hielo
 function P.suelo(x, y)
   x, y = max(0, min(D.ancho, floor(x + .5))), max(0, min(D.alto, floor(y + .5)))
   return suelo[y * W1 + x + 1]
 end
 
 -- puntos cada ~2 m: posición, tangente, normal (a la derecha), desvío de la trazada ideal y su curvatura
-local q = D.puntos
-local n = #q / 4
-P.n, P.paso = n, D.L / n
-local X, Y, O, K, TX, TY = {}, {}, {}, {}, {}, {}
-for i = 0, n - 1 do X[i], Y[i], O[i], K[i] = q[i * 4 + 1], q[i * 4 + 2], q[i * 4 + 3], q[i * 4 + 4] end
-for i = 0, n - 1 do
-  local a, b = (i + 1) % n, (i - 1) % n
-  local dx, dy = X[a] - X[b], Y[a] - Y[b]
-  local l = sqrt(dx * dx + dy * dy)
-  TX[i], TY[i] = dx / l, dy / l
+local n
+local X, Y, O, K, TX, TY
+-- eje de un circuito sin cargarlo entero (para el dibujo del menú)
+function P.eje(d)
+  local t, q = {}, d.puntos
+  for i = 1, #q, 20 do t[#t + 1] = q[i]; t[#t + 1] = q[i + 1] end
+  t[#t + 1], t[#t + 2] = t[1], t[2]
+  return t
 end
-P.X, P.Y, P.O, P.K, P.TX, P.TY = X, Y, O, K, TX, TY
+function P.carga(i)
+  D = P.lista[i]
+  if P.d == D then return end
+  P.i, P.d, P.L, P.W, P.H, P.medio, P.borde = i, D, D.L, D.ancho, D.alto, D.medio, D.borde
+  W1 = D.ancho + 1
+  local dir = D.id .. '/'
+  alt, muro, suelo = leeFloats(dir .. 'alturas.bin'), leeBytes(dir .. 'muro.bin'), leeBytes(dir .. 'suelo.bin')
+  local q = D.puntos
+  n = #q / 4
+  P.n, P.paso = n, D.L / n
+  X, Y, O, K, TX, TY = {}, {}, {}, {}, {}, {}
+  for i = 0, n - 1 do X[i], Y[i], O[i], K[i] = q[i * 4 + 1], q[i * 4 + 2], q[i * 4 + 3], q[i * 4 + 4] end
+  for i = 0, n - 1 do
+    local a, b = (i + 1) % n, (i - 1) % n
+    local dx, dy = X[a] - X[b], Y[a] - Y[b]
+    local l = sqrt(dx * dx + dy * dy)
+    TX[i], TY[i] = dx / l, dy / l
+  end
+  P.X, P.Y, P.O, P.K, P.TX, P.TY = X, Y, O, K, TX, TY
+end
 
 -- punto a s metros y lat metros a la derecha del eje; devuelve x, y, tx, ty
 function P.en(s, lat)

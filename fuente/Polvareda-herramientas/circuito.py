@@ -1,22 +1,27 @@
 """Hornea un circuito: relieve, superficies, muros, trazada, decorado, color y sombras -> ../Polvareda/datos/
-python3 circuito.py            (1-2 min; necesita numpy, scipy y pillow)"""
+python3 circuito.py [canon|barro|nieve|playa]   (sin nombre, todos a la vez; unos 30 s; necesita numpy, scipy y pillow)
+Los trazados y ambientes están en circuitos.py."""
 import os, sys, numpy as np
 from scipy.interpolate import CubicSpline
 from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates, zoom
 from scipy.spatial import cKDTree
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from malla import *
-AQ = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(AQ, '..', 'Polvareda', 'datos')
+from circuitos import C as CIRCUITOS
+if len(sys.argv) < 2:
+    import subprocess
+    sys.exit(max(p.wait() for p in [subprocess.Popen([sys.executable, __file__, k]) for k in CIRCUITOS]))
+ID = sys.argv[1]; G_ = CIRCUITOS[ID]; COL = G_['col']; TIPO = G_['tipo']
+AQ = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(AQ, '..', 'Polvareda', 'datos'); COMUN = D; D = os.path.join(D, ID); os.makedirs(D, exist_ok=True)
 rng = np.random.default_rng(7)
 ANCHO, ALTO = 384, 288         # metros; rejilla de 1 m
 MW, MH = 3072, 2304            # mapa de color, 8 px/m
 MX, MY = 22, 18                 # margen añadido alrededor (las coordenadas de abajo no lo incluyen)
 HW = 6.6                       # medio ancho de pista
 BORDE = HW+4.2                 # aquí está el muro
-SOL = np.array([-.52, -.50, .69]); SOL /= np.linalg.norm(SOL)
+SOL = np.array(G_.get('sol', (-.52, -.50, .69))); SOL /= np.linalg.norm(SOL)
 # ---------------------------------------------------------------- trazado
-CP = np.array([(84, 214), (150, 216), (214, 214), (272, 209), (314, 184), (312, 144), (272, 126), (232, 142), (194, 160), (158, 142), (162, 106),
-               (204, 90), (252, 92), (300, 88), (322, 60), (292, 36), (232, 38), (164, 32), (96, 36), (46, 48), (30, 84), (56, 112), (96, 126), (98, 156), (52, 168), (36, 196)], float)+[MX, MY]
+CP = np.array(G_['cp'], float)+[MX, MY]
 c2 = np.vstack([CP, CP[:1]]); u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c2, axis=0), axis=1)**.75)]
 cs = CubicSpline(u, c2, bc_type='periodic'); f = cs(np.linspace(0, u[-1], 40001))
 sl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(f, axis=0), axis=1))]; L = sl[-1]
@@ -33,17 +38,15 @@ def S(x, y): return s[np.argmin(((P-[x+MX, y+MY])**2).sum(1))]
 h0 = np.zeros(N)
 def dif(a): return (s-a+L/2) % L-L/2
 def colina(x, y, alt, an): h0[:] += alt*np.exp(-(dif(S(x, y))/an)**2)
-colina(292, 36, 2.6, 42); colina(110, 34, 2.8, 40); colina(204, 90, 1.8, 28); colina(194, 160, -1.3, 20); colina(43, 90, -.9, 28); colina(96, 126, 1.6, 26); colina(314, 165, 1.2, 30)
+for q in G_['colinas']: colina(*q)
 salto = np.zeros(N); saltos = []
 def trap(x, pts): return np.interp(x, [p[0] for p in pts], [p[1] for p in pts], left=0, right=0)
 def pon(x, y, pts, nombre): a = S(x, y); salto[:] += trap(dif(a), pts); saltos.append((a, nombre))
-pon(262, 210, [(-11, 0), (-7, .35), (0, 1.75), (4, 1.75), (13, .3), (16, 0)], 'mesa')
-pon(258, 92, [(-7, 0), (0, 1.25), (4, .15), (8, .15), (12, 1.2), (19, 0)], 'doble')
-pon(222, 37.5, [(-15, 0), (-9, .5), (0, 2.5), (1.6, 2.3), (4, .3), (13, .3), (16, 2.2), (28, 0)], 'canon')
-a0 = S(140, 32)
-for i in range(6): salto += .62*np.maximum(0, np.cos(np.clip((dif(a0)+i*6.2)/6.2*np.pi, -np.pi/2, np.pi/2)))
-saltos.append((a0, 'baches'))
-pon(76, 119, [(-8, 0), (0, 1.5), (3, 1.4), (13, 0)], 'lomo')
+for q in G_['saltos']: pon(*q)
+for x, y in G_['baches']:
+    a0 = S(x, y)
+    for i in range(6): salto += .62*np.maximum(0, np.cos(np.clip((dif(a0)+i*6.2)/6.2*np.pi, -np.pi/2, np.pi/2)))
+    saltos.append((a0, 'baches'))
 salto = gaussian_filter1d(salto, .9/paso*.5, mode='wrap')
 peralte = np.clip(gaussian_filter1d(K, 14, mode='wrap')*3.4, -.17, .17)*np.exp(-(salto/.6)**2)
 # ---------------------------------------------------------------- relieve
@@ -61,12 +64,15 @@ Y, X = np.mgrid[0:ALTO+1, 0:ANCHO+1].astype(float)
 d, i, lat = pista(X, Y)
 n1, n2 = ruido(ALTO+1, ANCHO+1, 26, 1), ruido(ALTO+1, ANCHO+1, 7, 2)
 hacia = NO[i, 1]*np.sign(lat)                           # +1: el terreno queda al sur de la pista (delante de la cámara)
-alza = gaussian_filter(np.where(hacia > 0, .5, 3.2)+.9*np.clip(-hacia, 0, 1), 5)
+alza = gaussian_filter(np.where(hacia > 0, .5, .4+2.8*G_['acantilado'])+.9*np.clip(-hacia, 0, 1), 5)
 fuera = 1.1*n1+.35*n2+alza*ss(d, BORDE, BORDE+12)
 bmar = np.minimum.reduce([X, Y, ANCHO-X, ALTO-Y]); norte = ss(-Y, -26, 0)
-fuera += 7*norte*(1+.35*n2)+3*ss(-np.minimum(X, ANCHO-X), -16, 0)
-mesetas = np.round(fuera/2.3+.25*n2)*2.3; fuera = np.where(fuera > 2.2, fuera*.35+mesetas*.65, fuera)   # estratos de cañón
-fuera = gaussian_filter(fuera, .8)
+fuera += 7*G_['acantilado']*norte*(1+.35*n2)+3*ss(-np.minimum(X, ANCHO-X), -16, 0)
+MAR = G_.get('mar', False)
+mesetas = np.round(fuera/2.3+.25*n2)*2.3; fuera = np.where(fuera > 2.2, fuera*.35+mesetas*.65, fuera) if TIPO in ('desierto', 'nieve') else fuera   # estratos de cañón
+fuera = gaussian_filter(fuera, .8 if TIPO == 'desierto' else 1.6)
+orilla = lambda X, Y: 27+2.2*np.sin(X/23)+1.4*np.sin(X/9.5+1)-Y          # >0 dentro del mar
+if MAR: fuera = fuera*(1-ss(orilla(X, Y), -14, 0))-1.5*ss(orilla(X, Y), -7, 7)
 en = h0[i]+salto[i]*(1-ss(d, HW+1.2, HW+3.8))-peralte[i]*np.clip(lat, -HW-2, HW+2)
 talud = .55*ss(d, HW-.2, HW+1.8)*(1-.6*ss(d, HW+1.8, HW+4))+.05*n2*ss(d, 2, HW)
 H = en+talud; w = ss(d, HW+3.2, HW+11); H = H*(1-w)+fuera*w+.9*ss(d, BORDE-.6, BORDE+2.2)*(1-ss(d, BORDE+3, BORDE+12))
@@ -76,14 +82,15 @@ def alt(x, y): return map_coordinates(H, [np.atleast_1d(y), np.atleast_1d(x)], o
 # charcos (elipses alargadas a lo largo de la pista)
 CH = []
 def charco(x, y, dl, la, lo, an): j = np.argmin(((P-[x+MX, y+MY])**2).sum(1)); q = P[j]+NO[j]*dl; CH.append((q[0], q[1], np.arctan2(T[j, 1], T[j, 0]), lo, an))
-charco(192, 160, -2.0, 0, 8.5, 3.6); charco(33, 78, 2.6, 0, 7.5, 3.0); charco(314, 176, 3.4, 0, 5, 2.4); charco(97, 144, -3.2, 0, 5, 2.3)
+for x, y, dl, lo, an in G_['charcos']: charco(x, y, dl, 0, lo, an)
 def agua(X, Y, borde=.12, sem=5):
     m = np.full(X.shape, 9.)
     for x, y, a, lo, an in CH:
         dx, dy = X-x, Y-y; p, q = dx*np.cos(a)+dy*np.sin(a), -dx*np.sin(a)+dy*np.cos(a); th = np.arctan2(q, p)
         m = np.minimum(m, np.hypot(p/lo, q/an)+borde*np.sin(3*th+x)+borde*.7*np.sin(5*th+y))
+    if MAR: m = np.minimum(m, 1-orilla(X, Y)/3)
     return m                                            # <1 dentro
-ag = agua(X, Y); H -= (.22*(1-ss(ag, .65, 1.25))).astype('<f4')
+ag = agua(X, Y); H -= ((.05 if G_.get('hielo') else .22)*(1-ss(ag, .65, 1.25))*(d < BORDE+3)).astype('<f4')
 # ---------------------------------------------------------------- trazada ideal
 o = np.zeros(N); lim = HW-1.9; paso2 = 6
 idx = np.arange(0, N, paso2); Pq, Nq = P[idx], NO[idx]; oq = np.zeros(len(idx))
@@ -106,8 +113,8 @@ def roca(sem, color, n=2):
     for a, b in zip(k, c): pr = v@a; e = np.minimum(e, np.where(pr > b, b/np.maximum(pr, 1e-3), 1))
     v = v*e[:, None]*[1.2, 1, .8]; t = v.reshape(-1, 3, 3); z = t[:, :, 2].mean(1); m = Malla()
     est = .82+.18*np.sin(z*14+r.uniform(0, 6)); m.tri(t, np.asarray(hexc(color))*np.clip(est*(.9+.22*z), .5, 1.25)[:, None]); return m
-ROCP = [roca(j, c, 1) for j, c in enumerate(('#c8754a', '#b96540', '#d08a5a', '#a95a3c'))]
-ROCAS = [roca(j, c) for j, c in enumerate(('#c8754a', '#b96540', '#d08a5a', '#a95a3c'))]
+ROCP = [roca(j, c, 1) for j, c in enumerate(COL['rocas'])]
+ROCAS = [roca(j, c) for j, c in enumerate(COL['rocas'])]
 def saguaro(sem):
     r = np.random.default_rng(sem); m = Malla(); alto = r.uniform(3, 4.6); v = '#5f8f4e'
     def col(a, b, ra): 
@@ -160,7 +167,7 @@ for k, r in enumerate(ROT):
     tam = 104
     while ImageFont.truetype(ttf, tam).getlength(r[0]) > 960: tam -= 4
     dr.text((512, y0+68), r[0], font=ImageFont.truetype(ttf, tam), fill=r[2], anchor='mm')
-at.save(os.path.join(D, 'rotulos.png'))
+if ID == 'canon': at.save(os.path.join(COMUN, 'rotulos.png'))
 def fila(k): return (0, k/FA+.002, 1, (k+1)/FA-.002)
 ZONA = []                                               # sitios ocupados fuera de pista
 def ocupa(x, y, r): ZONA.append((x, y, r))
@@ -186,10 +193,19 @@ def pon_cartel(x, y, lado, k, sep=1.6, n=1):
     for c in range(n):
         p, j = borde(a+c*6.3, lado, sep); g = np.arctan2(T[j, 1], T[j, 0]); g = g if np.cos(g) >= 0 else g+np.pi
         if arb.query(p)[0] > BORDE+1: sube(cartel(fila((k+c) % 6)), *p, giro=g); ocupa(*p, 4)
-pon_cartel(120, 215, -1, 1, n=4); pon_cartel(196, 214, -1, 5, n=3); pon_cartel(284, 35, 1, 0, n=1); pon_cartel(200, 36, 1, 2, n=3); pon_cartel(120, 34, 1, 1, n=2); pon_cartel(270, 92, -1, 3, n=2)
-pon_cartel(214, 92, -1, 4, n=2); pon_cartel(222, 147, 1, 0, n=2); pon_cartel(76, 119, -1, 2, n=1)
+NS = lambda a: -1 if NO[int(a/paso) % N, 1] > 0 else 1     # el lado que queda al norte (al fondo, de cara a la cámara)
+META = S(*G_['meta'])
+if ID == 'canon':
+    for q in ((120, 215, -1, 1, 4), (196, 214, -1, 5, 3), (284, 35, 1, 0, 1), (200, 36, 1, 2, 3), (120, 34, 1, 1, 2), (270, 92, -1, 3, 2), (214, 92, -1, 4, 2), (222, 147, 1, 0, 2), (76, 119, -1, 2, 1)): pon_cartel(*q[:4], n=q[4])
+else:
+    q = lambda a: (P[int(a/paso) % N]-[MX, MY])
+    pon_cartel(*q(META-32), NS(META), 1, n=4); pon_cartel(*q(META+30), NS(META), 5, n=3); a = META+110; k = 0
+    while a < META+L-90:                                 # un cartel en cada tramo bastante recto
+        tr_ = np.abs(K[(np.arange(int(a/paso), int((a+16)/paso))) % N]).max()
+        if tr_ < .016: pon_cartel(*q(a), NS(a), k, n=2); a += 85; k += 2
+        else: a += 9
 # arco de meta
-META = S(150, 216); j = int(META/paso); c, t, nn = P[j], T[j], NO[j]; g = np.arctan2(t[1], t[0]); zc = float(alt(*c)[0]); arco = Malla(); an = BORDE+.9
+j = int(META/paso); c, t, nn = P[j], T[j], NO[j]; g = np.arctan2(t[1], t[0]); zc = float(alt(*c)[0]); arco = Malla(); an = BORDE+.9
 for yy in (-an, an):
     for dx in (-.45, .45):
         for dy in (-.4, .4): arco.tri(tubo((dx, yy+dy, -.5), (dx, yy+dy, 6.4), .09, 6), '#d8dce2', (0, 0, .8, 0))
@@ -221,14 +237,18 @@ def grada(largo, filas, sem):
     for x in np.linspace(-largo/2, largo/2, 5): m.tri(tubo((x, -filas*1.0, 0), (x, -filas*1.0, zt+2.6), .09, 6), '#e8eaee')
     m.tri(np.array([[(-largo/2-.5, -filas-.4, zt+2.7), (largo/2+.5, -filas-.4, zt+2.7), (largo/2+.5, -filas+2.6, zt+2.3)], [(-largo/2-.5, -filas-.4, zt+2.7), (largo/2+.5, -filas+2.6, zt+2.3), (-largo/2-.5, -filas+2.6, zt+2.3)]]), '#e2392f')
     return m
-for x, l, k in ((128, 20, 1), (172, 20, 2)):
-    p, j = borde(S(x, 215), -1, 4.6); g = np.arctan2(T[j, 1], T[j, 0]); sube(grada(l, 5, k), *p, giro=g, dz=-.6); ocupa(p[0], p[1]-3, 13)
+for da, l, k in ((-22, 20, 1), (22, 20, 2)):
+    p, j = borde(META+da, NS(META), 4.6); g = np.arctan2(T[j, 1], T[j, 0]); g = g if np.cos(g) >= 0 else g+np.pi; sube(grada(l, 5, k), *p, giro=g, dz=-.6); ocupa(p[0], p[1]-3, 13)
 def corrillo(x, y, lado, n, sem):
     r = np.random.default_rng(sem); a = S(x, y)
     for _ in range(n):
         p, j = borde(a+r.uniform(-9, 9), lado, r.uniform(2.6, 5.5))
         if arb.query(p)[0] > BORDE+1.6: m = Malla(); persona(m, 0, 0, 0, r); sube(m, *p, giro=r.uniform(0, 6.28)); ocupa(*p, .8)
-corrillo(222, 37, 1, 26, 3); corrillo(262, 210, -1, 22, 4); corrillo(140, 32, 1, 16, 5); corrillo(318, 160, -1, 14, 6); corrillo(76, 119, -1, 16, 7); corrillo(258, 92, 1, 18, 8); corrillo(30, 84, -1, 10, 9)
+if ID == 'canon':
+    for q in ((222, 37, 1, 26, 3), (262, 210, -1, 22, 4), (140, 32, 1, 16, 5), (318, 160, -1, 14, 6), (76, 119, -1, 16, 7), (258, 92, 1, 18, 8), (30, 84, -1, 10, 9)): corrillo(*q)
+else:
+    for k, (a, _) in enumerate(saltos): corrillo(*(P[int(a/paso) % N]-[MX, MY]), NS(a), 20, 3+k)
+    for k in range(4): a = META+L*(k+.6)/4.4; corrillo(*(P[int(a/paso) % N]-[MX, MY]), 1 if k % 2 else -1, 11, 20+k)
 # carpas, banderas, molino, caravana
 def carpa(c1, c2):
     m = Malla(); a = 1.9
@@ -256,34 +276,86 @@ def caravana(c):
         for y in (-1.05, 1.05): m.tri(tubo((x, y-.14, .42), (x, y+.14, .42), .42, 12), '#232326')
     return m
 CR = '#1c2b38'
-for x, y, o_, g in ((206, 187, carpa('#e2392f', '#fff6df'), .2), (213, 188, carpa('#1f4fa3', '#fff6df'), .1), (199, 189, carpa('#f2b01e', '#fff6df'), -.1), (228, 185, caravana('#e2392f'), .3), (238, 181, caravana('#2f79d0'), .1), (250, 177, caravana('#38a05a'), -.2),
-                   (250, 63, molino(), .5), (120, 78, molino(), -.3), (90, 188, carpa('#38a05a', '#fff6df'), 0), (99, 187, caravana('#f2b01e'), 0)):
+CANON_ = lambda: ((206, 187, carpa('#e2392f', '#fff6df'), .2), (213, 188, carpa('#1f4fa3', '#fff6df'), .1), (199, 189, carpa('#f2b01e', '#fff6df'), -.1), (228, 185, caravana('#e2392f'), .3), (238, 181, caravana('#2f79d0'), .1), (250, 177, caravana('#38a05a'), -.2),
+                   (250, 63, molino(), .5), (120, 78, molino(), -.3), (90, 188, carpa('#38a05a', '#fff6df'), 0), (99, 187, caravana('#f2b01e'), 0))
+if ID == 'canon': COSAS = CANON_()
+else:                                                   # campamento cerca de la salida y alguno suelto
+    COSAS = []; q = [lambda: carpa('#e2392f', '#fff6df'), lambda: caravana('#e2392f'), lambda: carpa('#1f4fa3', '#fff6df'), lambda: caravana('#2f79d0'), lambda: carpa('#f2b01e', '#fff6df'), lambda: caravana('#38a05a')]
+    for k in range(14):
+        a = META+(k-3)*17 if k < 8 else META+L*(k-7)/7.; p, _ = borde(a, -NS(a) if k % 2 else NS(a), 7 if k % 2 else 15); COSAS.append((p[0]-MX, p[1]-MY, q[k % 6](), rng.uniform(-.3, .3)))
+for x, y, o_, g in COSAS:
     x += MX; y += MY
     if libre(x, y, 3) and not ocupado(x, y, 2): sube(o_, x, y, g); ocupa(x, y, 4)
-    else: print('no cabe', x, y)
-for k, x in enumerate(np.linspace(100, 250, 14)):
-    p, j = borde(S(x, 214), 1, 1.4); sube(bandera(ROPA[k % 7]), *p)
-for k in range(8):
-    p, j = borde(S(222, 37)+(k-4)*6, 1, 6.5); 
-    if arb.query(p)[0] > BORDE+2: sube(bandera(ROPA[(k*3) % 7]), *p)
+for k in range(14):
+    p, j = borde(META+(k-5)*11, -NS(META), 1.4); sube(bandera(ROPA[k % 7]), *p)
 for a_, nom in saltos:
     for lado in (-1, 1):
         for q_, c_ in ((-1.2, '#ffd23f'), (.4, '#ffd23f')):
             p, j = borde(a_+q_*2, lado, -2.6); m = Malla(); m.tri(tubo((0, 0, -.2), (0, 0, 1.9), .06, 5), '#30343c'); m.tri(caja(0, 0, 1.55, .12, .7, .8), c_); m.tri(caja(0, 0, 1.55, .14, .2, .5), '#26242a'); sube(m, *p, giro=np.arctan2(T[j, 1], T[j, 0]))
 # rocas, cactus y matas al azar
-SAG = [saguaro(j) for j in range(5)]; MAT = [mata(j, '#b7a04e', '#8c9a4a') for j in range(4)]+[mata(j+9, '#d8b765', '#c79a4c') for j in range(3)]; ARB = [arbusto(j, c) for j, c in enumerate(('#7d9150', '#8f9a55', '#6c8a52', '#a08a4c'))]
+SAG = [saguaro(j) for j in range(5)]; MAT = [mata(j, COL['mata'][0], COL['mata'][1]) for j in range(4)]+[mata(j+9, COL['mata'][2], COL['mata'][3]) for j in range(3)]; ARB = [arbusto(j, c) for j, c in enumerate(COL['arb'])]
 def reparte(n, r, fn, minimo=0, maximo=99):
     k = 0
     for _ in range(n*30):
         x, y = rng.uniform(4, ANCHO-4), rng.uniform(4, ALTO-4); dd = arb.query([x, y])[0]
         if BORDE+r+minimo < dd < BORDE+maximo and not ocupado(x, y, r): fn(x, y); ocupa(x, y, r*.8); k += 1
         if k >= n: break
-reparte(42, 2.2, lambda x, y: sube(ROCAS[rng.integers(4)], x, y, rng.uniform(0, 6), rng.uniform(1.3, 2.9), .1), 1.5)
-reparte(120, 1.0, lambda x, y: sube(ROCP[rng.integers(4)], x, y, rng.uniform(0, 6), rng.uniform(.4, 1.0)), .3)
-reparte(75, 1.2, lambda x, y: sube(SAG[rng.integers(5)], x, y, rng.uniform(0, 6), rng.uniform(.8, 1.15), tinte=rng.uniform(.88, 1.1)), .6)
-reparte(130, .9, lambda x, y: sube(ARB[rng.integers(4)], x, y, rng.uniform(0, 6), rng.uniform(.7, 1.5), tinte=rng.uniform(.85, 1.12)), .2)
-reparte(900, .5, lambda x, y: sube(MAT[rng.integers(7)], x, y, rng.uniform(0, 6), rng.uniform(.6, 1.15), tinte=rng.uniform(.85, 1.12)), -.2)
-for x, y, l_ in ((300, 128, 1), (172, 126, -1), (30, 100, 1), (306, 78, 1)):   # balas de paja
+reparte(42 if TIPO != 'playa' else 14, 2.2, lambda x, y: sube(ROCAS[rng.integers(4)], x, y, rng.uniform(0, 6), rng.uniform(1.3, 2.9), .1), 1.5)
+reparte(120 if TIPO != 'playa' else 50, 1.0, lambda x, y: sube(ROCP[rng.integers(4)], x, y, rng.uniform(0, 6), rng.uniform(.4, 1.0)), .3)
+def pino(sem, nevado):
+    r = np.random.default_rng(sem); m = Malla(); h = r.uniform(4.2, 6.2); m.tri(tubo((0, 0, -.3), (0, 0, 1.4), .2, 6), '#6b4a32'); c = ['#3f6b3a', '#36603a', '#4a7540'][sem % 3]
+    for k in range(4):
+        z = 1.0+k*h*.19; ra = (1.75-.38*k)*h/5.2; t = np.linspace(0, 2*np.pi, 10)[:-1]+r.uniform(0, 1); R_ = np.stack([np.cos(t)*ra*r.uniform(.85, 1.1, 9), np.sin(t)*ra*r.uniform(.85, 1.1, 9), np.full(9, z)], 1); pt = np.array([0, 0, z+h*.36])
+        m.tri(np.stack([R_, np.roll(R_, -1, 0), np.broadcast_to(pt, R_.shape)], 1), c)
+        if nevado: R2 = R_*[.80, .80, 1]+[0, 0, h*.36*.24]; m.tri(np.stack([R2, np.roll(R2, -1, 0), np.broadcast_to(pt+[0, 0, .1], R2.shape)], 1), '#f3f7fb')
+    return m
+def arbol(sem):
+    r = np.random.default_rng(sem); m = Malla(); h = r.uniform(2.2, 3.2); m.tri(tubo((0, 0, -.3), (0, 0, h), .24, 7, .16), '#6e5038'); c = np.array(hexc(['#4f8a3a', '#5f9640', '#6fa045'][sem % 3]))
+    for k in range(5): a = k*1.26; m.tri(ico(1)*r.uniform(1.0, 1.4)*[1, 1, .85]+np.array([np.cos(a)*.95, np.sin(a)*.95, h+.5]) if k < 4 else ico(1)*1.45+np.array([0, 0, h+1.3]), c*r.uniform(.86, 1.12))
+    return m
+def palmera(sem):
+    r = np.random.default_rng(sem); m = Malla(); h = r.uniform(4.6, 6.4); cu = r.uniform(.3, 1.3); q = [np.array([cu*(t/6)**2, 0, h*t/6-.2]) for t in range(7)]
+    for k in range(6): m.tri(tubo(q[k], q[k+1], .24-.018*k, 7, .20-.018*k), '#a08258' if k % 2 else '#8f724c')
+    for k in range(9):
+        a = k*2*np.pi/9+r.uniform(-.15, .15); d_ = np.array([np.cos(a), np.sin(a), 0]); e_ = np.array([-d_[1], d_[0], 0]); G2 = []
+        for t in np.linspace(0, 1, 6): c_ = q[-1]+d_*2.5*t+np.array([0, 0, .75*np.sin(t*2.6)-1.15*t*t]); w_ = .40*np.sin(np.pi*min(1, t*.86+.12)); G2.append([c_-e_*w_-[0, 0, w_*.4], c_, c_+e_*w_-[0, 0, w_*.4]])
+        m.tri(rejilla(np.array(G2)), '#5b9a45' if k % 2 else '#6cab4e')
+    for k in range(3): m.tri(ico(0)*.17+q[-1]+np.array([.22*np.cos(k*2.1), .22*np.sin(k*2.1), -.18]), '#7a4f2c')
+    return m
+def tronco(): m = Malla(); m.tri(tubo((-1.3, 0, .3), (1.3, .2, .34), .32, 9), '#7a5a3c'); m.tri(tubo((.2, .1, .4), (.6, .7, .9), .1, 5), '#7a5a3c'); return m
+def muneco():
+    m = Malla(); [m.tri(ico(2)*ra+np.array([0, 0, z]), '#f6fafd') for ra, z in ((.72, .55), (.52, 1.45), (.36, 2.12))]; m.tri(tubo((0, .3, 2.12), (0, .78, 2.08), .07, 5, .01), '#f07a28'); m.tri(tubo((0, 0, 2.36), (0, 0, 2.42), .48, 10), '#26262a'); m.tri(tubo((0, 0, 2.4), (0, 0, 2.82), .30, 10), '#26262a'); m.tri(tubo((0, 0, 1.78), (0, 0, 1.92), .44, 10), '#e2392f')
+    for x in (-.13, .13): m.tri(ico(0)*.05+np.array([x, .33, 2.24]), '#1c1c20')
+    return m
+def cabana(nieve):
+    m = Malla(); m.tri(caja(0, 0, 1.1, 4.4, 3.4, 2.6), '#8a5f3e'); m.tri(caja(0, 1.72, .9, .9, .1, 1.8), '#5a3a26'); m.tri(caja(1.4, 1.72, 1.4, .8, .1, .7), '#ffd98a', (0, 0, 0, .7 if False else 0))
+    for s_ in (-1, 1): m.tri([(-2.6, s_*2.2, 2.1), (2.6, s_*2.2, 2.1), (2.6, 0, 3.9), (-2.6, s_*2.2, 2.1), (2.6, 0, 3.9), (-2.6, 0, 3.9)], '#f4f8fc' if nieve else '#a8452f')
+    for x in (-2.2, 2.2): m.tri([(x, -1.7, 2.3), (x, 1.7, 2.3), (x, 0, 3.8)], '#7d5538')
+    m.tri(caja(1.3, -.7, 3.7, .5, .5, 1.2), '#8d8f94'); return m
+FAROLAS = []
+def farola():
+    m = Malla(); m.tri(tubo((0, 0, -.2), (0, 0, 5.6), .08, 6), '#3a3f4a'); m.tri(tubo((0, 0, 5.5), (0, 1.5, 5.9), .06, 5), '#3a3f4a'); m.tri(caja(0, 1.7, 5.86, .42, .8, .16), '#fff0c8', (0, 0, 0, 1)); return m
+if G_.get('noche'):                                     # farolas que miran a la pista, a los dos lados
+    a = 0.; k = 0
+    while a < L-14:
+        lado = 1 if k % 2 else -1; p, j = borde(a, lado, .9); n_ = -NO[j]*lado
+        if arb.query(p)[0] > BORDE+.9 and np.hypot(*(p-P[int(META/paso)])) > 14: sube(farola(), *p, giro=np.arctan2(n_[1], n_[0])-np.pi/2); ocupa(*p, .8); FAROLAS.append((*(p+n_*3.2), k % 5))
+        a += 30; k += 1
+seco = lambda f: (lambda x, y: None if MAR and orilla(np.float64(x), np.float64(y)) > -5 else f(x, y))
+if TIPO == 'bosque':
+    PI = [pino(j, False) for j in range(4)]; AR = [arbol(j) for j in range(5)]
+    reparte(120, 1.7, lambda x, y: sube(AR[rng.integers(5)], x, y, rng.uniform(0, 6), rng.uniform(.8, 1.15), tinte=rng.uniform(.88, 1.1)), 1.6); reparte(110, 1.5, lambda x, y: sube(PI[rng.integers(4)], x, y, rng.uniform(0, 6), rng.uniform(.8, 1.2), tinte=rng.uniform(.88, 1.1)), 1.4)
+    reparte(22, 1.6, lambda x, y: sube(tronco(), x, y, rng.uniform(0, 6)), .4); reparte(3, 4, lambda x, y: sube(cabana(False), x, y, rng.uniform(-.4, .4)), 5)
+if TIPO == 'nieve':
+    PI = [pino(j, True) for j in range(5)]
+    reparte(210, 1.5, lambda x, y: sube(PI[rng.integers(5)], x, y, rng.uniform(0, 6), rng.uniform(.75, 1.25), tinte=rng.uniform(.92, 1.06)), 1.3); reparte(9, 1.2, lambda x, y: sube(muneco(), x, y, rng.uniform(-.6, .6)), .6, 16); reparte(5, 4, lambda x, y: sube(cabana(True), x, y, rng.uniform(-.4, .4)), 5)
+if TIPO == 'playa':
+    PM = [palmera(j) for j in range(6)]
+    reparte(120, 1.3, seco(lambda x, y: sube(PM[rng.integers(6)], x, y, rng.uniform(0, 6), rng.uniform(.8, 1.2), tinte=rng.uniform(.9, 1.1))), .8); reparte(3, 4, seco(lambda x, y: sube(cabana(False), x, y, rng.uniform(-.3, .3))), 5)
+if TIPO == 'desierto': reparte(75, 1.2, lambda x, y: sube(SAG[rng.integers(5)], x, y, rng.uniform(0, 6), rng.uniform(.8, 1.15), tinte=rng.uniform(.88, 1.1)), .6)
+reparte({'desierto': 130, 'nieve': 60}.get(TIPO, 110), .9, seco(lambda x, y: sube(ARB[rng.integers(4)], x, y, rng.uniform(0, 6), rng.uniform(.7, 1.5), tinte=rng.uniform(.85, 1.12))), .2)
+reparte({'bosque': 1300, 'nieve': 260}.get(TIPO, 900), .5, seco(lambda x, y: sube(MAT[rng.integers(7)], x, y, rng.uniform(0, 6), rng.uniform(.6, 1.15), tinte=rng.uniform(.85, 1.12))), -.2)
+for x, y, l_ in ((300, 128, 1), (172, 126, -1), (30, 100, 1), (306, 78, 1)) if ID == 'canon' else ():   # balas de paja
     a = S(x, y)
     for k in range(5):
         p, j = borde(a+k*1.8, l_, .9)
@@ -300,7 +372,7 @@ with open(os.path.join(D, 'terreno.bin'), 'wb') as fo:
         for e in range(ANCHO//C): fo.write(G[a*C:a*C+C+1, e*C:e*C+C+1].tobytes())
 muro = (BORDE-d).astype('<f4')
 H.tofile(os.path.join(D, 'alturas.bin')); np.round(np.clip(muro, -8, 8)*15+127).astype('u1').tofile(os.path.join(D, 'muro.bin'))
-sup = np.where(ag < 1.0, 2, np.where(d > HW+.4, 1, 0)).astype('u1'); sup.tofile(os.path.join(D, 'suelo.bin'))
+sup = np.where(ag < 1.0, 3 if G_.get('hielo') else 2, np.where(d > HW+.4, 1, 0)).astype('u1'); sup.tofile(os.path.join(D, 'suelo.bin'))
 # ---------------------------------------------------------------- mapa de color y de luz
 esc = MW/ANCHO; Yp, Xp = (np.mgrid[0:MH, 0:MW]+.5)/esc
 Dp = np.zeros((MH, MW), 'f4'); Ip = np.zeros((MH, MW), 'i4'); Lp = np.zeros((MH, MW), 'f4')
@@ -309,28 +381,28 @@ def rp(e, sem): return ruido(MH, MW, e*esc, sem).astype('f4')
 r40, r12, r4, r1, r03 = rp(38, 11), rp(11, 12), rp(3.4, 13), rp(.9, 14), rp(.3, 15)
 def mz(A, B_, k): return A*(1-k[..., None])+B_*k[..., None]
 col = lambda h: np.array(hexc(h), 'f4')
-suelo = mz(np.broadcast_to(col('#bd7748'), (MH, MW, 3)), col('#cf9560'), np.clip(.5+.45*r12+.2*r4, 0, 1)); suelo = mz(suelo, col('#b8733f'), np.clip(.35*r40+.3*r4-.05, 0, .7)); suelo = mz(suelo, col('#9c9450'), np.clip(.55*r12-.35*r40+.35*r1-.35, 0, .55))
+suelo = mz(np.broadcast_to(col(COL['sa']), (MH, MW, 3)), col(COL['sb']), np.clip(.5+.45*r12+.2*r4, 0, 1)); suelo = mz(suelo, col(COL['sc']), np.clip(.35*r40+.3*r4-.05, 0, .7)); suelo = mz(suelo, col(COL['hi']), np.clip(.55*r12-.35*r40+.35*r1-.35, 0, .55))
 Hp = zoom(H, (MH/(ALTO+1), MW/(ANCHO+1)), order=1); gy, gx = np.gradient(gaussian_filter(Hp, 2)); pend = np.hypot(gx, gy)*esc
-roc = np.clip((pend-.55)/.5, 0, 1)*(Dp > BORDE); estr = .5+.5*np.sin(Hp*5+r4*.8); suelo = mz(suelo, mz(np.broadcast_to(col('#a4552f'), (MH, MW, 3)), col('#cf8152'), estr), roc)
-tierra = mz(np.broadcast_to(col('#cfa27a'), (MH, MW, 3)), col('#b98a62'), np.clip(.5+.35*r4+.12*r1, 0, 1))
+roc = np.clip((pend-.55)/.5, 0, 1)*(Dp > BORDE); estr = .5+.5*np.sin(Hp*5+r4*.8); suelo = mz(suelo, mz(np.broadcast_to(col(COL['ra']), (MH, MW, 3)), col(COL['rb']), estr), roc)
+tierra = mz(np.broadcast_to(col(COL['pa']), (MH, MW, 3)), col(COL['pb']), np.clip(.5+.35*r4+.12*r1, 0, 1))
 sp = Ip*paso+(Xp-P[Ip, 0])*T[Ip, 0]+(Yp-P[Ip, 1])*T[Ip, 1]
 # roderas a lo largo de la trazada
 ro = np.zeros((MH, MW), 'f4'); of = o[Ip]
 for k, (dl, a_, fu_) in enumerate(((0, .85, .5), (-2.6, .5, .35), (2.4, .5, .35), (-4.6, .3, .2), (4.4, .3, .2))):
     v_ = np.sin(sp/L*2*np.pi*(5+k)+k)*.7
     for e in (-.95, .95): ro = np.maximum(ro, fu_*np.exp(-((Lp-of-dl*(1-abs(of)/9)-v_-e)/(a_*.42))**2))
-ro *= np.clip(.75+.3*r1+.25*r4, 0, 1.2); tierra = mz(tierra, col('#7d5233'), np.clip(ro, 0, .8)); tierra = mz(tierra, col('#e6c8a0'), np.clip(np.exp(-((Dp-HW+.7)/.8)**2)*.5*(1+.5*r1), 0, .7))
+ro *= np.clip(.75+.3*r1+.25*r4, 0, 1.2); tierra = mz(tierra, col(COL['ro']), np.clip(ro, 0, .8)); tierra = mz(tierra, col(COL['bo']), np.clip(np.exp(-((Dp-HW+.7)/.8)**2)*.5*(1+.5*r1), 0, .7))
 # rampas de los saltos: tierra más clara y canto marcado
-sj = salto[Ip]; dsj = np.gradient(salto, paso)[Ip]; tierra = mz(tierra, col('#eccb9c'), np.clip(dsj*2.2, 0, .6)); tierra = mz(tierra, col('#84583a'), np.clip(-dsj*1.8, 0, .62))
+sj = salto[Ip]; dsj = np.gradient(salto, paso)[Ip]; tierra = mz(tierra, col(COL['rc']), np.clip(dsj*2.2, 0, .6)); tierra = mz(tierra, col(COL['rd']), np.clip(-dsj*1.8, 0, .62))
 cal = np.zeros((MH, MW), 'f4')
 for a_, nom in saltos:
     if nom == 'baches': continue
     for b_ in ((-1.0, .55), (-3.4, .5), (-5.4, .45)) if nom != 'lomo' else ((-1.0, .5), (-3.4, .45)):
         ds = (sp-a_-b_[0]+np.abs(Lp)*.42-1.0+L/2) % L-L/2; cal = np.maximum(cal, b_[1]*np.clip((.42-np.abs(ds))*5, 0, 1)*(np.abs(Lp) < HW-1.2)*(np.abs(Lp) > .0))
     if nom == 'doble': pass
-cal *= np.clip(.95+.25*r1+.25*r03, 0, 1.15); tierra = mz(tierra, col('#fbf4e6'), np.clip(cal*1.45, 0, .85))
+cal *= np.clip(.95+.25*r1+.25*r03, 0, 1.15); tierra = mz(tierra, col('#fbf4e6' if TIPO != 'nieve' else '#e2392f'), np.clip(cal*1.45, 0, .85))
 bd = Dp+.35*r1+.25*r03; col_ = mz(tierra, suelo, ss(bd, HW-.1, HW+1.1).astype('f4')); col_ *= (1+.045*r03+.015*r1)[..., None]
-agp = agua(Xp, Yp)+.05*r1; barro = 1-ss(agp, 1.0, 1.55); col_ = mz(col_, col('#7a5233'), (barro*.85).astype('f4'))
+agp = agua(Xp, Yp)+.05*r1; barro = 1-ss(agp, 1.0, 1.55); col_ = mz(col_, col(COL['ba']), (barro*.85).astype('f4'))
 mj = np.abs((sp-META+L/2) % L-L/2); da = (np.floor((sp-META)/.75)+np.floor(Lp/.75)) % 2; lin = (mj < 1.5) & (Dp < HW+.3); col_[lin] = col_[lin]*.25+np.where(da[lin][:, None] > 0, col('#f4efe2'), col('#26242a'))*.75
 # cajones de salida
 SAL = []
@@ -350,8 +422,14 @@ sd = np.asarray(im.filter(ImageFilter.GaussianBlur(1.6)), 'f4')/255; sombra = np
 ao = np.clip(1-.09*np.clip(gaussian_filter(Hp, 22)-Hp, -2, 4), .55, 1.08); im2 = Image.new('L', (MW, MH), 255); dw = ImageDraw.Draw(im2); baj = (pp[:, :, 2]-map_coordinates(H, [pp[:, :, 1].ravel(), pp[:, :, 0].ravel()], order=1).reshape(-1, 3)).min(1) < .8
 for t_ in (pp[baj][:, :, :2]*esc): dw.polygon([tuple(v) for v in t_], fill=0)
 ao *= .55+.45*np.asarray(im2.filter(ImageFilter.GaussianBlur(5)), 'f4')/255
-img = Image.fromarray((np.clip(col_, 0, 1)*255).astype('u1')); img.save(os.path.join(D, 'color.jpg'), quality=88, subsampling=0)
-luz = np.stack([sombra, np.clip(ao, 0, 1), 1-ss(agp, .86, 1.04)], 2); Image.fromarray((luz*255).astype('u1')).resize((MW//2, MH//2), Image.BOX).save(os.path.join(D, 'luz.png'))
+img = Image.fromarray((np.clip(col_, 0, 1)*255).astype('u1')); img.save(os.path.join(D, 'color.jpg'), quality=84, subsampling=0)
+farol = np.zeros((MH, MW), 'f4')
+for x, y, _ in FAROLAS:
+    i0, i1, j0, j1 = [int(v) for v in (max(0, (y-22)*esc), min(MH, (y+22)*esc), max(0, (x-22)*esc), min(MW, (x+22)*esc))]
+    d2 = (Xp[i0:i1, j0:j1]-x)**2+(Yp[i0:i1, j0:j1]-y)**2; farol[i0:i1, j0:j1] += np.exp(-d2/48)*.95
+if FAROLAS:                                             # la meta y las gradas, bien iluminadas
+    for da in (-26, -9, 9, 26): c_ = P[int((META+da)/paso) % N]; farol += np.exp(-((Xp-c_[0])**2+(Yp-c_[1])**2)/130).astype('f4')*.7
+luz = np.stack([sombra, np.clip(ao, 0, 1), 1-ss(agp, .86, 1.04), np.clip(farol, 0, 1)], 2); Image.fromarray((luz.reshape(MH//2, 2, MW//2, 2, 4).mean((1, 3))*255).astype('u1')).save(os.path.join(D, 'luz.png'))
 # textura de grano (se repite cada 6 m)
 def teja(n, e, sem): return gaussian_filter(np.random.default_rng(sem).normal(size=(n, n)), e, mode='wrap')
 n = 512; g_ = sum(a*(lambda q: q/q.std())(teja(n, e, k)) for k, (e, a) in enumerate(((.8, .17), (2, .10), (7, .05), (20, .03)))); r = np.random.default_rng(3); pi = Image.new('F', (n, n), 0); dp = ImageDraw.Draw(pi)
@@ -359,14 +437,13 @@ for _ in range(900):
     x, y, ra, v_ = r.uniform(0, n), r.uniform(0, n), r.choice([1.5, 2, 2.5, 3, 4, 6]), r.uniform(-.1, .28)
     for ax in (-n, 0, n):
         for ay in (-n, 0, n): dp.ellipse((x+ax-ra+1.5, y+ay-ra+1.5, x+ax+ra+1.5, y+ay+ra+1.5), fill=-.32); dp.ellipse((x+ax-ra, y+ay-ra*.8, x+ax+ra, y+ay+ra*.8), fill=v_)
-g_ = g_+gaussian_filter(np.asarray(pi), .7, mode='wrap'); Image.fromarray(np.clip(127+g_*110, 0, 255).astype('u1')).save(os.path.join(D, 'grano.png'))
-q = teja(256, 6, 8); gy, gx = np.gradient(q/q.std()); k = 2.2; Image.fromarray(np.stack([np.clip(127+gx*k*127, 0, 255), np.clip(127+gy*k*127, 0, 255), np.full_like(gx, 255)], 2).astype('u1')).save(os.path.join(D, 'ondas.png'))
+g_ = g_+gaussian_filter(np.asarray(pi), .7, mode='wrap'); Image.fromarray(np.clip(127+g_*110, 0, 255).astype('u1')).save(os.path.join(COMUN, 'grano.png')) if ID == 'canon' else None
+q = teja(256, 6, 8); gy, gx = np.gradient(q/q.std()); k = 2.2; Image.fromarray(np.stack([np.clip(127+gx*k*127, 0, 255), np.clip(127+gy*k*127, 0, 255), np.full_like(gx, 255)], 2).astype('u1')).save(os.path.join(COMUN, 'ondas.png')) if ID == 'canon' else None
 # ---------------------------------------------------------------- datos para el juego
 M = 4; F = lambda v: '%.3f' % v
 with open(os.path.join(D, 'circuito.lua'), 'w') as fo:
-    fo.write('-- generado por Polvareda-herramientas/circuito.py\nreturn {nombre="Cañón del Coyote", ancho=%d, alto=%d, losa=%d, L=%s, medio=%s, borde=%s, meta=%s, sol={%s},\n' % (ANCHO, ALTO, C, F(L), HW, F(BORDE), F(META), ','.join(map(F, SOL))))
+    fo.write('-- generado por Polvareda-herramientas/circuito.py\nreturn {id="%s", nombre="%s", agarre=%s, clima=%s, noche=%s, hielo=%s, luz={%s}, ancho=%d, alto=%d, losa=%d, L=%s, medio=%s, borde=%s, meta=%s, sol={%s},\n' % (ID, G_['nombre'], G_['agarre'], '"%s"' % G_['clima'] if 'clima' in G_ else 'nil', *('true' if G_.get(k) else 'false' for k in ('noche', 'hielo')), ', '.join('%s={%s}' % (k, ','.join(map(str, v))) for k, v in G_['luz'].items()), ANCHO, ALTO, C, F(L), HW, F(BORDE), F(META), ','.join(map(F, SOL))))
     fo.write('salida={%s},\n' % ','.join('{%s,%s}' % (F(a), F(b_)) for a, b_ in SAL)); fo.write('saltos={%s},\n' % ','.join('{%s,"%s"}' % (F(a), b_) for a, b_ in saltos)); fo.write('losas={%s},\n' % ','.join('{%d,%d}' % l_ for l_ in losas))
     fo.write('-- x, y, desvío de la trazada, curvatura de la trazada\npuntos={\n'); [fo.write('%s,%s,%s,%.5f,\n' % (F(P[j, 0]), F(P[j, 1]), F(o[j]), KR[j])) for j in range(0, N, M)]; fo.write('}}\n')
-print('L', L, 'n', N//M, 'k max', np.abs(K).max(), np.abs(KR).max()); np.savez('/tmp/pista.npz', P=P)
-img.resize((1408, 1024)).save('/tmp/color.png')
-vis = Image.fromarray((np.clip(col_*(0.45+.65*sombra[..., None])*ao[..., None], 0, 1)*255).astype('u1')).resize((1408, 1024)); vis.save('/tmp/vis.png')
+print(ID, 'L', L, 'n', N//M, 'k max', np.abs(K).max(), np.abs(KR).max()); np.savez('/tmp/pista_%s.npz' % ID, P=P)
+vis = Image.fromarray((np.clip(col_*(0.45+.65*sombra[..., None])*ao[..., None], 0, 1)*255).astype('u1')).resize((1152, 864)); vis.save('/tmp/vis_%s.png' % ID)

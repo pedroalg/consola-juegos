@@ -7,6 +7,7 @@ local function foto(n) love.graphics.captureScreenshot(function(d) local h = io.
 return function(J, aj)
   love.math.setRandomSeed(2)
   love.focus, love.visible = nil, nil
+  aj.circuito = tonumber(os.getenv 'CIR' or 1)
   if modo == 'menus' then
     local pasos = {
       function() end, function() love.keypressed 'down'; love.keypressed 'down'; love.keypressed 'down'; love.keypressed 'return' end,
@@ -29,6 +30,12 @@ return function(J, aj)
     local function pasa(n) for _ = 1, n do real(1 / 60) end end
     local function di(n, ok) print((ok and 'bien  ' or 'MAL   ') .. n) end
     love.graphics.origin(); J.dibuja()
+    local P = require 'pista'
+    J.sel = 2
+    for i = 1, 5 do
+      love.keypressed 'right'; pasa(40); love.graphics.origin(); J.dibuja()
+      di('circuito ' .. P.d.nombre .. string.format('  texturas %.0f MB', love.graphics.getStats().texturememory / 1e6), P.i == i % 4 + 1)
+    end
     J.sel = 1; love.keypressed 'return'; love.graphics.origin(); J.dibuja(); pasa(260)
     love.touchpressed(1, ax, ay, 0, 0, 1); pasa(30); di('gas con el pulgar', C.yo.gas == 1 and C.yo.vf > 2)
     love.touchmoved(1, ax - 7 * u, ay - 23 * u); pasa(2); di('rodar al nitro sin soltar gas', C.yo.nitro > 0 and C.yo.gas == 1 and C.yo.nitros == 2)
@@ -57,7 +64,7 @@ return function(J, aj)
     end
     return
   end
-  local T = {0.5, 9.0, 12.5, 32.8, 35.5, 47}
+  local T = {0.5, 9.0, 12.5, 27.5, 32.8, 35.5, 47}
   love.update = function() end
   function love.draw()
     k = k + 1

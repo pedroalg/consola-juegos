@@ -6,8 +6,8 @@ local VERSION = require 'version'
 local J = {pantalla = 'portada', t = 0}
 
 -- Ajustes y récords ----------------------------------------------------------
-local FABRICA = {velocidad = 5, giro = 5, derrape = 5, saltos = 5, zoom = 5, camara = 1, auto = 0, musica = 1, nivel = 2, vueltas = 3}
-local aj, mejorVuelta = {}, nil
+local FABRICA = {velocidad = 5, giro = 5, derrape = 5, saltos = 5, zoom = 5, camara = 1, auto = 0, musica = 1, nivel = 2, vueltas = 3, circuito = 1}
+local aj, mejorVuelta, mejores = {}, nil, {}
 local function aplica()
   C.ajusta(aj); C.nivel = C.NIVELES[aj.nivel]
   Mu.zoom, Mu.modo, S.musica = aj.zoom, aj.camara, aj.musica == 1
@@ -15,16 +15,18 @@ end
 local function guarda()
   local t = {}
   for k in pairs(FABRICA) do t[#t + 1] = k .. '=' .. aj[k] end
-  if mejorVuelta then t[#t + 1] = 'mejor=' .. mejorVuelta end
+  mejores[P.d.id] = mejorVuelta
+  for id, v in pairs(mejores) do t[#t + 1] = 'mejor_' .. id .. '=' .. v end
   love.filesystem.write('ajustes.txt', table.concat(t, '\n'))
 end
-local LIM = {velocidad = {1, 9}, giro = {1, 9}, derrape = {1, 9}, saltos = {1, 9}, zoom = {1, 9}, camara = {1, 2}, auto = {0, 1}, musica = {0, 1}, nivel = {1, 3}, vueltas = {1, 9}}
+local LIM = {velocidad = {1, 9}, giro = {1, 9}, derrape = {1, 9}, saltos = {1, 9}, zoom = {1, 9}, camara = {1, 2}, auto = {0, 1}, musica = {0, 1}, nivel = {1, 3}, vueltas = {1, 9}, circuito = {1, #P.lista}}
 local function lee()
   for k, v in pairs(FABRICA) do aj[k] = v end
   local s = love.filesystem.read('ajustes.txt') or ''
-  for k, v in s:gmatch('(%w+)=([%d%.]+)') do
+  for k, v in s:gmatch('([%w_]+)=([%d%.]+)') do
     v = tonumber(v)
-    if k == 'mejor' then mejorVuelta = v
+    if k == 'mejor' then mejores.canon = mejores.canon or v              -- versiones 0.1 y 0.2
+    elseif k:sub(1, 6) == 'mejor_' then mejores[k:sub(7)] = v
     elseif v and LIM[k] then aj[k] = max(LIM[k][1], min(LIM[k][2], floor(v))) end
   end
 end
@@ -141,7 +143,14 @@ local function anuncia(s, col, n) carteles[#carteles + 1] = {s = s, t = 0, c = c
 
 -- Partida ----------------------------------------------------------------------
 local record = false
+local pendiente                                  -- cuenta atrás para cargar el circuito que se está eligiendo
+local function ponCircuito()
+  pendiente = nil
+  if P.i == aj.circuito then return end
+  P.carga(aj.circuito); Mu.circuito(); mejorVuelta = mejores[P.d.id]
+end
 local function empieza(demo)
+  ponCircuito()
   C.ajusta(aj); C.nueva{nivel = aj.nivel, vueltas = aj.vueltas, demo = demo}
   Mu.limpia(); Mu.modo = demo and 1 or aj.camara
   carteles = {}; record = false
@@ -192,6 +201,7 @@ local function abreAjustes() volverA = J.pantalla; J.pantalla = 'ajustes'; J.men
 J.menus = {
   portada = {
     {n = 'Correr', a = J.corre, grande = true},
+    {n = 'Circuito', v = function() return P.lista[aj.circuito].nombre end, c = function(d) aj.circuito = (aj.circuito - 1 + d) % #P.lista + 1; pendiente = .45 end, ancho = true},
     lista('Rivales', 'nivel', {'Fácil', 'Normal', 'Difícil'}),
     {n = 'Vueltas', v = function() return aj.vueltas end, c = function(d) aj.vueltas = (aj.vueltas - 1 + d) % 9 + 1 end},
     {n = 'Ajustes', a = abreAjustes},
@@ -213,7 +223,7 @@ J.menus = {
     lista('Acelerador', 'auto', {'Manual', 'Automático'}, 0),
     lista('Música', 'musica', {'No', 'Sí'}, 0),
     {n = 'Valores normales', a = function() for _, k in ipairs{'velocidad', 'giro', 'derrape', 'saltos', 'zoom', 'camara', 'auto'} do aj[k] = FABRICA[k] end end},
-    {n = 'Volver', a = function() J.pantalla = volverA; J.menu = J.menus[volverA]; J.sel = volverA == 'portada' and 4 or 2 end},
+    {n = 'Volver', a = function() J.pantalla = volverA; J.menu = J.menus[volverA]; J.sel = volverA == 'portada' and 5 or 2 end},
   },
   final = {{n = 'Otra carrera', a = J.corre}, {n = 'Salir', a = aPortada}},
 }
@@ -240,7 +250,7 @@ local function pintaMenu(x, y, w, alto, hueco, n)
     local cy = yy + alto * .52
     if f.v then
       texto(f.n, x + 24, cy, n, s and BLANCO or GRIS)
-      local cx, r = x + w * .73, w * .22
+      local cx, r = x + w * (f.ancho and .64 or .73), w * (f.ancho and .32 or .22)
       lg.setColor(1, 1, 1, s and .95 or .55)
       for l = -1, 1, 2 do local a = cx + l * r; lg.polygon('fill', a + l * 9, yy + alto / 2, a - l * 5, yy + alto / 2 - 10, a - l * 5, yy + alto / 2 + 10) end
       if f.barra then
@@ -255,19 +265,23 @@ local function pintaMenu(x, y, w, alto, hueco, n)
 end
 
 -- Marcador -------------------------------------------------------------------------
-local mini
+local mini = {}
+local function trazo(i, esc)
+  local k = i .. '/' .. esc
+  if not mini[k] then
+    local t = P.eje(P.lista[i])
+    for q = 1, #t do t[q] = (t[q] - 45) * esc end
+    mini[k] = t
+  end
+  return mini[k]
+end
 local function minimapa(x, y, w)
   local esc = w / 330
-  if not mini or mini.e ~= esc then
-    local t = {}
-    for i = 0, P.n - 1, 5 do t[#t + 1] = (P.X[i] - 45) * esc; t[#t + 1] = (P.Y[i] - 45) * esc end
-    t[#t + 1], t[#t + 2] = t[1], t[2]
-    mini = {e = esc, t = t}
-  end
+  local mt = trazo(P.i, esc)
   lg.push(); lg.translate(x, y)
   lg.setLineJoin('bevel')
-  lg.setColor(.09, .06, .05, .75); lg.setLineWidth(11); lg.line(mini.t)
-  lg.setColor(1, .95, .86, .9); lg.setLineWidth(5.5); lg.line(mini.t)
+  lg.setColor(.09, .06, .05, .75); lg.setLineWidth(11); lg.line(mt)
+  lg.setColor(1, .95, .86, .9); lg.setLineWidth(5.5); lg.line(mt)
   local mx, my, tx, ty = P.en(P.d.meta, 0)
   mx, my = (mx - 45) * esc, (my - 45) * esc
   lg.setColor(.93, .24, .16); lg.setLineWidth(4); lg.line(mx - ty * -7, my - tx * 7, mx + ty * -7, my + tx * 7)
@@ -347,9 +361,22 @@ function J.dibuja()
     lg.push(); lg.origin(); lg.setColor(.06, .03, .02, (p == 'portada' or p == 'final') and .18 or .5); lg.rectangle('fill', 0, 0, lg.getDimensions()); lg.pop()
   end
   if p == 'portada' then
-    texto('Polvareda', W / 2, 130, 150, AMAR, 'c', .035)
-    texto(P.d.nombre .. (mejorVuelta and '   ·   Mejor vuelta ' .. tiempo(mejorVuelta) or ''), W / 2, 226, 30, BLANCO, 'c', .07)
-    pintaMenu(W / 2 - 230, 290, 460, 66, 12, 32)
+    texto('Polvareda', W / 2, 104, 136, AMAR, 'c', .035)
+    local d = P.lista[aj.circuito]
+    -- dibujo del circuito elegido, a la izquierda del menú
+    local mx, my, mw = W / 2 - 452, 226, 330
+    panel(mx, my, mw, 378, .74)
+    lg.push(); lg.translate(mx + 24, my + 62); lg.setLineJoin('bevel')
+    local t = trazo(aj.circuito, 282 / 330)
+    lg.setColor(.09, .06, .05); lg.setLineWidth(16); lg.line(t)
+    lg.setColor(d.luz.polvo[1] * (d.noche and .9 or 1), d.luz.polvo[2] * (d.noche and .9 or 1), d.luz.polvo[3]); lg.setLineWidth(9); lg.line(t)
+    lg.pop()
+    texto(d.nombre, mx + mw / 2, my + 34, 30, AMAR, 'c')
+    texto(({barro = 'Lluvia y mucho barro', nieve = 'Nieve y placas de hielo', playa = 'De noche, junto al mar'})[d.id] or 'Tierra seca y grandes saltos', mx + mw / 2, my + 312, 24, BLANCO, 'c')
+    local m = mejores[d.id]
+    if P.d == d then m = mejorVuelta end
+    texto(m and 'Mejor vuelta ' .. tiempo(m) or 'Sin récord todavía', mx + mw / 2, my + 346, 24, GRIS, 'c')
+    pintaMenu(W / 2 - 102, 226, 554, 66, 12, 30)
     texto(tactil and 'Palanca: dirección, abajo frena   ·   Gas   ·   Nitro' or 'Flechas: conducir y frenar   ·   Espacio o A: gas   ·   X o B: nitro   ·   P: pausa', W / 2, H - 50, 24, BLANCO, 'c', .07)
     texto('v' .. VERSION, W - 14, H - 18, 18, BLANCO, 'd', .08)
   elseif p == 'pausa' then
@@ -394,6 +421,10 @@ end
 function love.update(dt)
   dt = min(dt, .05)
   J.t = J.t + dt
+  if pendiente then
+    pendiente = pendiente - dt
+    if pendiente <= 0 then empieza(true) end
+  end
   if J.pantalla == 'carrera' then
     if not C.yo.final then leeMandos() end
     J.tic(dt); S.carrera(dt)
@@ -445,7 +476,7 @@ local function pulsaMenu(x, y)
   for i, f in ipairs(J.menu) do
     if f.x and lx >= f.x and lx <= f.x + f.w and ly >= f.y - 4 and ly <= f.y + f.h + 4 then
       J.sel = i
-      if f.v then menuCambia(lx < f.x + f.w * .73 and lx > f.x + f.w * .42 and -1 or 1) else menuOk() end
+      if f.v then menuCambia(lx < f.x + f.w * (f.ancho and .64 or .73) and lx > f.x + f.w * (f.ancho and .26 or .42) and -1 or 1) else menuOk() end
       return
     end
   end

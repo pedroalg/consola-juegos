@@ -19,6 +19,7 @@ local function humano(C, P, y, dt)
 end
 function love.load()
   local C, P = require 'carrera', require 'pista'
+  P.carga(tonumber(os.getenv 'CIR' or 1))
   love.math.setRandomSeed(tonumber(os.getenv 'SEM' or 1))
   for nivel = 1, 3 do
     C.nueva{nivel = nivel, vueltas = 3}

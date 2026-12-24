@@ -127,7 +127,7 @@ local function piensa(c, dt)
   c.mando = max(-1, min(1, e * 3.4))
   -- velocidad a la que se puede llegar a cada curva que viene
   local lim = 99
-  local alat, af = M.agarre * .92 * ritmo * ritmo, M.freno * .55
+  local alat, af = M.agarre * P.d.agarre * .92 * ritmo * ritmo, M.freno * (.25 + .30 * P.d.agarre ^ 2)
   for k = 0, 26 do
     local j = (c.i + k) % P.n
     local r = abs(P.K[j])
@@ -168,8 +168,8 @@ local function mueve(c, dt)
   if enSuelo then
     local vm, ac = M.vmax * pot, M.acel * pot
     if c.nitro > 0 then vm, ac = vm * M.nitroV, ac * M.nitroA end
-    local ag = M.agarre
-    if su == 1 then vm, ag = vm * .80, ag * .74 elseif su == 2 then vm, ag = vm * .56, ag * .5 end
+    local ag = M.agarre * P.d.agarre
+    if su == 1 then vm, ag = vm * .80, ag * .74 elseif su == 2 then vm, ag = vm * .56, ag * .5 elseif su == 3 then ag = ag * .30 end
     if c.gas > 0 or c.nitro > 0 then
       if vf < vm then vf = vf + ac * max(0, 1 - (max(0, vf) / vm) ^ 2.2) * dt + .6 * dt end
     elseif c.freno <= 0 then

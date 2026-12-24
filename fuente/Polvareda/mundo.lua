@@ -1,7 +1,9 @@
 -- Dibujo en 3D: terreno, decorado, coches, sombras, roderas, agua y polvo.
 local P = require 'pista'
 local C = require 'carrera'
-local D = P.d
+local D
+local TIERRA, SUELO, BARRO          -- colores del polvo, según el circuito
+local haz, copos
 local lg = love.graphics
 local sin, cos, floor, min, max, sqrt, pi, tan, abs = math.sin, math.cos, math.floor, math.min, math.max, math.sqrt, math.pi, math.tan, math.abs
 local rnd = love.math.random
@@ -17,7 +19,8 @@ local FORMA = {{'VertexPosition', 'float', 3}, {'Normal', 'byte', 4}, {'VertexCo
 local FORMAT = {{'VertexPosition', 'float', 3}, {'Normal', 'byte', 4}}
 
 local LUZ = [[
-  vec3 cielo(float nz) { return mix(vec3(0.44, 0.27, 0.17), vec3(0.42, 0.50, 0.66), nz * 0.5 + 0.5); }
+  uniform vec3 cSol; uniform vec3 cSuelo; uniform vec3 cCielo; uniform float noche;
+  vec3 cielo(float nz) { return mix(cSuelo, cCielo, nz * 0.5 + 0.5); }
   vec3 revela(vec3 c) { c = c * 1.12; c = c / (1.0 + max(c - 0.65, vec3(0.0)) * 0.55); return sqrt(clamp(c, 0.0, 1.0)); }
 ]]
 local TERRENO = [[
@@ -30,12 +33,12 @@ local TERRENO = [[
   #endif
   #ifdef PIXEL
   uniform sampler2D tColor; uniform sampler2D tLuz; uniform sampler2D tGrano; uniform sampler2D tOndas; uniform sampler2D tSombra; uniform sampler2D tRodera;
-  uniform highp vec2 tam; uniform highp vec4 zs; uniform vec3 sol; uniform highp vec3 ojo; uniform highp float t;
+  uniform highp vec2 tam; uniform highp vec4 zs; uniform vec3 sol; uniform highp vec3 ojo; uniform highp float t; uniform vec3 cAgua; uniform vec3 cReflejo;
   ]] .. LUZ .. [[
   vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) {
     highp vec2 uv = vP.xy / tam;
     vec3 a = texture2D(tColor, uv).rgb;
-    vec3 l = texture2D(tLuz, uv).rgb;
+    vec4 l = texture2D(tLuz, uv);
     float g = texture2D(tGrano, vP.xy * 0.19).r * 0.65 + texture2D(tGrano, vP.yx * 0.071).r * 0.35;
     a *= a;
     a *= 0.42 + 1.16 * g;
@@ -43,14 +46,17 @@ local TERRENO = [[
     a *= 1.0 - ro * 0.62;
     highp vec2 su = (vP.xy - zs.xy) * zs.z + 0.5;
     float s = 1.0;
+    float faro = 0.0;
     if (su.x > 0.0 && su.x < 1.0 && su.y > 0.0 && su.y < 1.0) {
       float e = 0.0011;
       s = 1.0 - 0.25 * (texture2D(tSombra, su + vec2(e, e)).r + texture2D(tSombra, su + vec2(-e, e)).r + texture2D(tSombra, su + vec2(e, -e)).r + texture2D(tSombra, su + vec2(-e, -e)).r);
+      faro = texture2D(tSombra, su).g;
     }
     vec3 n = normalize(vN);
     float sm = min(l.r, s);
     float nl = max(dot(n, sol), 0.0);
-    vec3 c = a * (vec3(1.42, 1.26, 1.02) * nl * sm + cielo(n.z) * l.g * 0.92);
+    vec3 luces = (vec3(1.02, 0.70, 0.36) * l.a * (0.35 + 0.65 * s) + vec3(1.10, 1.02, 0.82) * faro) * noche;
+    vec3 c = a * (cSol * nl * sm + cielo(n.z) * l.g * 0.92 + luces);
     float ag = l.b;
     if (ag > 0.02) {
       vec2 o1 = texture2D(tOndas, vP.xy * 0.10 + vec2(t * 0.025, t * 0.017)).rg - 0.5;
@@ -60,8 +66,8 @@ local TERRENO = [[
       float fr = 0.10 + 0.75 * pow(1.0 - max(dot(na, v), 0.0), 2.6);
       vec3 h = normalize(v + sol);
       float br = pow(max(dot(na, h), 0.0), 60.0) * 0.9 * sm;
-      vec3 ca = vec3(0.17, 0.105, 0.055) * (0.45 + 0.6 * sm);
-      ca = mix(ca, vec3(0.50, 0.66, 0.82), fr) + vec3(1.0, 0.9, 0.7) * br;
+      vec3 ca = cAgua * (0.45 + 0.6 * sm + dot(luces, vec3(0.5)));
+      ca = mix(ca, cReflejo * (1.0 + dot(luces, vec3(0.4))), fr) + mix(vec3(1.0, 0.9, 0.7), vec3(0.55, 0.65, 0.85), noche) * br;
       c = mix(c, ca, ag);
     }
     return vec4(revela(c), 1.0);
@@ -80,7 +86,7 @@ local OBJETO = [[
     highp vec4 p = modelo * vec4(v.xyz, 1.0);
     vN = (modelo * vec4(Normal.xyz * 2.0 - 1.0, 0.0)).xyz;
     vM = Mat; vAO = Normal.w;
-    if (vivo > 0.5 && Mat.a > 0.02) {
+    if (vivo > 0.5 && Mat.a > 0.02 && Mat.a < 0.5) {
       if (Mat.a > 0.28) { p.y += sin(reloj * 6.0 + p.x * 3.0) * 0.10; p.z += sin(reloj * 5.0 + p.x * 2.4) * 0.05; }
       else { p.z += max(0.0, sin(reloj * (5.0 + Mat.a * 14.0) + Mat.a * 190.0)) * 0.20; }
       vM.a = 0.0;
@@ -91,6 +97,7 @@ local OBJETO = [[
   #endif
   #ifdef PIXEL
   uniform vec3 c1; uniform vec3 c2; uniform vec3 sol; uniform highp vec3 ojo; uniform float sombraP; uniform float destello;
+  uniform sampler2D tLuz; uniform sampler2D tSombra; uniform highp vec2 tam; uniform highp vec4 zs;
   ]] .. LUZ .. [[
   vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) {
     vec3 a = col.rgb;
@@ -101,12 +108,18 @@ local OBJETO = [[
     vec3 v = normalize(vec3(ojo - vP));
     if (dot(n, v) < 0.0) n = -n;
     float nl = max(dot(n, sol), 0.0) * sombraP;
-    vec3 c = a * (vec3(1.42, 1.26, 1.02) * nl + cielo(n.z) * vAO * 0.95);
+    vec3 c = a * (cSol * nl + cielo(n.z) * vAO * 0.95);
+    if (noche > 0.5) {
+      highp vec2 su = (vP.xy - zs.xy) * zs.z + 0.5;
+      float faro = 0.0;
+      if (su.x > 0.0 && su.x < 1.0 && su.y > 0.0 && su.y < 1.0) faro = texture2D(tSombra, su).g;
+      c += a * (vec3(1.02, 0.70, 0.36) * texture2D(tLuz, vP.xy / tam).a * (0.45 + 0.55 * max(n.z, 0.0)) + vec3(1.10, 1.02, 0.82) * faro * 0.55);
+    }
     vec3 h = normalize(v + sol);
     float nh = max(dot(n, h), 0.0);
     float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-    c += vM.b * (vec3(1.0, 0.93, 0.8) * pow(nh, 60.0) * 1.3 * sombraP + vec3(0.42, 0.52, 0.66) * (0.07 + 0.55 * fr) * max(n.z + 0.35, 0.0));
-    c += a * vM.a * (1.0 + destello * step(vM.a, 0.72));
+    c += vM.b * (cSol * 0.85 * pow(nh, 60.0) * sombraP + cCielo * (0.07 + 0.55 * fr) * max(n.z + 0.35, 0.0));
+    c += a * vM.a * (1.0 + noche * 1.6 + destello * step(vM.a, 0.72));
     return vec4(revela(c), 1.0);
   }
   #endif
@@ -124,7 +137,7 @@ local SOMBRA = [[
   }
   #endif
   #ifdef PIXEL
-  vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) { return vec4(0.92, 0.92, 0.92, 1.0); }
+  vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) { return vec4(0.92, 0.0, 0.0, 1.0); }
   #endif
 ]]
 -- acabado: viñeta y un punto de contraste
@@ -163,27 +176,17 @@ function Mu.carga()
     i:setFilter('linear', 'linear', 4)
     tex[n] = i
   end
-  t('color', 'color.jpg'); t('luz', 'luz.png'); t('grano', 'grano.png', true); t('ondas', 'ondas.png', true); t('rotulos', 'rotulos.png'); t('polvo', 'polvo.png')
+  Mu.textura = t
+  t('grano', 'grano.png', true); t('ondas', 'ondas.png', true); t('rotulos', 'rotulos.png'); t('polvo', 'polvo.png')
   -- terreno en losas que comparten índices
-  local n = D.losa + 1
+  local LOSA = P.lista[1].losa
+  local n = LOSA + 1
   indice = {}
-  for j = 0, D.losa - 1 do for i = 0, D.losa - 1 do
+  for j = 0, LOSA - 1 do for i = 0, LOSA - 1 do
     local a = j * n + i + 1
     local k = #indice
     indice[k + 1], indice[k + 2], indice[k + 3], indice[k + 4], indice[k + 5], indice[k + 6] = a, a + 1, a + n + 1, a, a + n + 1, a + n
   end end
-  local d, b = datos 'terreno.bin', n * n * 16
-  losas = {}
-  local nx, ny = D.ancho / D.losa, D.alto / D.losa
-  for j = 0, ny - 1 do for i = 0, nx - 1 do
-    local k = j * nx + i
-    local m = lg.newMesh(FORMAT, n * n, 'triangles', 'static')
-    m:setVertices(love.data.newDataView(d, k * b, b))
-    m:setVertexMap(indice)
-    losas[k + 1] = {m = m, x = (i + .5) * D.losa, y = (j + .5) * D.losa, z = P.altura((i + .5) * D.losa, (j + .5) * D.losa)}
-  end end
-  deco = malla 'decorado.bin'
-  deco:setTexture(tex.rotulos)
   mCoche, mRueda = malla 'coche.bin', malla 'rueda.bin'
   lSombra = lg.newCanvas(RS, RS, {dpiscale = 1})
   lRodera = lg.newCanvas(RW, RH, {dpiscale = 1})
@@ -205,9 +208,46 @@ function Mu.carga()
     lg.setCanvas(); lg.setColor(1, 1, 1)
     placas[id] = c
   end
-  sT:send('tam', {D.ancho, D.alto}); sT:send('sol', D.sol)
-  for k, v in pairs{tColor = 'color', tLuz = 'luz', tGrano = 'grano', tOndas = 'ondas'} do sT:send(k, tex[v]) end
-  sO:send('sol', D.sol)
+  -- haz de los faros, visto desde arriba
+  local id = love.image.newImageData(128, 128)
+  id:mapPixel(function(x, y)
+    local u, v = (x + .5) / 128, ((y + .5) / 64 - 1)
+    local an = .10 + u * .62
+    local a = max(0, 1 - (v / an) ^ 2) * min(1, u * 9) * (1 - u) ^ 1.4
+    return 0, a, 0, 1
+  end)
+  haz = lg.newImage(id)
+  copos = {}
+  for i = 1, 260 do copos[i] = {rnd(), rnd(), .5 + rnd() * .5, rnd() * 6.28} end
+end
+
+-- Cambia de circuito: libera el anterior y sube el nuevo
+function Mu.circuito()
+  if D == P.d then return end
+  D = P.d
+  local dir = D.id .. '/'
+  if losas then for _, l in ipairs(losas) do l.m:release() end; deco:release(); tex.color:release(); tex.luz:release() end
+  Mu.textura('color', dir .. 'color.jpg'); Mu.textura('luz', dir .. 'luz.png')
+  local n = D.losa + 1
+  local d, b = datos(dir .. 'terreno.bin'), n * n * 16
+  losas = {}
+  local nx, ny = D.ancho / D.losa, D.alto / D.losa
+  for j = 0, ny - 1 do for i = 0, nx - 1 do
+    local k = j * nx + i
+    local m = lg.newMesh(FORMAT, n * n, 'triangles', 'static')
+    m:setVertices(love.data.newDataView(d, k * b, b))
+    m:setVertexMap(indice)
+    losas[k + 1] = {m = m, x = (i + .5) * D.losa, y = (j + .5) * D.losa, z = P.altura((i + .5) * D.losa, (j + .5) * D.losa)}
+  end end
+  deco = malla(dir .. 'decorado.bin')
+  deco:setTexture(tex.rotulos)
+  for _, s in ipairs{sT, sO} do
+    s:send('sol', D.sol); s:send('tam', {D.ancho, D.alto}); s:send('tLuz', tex.luz)
+    s:send('cSol', D.luz.sol); s:send('cSuelo', D.luz.suelo); s:send('cCielo', D.luz.cielo); s:send('noche', D.noche and 1 or 0)
+  end
+  for k, v in pairs{tColor = 'color', tGrano = 'grano', tOndas = 'ondas'} do sT:send(k, tex[v]) end
+  sT:send('cAgua', D.luz.agua); sT:send('cReflejo', D.luz.reflejo)
+  TIERRA, SUELO, BARRO = D.luz.polvo, D.luz.polvo2, D.luz.gota
   Mu.limpia()
 end
 
@@ -324,7 +364,7 @@ function Mu.limpia()
   lg.setCanvas(lRodera); lg.clear(0, 0, 0, 1); lg.setCanvas()
   nm = 0; Mu.polvo = {}
 end
-local ek = RW / D.ancho
+local ek = RW / P.lista[1].ancho
 function Mu.rodera(c)
   local ca, sa = cos(c.a), sin(c.a)
   for i = 3, 4 do
@@ -348,7 +388,6 @@ function Mu.rodera(c)
 end
 
 -- Polvo y salpicaduras -----------------------------------------------------
-local TIERRA, SUELO, BARRO = {.97, .86, .70}, {.90, .70, .52}, {.52, .38, .25}
 function Mu.particula(tipo, x, y, z, vx, vy, vz, r, vida, col, alfa, crece)
   local L = Mu.polvo
   if #L > 620 then return end
@@ -357,7 +396,7 @@ end
 local part = Mu.particula
 function Mu.polvareda(c, dt)
   local v = sqrt(c.vx * c.vx + c.vy * c.vy)
-  if c.aire > 0 or v < 2.5 then return end
+  if c.aire > 0 or v < 2.5 or c.suelo == 3 then return end
   local ca, sa = cos(c.a), sin(c.a)
   c.pp = (c.pp or 0) + dt * (v * 1.0 + c.desl * 3 + (c.nitro > 0 and 14 or 0) + ((c.gas > 0 and v < 12) and 12 or 0))
   while c.pp > 1 do
@@ -369,7 +408,7 @@ function Mu.polvareda(c, dt)
       part(1, x, y, c.z + .3, c.vx * .2, c.vy * .2, 1.6, .7, .5, {.78, .72, .64}, .35, 2.4)
     else
       part(1, x + (rnd() - .5) * .5, y + (rnd() - .5) * .5, c.z + .25, c.vx * .12 + (rnd() - .5) * 1.6, c.vy * .12 + (rnd() - .5) * 1.6, .7 + rnd() * .9,
-        .6 + rnd() * .4, 1.0 + rnd() * .9, c.suelo == 1 and SUELO or TIERRA, min(.75, .34 + v * .010 + c.desl * .04), 2.0 + rnd() * 1.6 + c.desl * .08)
+        .6 + rnd() * .4, 1.0 + rnd() * .9, c.suelo == 1 and SUELO or TIERRA, (D.clima == 'lluvia' and .55 or 1) * min(.75, .34 + v * .010 + c.desl * .04), 2.0 + rnd() * 1.6 + c.desl * .08)
       if rnd() < .22 + c.desl * .03 then
         part(2, x, y, c.z + .15, -ca * 3 + (rnd() - .5) * 5 + c.vx * .4, -sa * 3 + (rnd() - .5) * 5 + c.vy * .4, 2 + rnd() * 3.4, .05 + rnd() * .08, .8, SUELO, 1)
       end
@@ -454,14 +493,28 @@ function Mu.dibuja(t)
       pintaCoche(c, sS, true)
     end
   end
+  -- faros: en el canal verde del mismo lienzo
+  if D.noche then
+    lg.setShader(); lg.setBlendMode('add')
+    lg.push(); lg.translate(RS / 2, RS / 2); lg.scale(RS / LADO); lg.translate(-sx, -sy)
+    for _, c in ipairs(C.coches) do
+      if abs(c.x - sx) < LADO * .7 and abs(c.y - sy) < LADO * .7 then
+        lg.setColor(1, c == C.yo and .95 or .6, 1)
+        lg.draw(haz, c.x + cos(c.a) * 2.4, c.y + sin(c.a) * 2.4, c.a, 26 / 128, 21 / 128, 0, 64)
+      end
+    end
+    lg.pop(); lg.setColor(1, 1, 1)
+  end
+  lg.setBlendMode('replace')
   -- mundo
   lg.setCanvas{lienzo, depthstencil = fondo}
-  lg.clear(.80, .56, .38, 1, true, 1)
+  local fo = D.luz.fondo; lg.clear(fo[1], fo[2], fo[3], 1, true, 1)
   lg.setDepthMode('lequal', true)
   lg.setShader(sT)
   sT:send('vp', vp); sT:send('ojo', {ex, ey, ez}); sT:send('t', t % 1000)
   sT:send('zs', {sx, sy, 1 / LADO, 0}); sT:send('tSombra', lSombra); sT:send('tRodera', lRodera)
   local r = D.losa * .75
+  sO:send('zs', {sx, sy, 1 / LADO, 0}); sO:send('tSombra', lSombra)
   sO:send('vp', vp); sO:send('ojo', {ex, ey, ez}); sO:send('reloj', t % 1000); sO:send('vivo', 1); sO:send('modelo', ID)
   sO:send('c1', {1, 1, 1}); sO:send('c2', {1, 1, 1}); sO:send('sombraP', 1); sO:send('destello', 0)
   for i, l in ipairs(losas) do
@@ -487,6 +540,7 @@ function Mu.dibuja(t)
   Mu.botellas(w, h, t)
   loteP:clear()
   local yo = not C.demo and C.yo
+  local osc = D.noche and .62 or 1
   for _, p in ipairs(Mu.polvo) do
     local X, Y, d = Mu.proyecta(p.x, p.y, p.z)
     if X and X > -.1 and X < 1.1 and Y > -.1 and Y < 1.1 then
@@ -499,7 +553,7 @@ function Mu.dibuja(t)
           local dx, dy = p.x - yo.x, p.y - yo.y
           al = al * (.22 + .78 * min(1, max(0, (dx * dx + dy * dy - 5) / 14)))
         end
-        loteP:setColor(c[1], c[2], c[3], al)
+        loteP:setColor(c[1] * osc, c[2] * osc, c[3] * osc, al)
         loteP:add(qPolvo, X * w, Y * h, p.g, s / 58, s / 58, 64, 64)
       else
         loteP:setColor(c[1], c[2], c[3], p.al * min(1, (1 - f) * 3))
@@ -508,7 +562,29 @@ function Mu.dibuja(t)
     end
   end
   lg.setColor(1, 1, 1); lg.draw(loteP)
+  if D.clima then Mu.clima(w, h, t) end
   lg.pop()
+end
+
+-- lluvia o nieve por delante de la cámara; se desplaza con ella para que no parezca pegada
+function Mu.clima(w, h, t)
+  local ex_, ey_ = cam.x / 60, cam.y / 45
+  if D.clima == 'lluvia' then
+    lg.setLineWidth(max(1, h / 720)); lg.setColor(.82, .88, .95, .30)
+    for i = 1, 170 do
+      local q = copos[i]
+      local v = 1.5 + q[3]
+      local x, y = (q[1] - t * .12 * v - ex_ * q[3]) % 1.1 - .05, (q[2] + t * v - ey_ * q[3]) % 1.1 - .05
+      local l = .05 * q[3]
+      lg.line(x * w, y * h, (x + l * .08) * w, (y - l) * h)
+    end
+  else
+    for i = 1, 200 do
+      local q = copos[i]
+      local x, y = (q[1] + sin(t * .7 + q[4]) * .02 - t * .03 - ex_ * q[3]) % 1.1 - .05, (q[2] + t * (.07 + .09 * q[3]) - ey_ * q[3]) % 1.1 - .05
+      lg.setColor(1, 1, 1, .45 + .4 * q[3]); lg.circle('fill', x * w, y * h, (1.2 + 2.6 * q[3] ^ 2) * h / 720, 8)
+    end
+  end
 end
 
 -- botellas de nitro y llamas de los escapes, por encima del lienzo 3D
