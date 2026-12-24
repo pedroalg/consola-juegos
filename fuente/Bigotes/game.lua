@@ -191,7 +191,13 @@ local function ledge(p, dir)
     end
   end
 end
-local function anim(p, n) if p.an ~= n then p.an = n; p.at = 0 else p.at = p.at+1 end end
+-- las patas avanzan según la distancia recorrida (unidades por ciclo de 16 dibujos), para que no patinen
+local CYC = {run=44, walk=24, crun=30, crawl=16}
+local function anim(p, n)
+  if p.an ~= n then if not (CYC[n] and CYC[p.an]) then p.at = 0 end p.an = n
+  else p.at = p.at+1 end
+  if CYC[n] then p.cyc = ((p.cyc or 0)+abs(p.vx)/CYC[n])%1 end
+end
 local function hurtbox(p) -- zona del golpe en curso
   if p.acts == 'swipe' and p.act <= 15 and p.act >= 7 then return {x=p.face > 0 and p.x+3 or p.x+p.w-3-23, y=p.y-6, w=23, h=p.h+4}, 1
   elseif p.acts == 'pounce' and p.act > 0 then return {x=p.x-4, y=p.y-2, w=p.w+8, h=p.h+2}, 1
@@ -257,7 +263,7 @@ local function upPlayer()
   setH(p, p.crouch and 12 or 18)
   -- con carrerilla se corre más
   if p.ground and dir ~= 0 and speed > 1.8 and dir == sign(p.vx) then p.run = min(p.run+1, 60) elseif dir == 0 or dir ~= sign(p.vx) then p.run = 0 end
-  local mx = p.crouch and .8 or p.carry and 1.5 or 1.9+min(1, max(0, p.run-14)/30)*.5
+  local mx = p.crouch and .8 or p.carry and 1.5 or 1.9+min(1, max(0, p.run-14)/30)*.3
   if p.acts == 'slide' then p.vx = p.vx*.965; if G.frame%3 == 0 then dust(cx-p.face*6, p.y+p.h, 1) end
   elseif p.acts == 'pounce' then p.vx = p.face*4.1; p.vy = min(p.vy, .4)
   else
@@ -265,7 +271,7 @@ local function upPlayer()
       if p.ground and dir ~= p.face and speed > 1.3 then p.turn = 7; dust(cx, p.y+p.h, 3, p.vx*.4) end
       p.vx = p.vx+dir*(p.ground and (dir ~= sign(p.vx) and .42 or .3) or .22); p.face = dir
     else p.vx = p.vx*(p.ground and .7 or .96) end
-    if abs(p.vx) > mx then p.vx = sign(p.vx)*max(mx, abs(p.vx)-.16) end
+    if abs(p.vx) > mx then p.vx = sign(p.vx)*max(mx, min(abs(p.vx), speed)-.10) end
     if p.acts == 'swipe' and p.ground then p.vx = p.vx*.93 end
   end
   if abs(p.vx) < .05 then p.vx = 0 end
@@ -610,7 +616,7 @@ end
 local function upEnts()
   local pl, rc = G.pl, restCrates()
   for _, e in ipairs(G.ents) do
-    e.at = (e.an == e.an0) and e.at+1 or 0; e.an0 = e.an
+    e.at = (e.an == e.an0) and e.at+1 or 0; e.an0 = e.an; e.dist = (e.dist or 0)+abs(e.vx or 0)
     if e.hit > 0 then e.hit = e.hit-1 end
     if e.markT then e.markT = e.markT-1; if e.markT <= 0 then e.mark, e.markT = nil end end
     local close = abs(e.x-pl.x) < 460
