@@ -911,6 +911,8 @@ function A.init()
     id:setPixel(x, y, 0.02, 0.005, 0.05, a*0.72)
   end end
   A.vignette = lg.newImage(id); A.vignette:setFilter('linear', 'linear')
+  local ok, img = pcall(lg.newImage, 'img/portada.jpg')
+  if ok then img:setFilter('linear', 'linear'); A.keyArt = img end
 end
 
 -- al cambiar de acto: recompone el fondo con el tema del nivel
@@ -1277,22 +1279,31 @@ end
 
 function A.drawTitle(G, ui, t)
   local W = G.W
-  lg.setColor(0.04, 0.01, 0.08, 0.35); lg.rectangle('fill', 0, 0, W, 720)
-  shadowText(A.fTitle, 'CAPA Y ACERO', 4, 124, W, 'center', 0.05, 0.02, 0.1, 0.6)
-  shadowText(A.fTitle, 'CAPA Y ACERO', 0, 118, W, 'center', 1, 0.86, 0.5)
-  ornament(W/2, 246, 520)
-  shadowText(A.fText, 'Acto '..L.num..' · '..L.name, 0, 262, W, 'center', 1, 0.93, 0.82)
+  local ty, my = 118, 262                                  -- alto del título y del menú
+  if A.keyArt then                                        -- ilustración a toda pantalla, con el espadachín siempre a la vista
+    local iw, ih = A.keyArt:getDimensions()
+    local s = max(W/iw, 720/ih)
+    lg.setColor(1, 1, 1); lg.draw(A.keyArt, (W-iw*s)*0.9, (720-ih*s)*0.5, 0, s, s)
+    ty, my = 20, 556                                       -- arriba y abajo, para no tapar al espadachín
+    lg.setColor(0.04, 0.01, 0.08, 0.92); lg.draw(K.gradUp, 0, 440, 0, W, 280/64)
+  else
+    lg.setColor(0.04, 0.01, 0.08, 0.35); lg.rectangle('fill', 0, 0, W, 720)
+  end
+  shadowText(A.fTitle, 'CAPA Y ACERO', 4, ty+6, W, 'center', 0.05, 0.02, 0.1, 0.6)
+  shadowText(A.fTitle, 'CAPA Y ACERO', 0, ty, W, 'center', 1, 0.86, 0.5)
+  if not A.keyArt then ornament(W/2, 246, 520) else ornament(W/2, my-14, 420) end
+  shadowText(A.fText, 'Acto '..L.num..' · '..L.name, 0, my, W, 'center', 1, 0.93, 0.82)
   if ui.acts > 1 then
     -- flechas para elegir acto
     local a = 0.6 + 0.4*sin(t*4)
-    lg.setColor(1, 0.86, 0.5, L.index > 1 and a or 0.15); lg.polygon('fill', W/2-330, 278, W/2-306, 264, W/2-306, 292)
-    lg.setColor(1, 0.86, 0.5, L.index < ui.acts and a or 0.15); lg.polygon('fill', W/2+330, 278, W/2+306, 264, W/2+306, 292)
+    lg.setColor(1, 0.86, 0.5, L.index > 1 and a or 0.15); lg.polygon('fill', W/2-330, my+16, W/2-306, my+2, W/2-306, my+30)
+    lg.setColor(1, 0.86, 0.5, L.index < ui.acts and a or 0.15); lg.polygon('fill', W/2+330, my+16, W/2+306, my+2, W/2+306, my+30)
     local hint = ui.mode == 'touch' and 'Toca a los lados para cambiar de acto' or 'Izquierda / derecha: cambiar de acto'
-    shadowText(A.fSmall, hint, 0, 300, W, 'center', 1, 0.93, 0.82, 0.7)
+    shadowText(A.fSmall, hint, 0, my+38, W, 'center', 1, 0.93, 0.82, 0.7)
   end
   shadowText(A.fSmall, require('version'), W-180, 680, 160, 'right', 1, 0.93, 0.82, 0.7)
   local msg = ui.mode == 'touch' and 'Toca en el centro' or 'Pulsa Intro o A'
-  shadowText(A.fBig, msg, 0, 344, W, 'center', 1, 0.95, 0.85, 0.55+0.45*sin(t*3.5))
+  shadowText(A.fBig, msg, 0, my+82, W, 'center', 1, 0.95, 0.85, 0.55+0.45*sin(t*3.5))
 end
 
 function A.drawPause(G, ui, t)

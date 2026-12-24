@@ -78,6 +78,28 @@ function K.init()
   end end
   K.glow = lg.newImage(gid); K.glow:setFilter('linear', 'linear')
   K.gradUp = K.gradient({{0, 1, 1, 1, 0}, {1, 1, 1, 1, 1}}, 64)
+  -- texturas pintadas de los materiales (512x512, en gris y sin costura): el color lo pone cada pieza
+  K.tex = {}
+  for _, n in ipairs{'stone', 'brick', 'plaster', 'rock', 'wood'} do
+    local ok, img = pcall(lg.newImage, 'img/tex_'..n..'.png', {mipmaps=true})
+    if ok then
+      img:setFilter('linear', 'linear'); img:setWrap('repeat', 'repeat')
+      K.tex[n] = img
+    end
+  end
+  if K.tex.stone then K.quad = lg.newQuad(0, 0, 1, 1, 512, 512) end
+end
+
+-- rellena un rectángulo con una textura teñida; ax, ay = punto fijo al que se agarra el dibujo.
+-- El gris medio de las texturas es 0,5: por eso el color va al doble.
+function K.fill(tex, x, y, w, h, colour, m, ax, ay, size)
+  local img = K.tex and K.tex[tex]
+  if not img then return false end
+  local s = (size or 256)/512
+  K.quad:setViewport((x-(ax or x))/s, (y-(ay or y))/s, w/s, h/s)
+  col(colour, (m or 1)*2)
+  lg.draw(img, K.quad, x, y, 0, s, s)
+  return true
 end
 
 -- halo de luz cálida: inmediato en el plano de juego, o anotado para que el fondo lo haga parpadear
@@ -119,6 +141,9 @@ function K.wall(x, y, w, h, style, seed)
   if y1 <= y0 or x > v.x1 or x+w < v.x0 then return end
   col(style); rect(x, y0, w, y1-y0)
   if K.lod < 1 then return end
+  local plaster = style ~= 'brick' and style ~= 'stone'
+  local painted = K.fill(plaster and 'plaster' or style, x, y0, w, y1-y0, style, 1, x - floor(hash(seed, 91)*4)*64, y, style == 'brick' and 200 or 256)
+  if painted and not plaster then return end
   if style == 'brick' then
     local r0, r1 = floor((y0-y)/12), floor((y1-y)/12)
     col(style, 0.74)
@@ -162,8 +187,10 @@ function K.wall(x, y, w, h, style, seed)
           local bw = 3 + floor(hash(seed, k, r+9)*3)
           local ox = floor(hash(seed, k, r+20)*2)*13
           for b = 0, bw-1 do
-            col('brick', 0.75 + hash(k, r, b)*0.4)
-            rect(px+ox+b*26+(r%2)*13, py+r*12, 24.5, 10.5)
+            local bx = px+ox+b*26+(r%2)*13
+            if not K.fill('brick', bx, py+r*12, 26, 12, 'brick', 0.95, px, py, 200) then
+              col('brick', 0.75 + hash(k, r, b)*0.4); rect(bx, py+r*12, 24.5, 10.5)
+            end
           end
         end
       end

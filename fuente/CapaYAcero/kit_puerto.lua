@@ -43,7 +43,8 @@ end
 function K.solid.hull(s, i)
   local x, y, w, t = s.x, s.y, s.w, K.t
   for n, m in ipairs(s.masts or {}) do mast(x+m.dx, y, m, t, i+n) end
-  col('hull'); rect(x, y, w, 320)
+  if not (K.lod >= 1 and K.fill('wood', x, y, w, 320, 'hull', 1, x, y, 190)) then col('hull'); rect(x, y, w, 320) end
+  col('hull')
   lg.polygon('fill', x+w, y, x+w+78, y-20, x+w+30, y+130, x+w, y+170)
   lg.polygon('fill', x, y, x-30, y-10, x-20, y+150, x, y+170)
   col('wood', 0.9); lg.setLineWidth(6); lg.line(x+w+50, y-12, x+w+200, y-74)
@@ -67,7 +68,7 @@ end
 -- castillo de popa: galería de ventanas, tallas doradas y farol
 function K.solid.castle(s, i)
   local x, y, w, h = s.x, s.y, s.w, s.h
-  col('hull', 1.15); rect(x-22, y, w+22, h+8)
+  if not (K.lod >= 1 and K.fill('wood', x-22, y, w+22, h+8, 'hull', 1.15, x, y, 190)) then col('hull', 1.15); rect(x-22, y, w+22, h+8) end
   col('cloth4', 0.85); rect(x-24, y+8, w+24, 4); rect(x-24, y+h-10, w+24, 4)
   for k = 0, floor((w-30)/46) do
     local wx = x+14+k*46

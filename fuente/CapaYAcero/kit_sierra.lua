@@ -13,7 +13,8 @@ function K.solid.rock(s, i)
   col('rock'); rect(s.x, s.y+6, s.w, hgt)
   local v = K.view
   local y0, y1 = max(s.y, v.y0), min(s.y+hgt, v.y1)
-  for r = floor((y0-s.y)/70), floor((y1-s.y)/70) do
+  local painted = y1 > y0 and K.fill('rock', s.x, max(y0, s.y+6), s.w, y1-max(y0, s.y+6), 'rock', 1, 0, 0, 300)
+  for r = floor((y0-s.y)/70), painted and -1 or floor((y1-s.y)/70) do
     for k = 0, floor(s.w/90) do
       local hv = hash(i, r, k)
       local fx, fy = s.x + k*90 + hv*30, s.y + 10 + r*70 + hash(i, k, r)*20

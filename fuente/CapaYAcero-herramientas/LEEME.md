@@ -4,7 +4,7 @@ No hace falta LÖVE instalado: usan Python con `lupa` (LuaJIT) y `cairocffi`.
 
 - `python3 run.py . ../CapaYAcero`: arranca el juego con un LÖVE simulado (`mock.lua`), dibuja todos los estados y un autómata recorre el nivel entero (`prueba.lua`). Falla si el nivel no se puede terminar.
 - `python3 render.py . ../CapaYAcero salida/`: dibuja capturas de revisión (`fotos.lua`) traduciendo `love.graphics` a cairo.
-- `python3 render.py . ../CapaYAcero salida/ caratula.lua`: genera `cover.png`.
+- `python3 imagenes.py <carpeta con los png>`: crea `../CapaYAcero/img/` y `cover.png` con las imágenes de ElevenLabs. Los originales están en los archivos del proyecto, `capa-y-acero/imagenes-originales/`. Cambiar `version.lua` antes: la carátula lleva la versión.
 
 El nivel está en `../CapaYAcero/level.lua`; el movimiento y la esgrima en `game.lua`; todo el dibujo en `art.lua`.
 Para publicar: `cd fuente/CapaYAcero && zip -9 -r -X ../../juegos/CapaYAcero.love . -x '.*'`
@@ -16,6 +16,8 @@ Para publicar: `cd fuente/CapaYAcero && zip -9 -r -X ../../juegos/CapaYAcero.lov
   y según el acto `hazards` (púas), `ropes` (sogas), `levers` (palancas), `water`, `wind`; además enemigos, doblones, faroles y carteles.
 - `temas.lua` — **ambientes**: cielo, sol o luna, cordilleras, planos de fondo (`mix` de piezas), agua, niebla, partículas,
   relámpagos, color del contraluz, nieve, y la `music` y el `ambient` del acto.
+- `img/` — láminas pintadas de cada acto (`painting` del tema: cielo y horizonte), `portada.jpg` (título) y `tex_*.png`, texturas grises que `K.fill` tiñe
+  con el color del material. `render.py` no las carga: para verlas hay que abrir el juego con LÖVE. Si falta una, se dibuja lo antiguo por código.
 - `kit.lua` — piezas base (muros, huecos, remates, vegetación, atrezo, edificios). Se amplía por ambiente:
   `kit_puerto.lua` (barcos, muelles, grúa, agua), `kit_palacio.lua` (mármol, lámparas, ventanales, columnas, palancas),
   `kit_sierra.lua` (roca, nieve, pinos, braseros). Un ambiente nuevo es otro `kit_*.lua` que añade a `K.solid`, `K.prop` y `K.sizes`.
