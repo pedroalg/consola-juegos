@@ -46,4 +46,22 @@ for i, (n, h) in enumerate((('bannerB', 152), ('bannerG', 95))):
     o = Image.fromarray(hsv, 'HSV').convert('RGB').convert('RGBA'); o.putalpha(ban.getchannel('A'))
     x = 10+i*220; big.paste(o, (x, 1028)); extra += ', %s={%g, %g, %g, %g}' % (n, x+q[0]-b[0], 1028+q[1]-b[1], q[2], q[3])
 big.save(f'{J}/img/objetos.png'); k = s.rindex('},\n'); s = s[:k] + extra + s[k:]
+# edificios, barcos y mecanismos
+s += hoja('huecos', 'huecos', ['win', 'winL', 'shutter', 'shutterL', 'arched', 'archedL', 'grille', 'grilleL', 'balcony', 'balconyL',
+          'rose', 'dormer', 'chimney', 'portal', 'gable', 'bay'], 4, 1024)
+s += hoja('remates', 'remates', ['spire', 'dome', 'belfry', 'doorC', 'doorO', 'gate', 'blade', 'lion', 'merlon'], 3, 1024)
+s += hoja('puerto', 'puerto', ['galleon', 'caravel', 'boat', 'crane', 'wheel', 'nest', 'furled', 'sail', 'castle'], 3, 1536)
+# la rueda de la grúa gira: el sector de abajo, tapado por el soporte, se copia del de al lado (hay ocho radios)
+q = [float(v) for v in s[s.rindex('wheel={')+7:].split('}')[0].split(',')]
+im = Image.open(f'{J}/img/puerto.png'); r = int(min(q[2], q[3])/2); cx, cy = int(q[0]+q[2]/2), int(q[1]+q[3]/2)
+w = im.crop((cx-r, cy-r, cx+r, cy+r)); g = np.asarray(w).copy(); t = np.asarray(w.rotate(-90, Image.BICUBIC))
+yy, xx = np.mgrid[-r:r, -r:r]; sec = (yy > 0) & (abs(xx) < yy*np.tan(np.pi/8)+2)
+g[sec] = t[sec]; im.paste(Image.fromarray(g), (cx-r, cy-r)); im.save(f'{J}/img/puerto.png')
+# casco del galeón (una pieza) y franjas horizontales que se repiten en espejo
+im = Image.open(f'{D}/casco.png').convert('RGBA').resize((2048, 683), Image.LANCZOS); im.save(f'{J}/img/casco.png')
+s += '  casco = {hull={0, 0, 2048, 683}},\n'
+a = np.asarray(Image.open(f'{D}/franjas.png').convert('RGBA')).copy()
+rows = (a[..., 3] > 128).mean(1) > .25; lab, n = nd.label(rows); y = [(q[0].start, q[0].stop) for q in nd.find_objects(lab)]; assert n == 8, y
+Image.fromarray(a).save(f'{J}/img/franjas.png')
+s += '  franjas = {%s},\n' % ', '.join('%s={0, %d, 1024, %d}' % (k, y0, y1-y0) for k, (y0, y1) in zip(['eave', 'cornice', 'plank', 'coping', 'balusters', 'tiles', 'slates', 'coffer'], y))
 open(f'{J}/piezas.lua', 'w').write(s+'}\n')

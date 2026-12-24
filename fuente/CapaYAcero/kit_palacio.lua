@@ -39,6 +39,13 @@ end
 -- artesonado del techo
 function K.solid.ceil(s, i)
   local y = s.y+s.h
+  if K.box and K.box.coffer then
+    col('panel', 0.55); rect(s.x, y-200, s.w, 168)
+    local v = K.view
+    local a, b = max(s.x, floor(v.x0/100)*100), min(s.x+s.w, v.x1)
+    if b > a then K.strip('coffer', a, y-36, b-a, 36, 0.8, a-s.x) end
+    return
+  end
   col('panel', 0.55); rect(s.x, y-200, s.w, 200)
   local v = K.view
   for k = max(0, floor((v.x0-s.x)/120)), min(floor(s.w/120), floor((v.x1-s.x)/120)) do
@@ -60,6 +67,7 @@ function K.solid.ledge(s, i)
   end
   col('marble', 0.85); rect(s.x-4, s.y, s.w+8, s.h)
   col('marble', 0.55); rect(s.x-4, s.y+s.h-4, s.w+8, 4)
+  if K.strip('balusters', s.x-4, s.y-30, s.w+8, 36, 0.85, 0) then rim(0.6); rect(s.x-4, s.y, s.w+8, 1.6); return end
   col('marble', 0.7)
   for k = 0, floor(s.w/22) do
     local bx = s.x+4+k*22

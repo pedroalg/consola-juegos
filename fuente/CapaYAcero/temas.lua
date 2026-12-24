@@ -27,7 +27,7 @@ return {
   },
   -- Puerto al amanecer: luz fría y dorada, la ciudad al otro lado del río y barcos fondeados
   arenal = {
-    painting = 'fondo_arenal',
+    painting = 'fondo_arenal', sheets = {'puerto', 'casco'},
     sky = {{0, 0.10, 0.17, 0.30}, {0.35, 0.22, 0.34, 0.47}, {0.6, 0.52, 0.52, 0.56},
            {0.76, 0.88, 0.66, 0.52}, {0.9, 1.0, 0.82, 0.56}, {1, 1.0, 0.9, 0.7}},
     stars = false,

@@ -20,6 +20,9 @@ Para publicar: `cd fuente/CapaYAcero && zip -9 -r -X ../../juegos/CapaYAcero.lov
   con el color del material. `render.py` no las carga: para verlas hay que abrir el juego con LÖVE. Si falta una, se dibuja lo antiguo por código.
 - `figura.lua` — personajes pintados: coloca las piezas de `img/pj_*.png` sobre el esqueleto que mueve `art.lua` (posturas, capa, muelles). Escalas y puntos
   de giro están ahí; los recuadros, en `piezas.lua` (lo escribe `piezas.py`). `K.sprite` dibuja los objetos pintados.
+- Decorado pintado (1.6): `huecos.png` (ventanas, portada, chimenea), `remates.png` (chapitel, cúpula, campanario, portón, reja), `franjas.png` (aleros, cornisas,
+  tablones, muelle, balaustrada: `K.strip` las repite en espejo y `K.slope` las recorta en tejado), y `puerto.png` y `casco.png`, que solo se cargan en los temas que las
+  piden con `sheets`. Son solo dibujo: donde se pisa lo sigue diciendo `L.solids`.
 - `kit.lua` — piezas base (muros, huecos, remates, vegetación, atrezo, edificios). Se amplía por ambiente:
   `kit_puerto.lua` (barcos, muelles, grúa, agua), `kit_palacio.lua` (mármol, lámparas, ventanales, columnas, palancas),
   `kit_sierra.lua` (roca, nieve, pinos, braseros). Un ambiente nuevo es otro `kit_*.lua` que añade a `K.solid`, `K.prop` y `K.sizes`.

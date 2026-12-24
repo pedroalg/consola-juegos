@@ -995,6 +995,20 @@ local function drawDoor(G, t)
   local d = L.door
   local x, y = d.x, d.y
   local top = y-108
+  if K.sprite('doorC', x, y+1, 152, 166, 0.5, 1, 1) then
+    if G.doorOpen then
+      local k = G.doorT
+      local b = K.box.doorO
+      lg.setColor(1, 1, 1, k); lg.draw(K.img.doorO, K.oq.doorO, x, y+1, 0, 156/b[3], 166/b[4], b[3]/2, b[4])
+      lg.setBlendMode('add')
+      local gr = 300 + sin(t*2)*10
+      lg.setColor(1, 0.8, 0.45, 0.45*k); lg.draw(A.glow, x-48, y-130, 0, 96/64, 140/64)
+      lg.setColor(1, 0.65, 0.28, 0.6*k); lg.draw(A.glow, x-gr, y-70-gr, 0, gr*2/64)
+      lg.setColor(1, 0.6, 0.25, 0.35*k); lg.draw(A.glow, x-260, y-16, 0, 300/64, 34/64)
+      lg.setBlendMode('alpha')
+    end
+    return
+  end
   -- jambas y arco de dovelas
   for k = 0, 4 do
     K.col('trim', 0.62 + (k % 2)*0.14)
