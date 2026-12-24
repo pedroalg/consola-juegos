@@ -3,6 +3,7 @@
 -- y se añaden las luces que parpadean, el humo y la niebla.
 local F = {}
 local K = require 'kit'
+local L = require 'level'
 local lg
 local sin, cos, pi, abs, min, max, floor = math.sin, math.cos, math.pi, math.abs, math.min, math.max, math.floor
 local hash = K.hash
@@ -86,13 +87,18 @@ function F.init(theme)
   F.th = theme
   K.theme(theme)
   F.sky = K.gradient(theme.sky, 128)
+  if F.painting then pcall(function() F.painting:release() end); F.painting = nil end
+  if theme.painting then
+    local ok, img = pcall(lg.newImage, 'img/'..theme.painting..'.jpg')
+    if ok then img:setFilter('linear', 'linear'); F.painting = img end
+  end
   F.layers = {}
   for i, def in ipairs(theme.layers) do
-    local ly = {}
+    local ly = {hidden = F.painting and i <= (theme.painted or 1)}
     for k, v in pairs(def) do ly[k] = v end
     ly.items, ly.periodU = build(def)
     ly.periodPx = def.chunks*CW
-    bake(ly)
+    if not ly.hidden then bake(ly) end
     F.layers[i] = ly
   end
   local r = lcg(5)
@@ -118,6 +124,16 @@ function F.init(theme)
     F.front[#F.front+1] = it
     x = x + it.w - 2
   end
+end
+
+-- lámina pintada del horizonte: se desliza de punta a punta a lo largo del acto, sin repetirse
+local function drawPainting(G)
+  local W, cam, img = G.W, G.cam, F.painting
+  local s = 900/img:getHeight()
+  local u = max(0, min(1, cam.x/max(1, L.width-W)))
+  local room = min(img:getWidth()*s - W, (L.width-W)*0.12)   -- en los actos cortos se mueve menos, para que siga lejos
+  lg.setColor(1, 1, 1)
+  lg.draw(img, -u*room - (img:getWidth()*s - W - room)*0.5, max(-180, min(0, (F.th.paintY or -95) - cam.y*0.06)), 0, s, s)
 end
 
 local function drawLayer(ly, G, t)
@@ -171,8 +187,8 @@ end
 function F.draw(G, t)
   local W, cam, th = G.W, G.cam, F.th
   lg.setColor(1, 1, 1)
-  lg.draw(F.sky, 0, 0, 0, W, 720/128)
-  if th.stars ~= false then
+  if F.painting then drawPainting(G) else lg.draw(F.sky, 0, 0, 0, W, 720/128) end
+  if th.stars ~= false and not F.painting then
     for _, s in ipairs(F.stars) do
       lg.setColor(1, 0.95, 0.9, 0.35 + 0.35*sin(t*1.5 + s.p))
       lg.circle('fill', s.x*W, s.y*720 - cam.y*0.02, s.s)
@@ -195,7 +211,7 @@ function F.draw(G, t)
       if F.lastBolt ~= n and cyc > 0.2 then F.lastBolt = n; G.thunder = true end
     end
   end
-  if th.sun then
+  if th.sun and not F.painting then
     local sn = th.sun
     local sx, sy = W*sn.x, sn.y - cam.y*0.06
     local g, c1, c2 = sn.glow or {1, 0.35, 0.15, 0.5}, sn.col or {0.98, 0.5, 0.22}, sn.core or {1, 0.68, 0.36}
@@ -208,7 +224,7 @@ function F.draw(G, t)
     if sn.moon then lg.setColor(c1[1]*0.8, c1[2]*0.8, c1[3]*0.85); lg.circle('fill', sx-r*0.3, sy-r*0.2, r*0.16); lg.circle('fill', sx+r*0.25, sy+r*0.3, r*0.11); lg.circle('fill', sx+r*0.1, sy-r*0.45, r*0.08) end
   end
   local cd, cl = (th.cloud or {}).dark or {0.10, 0.05, 0.14, 0.6}, (th.cloud or {}).lit or {0.75, 0.3, 0.18, 0.22}
-  for _, c in ipairs(th.cloud == false and {} or F.clouds) do
+  for _, c in ipairs((th.cloud == false or F.painting) and {} or F.clouds) do
     local x = (c.x + t*c.v - cam.x*0.04) % (W+700) - 350
     local y = c.y - cam.y*0.04
     lg.setColor(cd); lg.ellipse('fill', x, y, c.w, c.h)
@@ -224,7 +240,7 @@ function F.draw(G, t)
       lg.line(x-7, y-f, x, y, x+7, y-f)
     end
   end
-  for n, rd in ipairs(th.ridges or {}) do
+  for n, rd in ipairs(F.painting and {} or th.ridges or {}) do
     local pts = F.ridges[n]
     local base = rd.base - cam.y*(rd.vpar or 0.03)
     local off = -((cam.x*(rd.par or 0.04)) % 2400)
@@ -247,11 +263,13 @@ function F.draw(G, t)
     if rd.veil then lg.setColor(rd.veil); lg.draw(K.gradUp, 0, base-140*(rd.amp or 1), 0, W, 280*(rd.amp or 1)/64) end
   end
   for i, ly in ipairs(F.layers) do
-    drawLayer(ly, G, t)
-    local base = ly.base - cam.y*(ly.vpar or ly.par*0.5)
-    lg.setColor(ly.veil); lg.draw(K.gradUp, 0, base-280, 0, W, 340/64)
-    local f = ly.fog
-    K.fog(W, cam.x, t, base - 40 - i*40, ly.par*1.3, f[1], f[2], f[3], f[4], i*10)
+    if not ly.hidden then
+      drawLayer(ly, G, t)
+      local base = ly.base - cam.y*(ly.vpar or ly.par*0.5)
+      lg.setColor(ly.veil); lg.draw(K.gradUp, 0, base-280, 0, W, 340/64)
+      local f = ly.fog
+      K.fog(W, cam.x, t, base - 40 - i*40, ly.par*1.3, f[1], f[2], f[3], f[4], i*10)
+    end
     -- lámina de agua tras este plano: degradado, reflejo del sol y destellos
     local wa = th.water
     if wa and wa.after == i then

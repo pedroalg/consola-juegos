@@ -123,7 +123,7 @@ lv[4] = {name='Las obras', theme='obras', cols=188, build=function(B)
   B.exit(180)
 end}
 
-lv[5] = {name='La bodega', theme='bodega', cols=170, build=function(B)
+lv[5] = {name='La bodega', theme='bodega', under=true, cols=170, build=function(B)
   local f, plat, block, prop = B.fishes, B.plat, B.block, B.prop
   B.ceil(1, 168, 4)
   B.lamp(4); prop('barrel', 8); prop('barrel', 9); prop('rack', 12)
@@ -148,7 +148,7 @@ lv[5] = {name='La bodega', theme='bodega', cols=170, build=function(B)
   B.exit(161)
 end}
 
-lv[6] = {name='Las catacumbas', theme='catacumbas', cols=180, build=function(B)
+lv[6] = {name='Las catacumbas', theme='catacumbas', under=true, cols=180, build=function(B)
   local f, plat, block, prop = B.fishes, B.plat, B.block, B.prop
   B.ceil(1, 178, 3)
   B.lamp(4); prop('bones', 7); prop('torch', 10); f(8, 17, 3, 2)
@@ -174,7 +174,7 @@ lv[6] = {name='Las catacumbas', theme='catacumbas', cols=180, build=function(B)
   B.exit(172)
 end}
 
-lv[7] = {name='Las alcantarillas', theme='alcantarillas', cols=188, build=function(B)
+lv[7] = {name='Las alcantarillas', theme='alcantarillas', under=true, cols=188, build=function(B)
   local f, plat, block, prop = B.fishes, B.plat, B.block, B.prop
   B.ceil(1, 186, 4)
   B.lamp(4); prop('pipev', 7, G, {h=12})
@@ -200,7 +200,7 @@ lv[7] = {name='Las alcantarillas', theme='alcantarillas', cols=188, build=functi
   B.exit(178)
 end}
 
-lv[8] = {name='El laberinto de tuberías', theme='tuberias', cols=178, build=function(B)
+lv[8] = {name='El laberinto de tuberías', theme='tuberias', under=true, cols=178, build=function(B)
   local f, plat, block, prop = B.fishes, B.plat, B.block, B.prop
   B.ceil(1, 176, 3)
   B.lamp(4); prop('pipev', 8, G, {h=9})
@@ -296,7 +296,7 @@ lv[11] = {name='El desierto del petróleo', theme='desierto', cols=186, build=fu
   B.exit(176)
 end}
 
-lv[12] = {name='La tumba del gato dorado', theme='tumba', cols=180, build=function(B)
+lv[12] = {name='La tumba del gato dorado', theme='tumba', under=true, cols=180, build=function(B)
   local f, plat, block, prop = B.fishes, B.plat, B.block, B.prop
   B.ceil(1, 178, 3)
   B.lamp(4); prop('statue', 7); prop('torch', 10)

@@ -1,0 +1,67 @@
+# Pasa las hojas de piezas pintadas (personajes 3x3 y objetos 4x4, png con transparencia) a CapaYAcero/img/pj_*.png
+# y objetos.png, y anota en CapaYAcero/piezas.lua el recuadro de cada pieza.
+# Uso: python3 piezas.py <carpeta con las hojas>
+import os, sys
+import numpy as np
+from PIL import Image
+from scipy import ndimage as nd
+D = sys.argv[1]; J = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'CapaYAcero')
+PJ = ['head', 'torso', 'feather', 'upper', 'fore', 'thigh', 'boot', 'cape', 'weapon']
+OBJ = ['coin', 'lantern', 'barrel', 'crate', 'pots', '_pino', '_cipres', 'brazier', 'chandelier', 'candelabra', 'armor',
+       'torch', 'banner', 'stork', 'cross', 'bell']
+
+def hoja(src, dst, names, n, size):
+    im = Image.open(f'{D}/{src}.png').convert('RGBA')
+    a = np.asarray(im).copy(); al = a[..., 3]; W = a.shape[0]
+    # cada mancha suelta pertenece a la casilla donde cae su centro
+    lab, k = nd.label(nd.binary_dilation(al > 40, iterations=3)); boxes = {}
+    for i, sl in enumerate(nd.find_objects(lab), 1):
+        area = ((lab[sl] == i) & (al[sl] > 40)).sum()
+        if area < 150: al[lab == i] = 0; continue
+        cy, cx = (sl[0].start+sl[0].stop)/2, (sl[1].start+sl[1].stop)/2
+        c = int(cy*n/W)*n + int(cx*n/W); b = boxes.get(c)
+        q = [sl[1].start, sl[0].start, sl[1].stop, sl[0].stop]
+        boxes[c] = q if not b else [min(b[0], q[0]), min(b[1], q[1]), max(b[2], q[2]), max(b[3], q[3])]
+    al[lab == 0] = 0
+    # el color se extiende bajo la zona transparente para que el borde no se oscurezca al reducir
+    idx = nd.distance_transform_edt(al < 128, return_distances=False, return_indices=True)
+    a[..., :3] = a[..., :3][idx[0], idx[1]]
+    Image.fromarray(a).resize((size, size), Image.LANCZOS).save(f'{J}/img/{dst}.png')
+    f = size/W; out = []
+    for c, b in sorted(boxes.items()): out.append('%s={%s}' % (names[c], ', '.join('%g' % round(v*f, 1) for v in (b[0], b[1], b[2]-b[0], b[3]-b[1]))))
+    print(dst, {names[c]: b for c, b in sorted(boxes.items())})
+    return '  %s = {%s},\n' % (dst, ', '.join(out))
+
+s = '-- Recuadros (x, y, ancho, alto) de las piezas pintadas dentro de img/*.png. Lo escribe piezas.py.\nreturn {\n'
+for k in 'hero', 'guard', 'archer', 'sailor', 'halberd', 'monk', 'elite':
+    if os.path.exists(f'{D}/{k}.png'): s += hoja(k, 'pj_'+k, PJ, 3, 512)
+if os.path.exists(f'{D}/arboles.png'): s += hoja('arboles', 'arboles', ['fir1', 'fir2', 'cypress', 'umbrella'], 2, 1024)
+s += hoja('objetos', 'objetos', OBJ, 4, 1024)
+# reposteros azul y verde: el mismo dibujo con el rojo cambiado de tono, en una franja nueva bajo la hoja
+im = Image.open(f'{J}/img/objetos.png'); big = Image.new('RGBA', (1024, 1280)); big.paste(im, (0, 0))
+b = [40, 764, 225, 1008]; ban = im.crop(b); q = eval(s[s.rindex('banner={')+8:].split('}')[0].join('[]')); extra = ''
+for i, (n, h) in enumerate((('bannerB', 152), ('bannerG', 95))):
+    hsv = np.asarray(ban.convert('RGB').convert('HSV')).copy(); red = (hsv[..., 0] < 12) | (hsv[..., 0] > 240)
+    hsv[..., 0][red] = h; hsv[..., 1][red] = (hsv[..., 1][red]*(.7 if h > 120 else .55)).astype('u1')
+    o = Image.fromarray(hsv, 'HSV').convert('RGB').convert('RGBA'); o.putalpha(ban.getchannel('A'))
+    x = 10+i*220; big.paste(o, (x, 1028)); extra += ', %s={%g, %g, %g, %g}' % (n, x+q[0]-b[0], 1028+q[1]-b[1], q[2], q[3])
+big.save(f'{J}/img/objetos.png'); k = s.rindex('},\n'); s = s[:k] + extra + s[k:]
+# edificios, barcos y mecanismos
+s += hoja('huecos', 'huecos', ['win', 'winL', 'shutter', 'shutterL', 'arched', 'archedL', 'grille', 'grilleL', 'balcony', 'balconyL',
+          'rose', 'dormer', 'chimney', 'portal', 'gable', 'bay'], 4, 1024)
+s += hoja('remates', 'remates', ['spire', 'dome', 'belfry', 'doorC', 'doorO', 'gate', 'blade', 'lion', 'merlon'], 3, 1024)
+s += hoja('puerto', 'puerto', ['galleon', 'caravel', 'boat', 'crane', 'wheel', 'nest', 'furled', 'sail', 'castle'], 3, 1536)
+# la rueda de la grúa gira: el sector de abajo, tapado por el soporte, se copia del de al lado (hay ocho radios)
+q = [float(v) for v in s[s.rindex('wheel={')+7:].split('}')[0].split(',')]
+im = Image.open(f'{J}/img/puerto.png'); r = int(min(q[2], q[3])/2); cx, cy = int(q[0]+q[2]/2), int(q[1]+q[3]/2)
+w = im.crop((cx-r, cy-r, cx+r, cy+r)); g = np.asarray(w).copy(); t = np.asarray(w.rotate(-90, Image.BICUBIC))
+yy, xx = np.mgrid[-r:r, -r:r]; sec = (yy > 0) & (abs(xx) < yy*np.tan(np.pi/8)+2)
+g[sec] = t[sec]; im.paste(Image.fromarray(g), (cx-r, cy-r)); im.save(f'{J}/img/puerto.png')
+# casco del galeón (una pieza) y franjas horizontales que se repiten en espejo
+im = Image.open(f'{D}/casco.png').convert('RGBA').resize((2048, 683), Image.LANCZOS); im.save(f'{J}/img/casco.png')
+s += '  casco = {hull={0, 0, 2048, 683}},\n'
+a = np.asarray(Image.open(f'{D}/franjas.png').convert('RGBA')).copy()
+rows = (a[..., 3] > 128).mean(1) > .25; lab, n = nd.label(rows); y = [(q[0].start, q[0].stop) for q in nd.find_objects(lab)]; assert n == 8, y
+Image.fromarray(a).save(f'{J}/img/franjas.png')
+s += '  franjas = {%s},\n' % ', '.join('%s={0, %d, 1024, %d}' % (k, y0, y1-y0) for k, (y0, y1) in zip(['eave', 'cornice', 'plank', 'coping', 'balusters', 'tiles', 'slates', 'coffer'], y))
+open(f'{J}/piezas.lua', 'w').write(s+'}\n')

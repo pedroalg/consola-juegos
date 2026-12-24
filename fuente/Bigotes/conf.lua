@@ -3,7 +3,7 @@ function love.conf(t)
   t.version = "11.0"
   t.window.title = "Bigotes: noche en el barrio"
   t.window.width, t.window.height = 1280, 720
-  t.window.msaa = 4
+  t.window.msaa = 0
   t.window.resizable = true
   t.window.highdpi = true
   t.window.vsync = 1

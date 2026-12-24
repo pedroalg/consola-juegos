@@ -13,7 +13,8 @@ function K.solid.rock(s, i)
   col('rock'); rect(s.x, s.y+6, s.w, hgt)
   local v = K.view
   local y0, y1 = max(s.y, v.y0), min(s.y+hgt, v.y1)
-  for r = floor((y0-s.y)/70), floor((y1-s.y)/70) do
+  local painted = y1 > y0 and K.fill('rock', s.x, max(y0, s.y+6), s.w, y1-max(y0, s.y+6), 'rock', 1, 0, 0, 300)
+  for r = floor((y0-s.y)/70), painted and -1 or floor((y1-s.y)/70) do
     for k = 0, floor(s.w/90) do
       local hv = hash(i, r, k)
       local fx, fy = s.x + k*90 + hv*30, s.y + 10 + r*70 + hash(i, k, r)*20
@@ -49,6 +50,7 @@ function K.pines(x, base, w, h, seed)
     local px = x + w*(k-0.5)/n + (hash(seed, k)-0.5)*24
     local ph = h*(0.6 + hash(seed, k, 2)*0.6)
     local pw = ph*0.26
+    if not K.sprite(hash(seed, k, 5) < 0.5 and 'fir1' or 'fir2', px, base+4, (hash(seed, k, 6) < 0.5 and -1 or 1)*ph*0.62, ph*1.16, 0.5, 0.99, 0.95) then
     col('bark'); rect(px-4, base-ph*0.16, 8, ph*0.2+10)
     for t = 0, 4 do
       local u = t/5
@@ -58,6 +60,7 @@ function K.pines(x, base, w, h, seed)
       lg.polygon('fill', px-tw, ty, px+tw, ty, px, ty-ph*0.3)
       snowc(0.95)
       lg.polygon('fill', px-tw*0.55, ty-ph*0.13, px+tw*0.5, ty-ph*0.1, px, ty-ph*0.3)
+    end
     end
   end
 end
@@ -77,6 +80,7 @@ K.sizes.crag = function(r, h) return 220+r()*200, h*(0.8+r()*0.7), 0.8 end
 K.prop.cross = function(p)
   local x, y = p.x, p.y
   if not seen(x-40, y-150, 80, 150) then return end
+  if K.sprite('cross', x, y+2, nil, 128, 0.5, 1, 0.9) then return end
   col('trim', 0.75); rect(x-22, y-10, 44, 10); rect(x-15, y-20, 30, 10)
   col('trim', 0.9); rect(x-5, y-120, 10, 100); rect(x-24, y-100, 48, 9)
   rim(0.4); rect(x+2, y-120, 3, 100)
@@ -92,8 +96,10 @@ end
 K.prop.brazier = function(p)
   local x, y, t = p.x, p.y, K.t
   if not seen(x-160, y-220, 320, 230) then return end
+  if not K.sprite('brazier', x, y+1, nil, 52, 0.5, 1, 1.1) then
   col('iron', 1.8); lg.setLineWidth(3); lg.line(x-12, y, x-6, y-30); lg.line(x+12, y, x+6, y-30); lg.line(x, y, x, y-30)
   lg.polygon('fill', x-16, y-44, x+16, y-44, x+10, y-28, x-10, y-28)
+  end
   lg.setBlendMode('add'); lg.setColor(1, 0.5, 0.18, 0.55); lg.draw(K.glow, x-160, y-210, 0, 320/64); lg.setBlendMode('alpha')
   for i = 0, 2 do
     local w = 9-i*2.6

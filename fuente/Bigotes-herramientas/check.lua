@@ -2,6 +2,7 @@
 local dir = arg[1]
 package.path = dir..'/?.lua;'..package.path
 love = {math={random=math.random}}
+math.randomseed(5)
 local L = require 'level'
 local G = require 'game'
 local I = G.I
@@ -16,8 +17,8 @@ local function clearI() for k in pairs(I) do I[k] = false end end
 local function node(p) return math.floor((p.x+p.w/2)/TS), math.floor((p.y+p.h+1)/TS) end
 local results = {}
 local function sim(sx, sy, script, onPos)
-  local p = {x=sx*TS+3, y=sy*TS-18, w=10, h=18, vx=0, vy=0, face=1, ground=true, climb=false, crouch=false, inv=0, anim=0, hp=4, drop=0, sq=0, idle=0}
-  G.pl = p; G.st = 'play'; G.ents = {}; G.crates = {}; G.parts = {}; G.pops = {}
+  local p = G.newPlayer(sx*TS+3, sy*TS-18); p.ground = true; p.inv = 0
+  G.pl = p; G.st = 'play'; G.ents = {}; G.stop = 0; G.crates = {}; G.parts = {}; G.pops = {}
   clearI()
   local land = {}
   local moved = false

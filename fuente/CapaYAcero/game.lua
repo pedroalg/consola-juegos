@@ -282,7 +282,7 @@ local function startRewind(auto)
   G.rew = {n=0, acc=0, auto=auto}
   local p = G.p
   p.dead = false; p.atk = nil; p.dashT = 0; p.parryT = 0; p.rope = nil; p.hurtT = 0; p.sliding = false; p.splashed = nil
-  S.play('dash', 0.7, 0.5)
+  G.rew.snd = S.play('rewind', 0.6)
   return true
 end
 
@@ -735,6 +735,7 @@ function G.step(dt, I)
     c.y = max(L.camMinY or -1500, min(L.camMaxY or 130, c.y + ((p.y+p.h)-(L.camFeet or 440)-c.y)*min(1, dt*8)))
     local s = r.last
     if #G.hist == 0 or r.n >= 130 or (r.auto and r.n >= 8 and s and s.ground) or (not r.auto and r.n >= 16 and not I.rew) then
+      if r.snd then r.snd:stop() end
       G.rew = nil
       p.vx, p.vy = 0, 0; p.inv = 0.8; p.hp = max(1, p.hp); p.dead = false; p.support = nil
       G.bolts = {}

@@ -1,50 +1,31 @@
--- Ambientes de los niveles: colores y estilo de cada pieza.
--- far/mid: capas del fondo. ground: suelo. pit: hoyos. block/plat: bloques y plataformas.
--- under = nivel bajo tierra (sin cielo). refl = reflejo del suelo mojado. motes = lucecitas flotando.
+-- Ambientes. sky: cielo arriba/abajo. far/mid: imagen de fondo, tinte, niebla y cuánto tapa (lejos, cerca).
+-- amb: luz de ambiente sobre el nivel. rim: contraluz. lamp: farol de los puntos de control. fg: siluetas de primer plano.
 local T = {}
-T.barrio = {sky={'#0b1040', '#5a4fb0'}, hglow='#ff9ad0', moon=true, stars=true, clouds='#8f97ea',
-  far={'#39479a', '#5a62b4', '#8a8fe0'}, mid={'#1f2462', '#2f3480', '#5a5cc0'}, farK='city', midK='roofs',
-  ground='street', pit='barrier', block='brick', plat='plank', lamp='lamp', bld='brick', smoke=true,
-  refl=.42, motes='#fff0a0'}
-T.tejados = {sky={'#060b30', '#3b4ca8'}, hglow='#8fb0ff', moon=true, stars=true, clouds='#7f90e0',
-  far={'#2c3c86', '#4656a6', '#7088d0'}, mid={'#161c50', '#232a6c', '#4a5cb0'}, farK='city', midK='roofs',
-  ground='street', pit='gap', block='brick', plat='plank', lamp='lamp', bld='brick', smoke=true,
-  refl=.3, motes='#fff0a0'}
-T.vallas = {sky={'#24124a', '#e07a8a'}, hglow='#ffb070', moon=true, stars=true, clouds='#d090b0',
-  far={'#4a3478', '#6a4a98', '#b080b8'}, mid={'#2a1c50', '#3a2868', '#8a5a98'}, farK='city', midK='roofs',
-  ground='street', pit='barrier', block='brick', plat='plank', lamp='lamp', bld='brick', smoke=true,
-  refl=.36, motes='#fff0a0'}
-T.obras = {sky={'#181238', '#c8704e'}, hglow='#ffa050', moon=false, stars=true, clouds='#c08070',
-  far={'#3a3068', '#584a8a', '#a07090'}, mid={'#1e1840', '#2c2458', '#7a5070'}, farK='city', midK='roofs', cranes=true,
-  ground='dirt', pit='barrier', block='concrete', plat='girder', lamp='lamp', bld='brick', smoke=false,
-  refl=.12, motes='#ffd890', dog='guard'}
-T.bodega = {under=true, sky={'#1a0e0a', '#3a2016'}, farK='vault', vk='cellar', midK='pillars', vault={'#5a3024', '#2c160f', '#8a4a32'},
-  ground='plank', pit='gap', block='brick', blockCol='#7a4434', plat='plank', lamp='torch', refl=.12, motes='#ffd8a0'}
-T.catacumbas = {under=true, sky={'#0c0e18', '#1c2030'}, farK='vault', vk='crypt', midK='pillars', vault={'#3a4054', '#1a1d2a', '#6a7088'},
-  ground='stone', pit='gap', block='stone', plat='ledge', lamp='torch', refl=.1, motes='#9fc4ff'}
-T.alcantarillas = {under=true, sky={'#0a140e', '#18281e'}, farK='vault', vk='sewer', midK='pipes', vault={'#36483a', '#18221a', '#5a7a5a'},
-  ground='sewer', pit='water', block='brick', blockCol='#4e6050', plat='pipe', lamp='bulb', refl=.5, motes='#b8ffb0'}
-T.tuberias = {under=true, sky={'#081418', '#142a30'}, farK='vault', vk='factory', midK='pipes', vault={'#24404a', '#0e1c22', '#4a7a88'},
-  ground='metal', pit='gap', block='metal', plat='pipe', lamp='bulb', refl=.25, motes='#ffc070', dog='guard', steam=true}
-T.rascacielos = {sky={'#120a1e', '#8a3a58'}, hglow='#ff7040', moon=false, stars=true, clouds='#7a4a70',
-  far={'#2a1c3a', '#3c2a4e', '#7a4a6a'}, mid={'#160f22', '#221834', '#5a3454'}, farK='ruins', midK='ruins',
-  ground='rubble', pit='gap', block='concrete', plat='girder', lamp='lamp', bld='ruin', refl=.1, motes='#ffb070', dog='guard'}
-T.faro = {sky={'#050c26', '#24508a'}, hglow='#80c0ff', moon=true, stars=true, clouds='#6a90c8',
-  far={'#1a2c5a', '#2a4478', '#4a78b0'}, mid={'#0e1838', '#18284e', '#2a4a7a'}, farK='sea', midK='rocks',
-  ground='pier', pit='water', block='rock', plat='plank', lamp='lamp', bld='brick', refl=.55, motes='#d8f4ff', rat='crab'}
-T.desierto = {sky={'#1c1040', '#f0905a'}, hglow='#ffb060', moon=false, stars=true, clouds='#e0a090',
-  far={'#7a4a6a', '#a8687a', '#e0a088'}, mid={'#4a2a40', '#6a3c4a', '#c08070'}, farK='dunes', midK='derricks',
-  ground='sand', pit='oil', block='sand', plat='girder', lamp='lantern', refl=.06, motes='#ffd8a0', rat='scarab', dog='jackal'}
-T.tumba = {under=true, sky={'#1a1208', '#33240f'}, farK='vault', vk='tomb', midK='pillars', vault={'#6a5030', '#2e2010', '#b08850'},
-  ground='tomb', pit='gap', block='sand', plat='ledge', lamp='torch', refl=.15, motes='#ffe0a0', rat='scarab', dog='jackal'}
-T.medina = {sky={'#0a0c38', '#3c3c92'}, hglow='#ff9a60', moon=true, stars=true, clouds='#7a78c8',
-  far={'#33357e', '#4a4a9a', '#8a80c8'}, mid={'#1c1c52', '#2a2a6a', '#5a54a8'}, farK='medina', midK='medina',
-  ground='pavers', pit='gap', block='sand', plat='awning', lamp='lantern', bld='arab', refl=.22, motes='#fff0a0'}
-T.azoteas = {sky={'#100c40', '#6a3c90'}, hglow='#ffa070', moon=true, stars=true, clouds='#9070b8',
-  far={'#3c3080', '#5a449a', '#a078c0'}, mid={'#20184e', '#30246a', '#6a4aa0'}, farK='medina', midK='medina',
-  ground='pavers', pit='gap', block='sand', plat='awning', lamp='lantern', bld='arab', refl=.18, motes='#fff0a0'}
-T.regreso = {sky={'#1a1a5a', '#f0a080'}, hglow='#ffc080', moon=false, stars=true, clouds='#c8a0c0',
-  far={'#4a4a90', '#6a64aa', '#c0a0c0'}, mid={'#262862', '#343880', '#8a78b0'}, farK='city', midK='roofs',
-  ground='street', pit='barrier', block='brick', plat='plank', lamp='lamp', bld='brick', smoke=true,
-  refl=.42, motes='#fff0a0'}
+local function th(base, o) local t = {}; for k, v in pairs(base) do t[k] = v end for k, v in pairs(o) do t[k] = v end return t end
+T.barrio = {sky={'#0a1230', '#4a5a96'}, moon={.74, .2, .085}, moonc='#ffeec8', stars=1, clouds={'#5a6aa8', .55},
+  far={'ciudad_lejos', '#a8bcff', '#5068a8', .86, .42}, mid={'ciudad_medio', '#a0b0f0', '#33477f', .66, .16}, mist={'#8098d8', .20},
+  amb='#5c6cb4', rim='#a8c4ff', lampc='#ffb054', ground='g_street', dep=.06, pit='barrier', block='brick', plat='plank', lamp='l_lamp', bld='brick', smoke=true, rain=1,
+  refl=.62, motes='#ffd890', fg={'e_ivy', 'o_rail', 'o_tree'}, fly='cuervo', music='barrio', amb_s='lluvia', grade={1.02, 1, 1.03}}
+T.tejados = th(T.barrio, {sky={'#081028', '#3e5490'}, moon={.3, .24, .13}, clouds={'#6078b8', .35}, rain=0, wind=1, amb='#6274c0', refl=.3, amb_s='viento', music='tejados', fg={'s_pole', 'e_ivy'},
+  far={'ciudad_lejos', '#a0b8ff', '#48609c', .88, .46}, mid={'ciudad_medio', '#98acf0', '#2c4078', .7, .2}})
+T.vallas = th(T.barrio, {sky={'#1c1440', '#d87884'}, moonc='#ffd8b0', moon={.2, .3, .07}, clouds={'#e09098', .6}, rain=0, amb='#8a6cac', rim='#ffb8a0', refl=.4, amb_s='noche', music='barrio',
+  far={'ciudad_lejos', '#ffc0c8', '#b86a88', .84, .4}, mid={'ciudad_medio', '#e8a8c0', '#5c3a70', .64, .16}, mist={'#e090a0', .16}, fg={'o_tree', 'o_rail', 'e_ivy'}})
+T.obras = th(T.barrio, {sky={'#141230', '#c87a50'}, moon=false, clouds={'#c88868', .7}, rain=0, amb='#8878a0', rim='#ffb880', ground='g_dirt', dep=.0, block='concrete', plat='girder', smoke=false, refl=.05,
+  far={'ciudad_lejos', '#ffc8a0', '#a86c60', .84, .42}, mid={'ciudad_medio', '#e8b0a0', '#54405c', .66, .2}, mist={'#e0a070', .16}, dog='guardia', cranes=true, fg={'s_pole', 'o_rubble'}, amb_s='viento', music='tejados'})
+local under = {under=true, stars=0, moon=false, sky={'#050508', '#0a0a10'}, mist={'#8090a0', .12}, smoke=false, rain=0, fly='murcielago', amb_s='cueva', music='bajo'}
+T.bodega = th(under, {far={'in_bodega', '#ffd8b0', '#1c0e08', .8, .10}, amb='#94786c', rim='#ffb070', lampc='#ff9a3c', ground='g_plank', dep=0, pit='gap', block='brick', plat='plank', lamp='l_torch', ceil='wood', refl=.08, motes='#ffd0a0', fg={'o_barrel', 'o_crates'}, mist={'#c08050', .10}})
+T.catacumbas = th(under, {far={'in_cripta', '#b8ccff', '#080c18', .82, .14}, amb='#7480a8', rim='#90b0ff', lampc='#ff9a4a', ground='g_stone', dep=0, pit='gap', block='stone', plat='ledge', lamp='l_torch', ceil='stone', refl=.1, motes='#a0c4ff', fg={'o_colshaft', 'o_rubble'}, mist={'#7090d0', .2}})
+T.alcantarillas = th(under, {far={'in_alcantarilla', '#c0ffc0', '#06120a', .8, .12}, amb='#74947f', rim='#a0ffb0', lampc='#c8f0e0', ground='g_sewer', dep=.1, pit='water', water='#3c7040', block='sewer', plat='pipe', lamp='l_bulb', ceil='sewer', refl=.55, motes='#b8ffb0', fg={'c_pipe'}, mist={'#70c080', .18}, drip=true})
+T.tuberias = th(under, {far={'in_fabrica', '#d0e8f0', '#0a1418', .78, .1}, amb='#7890a0', rim='#a0e0ff', lampc='#ffb060', ground='g_metal', dep=0, pit='gap', block='metal', plat='pipe', lamp='l_bulb', ceil='metal', refl=.25, motes='#ffb060', dog='guardia', steam=true, fg={'c_pipe', 's_pole'}, mist={'#80b0c0', .16}, amb_s='fabrica'})
+T.rascacielos = th(T.barrio, {sky={'#120a1c', '#a8443c'}, moon=false, stars=.4, clouds={'#8a4a50', .9}, rain=0, embers=true, far={'ruinas_lejos', '#ffc0a8', '#8a4448', .84, .4}, mid={'ruinas_medio', '#d8a0a8', '#3c2438', .66, .16}, mist={'#d06850', .18},
+  amb='#80627c', rim='#ff9c70', ground='g_rubble', dep=0, pit='gap', block='concrete', plat='girder', bld='ruin', smoke=false, refl=.05, dog='guardia', fg={'o_rubble', 's_pole'}, amb_s='viento', music='bajo'})
+T.faro = th(T.barrio, {sky={'#050c22', '#2c5c90'}, moon={.6, .2, .08}, clouds={'#5080b0', .75}, rain=1, storm=true, far={'mar_lejos', '#b0d8ff', '#386498', .8, .3}, mid={'mar_medio', '#a0c8f0', '#1c3c68', .6, .1}, mist={'#80b8e0', .24},
+  amb='#5478a8', rim='#a0d8ff', ground='g_pier', dep=.4, pit='water', water='#1c4c70', block='rock', plat='plank', smoke=false, refl=.5, rat='cangrejo', fly='gaviota', fg={'o_crates', 'o_rail'}, amb_s='mar', music='puerto'})
+T.desierto = th(T.barrio, {sky={'#241850', '#e4a488'}, moon={.32, .42, .10}, moonc='#ffb060', stars=.5, clouds={'#f0a080', .4}, rain=0, far={'desierto_lejos', '#e8ccc4', '#a87c88', .72, .22}, mid={'desierto_medio', '#d8b0b0', '#64486a', .55, .1}, mist={'#c09090', .12},
+  amb='#b08a90', rim='#ffc890', ground='g_sand', dep=0, pit='oil', water='#120c14', block='sand', plat='plank', lamp='l_lantern', smoke=false, refl=0, rat='escarabajo', dog='chacal', wind=.6, sandy=true, motes='#ffd8a0', fg={'o_cactus', 'o_rubble'}, amb_s='viento', music='medina'})
+T.tumba = th(under, {far={'in_tumba', '#ffe0b0', '#1c1206', .76, .08}, amb='#a08870', rim='#ffd080', lampc='#ffb040', ground='g_tomb', dep=0, pit='gap', block='sand', plat='sand', lamp='l_torch', ceil='sand', refl=.1, motes='#ffe0a0', rat='escarabajo', dog='chacal', fg={'o_amphora', 'o_colshaft'}, mist={'#d0a060', .13}, music='medina'})
+T.medina = th(T.barrio, {sky={'#0a0c34', '#6a54a0'}, moon={.7, .22, .075}, clouds={'#7a68b0', .35}, rain=0, far={'medina_lejos', '#ffd8d0', '#6a5898', .82, .36}, mid={'medina_medio', '#f0c0c0', '#3c3068', .62, .12}, mist={'#a080c0', .15},
+  amb='#7c70b0', rim='#c0b0ff', ground='g_pavers', dep=.05, pit='gap', block='sand', plat='awning', lamp='l_lantern', bld='arab', smoke=false, refl=.12, fg={'o_palm', 'e_ivy'}, amb_s='noche', music='medina'})
+T.azoteas = th(T.medina, {sky={'#140c3c', '#c06a90'}, moon={.24, .26, .12}, moonc='#ffe0c0', far={'medina_lejos', '#ffd0d0', '#94608c', .84, .38}, mid={'medina_medio', '#f0b8c0', '#4c3064', .64, .14}, amb='#8c70a8', rim='#ffb8c0', wind=1})
+T.regreso = th(T.barrio, {sky={'#3c4c90', '#ffb888'}, moonc='#fff0c0', moon={.66, .55, .07}, stars=.25, clouds={'#ffc0a0', .7}, rain=0, far={'ciudad_lejos', '#ffd8c8', '#d8949c', .78, .32}, mid={'ciudad_medio', '#f8c8c8', '#6c5488', .58, .1}, mist={'#ffc8a8', .2}, amb='#b494ac', rim='#ffd0a0', refl=.45, amb_s='noche', music='casa', fg={'o_tree', 'o_rail'}})
 return T

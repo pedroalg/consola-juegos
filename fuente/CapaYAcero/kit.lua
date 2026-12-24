@@ -32,6 +32,7 @@ function K.theme(th)
   local r = th.rim or {1, 0.56, 0.3}
   RIMC[1], RIMC[2], RIMC[3] = r[1], r[2], r[3]
   K.snow = th.snow
+  for _, n in ipairs(th.sheets or {}) do K.sheet(n) end
 end
 local function col(name, m, a)
   local c = type(name) == 'table' and name or C[name]
@@ -78,6 +79,87 @@ function K.init()
   end end
   K.glow = lg.newImage(gid); K.glow:setFilter('linear', 'linear')
   K.gradUp = K.gradient({{0, 1, 1, 1, 0}, {1, 1, 1, 1, 1}}, 64)
+  -- texturas pintadas de los materiales (512x512, en gris y sin costura): el color lo pone cada pieza
+  K.tex = {}
+  for _, n in ipairs{'stone', 'brick', 'plaster', 'rock', 'wood'} do
+    local ok, img = pcall(lg.newImage, 'img/tex_'..n..'.png', {mipmaps=true})
+    if ok then
+      img:setFilter('linear', 'linear'); img:setWrap('repeat', 'repeat')
+      K.tex[n] = img
+    end
+  end
+  K.box, K.img, K.oq, K.sheets = nil, {}, {}, {}
+  for _, sheet in ipairs{'objetos', 'arboles', 'huecos', 'remates', 'franjas'} do K.sheet(sheet) end
+  if K.tex.stone then K.quad = lg.newQuad(0, 0, 1, 1, 512, 512) end
+end
+
+-- carga una lámina de piezas pintadas y apunta sus recuadros
+function K.sheet(name)
+  if K.sheets[name] then return end
+  local ok, all = pcall(require, 'piezas')
+  local good, img = pcall(lg.newImage, 'img/'..name..'.png', {mipmaps=true})
+  if not (ok and good and all[name]) then return end
+  img:setFilter('linear', 'linear'); K.box = K.box or {}
+  if name == 'objetos' then K.obj = img end
+  if name == 'franjas' then img:setWrap('mirroredrepeat', 'clamp') end
+  local iw, ih = img:getDimensions()
+  for n, b in pairs(all[name]) do K.box[n] = b; K.img[n] = img; K.oq[n] = lg.newQuad(b[1], b[2], b[3], b[4], iw, ih) end
+  K.sheets[name] = img
+end
+
+-- franja horizontal pintada, repetida en espejo a lo largo de w; h es su alto
+function K.strip(name, x, y, w, h, m, shift)
+  local b = K.box and K.box[name]
+  if not b then return false end
+  local s = h/b[4]
+  K.sq = K.sq or lg.newQuad(0, 0, 1, 1, 1024, 1024)
+  K.sq:setViewport((shift or 0)/s, b[2]+1, w/s, b[4]-2)
+  col({1, 1, 1}, m); lg.draw(K.img[name], K.sq, x, y, 0, s, h/(b[4]-2))
+  return true
+end
+
+-- faldón de tejado: la misma franja recortada en trapecio, de (xa0,xb0) abajo a (xa1,xb1) arriba; rows = franjas de alto
+function K.slope(name, xa0, xb0, y0, xa1, xb1, y1, rows, m)
+  local b = K.box and K.box[name]
+  if not b then return false end
+  K.sm = K.sm or lg.newMesh(4, 'fan', 'stream')
+  local rh = (y0-y1)/rows
+  local s = rh/b[4]
+  for r = 0, rows-1 do
+    local u0, u1 = r/rows, (r+1)/rows
+    local l0, r0, l1, r1 = xa0+(xa1-xa0)*u0, xb0+(xb1-xb0)*u0, xa0+(xa1-xa0)*u1, xb0+(xb1-xb0)*u1
+    local yb, yt = y0-rh*r, y0-rh*(r+1)
+    local function U(x) return (x-xa0+r*37)/s/1024 end
+    local vb, vt = (b[2]+b[4]-1)/1024, (b[2]+1)/1024
+    K.sm:setVertices{{l0, yb, U(l0), vb}, {r0, yb, U(r0), vb}, {r1, yt, U(r1), vt}, {l1, yt, U(l1), vt}}
+    K.sm:setTexture(K.img[name])
+    col({1, 1, 1}, m); lg.draw(K.sm)
+  end
+  return true
+end
+
+-- objeto pintado (img/objetos.png y demás láminas): (x, y) es su punto (cx, cy) en fracciones del dibujo, w su ancho o h su alto.
+-- Devuelve false si no hay lámina, y entonces cada pieza se dibuja por código.
+function K.sprite(name, x, y, w, h, cx, cy, m, rot, a)
+  local b = K.box and K.box[name]
+  if not b then return false end
+  local sx = w and w/b[3] or h/b[4]
+  local sy = h and h/b[4] or abs(sx)
+  col({1, 1, 1}, m, a)
+  lg.draw(K.img[name], K.oq[name], x, y, rot or 0, sx, sy, b[3]*(cx or 0.5), b[4]*(cy or 1))
+  return true
+end
+
+-- rellena un rectángulo con una textura teñida; ax, ay = punto fijo al que se agarra el dibujo.
+-- El gris medio de las texturas es 0,5: por eso el color va al doble.
+function K.fill(tex, x, y, w, h, colour, m, ax, ay, size)
+  local img = K.tex and K.tex[tex]
+  if not img then return false end
+  local s = (size or 256)/512
+  K.quad:setViewport((x-(ax or x))/s, (y-(ay or y))/s, w/s, h/s)
+  col(colour, (m or 1)*2)
+  lg.draw(img, K.quad, x, y, 0, s, s)
+  return true
 end
 
 -- halo de luz cálida: inmediato en el plano de juego, o anotado para que el fondo lo haga parpadear
@@ -119,6 +201,9 @@ function K.wall(x, y, w, h, style, seed)
   if y1 <= y0 or x > v.x1 or x+w < v.x0 then return end
   col(style); rect(x, y0, w, y1-y0)
   if K.lod < 1 then return end
+  local plaster = style ~= 'brick' and style ~= 'stone'
+  local painted = K.fill(plaster and 'plaster' or style, x, y0, w, y1-y0, style, 1, x - floor(hash(seed, 91)*4)*64, y, style == 'brick' and 200 or 256)
+  if painted and not plaster then return end
   if style == 'brick' then
     local r0, r1 = floor((y0-y)/12), floor((y1-y)/12)
     col(style, 0.74)
@@ -162,8 +247,10 @@ function K.wall(x, y, w, h, style, seed)
           local bw = 3 + floor(hash(seed, k, r+9)*3)
           local ox = floor(hash(seed, k, r+20)*2)*13
           for b = 0, bw-1 do
-            col('brick', 0.75 + hash(k, r, b)*0.4)
-            rect(px+ox+b*26+(r%2)*13, py+r*12, 24.5, 10.5)
+            local bx = px+ox+b*26+(r%2)*13
+            if not K.fill('brick', bx, py+r*12, 26, 12, 'brick', 0.95, px, py, 200) then
+              col('brick', 0.75 + hash(k, r, b)*0.4); rect(bx, py+r*12, 24.5, 10.5)
+            end
           end
         end
       end
@@ -187,6 +274,7 @@ function K.quoins(x, y, h, right)
 end
 
 function K.cornice(x, y, w)
+  if K.strip('cornice', x-8, y, w+16, 18, 0.9) then rim(0.4); rect(x-8, y, w+16, 1.4); return end
   col('trim', 0.8); rect(x-4, y+6, w+8, 5)
   col('trim'); rect(x-8, y, w+16, 7)
   if K.lod >= 1 then
@@ -205,6 +293,10 @@ end
 -- alero de madera con canecillos y cubierta de teja
 function K.roof(x, y, w, seed)
   if not seen(x-12, y-4, w+24, 40) then return end
+  if K.strip('eave', x-9, y-3, w+18, 33, 0.95, hash(seed, 1)*300) then
+    if K.snow then K.snowcap(x-9, y, w+18, seed) end
+    return
+  end
   col('wood', 0.45); rect(x-6, y+12, w+12, 9)
   if K.lod >= 1 then
     col('wood', 0.8)
@@ -242,8 +334,44 @@ end
 
 ---------------------------------------------------------------- huecos
 -- kind: plain, arched, shutter, grille, balcony, attic, oculus
+-- Ventanas pintadas: rectángulo del vano dentro de huecos.png y cuánto se sale por arriba del vano pedido
+local PANE = {
+  win={90, 68, 167, 181}, winL={346, 68, 422, 181}, shutter={601, 68, 678, 181}, shutterL={857, 68, 934, 181},
+  arched={84, 297, 171, 442}, archedL={341, 297, 428, 442}, grille={604, 318, 678, 435}, grilleL={860, 318, 934, 435},
+  balcony={91, 532, 166, 692}, balconyL={347, 532, 422, 692},
+}
+local function painted(x, y, w, h, kind, lit, seed)
+  if kind == 'oculus' then
+    local r = w/2
+    if not K.sprite('rose', x+r, y+r, w+16, h+16, 0.5, 0.5, 0.95) then return false end
+    if lit then
+      lg.setBlendMode('add'); lightc(0.35); lg.circle('fill', x+r, y+r, r*0.72); lg.setBlendMode('alpha')
+      halo(x+r, y+r, r*4.5, seed)
+    end
+    return true
+  end
+  local n = PANE[kind] and kind or 'win'
+  if lit then n = n..'L' end
+  local b, p = K.box and K.box[n], PANE[n]
+  if not b then return false end
+  if kind == 'arched' then y = y-w/2; h = h+w/2 elseif kind == 'balcony' then y = y-10; h = h+12 end
+  local sx, sy = w/(p[3]-p[1]), h/(p[4]-p[2])
+  col({1, 1, 1}, 0.92); lg.draw(K.img[n], K.oq[n], x, y, 0, sx, sy, p[1]-b[1], p[2]-b[2])
+  if lit then
+    -- la luz de dentro no depende de la sombra de la calle
+    lg.setBlendMode('add'); lightc(0.2)
+    if kind == 'arched' then rect(x, y+w/2, w, h-w/2); lg.arc('fill', 'pie', x+w/2, y+w/2, w/2, pi, 2*pi, 12)
+    elseif kind == 'balcony' then rect(x, y, w, h*0.62)
+    else rect(x, y, w, h) end
+    lg.setBlendMode('alpha')
+    halo(x+w/2, y+h/2, w*3.2, seed)
+  end
+  return true
+end
+
 function K.window(x, y, w, h, kind, lit, seed)
   if not seen(x-20, y-20, w+40, h+50) then return end
+  if painted(x, y, w, h, kind, lit, seed) then return end
   local lod = K.lod
   if kind == 'oculus' then
     local r = w/2
@@ -321,6 +449,9 @@ function K.arcade(x, y, w, h, n, seed)
   for k = 0, n-1 do
     local ax = x + k*bay + (bay-aw)/2
     local lit = hash(seed, k) > 0.6
+    if K.sprite('bay', x+(k+0.5)*bay, y+h, bay*1.02, h+4, 0.5, 1, 0.92) then
+      if lit then halo(ax+aw/2, y+h*0.5, aw*1.6, seed+k) end
+    else
     col('void', lit and 2.2 or 1); rect(ax, y+aw/2, aw, h-aw/2); lg.arc('fill', 'pie', ax+aw/2, y+aw/2, aw/2, pi, 2*pi, 14)
     if lit then lightc(0.5, 0.55); rect(ax+aw*0.2, y+aw/2+h*0.2, aw*0.6, h); halo(ax+aw/2, y+h*0.6, aw*1.6, seed+k) end
     if K.lod >= 1 then
@@ -328,6 +459,7 @@ function K.arcade(x, y, w, h, n, seed)
       col('trim', 1.1); lg.polygon('fill', ax+aw/2-4, y-3, ax+aw/2+4, y-3, ax+aw/2+3, y+7, ax+aw/2-3, y+7) -- clave
     end
     col('trim', 0.9); rect(ax-6, y+aw/2-4, 6, 5); rect(ax+aw, y+aw/2-4, 6, 5)                             -- impostas
+    end
   end
 end
 
@@ -335,6 +467,7 @@ end
 -- chapitel de pizarra: faldón, buhardillas, linterna, aguja, bola y veleta
 function K.spire(cx, y, w, h, seed)
   local hw = w/2+6
+  if K.sprite('spire', cx, y+1, hw*2+10, h+38, 0.505, 1, 0.95) then return end
   col('trim', 0.8); rect(cx-hw-2, y-8, hw*2+4, 9)
   local y1, y2 = y-8-h*0.42, y-8-h*0.56
   col('slate'); lg.polygon('fill', cx-hw, y-8, cx+hw, y-8, cx+hw*0.34, y1, cx-hw*0.34, y1)
@@ -356,6 +489,7 @@ function K.spire(cx, y, w, h, seed)
 end
 
 function K.dome(cx, y, r, seed)
+  if K.sprite('dome', cx, y+1, r*2+14, nil, 0.5, 1, 0.95) then return end
   col('trim', 0.85); rect(cx-r, y-r*0.5, r*2, r*0.5)
   if K.lod >= 1 then
     col('void')
@@ -376,6 +510,7 @@ end
 
 -- espadaña con campanas
 function K.espadana(cx, y, w, seed)
+  if K.sprite('gable', cx, y+2, w*1.12, nil, 0.5, 1, 0.92) then return end
   local h = w*0.9
   col('stone', 0.95); rect(cx-w/2, y-h, w, h)
   col('trim'); rect(cx-w/2-4, y-h-5, w+8, 6)
@@ -389,6 +524,11 @@ function K.espadana(cx, y, w, seed)
 end
 
 function K.chimney(x, y, w, h, seed)
+  -- la cornisa de la chimenea (donde se pisa) queda a la altura de siempre y el tubo sobresale
+  if K.sprite('chimney', x+w/2, y, w+14, (h+5)*238/192, 0.5, 1, 0.9) then
+    if K.smokes and hash(seed or x, 7) > 0.4 then K.smokes[#K.smokes+1] = {x=x+w/2, y=y-h-16, k=hash(x, y)} end
+    return
+  end
   col('brick', 0.8); rect(x, y-h, w, h)
   if K.lod >= 1 then
     col('brick', 0.58)
@@ -402,6 +542,12 @@ end
 
 -- buhardilla madrileña sobre el tejado
 function K.dormer(x, y, seed)
+  if K.sprite('dormer', x+15, y, 68, nil, 0.5, 1, 0.92) then
+    if hash(seed, 2) > 0.7 then
+      lg.setBlendMode('add'); lightc(0.7); rect(x+10, y-24, 11, 15); lg.setBlendMode('alpha'); halo(x+15, y-17, 44, seed)
+    end
+    return
+  end
   col('plaster2', 0.85); rect(x, y-34, 30, 34)
   K.window(x+7, y-26, 16, 20, 'plain', hash(seed, 2) > 0.7, seed)
   col('slate'); lg.polygon('fill', x-5, y-33, x+35, y-33, x+15, y-58)
@@ -411,6 +557,8 @@ end
 
 ---------------------------------------------------------------- vegetación
 function K.tree(x, base, kind, s, seed)
+  if kind == 'cypress' and K.sprite('cypress', x, base, nil, 215*s, 0.5, 0.99, 0.95) then return end
+  if kind == 'pine' and K.sprite('umbrella', x, base, nil, 205*s, 0.5, 0.99, 0.95) then return end
   if kind == 'cypress' then
     local h = 210*s
     col('bark'); rect(x-3*s, base-22*s, 6*s, 22*s)
@@ -486,6 +634,7 @@ end
 function K.torch(x, y, seed)
   if not seen(x-200, y-200, 400, 400) then return end
   local t = K.t
+  if not K.sprite('torch', x-3, y-8, nil, 42, 0, 0.05, 1.1) then
   col('iron', 1.3); rect(x-2.5, y-2, 5, 26); rect(x-4, y+2, 8, 2.5); rect(x-4, y+18, 8, 2.5)       -- placa de pared
   lg.setLineWidth(2.6); lg.line(x, y+18, x+6, y+13, x+10, y+6)
   lg.setLineWidth(1.4); lg.arc('line', 'open', x+4.5, y+17.5, 4, 0.4, pi*1.5, 8)
@@ -494,7 +643,8 @@ function K.torch(x, y, seed)
   for k = 0, 3 do lg.line(x+2.5+k*5, y-2, x+3.5+k*4.3, y-9) end                                    -- cestillo
   rect(x+2, y-10, 16, 1.4)
   col('bronze', 0.7); rect(x+1, y-4, 18, 2.5)
-  local fx, fy = x+10, y-4
+  end
+  local fx, fy = x+(K.box and 17.5 or 10), y-4
   if K.lights ~= nil then
     lightc(1.1); lg.polygon('fill', fx-5, fy, fx+5, fy, fx, fy-16)
     halo(fx, fy-8, 60, seed)
@@ -523,6 +673,22 @@ end
 function K.banner(x, y, w, h, cloth, seed)
   if not seen(x-10, y-10, w+20, h+30) then return end
   local t = K.t
+  local name = ({cloth3='bannerB', cloth4='bannerG'})[cloth] or 'banner'
+  local b = K.box and K.box[name]
+  if b then
+    -- la tela se dibuja en tiras que ondean; la barra, quieta
+    if not K.bq then K.bq = lg.newQuad(0, 0, 1, 1, K.obj:getDimensions()) end
+    local cw = w/0.66                                     -- la barra sobresale de la tela
+    local n, H = 16, h*1.3
+    for k = 0, n-1 do
+      local u = k/n
+      local dx = sin(t*1.6 + u*5.4 + (seed or 0))*3.4*max(0, u-0.08)
+      K.bq:setViewport(b[1], b[2]+b[4]*u, b[3], b[4]/n+0.6)
+      col({1, 1, 1}, 0.9 + 0.12*sin(u*7.8 + t*1.6 + (seed or 0))*min(1, u*4))
+      lg.draw(K.obj, K.bq, x+w/2-cw/2+dx, y-5+H*u, 0, cw/b[3], H/b[4])
+    end
+    return
+  end
   col('wood', 0.7); rect(x-5, y-3, w+10, 4)
   col('bronze'); lg.circle('fill', x-5, y-1, 3); lg.circle('fill', x+w+5, y-1, 3)
   local n = 6
@@ -573,6 +739,7 @@ end
 -- cántaros de barro
 function K.pots(x, base, seed)
   if not seen(x-10, base-50, 90, 60) then return end
+  if K.sprite('pots', x+22, base+1, 52, nil, 0.5, 1, 0.9) then return end
   for k = 0, 2 do
     if k == 0 or hash(seed, k) > 0.35 then
       local s = 0.7 + hash(seed, k, 2)*0.5
@@ -589,6 +756,7 @@ end
 
 function K.barrel(x, base, seed)
   if not seen(x-20, base-50, 40, 60) then return end
+  if K.sprite('barrel', x, base+1, 34, nil, 0.5, 1, 0.9) then return end
   col('wood', 0.95); lg.rectangle('fill', x-13, base-36, 26, 36, 5, 5)
   col('wood', 0.65); for k = -1, 1 do rect(x+k*8, base-35, 1.2, 34) end
   col('iron', 2.2); rect(x-13.5, base-30, 27, 3); rect(x-13.5, base-10, 27, 3)
@@ -597,6 +765,10 @@ end
 
 -- nido de cigüeña
 function K.stork(x, y, seed)
+  if K.box then
+    col('wood', 0.8); lg.ellipse('fill', x, y-3, 16, 5)
+    K.sprite('stork', x, y-3, nil, 34, 0.5, 1); return
+  end
   col('wood', 0.8); lg.ellipse('fill', x, y-3, 16, 5)
   lg.setColor(0.9, 0.9, 0.88, 1-K.depth*0.6); lg.ellipse('fill', x, y-13, 5, 8)
   lg.setLineWidth(1.6); lg.line(x+2, y-19, x+4, y-27)
@@ -638,10 +810,13 @@ function K.house(x, base, w, h, seed, style)
   local pitch = hash(seed, 2) > 0.45 and (26 + hash(seed, 3)*34) or 0
   K.facade(x, top+12, w, h+700, style, seed)
   if pitch > 0 then
+    if K.slope('tiles', x-9, x+w+9, top+2, x+16, x+w-16, top-pitch, pitch > 44 and 2 or 1, 0.8) then
+    else
     col('tile', 0.72); lg.polygon('fill', x-9, top, x+w+9, top, x+w-16, top-pitch, x+16, top-pitch)
     if K.lod >= 1 then
       col('tile', 0.55)
       for k = 1, floor(pitch/9) do local u = k*9/pitch; rect(x-9+25*u, top-k*9, w+18-50*u, 1.2) end
+    end
     end
     rim(0.6); rect(x+16, top-pitch, w-32, 2)
   end
@@ -660,9 +835,10 @@ function K.tower(x, base, w, h, seed, style)
     col('void'); rect(x+w/2-3, top+110+k*150, 6, 26)
   end
   -- cuerpo de campanas
-  K.course(x-3, top+96, w+6)
+  local bell = K.sprite('belfry', x+w/2, top+100, w+16, 104, 0.5, 1, 0.92)
+  if not bell then K.course(x-3, top+96, w+6) end
   local n = w > 84 and 2 or 1
-  for k = 1, n do
+  for k = 1, bell and 0 or n do
     local ax = x + w*k/(n+1)
     local aw = w*(n == 2 and 0.2 or 0.34)
     col('void'); rect(ax-aw/2, top+42, aw, 46); lg.arc('fill', 'pie', ax, top+42, aw/2, pi, 2*pi, 10)
@@ -670,7 +846,7 @@ function K.tower(x, base, w, h, seed, style)
     col('trim'); lg.setLineWidth(2.5); lg.arc('line', 'open', ax, top+42, aw/2+1.5, pi, 2*pi, 10)
   end
   rim(0.3); rect(x+w-3, top, 3, h)
-  K.cornice(x, top-2, w)
+  if not bell then K.cornice(x, top-2, w) end
   K.spire(x+w/2, top, w, w*(1.9 + hash(seed, 2)*0.7), seed)
   if hash(seed, 9) > 0.72 then K.stork(x+w/2+w*0.42, top-10, seed) end
 end
@@ -680,14 +856,17 @@ function K.church(x, base, w, h, seed)
   K.wall(x, top, w, h+700, 'stone', seed)
   if K.lod >= 1 then K.quoins(x, top, h, false); K.quoins(x+w, top, h, true) end
   local cx = x + w/2
-  K.window(cx-26, top+h*0.2, 52, 52, 'oculus', true, seed)
-  K.window(x+w*0.18-11, top+h*0.32, 22, 58, 'arched', hash(seed, 3) > 0.5, seed+1)
-  K.window(x+w*0.82-11, top+h*0.32, 22, 58, 'arched', hash(seed, 4) > 0.5, seed+2)
+  K.window(cx-26, top+min(h*0.2, 70), 52, 52, 'oculus', true, seed)
+  K.window(x+w*0.18-11, top+min(h*0.32, 100), 22, 58, 'arched', hash(seed, 3) > 0.5, seed+1)
+  K.window(x+w*0.82-11, top+min(h*0.32, 100), 22, 58, 'arched', hash(seed, 4) > 0.5, seed+2)
   -- portada
   local py = top + h*0.55
+  local ph = min(h*0.45+52, 150)
+  if not K.sprite('portal', cx, base, ph*0.92, ph, 0.5, 1, 0.92) then
   col('trim'); rect(cx-44, py-8, 88, h); lg.arc('fill', 'pie', cx, py-8, 44, pi, 2*pi, 16)
   col('wood', 0.7); rect(cx-32, py, 64, h); lg.arc('fill', 'pie', cx, py, 32, pi, 2*pi, 16)
   col('wood', 0.45); rect(cx-1, py-30, 2, h)
+  end
   K.cornice(x, top-2, w)
   col('trim', 0.92); lg.polygon('fill', x-8, top-2, x+w+8, top-2, cx, top-2-w*0.2)
   col('void'); lg.circle('fill', cx, top-2-w*0.07, w*0.035)
@@ -710,9 +889,10 @@ function K.palace(x, base, w, h, seed)
   local tw = 74
   K.facade(x+tw-4, top+12, w-tw*2+8, h+700, 'brick', seed, {first='balcony', lit=0.6})
   local ph = 46
-  col('slate'); lg.polygon('fill', x+tw-10, top+12, x+w-tw+10, top+12, x+w-tw-4, top-ph, x+tw+4, top-ph)
+  local painted = K.slope('slates', x+tw-10, x+w-tw+10, top+12, x+tw+4, x+w-tw-4, top-ph, 2, 0.9)
+  if not painted then col('slate'); lg.polygon('fill', x+tw-10, top+12, x+w-tw+10, top+12, x+w-tw-4, top-ph, x+tw+4, top-ph) end
   col('slate', 0.72)
-  if K.lod >= 1 then for k = 1, 4 do rect(x+tw, top+12-k*11, w-tw*2, 1.2) end end
+  if K.lod >= 1 and not painted then for k = 1, 4 do rect(x+tw, top+12-k*11, w-tw*2, 1.2) end end
   rim(0.5); rect(x+tw+4, top-ph, w-tw*2-8, 2)
   local nd = max(1, floor((w-tw*2)/120))
   for k = 1, nd do K.dormer(x+tw + (w-tw*2)*k/(nd+1) - 15, top+6, seed+k) end
@@ -762,9 +942,12 @@ end
 function K.solid.balcony(s, i)
   col('iron'); rect(s.x+2, s.y-34, s.w-4, 2)
   for k = 0, 8 do rect(s.x+2 + k*(s.w-5)/8, s.y-34, 1.6, 34) end
+  if not K.strip('plank', s.x, s.y, s.w, min(s.h, 18), 1, 0) then
   col('wood', 1.1); rect(s.x, s.y, s.w, s.h)
   col('wood', 0.7)
   for k = 1, 4 do rect(s.x + k*s.w/5, s.y, 1.2, s.h) end
+  end
+  col('wood', 0.7)
   lg.polygon('fill', s.x+14, s.y+s.h, s.x+34, s.y+s.h, s.x+14, s.y+s.h+30)
   lg.polygon('fill', s.x+s.w-14, s.y+s.h, s.x+s.w-34, s.y+s.h, s.x+s.w-14, s.y+s.h+30)
   rim(0.65); rect(s.x, s.y, s.w, 2)
@@ -776,10 +959,12 @@ function K.solid.tower(s, i)
   shade(s.x, s.y, s.w, hgt)
   if s.kind == 'arch' then
     local cx = s.x+s.w/2
+    if not K.sprite('belfry', cx, s.y+150, s.w+18, 152, 0.5, 1, 0.95) then
     col('void'); rect(cx-16, s.y+70, 32, 60); lg.arc('fill', 'pie', cx, s.y+70, 16, pi, 2*pi, 12)
     col('trim'); lg.setLineWidth(3); lg.arc('line', 'open', cx, s.y+70, 17.5, pi, 2*pi, 12)
     col('bronze', 0.8); lg.arc('fill', 'pie', cx, s.y+104, 11, pi, 2*pi, 10); rect(cx-12, s.y+103, 24, 3); rect(cx-1.5, s.y+56, 3, 38)
     K.course(s.x-3, s.y+150, s.w+6)
+    end
     K.cornice(s.x, s.y+s.h-12, s.w)
   end
   K.cornice(s.x, s.y-10, s.w)
@@ -792,6 +977,7 @@ function K.solid.plank(s, i)
   col('wood', 0.6)
   lg.polygon('fill', s.x+8, s.y+s.h, s.x+26, s.y+s.h, s.x+8, s.y+s.h+22)
   lg.polygon('fill', s.x+s.w-8, s.y+s.h, s.x+s.w-26, s.y+s.h, s.x+s.w-8, s.y+s.h+22)
+  if K.strip('plank', s.x, s.y, s.w, s.h, 1.05, s.x % 90) then rim(0.5); rect(s.x, s.y, s.w, 1.6); return end
   col('wood', 1.25); rect(s.x, s.y, s.w, s.h)
   col('wood', 0.75)
   for k = 1, floor(s.w/38) do rect(s.x+k*38, s.y, 1.2, s.h) end
@@ -803,6 +989,7 @@ end
 function K.solid.scaffold(s, i)
   col('wood', 0.5); lg.setLineWidth(2.2)
   lg.line(s.x+12, s.y, s.x+12, s.y-900); lg.line(s.x+s.w-12, s.y, s.x+s.w-12, s.y-900)
+  if K.strip('plank', s.x, s.y, s.w, s.h, 1.05, 0) then rim(0.55); rect(s.x, s.y, s.w, 1.8); return end
   col('wood', 1.3); rect(s.x, s.y, s.w, s.h)
   col('wood', 0.75)
   for k = 1, 3 do rect(s.x+k*s.w/4, s.y, 1.2, s.h) end
@@ -816,6 +1003,7 @@ function K.solid.crumble(s, i)
   local ox, oy = 0, 0
   if s.ct then ox = sin(K.t*70)*2.2; oy = (0.5-s.ct)*8 end
   col('wood', 0.55); rect(s.x+6+ox, s.y+10+oy, s.w-12, 7)
+  if K.strip('tiles', s.x+ox, s.y+oy-1, s.w, 16, 1.05, 0) then rim(0.6); rect(s.x+ox, s.y+oy, s.w, 1.6); return end
   local n = floor(s.w/14)
   for k = 0, n-1 do
     col('tile', 0.8 + hash(i, k)*0.35)
@@ -838,6 +1026,7 @@ end
 function K.solid.gate(s, i)
   local up = (s.openT or 0)
   up = up*up*(3-2*up)*(s.h-14)
+  if K.sprite('gate', s.x+s.w/2, s.y+s.h-up+9, s.w+12, s.h+14, 0.5, 1, 1.1) then return end
   col('iron', 2.2)
   for k = 0, 3 do
     local bx = s.x + 3 + k*(s.w-9)/3
@@ -856,6 +1045,7 @@ function K.pendulum(tr)
   lg.arc('fill', 'pie', tr.x, tr.y, tr.len+20, pi/2-(tr.amp or 1.05), pi/2+(tr.amp or 1.05), 20)
   col('iron', 2.4); lg.setLineWidth(3); lg.line(tr.x, tr.y, tr.tx, tr.ty)
   lg.push(); lg.translate(tr.tx, tr.ty); lg.rotate(-a)
+  if K.sprite('blade', 0, 25, 66, nil, 0.5, 1, 1.25) then lg.pop(); return end
   col('iron', 3.6); lg.arc('fill', 'pie', 0, -8, 30, 0.15, pi-0.15, 14)
   col('void'); lg.arc('fill', 'pie', 0, -14, 24, 0.3, pi-0.3, 12)
   lg.setColor(0.95, 0.97, 1, 0.9); lg.setLineWidth(1.6); lg.arc('line', 'open', 0, -8, 30, 0.2, pi-0.2, 14)
@@ -866,9 +1056,11 @@ end
 -- saetera: una boca de piedra en el muro que dispara cada poco
 function K.darts(tr)
   if not seen(tr.x-30, tr.y-30, 60, 60) then return end
+  if not K.sprite('lion', tr.x, tr.y, 42, nil, 0.5, 0.6, 0.95) then
   col('trim', 0.8); lg.rectangle('fill', tr.x-13, tr.y-17, 26, 34, 5, 5)
   col('void'); lg.ellipse('fill', tr.x+tr.dir*2, tr.y, 6, 5)
   col('trim', 0.55); lg.circle('fill', tr.x-5, tr.y-9, 2.5); lg.circle('fill', tr.x+5, tr.y-9, 2.5)
+  end
   local ph = (K.t/tr.T + (tr.ph or 0)) % 1
   if ph > 0.8 then lg.setColor(1, 0.4, 0.3, (ph-0.8)*5); lg.circle('fill', tr.x+tr.dir*2, tr.y, 4) end
 end
@@ -930,6 +1122,7 @@ end
 function K.bell(x, y)
   if not seen(x-90, y-40, 180, 200) then return end
   col('wood', 0.8); rect(x-110, y-22, 220, 14)
+  if K.sprite('bell', x, y-12, 100, 124, 0.5, 0.02, 0.95, sin(K.t*1.1)*0.09) then return end
   lg.push(); lg.translate(x, y-10); lg.rotate(sin(K.t*1.1)*0.09)
   col('wood', 1.1); rect(-34, -4, 68, 16)
   col('bronze', 0.75)
