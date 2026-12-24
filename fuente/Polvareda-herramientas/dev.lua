@@ -21,6 +21,7 @@ return function(J, aj)
     for i, f in ipairs(pasos) do pasos[i] = function() love.update = real; f(); love.update = function() end end end
     return
   end
+  if modo == 'red' then return require 'dev_red' (J, aj, foto) end
   if modo == 'toque' then                         -- controles táctiles, teclado y pausa
     aj.auto = 0
     local w, h = love.graphics.getDimensions()

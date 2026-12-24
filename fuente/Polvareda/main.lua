@@ -1,15 +1,22 @@
 -- Polvareda: carreras de todoterrenos. Menús, controles y marcador.
 local C, Mu, P, S = require 'carrera', require 'mundo', require 'pista', require 'sonido'
+local R = require 'red'
 local lg = love.graphics
 local floor, min, max, abs, sin, pi = math.floor, math.min, math.max, math.abs, math.sin, math.pi
 local VERSION = require 'version'
 local J = {pantalla = 'portada', t = 0}
 
 -- Ajustes y récords ----------------------------------------------------------
-local FABRICA = {velocidad = 5, giro = 5, derrape = 5, saltos = 5, zoom = 5, camara = 1, auto = 0, musica = 1, nivel = 2, vueltas = 3, circuito = 1}
+local FABRICA = {velocidad = 5, giro = 5, derrape = 5, saltos = 5, zoom = 5, camara = 1, auto = 0, musica = 1, nivel = 2, vueltas = 3, circuito = 1, modo = 1}
 local aj, mejorVuelta, mejores = {}, nil, {}
+local MODOS = {'En equipo', 'Todos contra todos', 'Solo los dos', 'Un jugador'}
+local CLAVE = {'equipo', 'todos', 'duelo'}
+local elegido                                   -- lo que ha elegido la anfitriona (solo en la invitada)
+local manejoRed                                 -- en una carrera de dobles manda el manejo de la anfitriona
+local function invitada() return R.listo() and not R.anfitrion() and elegido ~= nil and elegido.modo < 4 end
+local function eleccion() return invitada() and elegido or aj end
 local function aplica()
-  C.ajusta(aj); C.nivel = C.NIVELES[aj.nivel]
+  C.ajusta(manejoRed or aj); C.nivel = C.NIVELES[aj.nivel]
   Mu.zoom, Mu.modo, S.musica = aj.zoom, aj.camara, aj.musica == 1
 end
 local function guarda()
@@ -19,7 +26,7 @@ local function guarda()
   for id, v in pairs(mejores) do t[#t + 1] = 'mejor_' .. id .. '=' .. v end
   love.filesystem.write('ajustes.txt', table.concat(t, '\n'))
 end
-local LIM = {velocidad = {1, 9}, giro = {1, 9}, derrape = {1, 9}, saltos = {1, 9}, zoom = {1, 9}, camara = {1, 2}, auto = {0, 1}, musica = {0, 1}, nivel = {1, 3}, vueltas = {1, 9}, circuito = {1, #P.lista}}
+local LIM = {velocidad = {1, 9}, giro = {1, 9}, derrape = {1, 9}, saltos = {1, 9}, zoom = {1, 9}, camara = {1, 2}, auto = {0, 1}, musica = {0, 1}, nivel = {1, 3}, vueltas = {1, 9}, circuito = {1, #P.lista}, modo = {1, 4}}
 local function lee()
   for k, v in pairs(FABRICA) do aj[k] = v end
   local s = love.filesystem.read('ajustes.txt') or ''
@@ -146,24 +153,65 @@ local record = false
 local pendiente                                  -- cuenta atrás para cargar el circuito que se está eligiendo
 local function ponCircuito()
   pendiente = nil
-  if P.i == aj.circuito then return end
-  P.carga(aj.circuito); Mu.circuito(); mejorVuelta = mejores[P.d.id]
+  local i = eleccion().circuito
+  if P.i == i then return end
+  P.carga(i); Mu.circuito(); mejorVuelta = mejores[P.d.id]
 end
 local function empieza(demo)
+  C.nombre = nil
   ponCircuito()
+  R.dentro, manejoRed = false, nil
   C.ajusta(aj); C.nueva{nivel = aj.nivel, vueltas = aj.vueltas, demo = demo}
   Mu.limpia(); Mu.modo = demo and 1 or aj.camara
   carteles = {}; record = false
   if demo then for _ = 1, 40 do C.paso(1 / 60) end C.avisos = {} end
   Mu.sigue(C.yo, 0, true)
 end
-function J.corre() empieza(false); J.pantalla = 'carrera' end
+-- Dobles: la anfitriona propone ('prepara'), la invitada carga el circuito y contesta ('lista'), y salen las dos ('ya')
+local esperaT = 0
+local function montaRed(m)
+  local host = R.anfitrion()
+  esperaT = 0
+  if P.i ~= m.circuito then pendiente = nil; P.carga(m.circuito); Mu.circuito(); mejorVuelta = mejores[P.d.id] end
+  manejoRed = m.manejo; C.ajusta(manejoRed)
+  local rem = {}
+  for _, id in ipairs(m.orden) do rem[id] = host and id == 7 or not host and id ~= 7 end
+  C.nueva{nivel = m.nivel, vueltas = m.vueltas, orden = m.orden, yo = host and 1 or 7, remotos = rem, modo = CLAVE[m.modo]}
+  C.nombre = {[1] = host and 'Tú' or R.nombre(), [7] = host and R.nombre() or 'Tú'}
+  R.carrera, R.dentro = m.n, true
+  Mu.limpia(); Mu.modo = aj.camara; carteles = {}; record = false
+  Mu.sigue(C.yo, 0, true); S.calla()
+  J.pantalla = 'espera'
+end
+local function sale() J.pantalla = 'carrera'; S.menu(false) end
+local numero_ = 0
+local function correRed()
+  numero_ = numero_ + 1
+  local a, b = 1, 7
+  if numero_ % 2 == 0 then a, b = b, a end       -- se turnan para salir el último
+  local m = {t = 'prepara', n = numero_ + 1000 * love.math.random(1, 900), circuito = aj.circuito, nivel = aj.nivel, vueltas = aj.vueltas, modo = aj.modo,
+    orden = aj.modo == 3 and {a, b} or {2, 3, 4, 5, a, b}, manejo = {velocidad = aj.velocidad, giro = aj.giro, derrape = aj.derrape, saltos = aj.saltos}}
+  montaRed(m); R.envia(m)
+end
+local function enRed() return R.dentro and R.listo() end
+function J.corre()
+  if invitada() then return end                  -- empieza la anfitriona
+  if R.listo() and R.anfitrion() and aj.modo < 4 then correRed() return end
+  empieza(false); J.pantalla = 'carrera'
+end
 local function aPortada() empieza(true); J.pantalla = 'portada'; J.sel = 1; J.menu = J.menus.portada; S.calla() end
 
 local resto = 0
 function J.tic(dt)
   resto = min(resto + dt, .1)
   while resto >= 1 / 120 do C.paso(1 / 120); resto = resto - 1 / 120 end
+  if R.dentro then
+    R.manda(dt)
+    for _, a in ipairs(C.avisos) do
+      if a.t == 'bote' then R.envia{t = 'bote', k = a.v}
+      elseif a.t == 'meta' and not a.c.remoto then R.envia{t = 'llega', n = R.carrera, id = a.c.id, final = a.c.final, mejor = a.c.mejor or 0} end
+    end
+  end
   for _, a in ipairs(C.avisos) do
     local c, y = a.c, C.yo
     if not C.demo then S.aviso(a) end
@@ -201,6 +249,7 @@ local function abreAjustes() volverA = J.pantalla; J.pantalla = 'ajustes'; J.men
 J.menus = {
   portada = {
     {n = 'Correr', a = J.corre, grande = true},
+    {n = 'Dobles', v = function() return MODOS[aj.modo] end, c = function(d) aj.modo = (aj.modo - 1 + d) % 4 + 1 end, ancho = true, solo = 'red'},
     {n = 'Circuito', v = function() return P.lista[aj.circuito].nombre end, c = function(d) aj.circuito = (aj.circuito - 1 + d) % #P.lista + 1; pendiente = .45 end, ancho = true},
     lista('Rivales', 'nivel', {'Fácil', 'Normal', 'Difícil'}),
     {n = 'Vueltas', v = function() return aj.vueltas end, c = function(d) aj.vueltas = (aj.vueltas - 1 + d) % 9 + 1 end},
@@ -223,19 +272,118 @@ J.menus = {
     lista('Acelerador', 'auto', {'Manual', 'Automático'}, 0),
     lista('Música', 'musica', {'No', 'Sí'}, 0),
     {n = 'Valores normales', a = function() for _, k in ipairs{'velocidad', 'giro', 'derrape', 'saltos', 'zoom', 'camara', 'auto'} do aj[k] = FABRICA[k] end end},
-    {n = 'Volver', a = function() J.pantalla = volverA; J.menu = J.menus[volverA]; J.sel = volverA == 'portada' and 5 or 2 end},
+    {n = 'Volver', a = function() J.pantalla = volverA; J.menu = J.menus[volverA]; J.sel = volverA == 'portada' and #J.menu or 2 end},
   },
   final = {{n = 'Otra carrera', a = J.corre}, {n = 'Salir', a = aPortada}},
 }
 J.menu, J.sel = J.menus.portada, 1
-local function pausa() if J.pantalla == 'carrera' then J.pantalla = 'pausa'; J.menu = J.menus.pausa; J.sel = 1; S.calla() end end
+-- con otra consola conectada, la anfitriona ve la fila «Dobles» y la invitada solo espera
+local completo = J.menus.portada
+local conRed, sinRed, espero = completo, {}, {completo[#completo]}
+for _, f in ipairs(completo) do if f.solo ~= 'red' then sinRed[#sinRed + 1] = f end end
+local function menuPortada()
+  local m = invitada() and espero or R.listo() and R.anfitrion() and conRed or sinRed
+  if J.menus.portada ~= m then
+    J.menus.portada = m
+    if J.pantalla == 'portada' then J.menu, J.sel = m, 1 end
+  end
+end
+menuPortada()
+local pausaSolo = J.menus.pausa
+local pausaInv = {pausaSolo[1], pausaSolo[2], pausaSolo[3], pausaSolo[5]}
+local finalSolo = J.menus.final
+local finalInv = {finalSolo[2]}
+local quienPausa
+local function pausa(otra)
+  if J.pantalla ~= 'carrera' then return end
+  J.pantalla = 'pausa'; quienPausa = otra == true and R.nombre() or nil
+  J.menus.pausa = enRed() and not R.anfitrion() and pausaInv or pausaSolo
+  J.menu = J.menus.pausa; J.sel = 1; S.calla()
+  if R.dentro and otra ~= true then R.envia{t = 'pausa', si = true} end
+end
+local function sigueCarrera(otra) J.pantalla = 'carrera'; S.menu(false); if R.dentro and otra ~= true then R.envia{t = 'pausa', si = false} end end
+pausaSolo[1].a = sigueCarrera
+pausaSolo[3].a = function() if C.estado ~= 'cuenta' then C.rescata(C.yo) end sigueCarrera() end
+local function sal() if R.dentro then R.envia{t = 'sale'} end aPortada() end
+-- no se puede empezar otra mientras el otro jugador sigue corriendo
+local function otroCorre()
+  local o = R.dentro and C.busca(C.yo.id == 1 and 7 or 1)
+  return o and not o.final and C.fin < 60
+end
+local function menuFinal()
+  local m = (otroCorre() or R.listo() and not R.anfitrion() and C.nombre) and finalInv or finalSolo
+  if J.menu ~= m then J.menu, J.sel = m, 1 end
+end
+pausaSolo[5].a = sal
+finalSolo[2].a = sal
+
+-- Mensajes de la otra consola ------------------------------------------------------
+local ultima
+local function cuentaEleccion()                 -- la anfitriona enseña lo que va eligiendo
+  if not (R.listo() and R.anfitrion()) then ultima = nil return end
+  local k = aj.circuito .. ',' .. aj.nivel .. ',' .. aj.vueltas .. ',' .. aj.modo
+  if k ~= ultima then ultima = k; R.envia{t = 'elige', circuito = aj.circuito, nivel = aj.nivel, vueltas = aj.vueltas, modo = aj.modo} end
+end
+local function sano(m)
+  for _, k in ipairs{'circuito', 'nivel', 'vueltas', 'modo'} do
+    local v = m[k]
+    if type(v) ~= 'number' or v ~= floor(v) or v < LIM[k][1] or v > LIM[k][2] then return false end
+  end
+  return true
+end
+R.al('junta', function() ultima, elegido = nil, nil end)
+R.al('elige', function(m)
+  if R.anfitrion() or not sano(m) then return end
+  elegido = m
+  if J.pantalla == 'portada' then pendiente = .3 end
+end)
+R.al('prepara', function(m)
+  if R.anfitrion() or not sano(m) or m.modo > 3 or type(m.n) ~= 'number' or type(m.orden) ~= 'table' or type(m.manejo) ~= 'table' then return end
+  local vistos, n = {}, 0
+  for _, id in ipairs(m.orden) do
+    if not C.PILOTOS[id] or vistos[id] then return end
+    vistos[id] = true; n = n + 1
+  end
+  if n > 6 or not vistos[1] or not vistos[7] then return end
+  for _, k in ipairs{'velocidad', 'giro', 'derrape', 'saltos'} do
+    local v = tonumber(m.manejo[k])
+    if not v or v < 1 or v > 9 then return end
+    m.manejo[k] = v
+  end
+  elegido = {circuito = m.circuito, nivel = m.nivel, vueltas = m.vueltas, modo = m.modo}
+  montaRed(m); R.envia{t = 'lista', n = m.n}
+end)
+R.al('lista', function(m) if R.anfitrion() and J.pantalla == 'espera' and m.n == R.carrera then R.envia{t = 'ya', n = m.n}; sale() end end)
+R.al('ya', function(m) if J.pantalla == 'espera' and m.n == R.carrera then sale() end end)
+R.al('pausa', function(m)
+  if not R.dentro then return end
+  if m.si == true then pausa(true); S.menu(true) elseif J.pantalla == 'pausa' or J.pantalla == 'ajustes' and volverA == 'pausa' then sigueCarrera(true) end
+end)
+R.al('bote', function(m) local b = R.dentro and C.botes[m.k]; if b then b.t = 9 end end)
+R.al('llega', function(m)
+  local c = R.dentro and m.n == R.carrera and C.busca(m.id)
+  if c and c.remoto and type(m.final) == 'number' and type(m.mejor) == 'number' then c.final, c.mejor = m.final, m.mejor > 0 and m.mejor or nil end
+end)
+-- la otra consola se va o se corta la conexión: la carrera sigue contra la máquina
+local function solo(porque)
+  if not R.dentro then return end
+  R.dentro = false
+  if J.pantalla == 'espera' then aPortada(); S.menu(true); J.aviso, J.avisoT = porque, 5 return end
+  C.suelta()
+  if C.modo == 'equipo' and not C.yo.final then C.modo = nil end
+  J.menus.pausa = pausaSolo
+  if J.menu == pausaInv then J.menu, J.sel = pausaSolo, 1 end
+  if J.pantalla ~= 'final' then anuncia(porque .. ': sigues contra la máquina', BLANCO, 34) end
+end
+R.al('sale', function() solo(R.nombre() .. ' ha salido') end)
+R.al('corta', function() elegido = nil; solo('Conexión cortada') end)
 local function enMenu() return J.pantalla ~= 'carrera' end
-local function tocado() guarda(); aplica(); if J.pantalla == 'portada' or C.demo then Mu.modo = 1 end; S.menu(enMenu()) end
+local function tocado() guarda(); aplica(); if J.pantalla == 'portada' or C.demo then Mu.modo = 1 end; S.menu(enMenu() and J.pantalla ~= 'espera') end
 local function menuMueve(d) J.sel = (J.sel - 1 + d) % #J.menu + 1; S.toca('menu', .5) end
-local function menuCambia(d) local f = J.menu[J.sel]; if f.c then f.c(d); S.toca('menu', .5, 1.2); tocado() end end
-local function menuOk() local f = J.menu[J.sel]; if f.a then S.toca('ok', .6); f.a() else f.c(1); S.toca('menu', .5, 1.2) end tocado() end
+local function menuCambia(d) local f = J.menu[J.sel]; if f and f.c then f.c(d); S.toca('menu', .5, 1.2); tocado() end end
+local function menuOk() local f = J.menu[J.sel]; if not f then return end if f.a then S.toca('ok', .6); f.a() else f.c(1); S.toca('menu', .5, 1.2) end tocado() end
 local function menuAtras()
-  if J.pantalla == 'pausa' then J.pantalla = 'carrera' elseif J.pantalla == 'ajustes' then J.menus.ajustes[#J.menus.ajustes].a() elseif J.pantalla == 'final' then aPortada() end
+  if J.pantalla == 'pausa' then sigueCarrera() elseif J.pantalla == 'ajustes' then J.menus.ajustes[#J.menus.ajustes].a() elseif J.pantalla == 'final' then sal() end
   tocado()
 end
 
@@ -287,7 +435,8 @@ local function minimapa(x, y, w)
   lg.setColor(.93, .24, .16); lg.setLineWidth(4); lg.line(mx - ty * -7, my - tx * 7, mx + ty * -7, my + tx * 7)
   for i = #C.orden, 0, -1 do
     local c = i == 0 and C.yo or C.orden[i]
-    local r = c == C.yo and 8 or 5.5
+    local otro = R.dentro and (c.id == 1 or c.id == 7) and c ~= C.yo
+    local r = c == C.yo and 8 or otro and 7 or 5.5
     lg.setColor(.09, .06, .05); lg.circle('fill', (c.x - 45) * esc, (c.y - 45) * esc, r + 2)
     lg.setColor(c == C.yo and {1, .82, .22} or c.p.c1); lg.circle('fill', (c.x - 45) * esc, (c.y - 45) * esc, r)
   end
@@ -304,6 +453,14 @@ local function botella(x, y, u, llena)
 end
 local function marcador()
   local c = C.yo
+  if R.dentro then
+    local o = C.busca(c.id == 1 and 7 or 1)
+    local X, Y = Mu.proyecta(o.x, o.y, o.z + 3.2)
+    if X and X > 0 and X < 1 and Y > 0 and Y < 1 then
+      local w, h = lg.getDimensions()
+      texto(C.nombre[o.id], (X * w - OX) / E, (Y * h - OY) / E, 22, {.45, 1, .95}, 'c', .08)
+    end
+  end
   -- vuelta y tiempo, arriba en el centro
   local cx = W / 2
   texto('Vuelta ' .. min(c.vuelta, C.vueltas) .. '/' .. C.vueltas, cx - 16, 32, 36, BLANCO, 'd', .06)
@@ -311,7 +468,7 @@ local function marcador()
   if mejorVuelta then texto('Mejor vuelta ' .. tiempo(mejorVuelta), cx, 68, 22, BLANCO, 'c', .07) end
   -- puesto, arriba a la derecha (deja sitio al botón de pausa)
   local xd = W - (tactil and 74 * max(1, pad.u / 5.4 / E) or 20)
-  local w = texto('/6', xd, 66, 34, BLANCO, 'd', .06)
+  local w = texto('/' .. #C.coches, xd, 66, 34, BLANCO, 'd', .06)
   texto(c.puesto .. 'º', xd - w - 6, 52, 84, c.puesto == 1 and AMAR or BLANCO, 'd', .04)
   minimapa(22, max(84, 58 / E), 200)
   -- nitro
@@ -362,12 +519,13 @@ function J.dibuja()
   end
   if p == 'portada' then
     texto('Polvareda', W / 2, 104, 136, AMAR, 'c', .035)
-    local d = P.lista[aj.circuito]
+    local el = eleccion()
+    local d = P.lista[el.circuito]
     -- dibujo del circuito elegido, a la izquierda del menú
     local mx, my, mw = W / 2 - 452, 226, 330
     panel(mx, my, mw, 378, .74)
     lg.push(); lg.translate(mx + 24, my + 62); lg.setLineJoin('bevel')
-    local t = trazo(aj.circuito, 282 / 330)
+    local t = trazo(el.circuito, 282 / 330)
     lg.setColor(.09, .06, .05); lg.setLineWidth(16); lg.line(t)
     lg.setColor(d.luz.polvo[1] * (d.noche and .9 or 1), d.luz.polvo[2] * (d.noche and .9 or 1), d.luz.polvo[3]); lg.setLineWidth(9); lg.line(t)
     lg.pop()
@@ -376,11 +534,28 @@ function J.dibuja()
     local m = mejores[d.id]
     if P.d == d then m = mejorVuelta end
     texto(m and 'Mejor vuelta ' .. tiempo(m) or 'Sin récord todavía', mx + mw / 2, my + 346, 24, GRIS, 'c')
-    pintaMenu(W / 2 - 102, 226, 554, 66, 12, 30)
+    if invitada() then
+      local x, y, w = W / 2 - 102, 226, 554
+      panel(x, y, w, 300, .74)
+      texto('Conectado con ' .. R.nombre(), x + w / 2, y + 42, 32, AMAR, 'c')
+      texto('Elige y empieza la carrera la otra consola', x + w / 2, y + 88, 24, BLANCO, 'c')
+      for i, q in ipairs{{'Dobles', MODOS[el.modo]}, {'Rivales', el.modo == 3 and 'Ninguno' or C.NIVELES[el.nivel].nombre}, {'Vueltas', el.vueltas}} do
+        texto(q[1], x + 60, y + 100 + i * 48, 28, GRIS); texto(q[2], x + w - 60, y + 100 + i * 48, 28, BLANCO, 'd')
+      end
+      pintaMenu(x, y + 312, w, 66, 12, 30)
+    else
+      local n = #J.menu
+      pintaMenu(W / 2 - 102, 226, 554, n > 5 and 55 or 66, n > 5 and 9.6 or 12, 30)
+      if n > 5 then texto('Conectado con ' .. R.nombre(), W / 2, 196, 24, BLANCO, 'c', .07) end
+    end
+    if (J.avisoT or 0) > 0 then texto(J.aviso, W / 2, 196, 26, AMAR, 'c', .07) end
     texto(tactil and 'Palanca: dirección, abajo frena   ·   Gas   ·   Nitro' or 'Flechas: conducir y frenar   ·   Espacio o A: gas   ·   X o B: nitro   ·   P: pausa', W / 2, H - 50, 24, BLANCO, 'c', .07)
     texto('v' .. VERSION, W - 14, H - 18, 18, BLANCO, 'd', .08)
+  elseif p == 'espera' then
+    texto('Preparando la carrera con ' .. R.nombre() .. '…', W / 2, H * .45, 40, BLANCO, 'c', .06)
   elseif p == 'pausa' then
-    texto('Pausa', W / 2, 110, 90, BLANCO, 'c', .04)
+    texto('Pausa', W / 2, 96, 90, BLANCO, 'c', .04)
+    if quienPausa and R.dentro then texto('La ha puesto ' .. quienPausa, W / 2, 160, 26, BLANCO, 'c', .07) end
     pintaMenu(W / 2 - 210, 190, 420, 66, 12, 32)
   elseif p == 'ajustes' then
     texto('Ajustes', W / 2, 46, 52, BLANCO, 'c', .05)
@@ -398,11 +573,19 @@ function J.dibuja()
       if c == yo then lg.setColor(.93, .24, .16, .85); lg.rectangle('fill', x + 10, yy - 23, w - 20, 46, 12) end
       texto(i .. 'º', x + 62, yy, 30, i == 1 and AMAR or BLANCO, 'd')
       lg.setColor(c.p.c2); lg.rectangle('fill', x + 82, yy - 15, 30, 30, 8); lg.setColor(c.p.c1); lg.rectangle('fill', x + 85, yy - 12, 24, 24, 6)
-      texto(c.p.nombre, x + 130, yy, 30, BLANCO)
+      texto(C.nombre and C.nombre[c.id] or c.p.nombre, x + 130, yy, 30, BLANCO)
       texto(c.final and tiempo(c.final) or 'En pista', x + w - 210, yy, 30, BLANCO, 'd'); texto(tiempo(c.mejor), x + w - 26, yy, 30, BLANCO, 'd')
     end
-    if record then texto('¡Nuevo récord de vuelta!  ' .. tiempo(mejorVuelta), W / 2, 534, 32, AMAR, 'c', .06) end
-    local m = J.menu
+    if record and C.modo ~= 'equipo' then texto('¡Nuevo récord de vuelta!  ' .. tiempo(mejorVuelta), W / 2, 534, 32, AMAR, 'c', .06) end
+    if C.modo == 'equipo' then
+      -- puntos 6-5-4-3-2-1 sumados por parejas
+      local e = {{'Vosotros', 0}, {'Coyote y Cobra', 0}, {'Ventisca y Tormenta', 0}}
+      for i, c in ipairs(C.orden) do local k = (c.id == 1 or c.id == 7) and 1 or c.id < 4 and 2 or 3; e[k][2] = e[k][2] + 7 - i end
+      local xs = {W / 2 - 290, W / 2 - 20, W / 2 + 300}
+      for k = 1, 3 do texto(e[k][1] .. '  ' .. e[k][2], xs[k], 534, 28, k == 1 and AMAR or BLANCO, 'c', .06) end
+    end
+    if otroCorre() then texto(R.nombre() .. ' sigue en carrera', W / 2, H - 24, 22, BLANCO, 'c', .07)
+    elseif enRed() and not R.anfitrion() then texto('La otra consola puede empezar otra carrera', W / 2, H - 24, 22, BLANCO, 'c', .07) end
     pintaMenu(W / 2 - 180, 562, 360, 60, 10, 30)
   end
   lg.pop()
@@ -421,15 +604,23 @@ end
 function love.update(dt)
   dt = min(dt, .05)
   J.t = J.t + dt
+  if (J.avisoT or 0) > 0 then J.avisoT = J.avisoT - dt end
+  R.mueve(); cuentaEleccion(); menuPortada()
   if pendiente then
     pendiente = pendiente - dt
-    if pendiente <= 0 then empieza(true) end
+    if pendiente <= 0 then if J.pantalla == 'portada' then empieza(true) else pendiente = nil end end
   end
   if J.pantalla == 'carrera' then
     if not C.yo.final then leeMandos() end
     J.tic(dt); S.carrera(dt)
-    if C.fin > 3.2 then J.pantalla = 'final'; J.menu = J.menus.final; J.sel = 1; S.calla(); S.menu(true) end
-  elseif C.demo or J.pantalla == 'final' then J.tic(dt) end
+    if C.fin > 3.2 then J.pantalla = 'final'; menuFinal(); J.sel = 1; S.calla(); S.menu(true) end
+  elseif J.pantalla == 'espera' then
+    esperaT = esperaT + dt
+    if esperaT > 12 then R.envia{t = 'sale'}; aPortada(); S.menu(true); J.aviso, J.avisoT = 'La otra consola no contesta', 5 end
+  elseif C.demo or J.pantalla == 'final' then
+    J.tic(dt)
+    if J.pantalla == 'final' then menuFinal() end
+  end
 end
 function love.draw() J.dibuja() end
 
@@ -441,6 +632,7 @@ function love.keypressed(k)
     elseif k == 'c' then aj.camara = 3 - aj.camara; tocado() end
     return
   end
+  if J.pantalla == 'espera' then return end
   if k == 'up' or k == 'w' then menuMueve(-1) elseif k == 'down' or k == 's' then menuMueve(1)
   elseif k == 'left' or k == 'a' then menuCambia(-1) elseif k == 'right' or k == 'd' then menuCambia(1)
   elseif k == 'return' or k == 'kpenter' or k == 'space' or k == 'z' then menuOk()
@@ -454,6 +646,7 @@ function love.gamepadpressed(j, b)
     elseif b == 'y' then aj.camara = 3 - aj.camara; tocado() end
     return
   end
+  if J.pantalla == 'espera' then return end
   if b == 'dpup' then menuMueve(-1) elseif b == 'dpdown' then menuMueve(1) elseif b == 'dpleft' then menuCambia(-1) elseif b == 'dpright' then menuCambia(1)
   elseif b == 'a' then menuOk() elseif b == 'b' or b == 'start' then menuAtras() end
 end
@@ -461,7 +654,7 @@ end
 local eje = 0
 function love.gamepadaxis(_, a, v)
   if J.pantalla == 'carrera' then if abs(v) > .4 then tactil = false end return end
-  if a == 'lefty' then
+  if a == 'lefty' and J.pantalla ~= 'espera' then
     if abs(v) > .6 and eje == 0 then eje = 1; menuMueve(v > 0 and 1 or -1) elseif abs(v) < .3 then eje = 0 end
   end
 end
@@ -483,6 +676,7 @@ local function pulsaMenu(x, y)
 end
 function love.touchpressed(id, x, y)
   tactil = true
+  if J.pantalla == 'espera' then return end
   if J.pantalla ~= 'carrera' then pulsaMenu(x, y) return end
   if (x - pad.px) ^ 2 + (y - pad.py) ^ 2 < (pad.pr * 1.6) ^ 2 then pausa(); S.menu(true) return end
   if x < lg.getWidth() * .5 then
@@ -503,7 +697,7 @@ function love.touchreleased(id)
   if d and d.tipo == 'stick' then stick.x, stick.y, pad.ox, pad.oy = 0, 0, nil, nil end
   repasaDedos()
 end
-function love.mousepressed(x, y, b, esToque) if not esToque and b == 1 and J.pantalla ~= 'carrera' then pulsaMenu(x, y) end end
+function love.mousepressed(x, y, b, esToque) if not esToque and b == 1 and J.pantalla ~= 'carrera' and J.pantalla ~= 'espera' then pulsaMenu(x, y) end end
 local function fuera()
   dedos = {}; stick.x, stick.y, pad.ox, pad.oy = 0, 0, nil, nil; dedoA, dedoB = false, false
   if J.pantalla == 'carrera' then pausa() end

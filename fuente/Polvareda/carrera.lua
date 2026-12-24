@@ -27,6 +27,7 @@ C.PILOTOS = {
   {nombre = 'Ventisca', num = 24, c1 = {.10, .32, .80}, c2 = {.95, .97, 1}, linea = -1.4, fila = 2},
   {nombre = 'Tormenta', num = 32, c1 = {.42, .16, .62}, c2 = {.35, .95, .85}, linea = .7, fila = 3},
   {nombre = 'Nevera', num = 58, c1 = {.92, .93, .95}, c2 = {.90, .25, .50}, linea = -.7, fila = 4},
+  {nombre = 'Dos', num = 2, c1 = {.0, .70, .68}, c2 = {1, .95, .85}},          -- el jugador de la otra consola
 }
 C.NIVELES = { -- ritmo en curva y motor del mejor rival; paso: lo que pierde cada rival respecto al anterior;
   -- espera: cuánto afloja el que va muy por delante de ti; fallo: segundos entre despistes
@@ -50,10 +51,12 @@ function C.nueva(o)
   C.t, C.cuenta, C.estado, C.fin = 0, o.demo and 0 or 3.8, o.demo and 'corre' or 'cuenta', 0
   C.demo = o.demo
   C.coches, C.avisos = {}, {}
-  local orden = {2, 3, 4, 5, 6, 1}                    -- el jugador sale el último: hay que adelantar
+  C.modo = o.modo                                    -- nil, 'equipo', 'todos' o 'duelo'
+  local yo = o.yo or 1
+  local orden = o.orden or {2, 3, 4, 5, 6, 1}         -- el jugador sale el último: hay que adelantar
   for puesto, id in ipairs(orden) do
     local p = C.PILOTOS[id]
-    local c = {id = id, p = p, humano = id == 1 and not o.demo, nitros = 3, nitro = 0, giroR = 0, dir = 0,
+    local c = {id = id, p = p, humano = (id == 1 or id == 7) and not o.demo, remoto = o.remotos and o.remotos[id] or false, nitros = 3, nitro = 0, giroR = 0, dir = 0,
       gas = 0, freno = 0, mando = 0, prog = 0, vuelta = 1, tv = 0, mejor = nil, tiempos = {}, aire = 0, suelo = 0,
       cab = 0, ala = 0, cz = 0, cvz = 0, desl = 0, atasco = 0, desvio = p.linea or 0, dudo = rnd() * 6, espera = rnd() * .35, hz = {0, 0, 0, 0}}
     local g = P.d.salida[puesto]
@@ -64,7 +67,7 @@ function C.nueva(o)
     c.forma = (p.fila or 1) + (rnd() - .5) * 1.1
     c.fallo, c.despiste = 6 + rnd() * C.nivel.fallo * 1.5, 0
     C.coches[puesto] = c
-    if id == 1 then C.yo = c end
+    if id == yo then C.yo = c end
   end
   -- botellas de nitro repartidas por la pista
   C.botes = {}
@@ -100,7 +103,11 @@ local function piensa(c, dt)
   local ritmo = niv.ritmo * (1 - niv.paso * c.forma)
   -- nadie acelera por ir detrás; solo afloja un poco el que se escapa mucho del jugador
   local goma = 0
-  if not C.demo and not c.humano then goma = -max(0, min(1, (c.prog - C.yo.prog - 45) / 80)) * niv.espera end
+  if not C.demo and not c.humano then
+    local jug = C.yo.prog
+    for _, o in ipairs(C.coches) do if o.humano then jug = max(jug, o.prog) end end
+    goma = -max(0, min(1, (c.prog - jug - 45) / 80)) * niv.espera
+  end
   -- despistes: durante un momento levanta el pie y se abre
   c.fallo = c.fallo - dt
   if c.fallo <= 0 and not C.demo then c.fallo = niv.fallo * (.5 + rnd()); c.despiste = .7 + rnd() * .6 end
@@ -148,6 +155,21 @@ local function piensa(c, dt)
 end
 
 -- Física -------------------------------------------------------------------
+-- cabeceo, balanceo y muelle de la carrocería (solo se ve)
+local function postura(c, dt, vf, pf, pr, v)
+  local cab, ala
+  if c.aire <= 0 then
+    cab = pf + max(-.09, min(.09, ((c.vfa or vf) - vf) / dt * .0028)) ; ala = pr + max(-.13, min(.13, -c.w * vf * .0032))
+  else cab = max(-.35, min(.35, c.vz / max(8, v) * .8)); ala = c.ala * .98 end
+  c.vfa = vf
+  local kk = 1 - exp(-(c.aire <= 0 and 13 or 3) * dt)
+  c.cab, c.ala = c.cab + (cab - c.cab) * kk, c.ala + (ala - c.ala) * kk
+  local cz = c.aire > 0 and .10 or 0
+  c.cvz = c.cvz + ((cz - c.cz) * 190 - c.cvz * 15) * dt
+  c.cz = max(-.26, min(.22, c.cz + c.cvz * dt))
+  c.giroR = (c.giroR + vf * dt / .56) % (2 * pi)
+end
+
 local function mueve(c, dt)
   local ca, sa = cos(c.a), sin(c.a)
   local vf, vr = c.vx * ca + c.vy * sa, -c.vx * sa + c.vy * ca
@@ -223,18 +245,7 @@ local function mueve(c, dt)
   else c.aire = 0 end
   c.hsuelo = hn
 
-  -- cabeceo, balanceo y muelle de la carrocería (solo se ve)
-  local cab, ala
-  if c.aire <= 0 then
-    cab = pf + max(-.09, min(.09, ((c.vfa or vf) - vf) / dt * .0028)) ; ala = pr + max(-.13, min(.13, -c.w * vf * .0032))
-  else cab = max(-.35, min(.35, c.vz / max(8, v) * .8)); ala = c.ala * .98 end
-  c.vfa = vf
-  local kk = 1 - exp(-(c.aire <= 0 and 13 or 3) * dt)
-  c.cab, c.ala = c.cab + (cab - c.cab) * kk, c.ala + (ala - c.ala) * kk
-  local cz = c.aire > 0 and .10 or 0
-  c.cvz = c.cvz + ((cz - c.cz) * 190 - c.cvz * 15) * dt
-  c.cz = max(-.26, min(.22, c.cz + c.cvz * dt))
-  c.giroR = (c.giroR + vf * dt / .56) % (2 * pi)
+  postura(c, dt, vf, pf, pr, v)
 
   -- agua
   if su == 2 and c.suelo ~= 2 and v > 6 and c.aire <= 0 then avisa('agua', c, v) end
@@ -265,7 +276,68 @@ local function mueve(c, dt)
   end
 end
 
+-- Coche que calcula la otra consola: sigue su velocidad y corrige poco a poco la diferencia
+local function sigue(c, dt)
+  local ca, sa = cos(c.a), sin(c.a)
+  local k = 1 - exp(-11 * dt)
+  local ex, ey, ea = (c.ex or 0) * k, (c.ey or 0) * k, (c.ea or 0) * k
+  c.ex, c.ey, c.ea = (c.ex or 0) - ex, (c.ey or 0) - ey, (c.ea or 0) - ea
+  c.x, c.y = c.x + c.vx * dt + ex, c.y + c.vy * dt + ey
+  c.a = (c.a + c.w * dt + ea + pi) % (2 * pi) - pi
+  if c.nitro > 0 then c.nitro = c.nitro - dt end
+  local h1, h2 = P.altura(c.x + ca * 1.4, c.y + sa * 1.4), P.altura(c.x - ca * 1.4, c.y - sa * 1.4)
+  local h3, h4 = P.altura(c.x - sa * .9, c.y + ca * .9), P.altura(c.x + sa * .9, c.y - ca * .9)
+  local h = (h1 + h2 + h3 + h4) * .25
+  c.hsuelo = h
+  if c.vuela then
+    c.vz = c.vz - M.grav * dt
+    c.z = c.z + c.vz * dt
+    if c.z <= h then
+      if c.aire > .16 then avisa('cae', c, max(3, -c.vz)); c.cvz = c.cvz - 3 end
+      c.z, c.vz, c.aire, c.vuela = h, 0, 0, false
+    else c.aire = c.aire + dt end
+  else c.z, c.aire = h, 0 end
+  local v = sqrt(c.vx * c.vx + c.vy * c.vy)
+  local vf = c.vx * ca + c.vy * sa
+  c.vf, c.desl = vf, abs(-c.vx * sa + c.vy * ca)
+  postura(c, dt, vf, (h1 - h2) / 2.8, (h3 - h4) / 1.8, v)
+  local su = P.suelo(c.x, c.y)
+  if su == 2 and c.suelo ~= 2 and v > 6 and c.aire <= 0 then avisa('agua', c, v) end
+  c.suelo = su
+end
+-- llega una foto del coche con 'edad' segundos
+function C.recibe(c, m, edad)
+  local x, y = m.x + m.vx * edad, m.y + m.vy * edad
+  local a = m.a + m.w * edad
+  c.ex, c.ey = x - c.x, y - c.y
+  c.ea = (a - c.a + pi) % (2 * pi) - pi
+  if c.ex * c.ex + c.ey * c.ey > 64 then c.x, c.y, c.a, c.ex, c.ey, c.ea = x, y, a, 0, 0, 0 end
+  c.vx, c.vy, c.w, c.dir, c.gas, c.freno = m.vx, m.vy, m.w, m.dir, m.gas, m.freno
+  if m.aire > 0 then
+    if not c.vuela then c.vuela = true; c.aire = .02 end
+    c.vz = m.vz - M.grav * edad
+    c.z = c.z + (m.z + m.vz * edad - c.z) * .5
+  elseif c.vuela and m.z + .3 > c.z then c.vuela = false end
+  if m.nitro > .1 and c.nitro <= 0 then avisa('nitro', c) end
+  c.nitro, c.nitros = m.nitro, m.nitros
+  c.prog = m.prog + (m.vx * P.TX[c.i] + m.vy * P.TY[c.i]) * edad
+  c.i = floor(((P.d.meta + m.prog) % P.L) / P.paso) % P.n
+  c.s = nil
+end
+function C.busca(id) for _, c in ipairs(C.coches) do if c.id == id then return c end end end
+-- corrige el reloj (invitada)
+function C.adelanta(d) if C.estado == 'cuenta' then C.cuenta = C.cuenta - d else C.t = max(0, C.t + d) end end
+-- se corta la conexión: lo que llevaba la otra consola pasa a la máquina
+function C.suelta()
+  for _, c in ipairs(C.coches) do
+    if c.remoto then c.remoto = false; c.humano = false; c.vuela = false; c.gas, c.freno = 0, 0 end
+  end
+end
+
 local function chocan(a, b)
+  if a.remoto and b.remoto then return end
+  -- a un coche de la otra consola no se le mueve desde aquí: allí también ve el golpe y se aparta él
+  local pa, pb = a.remoto and 0 or b.remoto and 1 or .5, b.remoto and 0 or a.remoto and 1 or .5
   if abs(a.z - b.z) > 1.4 then return end
   local dx, dy = b.x - a.x, b.y - a.y
   if dx * dx + dy * dy > 27 then return end
@@ -276,15 +348,14 @@ local function chocan(a, b)
       local d2 = ex * ex + ey * ey
       if d2 < 5.06 and d2 > .0001 then
         local d = sqrt(d2)
-        local nx, ny, s = ex / d, ey / d, (2.25 - d) * .5
-        a.x, a.y, b.x, b.y = a.x - nx * s, a.y - ny * s, b.x + nx * s, b.y + ny * s
+        local nx, ny, s = ex / d, ey / d, (2.25 - d)
+        a.x, a.y, b.x, b.y = a.x - nx * s * pa, a.y - ny * s * pa, b.x + nx * s * pb, b.y + ny * s * pb
         local vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny
         if vn < 0 then
           local q = vn * .62
-          a.vx, a.vy, b.vx, b.vy = a.vx + nx * q, a.vy + ny * q, b.vx - nx * q, b.vy - ny * q
-          a.w = a.w + (ax * ny - ay * nx) * i * q * .05
-          b.w = b.w - (bx * ny - by * nx) * j * q * .05
-          if vn < -2.5 then avisa('golpe', (a.humano or not b.humano) and a or b, -vn) end
+          if not a.remoto then a.vx, a.vy = a.vx + nx * q, a.vy + ny * q; a.w = a.w + (ax * ny - ay * nx) * i * q * .05 end
+          if not b.remoto then b.vx, b.vy = b.vx - nx * q, b.vy - ny * q; b.w = b.w - (bx * ny - by * nx) * j * q * .05 end
+          if vn < -2.5 then avisa('golpe', a == C.yo and a or b == C.yo and b or a, -vn) end
         end
       end
     end
@@ -313,9 +384,11 @@ local function progresa(c, dt)
     c.tiempos[#c.tiempos + 1] = tv; c.tv = sobra
     if not c.mejor or tv < c.mejor then c.mejor = tv end
     if c.vuelta >= C.vueltas then
+      if c.remoto then c.tiempos[#c.tiempos] = nil; c.tv = tv; return end      -- su llegada la dice la otra consola
       c.final = C.t - sobra; avisa('meta', c)
     else c.vuelta = c.vuelta + 1; avisa('vuelta', c, tv) end
   end
+  if c.remoto then return end
   -- atascado: lo devuelve a la pista
   if (c.gas > 0 or c.freno > 0) and c.vx * c.vx + c.vy * c.vy < 2.2 then
     c.atasco = c.atasco + dt
@@ -337,7 +410,8 @@ function C.paso(dt)
   for k = 1, #cs do
     local c = cs[k]
     if not c.s then c.i, c.s, c.lat = P.cerca(c.x, c.y, c.i, 5) end
-    if quieto then
+    if c.remoto then sigue(c, dt)
+    elseif quieto then
       c.revs = c.gas
       local h = P.altura(c.x, c.y); c.z = h; c.vz = 0; c.hsuelo = h
       local g = c.gas; c.gas, c.freno = 0, 0; mueve(c, dt); c.gas = g; c.vx, c.vy = 0, 0
@@ -356,10 +430,10 @@ function C.paso(dt)
   for k = 1, #cs do
     local c = cs[k]
     progresa(c, dt)
-    for _, b in ipairs(C.botes) do
-      if b.t <= 0 and c.nitros < 5 then
+    for k, b in ipairs(C.botes) do
+      if b.t <= 0 and c.nitros < 5 and not c.remoto then
         local dx, dy = c.x - b.x, c.y - b.y
-        if dx * dx + dy * dy < 5.2 and c.z - b.z < 2 then b.t = 9; c.nitros = c.nitros + 1; avisa('bote', c) end
+        if dx * dx + dy * dy < 5.2 and c.z - b.z < 2 then b.t = 9; c.nitros = c.nitros + 1; avisa('bote', c, k) end
       end
     end
   end

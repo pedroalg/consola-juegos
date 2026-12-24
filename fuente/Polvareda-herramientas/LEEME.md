@@ -13,3 +13,13 @@ Carreras de todoterrenos en 3D para LÖVE 11.5. Cuatro circuitos, un jugador con
 - `portada.py` monta la carátula con la versión de `version.lua`.
 
 Empaquetar: `cd fuente/Polvareda && zip -9 -r -X ../../juegos/Polvareda.love . -x '.*'`
+
+## Dobles (dos consolas)
+
+`red.lua` usa `consola.red`. Cada consola calcula **su propio coche** (responde al instante) y la anfitriona además los rivales;
+cada una envía lo suyo 30 veces por segundo (unos 315 bytes como mucho) y la otra lo suaviza (`sigue` y `C.recibe` en `carrera.lua`).
+En un choque cada consola aparta solo sus coches. El reloj de la invitada se ajusta al de la anfitriona.
+La anfitriona elige modo, circuito, nivel, vueltas y manejo: `prepara`, la invitada carga y contesta `lista`, y salen con `ya`.
+Pausa compartida. Si se corta o uno se va, `C.suelta()` pasa sus coches a la máquina. Coche 1 = anfitriona, 7 = invitada.
+
+Prueba con dos copias en la misma máquina: `SAL=/tmp/r PERDIDA=.1 RETARDO=.03 MODO=1 CIR=4 sh probar_red.sh` (guion en `dev_red.lua`).
