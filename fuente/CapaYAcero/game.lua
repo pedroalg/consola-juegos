@@ -1,9 +1,11 @@
 -- Lógica del juego: movimiento, esgrima, enemigos. Sin dibujo (se puede simular sin pantalla).
 local L = require 'level'
 local S = require 'sfx'
+local E = require 'escena'
 
 local G = {st='title', W=1280, H=720, t=0}
 G.L = L
+E.bind(G, L)
 
 local abs, min, max, floor, sqrt = math.abs, math.min, math.max, math.floor, math.sqrt
 local function sign(v) return v > 0 and 1 or (v < 0 and -1 or 0) end
@@ -154,6 +156,8 @@ local function newEnemy(d)
   e.maxhp = e.hp
   e.x = d.x - e.w/2; e.y = d.y - e.h
   e.minX, e.maxX = d.x-200, d.x+200
+  if d.still then e.still = true; e.state = 'still' end                -- quieto entre las figuras hasta que te acercas
+  if elite and L.story then e.boss = true; e.phase = 1; e.state = 'wait' end -- jefe con fases y diálogo
   for _, s in ipairs(L.solids) do
     if s.y == d.y and not s.oneway and d.x >= s.x and d.x <= s.x+s.w then e.minX = s.x+12; e.maxX = s.x+s.w-12-e.w end
   end
@@ -181,6 +185,8 @@ function G.reset()
   G.shake, G.hitstop, G.flash, G.fade, G.red = 0, 0, 0, 0, 0
   G.t = 0; G.doorOpen = not boss; G.doorT = boss and 0 or 1; G.endT = 0; G.windNow = 0
   G.hintSeen = {}
+  G.night = false; G.memo = 0
+  E.load()
 end
 
 function G.respawn(full)
@@ -197,11 +203,17 @@ function G.respawn(full)
     p.hp = p.maxhp; G.rewN = G.rewMax
     for _, e in ipairs(G.enemies) do
       if e.state ~= 'dead' then
-        e.hp = e.maxhp; e.state = 'patrol'; e.t = 0; e.vx = 0; e.chain = 0
+        e.hp = e.maxhp; e.state = e.still and 'still' or 'patrol'; e.t = 0; e.vx = 0; e.chain = 0
         e.x = e.home - e.w/2
+        if e.boss then
+          local alone = true
+          for _, o in ipairs(G.enemies) do if o.zone == 'jefe' and o.state ~= 'dead' then alone = false end end
+          e.phase = alone and 2 or 1; e.state = alone and 'patrol' or 'wait'; e.shot = nil; e.shout = nil
+        end
       end
     end
   end
+  E.event('respawn', full)
 end
 
 ---------------------------------------------------------------- daño
@@ -209,6 +221,18 @@ local function setState(e, st) e.state = st; e.t = 0 end
 
 local function hitEnemy(e, dmg, dir, heavy)
   local p = G.p
+  if e.state == 'kneel' then return end
+  if e.state == 'wait' then
+    -- el alguacil aún no pelea: lo para todo y aparta
+    e.flash = 0.05; e.face = -dir
+    sparks(e.x+e.w/2-dir*14, e.y+34, 6, -dir)
+    G.hitstop = max(G.hitstop, 0.05); G.shake = max(G.shake, 3)
+    p.vx = -dir*460
+    S.play('block', 0.7, 0.9+rnd()*0.2)
+    E.event('turno', e)
+    return
+  end
+  if e.state == 'still' then e.guard = 0; setState(e, 'stun'); e.alert = 0.6 end -- golpe por sorpresa
   -- ¿lo para? De frente y en guardia, el rival bloquea: el monje siempre; los demás, cuando insistes
   local st = e.state
   local monk = e.kind == 'monk'
@@ -227,6 +251,7 @@ local function hitEnemy(e, dmg, dir, heavy)
         ring(e.x+e.w/2, e.y+30, 44); sparks(e.x+e.w/2, e.y+30, 12, -dir, true)
         G.hitstop = 0.13; G.flash = 0.2; G.shake = max(G.shake, 8)
         S.play('clang', 0.8, 0.7)
+        E.event('guardbreak', e)
       else
         setState(e, 'block')
         S.play('block', 0.7, 0.9+rnd()*0.2)
@@ -243,7 +268,27 @@ local function hitEnemy(e, dmg, dir, heavy)
   G.hitstop = max(G.hitstop, heavy and 0.09 or 0.05)
   G.shake = max(G.shake, heavy and 9 or 5)
   S.play('hit', 0.7, 0.9+rnd()*0.2)
+  if e.boss and e.hp <= 0 then
+    -- vencido, no muerto: queda de rodillas y la espada sale volando
+    e.hp = 0; setState(e, 'kneel'); e.vx = dir*160; e.shout = nil
+    fx{kind='blade', x=cx, y=e.y+30, vx=dir*320, vy=-560, life=1.0, max=1.0, grav=1500, size=30, rot=rnd()*6, spin=14*dir}
+    sparks(cx, cy, 14, dir, true)
+    G.shake = max(G.shake, 12); G.hitstop = max(G.hitstop, 0.14)
+    G.doorOpen = true; G.flash = 0.5; S.play('fanfare', 0.6)
+    E.event('bossdown', e)
+    return
+  end
+  if e.boss then
+    E.event('bosshit', e)
+    if e.phase == 2 and e.hp <= 5 then
+      -- sale del círculo de un empujón: se acabó la ciencia
+      e.phase = 3; setState(e, 'recover'); e.t = -0.7; e.vx = dir*620; e.chain = 0; e.shout = nil
+      E.event('fase3', e)
+      return
+    end
+  end
   if e.hp <= 0 then
+    E.event('kill', e)
     setState(e, 'dead'); e.vx = dir*320; e.vy = -340; e.ground = false
     S.play('thud', 0.6, 0.9+rnd()*0.2)
     e.deathKind = (dir == e.face) and 2 or (rnd() < 0.4 and 3 or 1)
@@ -266,6 +311,7 @@ local function hurtPlayer(dir)
   G.shake = max(G.shake, 12); G.hitstop = max(G.hitstop, 0.08); G.red = 0.5
   sparks(p.x+p.w/2, p.y+30, 8, dir)
   S.play('hurt', 0.7)
+  E.event('hurt')
   if p.hp <= 0 then
     p.dead = true; p.deadT = 1.3; p.vx = dir*300; p.vy = -420; p.ground = false
   else
@@ -283,6 +329,7 @@ local function startRewind(auto)
   local p = G.p
   p.dead = false; p.atk = nil; p.dashT = 0; p.parryT = 0; p.rope = nil; p.hurtT = 0; p.sliding = false; p.splashed = nil
   G.rew.snd = S.play('rewind', 0.6)
+  E.event('rewind', auto)
   return true
 end
 
@@ -361,7 +408,7 @@ local function updatePlayer(dt, I)
   local nearE, look = false, 0
   for _, e in ipairs(G.enemies) do
     local ddx, ddy = (e.x-p.x), (e.y-p.y)
-    if e.state ~= 'dead' and abs(ddx) < 560 and abs(ddy) < 240 then
+    if e.state ~= 'dead' and e.state ~= 'kneel' and e.state ~= 'still' and abs(ddx) < 560 and abs(ddy) < 240 then
       nearE = true
       if ddx*p.face > 0 then look = max(-0.6, min(0.6, math.atan2(ddy, abs(ddx)))) end
     end
@@ -399,7 +446,7 @@ local function updatePlayer(dt, I)
     if f > ((a.n == 'air' or a.n == 'down') and 0.1 or 0.2) and f < (a.n == 'down' and 0.9 or 0.62) then
       local bx, by, bw, bh = attackBox(p)
       for _, e in ipairs(G.enemies) do
-        if e.state ~= 'dead' and not a.hit[e] and overlap(bx, by, bw, bh, e.x, e.y, e.w, e.h) then
+        if e.state ~= 'dead' and e.state ~= 'kneel' and not a.hit[e] and overlap(bx, by, bw, bh, e.x, e.y, e.w, e.h) then
           a.hit[e] = true
           hitEnemy(e, a.n == 3 and 2 or 1, p.face, a.n == 3)
           if a.n == 'air' and p.vy > 0 then p.vy = -260 end -- pequeño rebote aéreo
@@ -498,10 +545,12 @@ local function updatePlayer(dt, I)
       p.wjDir, p.wjX = p.wallDir, p.x
       dust(p.x+(p.wallDir > 0 and p.w or 0), p.y+p.h-10, 5, -p.wallDir)
       S.play('jump', 0.45, 1.15)
+      E.event('walljump')
     elseif p.jumps > 0 then
       p.jumps = p.jumps - 1; p.vy = -JUMP2; p.buf = 0; p.dashT = 0
       ring(p.x+p.w/2, p.y+p.h, 26)
       S.play('jump', 0.4, 1.3)
+      E.event('jump2')
     end
   end
 
@@ -570,6 +619,7 @@ local function updateEnemy(e, dt)
   local dx, dy = pcx-cx, (p.y+p.h)-(e.y+e.h)
   local sees = not p.dead and abs(dx) < 560 and abs(dy) < 150
   local st = e.state
+  e.shoutT = max(0, (e.shoutT or 0)-dt)
   e.look = (e.look or 0) + ((sees and max(-0.5, min(0.5, math.atan2(dy, abs(dx)))) or 0) - (e.look or 0))*min(1, dt*6)
   -- la guardia se recupera si le das un respiro
   e.gT = e.gT + dt; e.comboT = e.comboT - dt
@@ -607,6 +657,48 @@ local function updateEnemy(e, dt)
         if e.cool <= 0 then setState(e, 'aim'); e.alert = 0.5 end
       end
     end
+  elseif st == 'still' then
+    e.vx = 0
+    if not p.dead and abs(dx) < 62 and abs(dy) < 60 then setState(e, 'chase'); e.alert = 0.6 end
+  elseif st == 'kneel' then
+    e.vx = approach(e.vx, 0, 1200*dt)
+  elseif st == 'wait' then
+    -- fase 1: mira pelear a los suyos
+    e.vx = approach(e.vx, 0, 2000*dt)
+    if dx ~= 0 then e.face = sign(dx) end
+    local alone = true
+    for _, o in ipairs(G.enemies) do if o.zone == 'jefe' and o.state ~= 'dead' then alone = false end end
+    if alone then e.phase = 2; setState(e, 'chase'); e.cool = 1.6; e.alert = 0.6; E.event('fase2', e) end
+  elseif st == 'side' then
+    -- paso de lado: cruza al otro costado y tira desde allí
+    if e.t < 0.2 then e.vx = approach(e.vx, 0, 2200*dt)
+    elseif e.t < 0.46 then e.vx = e.sideDir*760
+    else
+      setState(e, 'windup'); e.wind = 0.36; e.feint = false; e.plan = 1
+      if dx ~= 0 then e.face = sign(dx) end
+    end
+  elseif st == 'charge' then
+    -- embestida con el hombro: no se para, se salta
+    if e.t < e.wind then
+      e.vx = approach(e.vx, 0, 2200*dt)
+      if dx ~= 0 then e.face = sign(dx) end
+    else
+      e.vx = e.face*640
+      if not e.struck and abs(dx) < 36 and abs(dy) < 50 and not p.dead and p.dashT <= 0 and p.inv <= 0 then e.struck = true; hurtPlayer(e.face) end
+      if e.t > e.wind + 0.6 or e.x <= e.minX or e.x >= e.maxX then setState(e, 'recover'); e.t = -0.45 end
+    end
+  elseif st == 'pistol' then
+    -- un solo tiro de pistola: avisa con la mano a la espalda y el brillo de la rueda
+    e.vx = approach(e.vx, 0, 2200*dt)
+    if e.t < 0.95 then
+      if dx ~= 0 then e.face = sign(dx) end
+    elseif not e.shot then
+      e.shot = true
+      G.bolts[#G.bolts+1] = {x=cx+e.face*34, y=e.y+30, vx=e.face*1500, vy=0, life=1.2, from='enemy', shot=true}
+      S.play('thunder', 0.8, 1.8); G.flash = max(G.flash, 0.3); G.shake = max(G.shake, 10)
+      E.event('tiro', e)
+    end
+    if e.t > 1.7 then setState(e, 'chase'); e.cool = 0.3 end
   elseif st == 'dead' then
     e.vx = approach(e.vx, 0, (e.ground and 1200 or 100)*dt)
     if e.t > 0.9 then e.gone = true end
@@ -624,7 +716,11 @@ local function updateEnemy(e, dt)
     if dx ~= 0 then e.face = sign(dx) end
     local hal, monk = e.kind == 'halberd', e.kind == 'monk'
     local range = elite and 128 or (hal and 168 or 108)
-    if abs(dx) > range then
+    if e.boss and e.phase == 3 and e.cool <= 0 and not G.busy and abs(dy) < 60 and abs(dx) > 170 and abs(dx) < 520
+      and ((not e.shot and e.hp <= 3) or rnd() < dt*1.2) then
+      if not e.shot and e.hp <= 3 then setState(e, 'pistol') else setState(e, 'charge'); e.wind = 0.5; e.struck = false end
+      G.busy = e
+    elseif abs(dx) > range then
       e.vx = approach(e.vx, e.face*(elite and 235 or (hal and 120 or (monk and 175 or 150))), 1500*dt)
     else
       e.vx = approach(e.vx, 0, 2200*dt)
@@ -634,6 +730,21 @@ local function updateEnemy(e, dt)
         e.wind = (elite and 0.42 or (hal and 0.74 or (monk and 0.46 or 0.56)))*(0.85 + rnd()*0.35)
         e.feint = (e.kind == 'guard' and rnd() < 0.25) or (elite and rnd() < 0.4)   -- amago: arma el golpe, lo retiene y suelta otro rápido
         G.busy = e
+        if e.boss then
+          local r = rnd()
+          if e.phase == 2 and r < 0.2 then
+            setState(e, 'side'); e.sideDir = sign(dx) ~= 0 and sign(dx) or e.face
+          elseif e.phase == 3 and r < 0.25 then
+            setState(e, 'charge'); e.wind = 0.5; e.struck = false
+          else
+            -- en el círculo dice en voz alta el golpe que va a dar, y nunca miente
+            e.plan = e.feint and 1 or ((e.phase == 3 and rnd() < 0.55) and 3 or (rnd() < 0.45 and 2 or 1))
+            if e.phase == 2 then
+              e.wind = max(e.wind, 0.46)
+              if not e.feint then e.shout = e.plan == 2 and '¡Uno!' or '¡Recto!'; e.shoutT = 1 end
+            else e.wind = e.wind*0.85 end
+          end
+        end
       end
     end
     if not sees then setState(e, 'patrol') end
@@ -674,6 +785,7 @@ local function updateEnemy(e, dt)
           e.struck = true
           setState(e, 'stun'); e.vx = -e.face*220; e.chain = 0; e.guard = 0
           p.parryT = 0.16; p.parryCD = 0; p.parryOk = 0.5; p.face = -e.face
+          E.event('parry', e)
           sparks(pcx+p.face*26, p.y+26, 14, p.face)
           ring(pcx+p.face*26, p.y+26, 40)
           G.hitstop = 0.14; G.flash = 0.3; G.shake = max(G.shake, 8)
@@ -685,8 +797,12 @@ local function updateEnemy(e, dt)
       end
     end
     if e.t >= 0.3 then
-      if ((elite and rnd() < 0.6) or e.kind == 'monk') and e.chain == 0 and sees then
-        e.chain = 1; setState(e, 'windup'); e.wind = 0.3
+      local again
+      if e.boss then again = e.chain < (e.plan or 1) - 1
+      else again = ((elite and rnd() < 0.6) or e.kind == 'monk') and e.chain == 0 end
+      if again and sees then
+        e.chain = e.chain + 1; setState(e, 'windup'); e.wind = 0.3
+        if e.boss and e.phase == 2 then e.shout = '...dos'; e.shoutT = 0.8 end
         if dx ~= 0 then e.face = sign(dx) end
       else
         setState(e, 'recover')
@@ -770,7 +886,7 @@ function G.step(dt, I)
   updatePlayer(dt, I)
   G.busy = nil
   for _, e in ipairs(G.enemies) do
-    if (e.state == 'windup' or e.state == 'strike' or e.state == 'feint') and e.gmax ~= nil and e.kind ~= 'archer' and e.kind ~= 'sailor' and abs(e.x-p.x) < 420 then G.busy = e; break end
+    if (e.state == 'windup' or e.state == 'strike' or e.state == 'feint' or e.state == 'charge' or e.state == 'pistol' or e.state == 'side') and e.gmax ~= nil and e.kind ~= 'archer' and e.kind ~= 'sailor' and abs(e.x-p.x) < 420 then G.busy = e; break end
   end
   for i = #G.enemies, 1, -1 do
     local e = G.enemies[i]
@@ -808,7 +924,7 @@ function G.step(dt, I)
       end
     elseif not dead and b.from == 'player' then
       for _, e in ipairs(G.enemies) do
-        if e.state ~= 'dead' and b.x > e.x-4 and b.x < e.x+e.w+4 and b.y > e.y and b.y < e.y+e.h then
+        if e.state ~= 'dead' and e.state ~= 'kneel' and b.x > e.x-4 and b.x < e.x+e.w+4 and b.y > e.y and b.y < e.y+e.h then
           hitEnemy(e, 3, sign(b.vx), true); dead = true; break
         end
       end
@@ -861,7 +977,7 @@ function G.step(dt, I)
   local pcx, pcy = p.x+p.w/2, p.y+p.h/2
   -- doblones
   for _, c in ipairs(G.coins) do
-    if not c.got and abs(c.x-pcx) < 30 and abs(c.y-pcy) < 48 then
+    if not c.got and not c.hidden and abs(c.x-pcx) < 30 and abs(c.y-pcy) < 48 then
       c.got = true; G.gold = G.gold + 1
       for i = 1, 5 do fx{kind='gold', x=c.x, y=c.y, vx=(rnd()-0.5)*260, vy=-rnd()*260, life=0.3, max=0.3, grav=700, size=2.5} end
       S.play('coin', 0.45, 1+rnd()*0.08)
@@ -880,8 +996,10 @@ function G.step(dt, I)
   if G.doorOpen then
     G.doorT = min(1, G.doorT + dt*1.5)
     if abs(L.door.x-pcx) < 46 and p.ground and abs(L.door.y-(p.y+p.h)) < 4 and not p.dead then
-      G.st = 'end'; G.endT = 0
-      S.play('fanfare', 0.7); S.play('bell', 0.6)
+      if not E.event('door') then
+        G.st = 'end'; G.endT = 0
+        S.play('fanfare', 0.7); S.play('bell', 0.6)
+      end
     end
   end
 
@@ -911,6 +1029,7 @@ function G.step(dt, I)
   c.y = c.y + (ty-c.y)*min(1, dt*4.5)
   c.x = max(0, min(L.width-G.W, c.x))
   c.y = max(L.camMinY or -1500, min(L.camMaxY or 130, c.y))
+  if G.st == 'play' then E.step(dt) end
 end
 
 function G.snapCamera()

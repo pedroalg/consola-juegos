@@ -1,8 +1,10 @@
--- Acto I: Los tejados de la Villa. Coordenadas en píxeles lógicos, y hacia abajo.
+-- Capítulo 1: Los tejados de Madrid (el guion está en cap1.lua). Coordenadas en píxeles lógicos, y hacia abajo.
 -- Un nivel es solo datos: tema de fondo, sólidos, decorado, atrezo, peligros, enemigos y carteles.
 local L = {}
 L.theme = 'villa'   -- ambiente de fondo (temas.lua)
-L.outro = 'La noche cae sobre la Villa. En el Arenal de Sevilla espera un galeón…'
+L.outro = 'Continuará en el capítulo segundo: La Sirena Tuerta'
+L.story = 'cap1'               -- escenas, diálogos y nombres escondidos
+L.bossName = 'HERNÁN BRACAMONTE'
 L.width = 23750
 L.killY = 1050
 local D = 1500 -- profundidad de los edificios (se pierden bajo la pantalla)
@@ -193,11 +195,11 @@ L.enemies = {
   {x=18060, y=-560, kind='guard', zone='a2'},
   {x=18280, y=-560, kind='guard', zone='a2'},
   {x=18400, y=-560, kind='archer', zone='a2'},
-  {x=21350, y=120, kind='guard'},
-  {x=21650, y=120, kind='guard'},
+  {x=21350, y=120, kind='guard', still=true},
+  {x=21650, y=120, kind='guard', still=true},
   {x=22080, y=120, kind='archer'},
-  {x=23080, y=-100, kind='guard'},
-  {x=23290, y=-100, kind='guard'},
+  {x=23080, y=-100, kind='guard', zone='jefe'},
+  {x=23290, y=-100, kind='guard', zone='jefe'},
   {x=23500, y=-100, kind='elite'},
 }
 L.door = {x=23680, y=-100}
@@ -256,6 +258,5 @@ L.hints = {
   {x=14180, y=120, id='gate'},
   {x=15000, y=150, id='scaffold'},
   {x=17250, y=-40, id='spikes'},
-  {x=22900, y=-270, id='boss'},
 }
 return L

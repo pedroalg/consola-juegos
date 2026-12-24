@@ -8,7 +8,7 @@ if not ok then BOX = {} end
 
 S.skin = {}
 -- centro de la cara dentro de la hoja
-local FACE = {hero={117, 95}, guard={127, 101}, archer={123, 84}, sailor={143, 76}, halberd={123, 92}, monk={128, 95}, elite={123, 95}}
+local FACE = {hero={117, 95}, guard={127, 101}, archer={123, 84}, sailor={143, 76}, halberd={123, 92}, monk={128, 95}, elite={123, 95}, urraca={115, 92}, ibarra={105, 84}}
 local HEAD = 0.25                                         -- escala de la cabeza y del talle
 local FOOT = 0.80                                         -- altura del tobillo en la bota
 
@@ -16,6 +16,7 @@ function S.init()
   lg = love.graphics
   for kind in pairs(FACE) do
     local box = BOX['pj_'..kind]
+    if box and kind == 'ibarra' then box.feather = nil end  -- la pluma de ganso no va en el bonete
     local good, img = false, nil
     if box then good, img = pcall(lg.newImage, 'img/pj_'..kind..'.png', {mipmaps=true}) end
     if good then

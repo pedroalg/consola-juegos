@@ -33,7 +33,7 @@ def hoja(src, dst, names, n, size):
     return '  %s = {%s},\n' % (dst, ', '.join(out))
 
 s = '-- Recuadros (x, y, ancho, alto) de las piezas pintadas dentro de img/*.png. Lo escribe piezas.py.\nreturn {\n'
-for k in 'hero', 'guard', 'archer', 'sailor', 'halberd', 'monk', 'elite':
+for k in 'hero', 'guard', 'archer', 'sailor', 'halberd', 'monk', 'elite', 'urraca', 'ibarra':
     if os.path.exists(f'{D}/{k}.png'): s += hoja(k, 'pj_'+k, PJ, 3, 512)
 if os.path.exists(f'{D}/arboles.png'): s += hoja('arboles', 'arboles', ['fir1', 'fir2', 'cypress', 'umbrella'], 2, 1024)
 s += hoja('objetos', 'objetos', OBJ, 4, 1024)

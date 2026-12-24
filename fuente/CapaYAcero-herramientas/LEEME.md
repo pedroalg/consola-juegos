@@ -36,3 +36,29 @@ Para publicar: `cd fuente/CapaYAcero && zip -9 -r -X ../../juegos/CapaYAcero.lov
 - `ACT=2 python3 render.py . ../CapaYAcero salida/ fotos2.lua`: capturas de un acto.
 - `python3 sonidos.py <carpeta con los mp3>`: recorta e iguala los mp3 de ElevenLabs y crea `../CapaYAcero/snd/`. Los originales están en los archivos del proyecto, `capa-y-acero/sonidos-originales/`.
 - `python3 piezas.py <carpeta con las hojas>`: crea `img/pj_*.png`, `objetos.png`, `arboles.png` y `piezas.lua`. Las hojas (3x3 por personaje, 4x4 los objetos) están también en `imagenes-originales/`.
+
+## 2.0: El Capitán de las Sombras (la historia dentro del juego)
+
+El juego pasa a llamarse El Capitán de las Sombras (título, carátula y catálogo). El archivo sigue siendo
+`juegos/CapaYAcero.love` y la carpeta de guardado `capayacero`, para que la Consola lo trate como el mismo cartucho.
+El guion completo está en el documento «El Capitán de las Sombras: Biblia y capítulo 1».
+
+- `escena.lua`: motor de escenas. Una escena detiene el juego (`G.st = 'scene'`) y es una lista de pasos: réplica,
+  acotación, ilustración a toda pantalla (`img/esc_*.jpg`), rótulo, carta, espera de pulsaciones, raya de tinta,
+  sonido o función. Se avanza con salto, espada, Intro o un toque; se salta con Esc, Start o tocando arriba a la
+  derecha, y al saltarla sus funciones se ejecutan igual. Además: frases sueltas (`E.say`, subtítulos mientras se
+  juega), disparadores por lugar, sucesos (`E.event` desde game.lua: rewind, jump2, walljump, parry, hurt,
+  guardbreak, turno, fase2, fase3, tiro, bossdown, respawn, door), personajes que no pelean (`E.npc`, `E.walk`)
+  y nombres escondidos (se guardan en `nombres.txt`).
+- `cap1.lua`: el capítulo 1 como datos: escenas, disparadores, sucesos, nombres y su dibujo propio (vecinos de la
+  corrala, figuras del desván, círculo de tiza, nieve de la memoria). Un nivel tiene historia si pone `L.story`.
+  Un capítulo nuevo es otro `capN.lua` y su nivel.
+- game.lua: enemigos `still=true` (quietos como figuras; un golpe por sorpresa les rompe la guardia), jefe con
+  fases cuando el nivel tiene historia (1: espera mientras viven los de `zone='jefe'`; 2: anuncia sus golpes y da
+  pasos de lado; 3, con 5 de vida o menos: embestida, cadenas de tres y un tiro de pistola) y queda de rodillas
+  en vez de morir. `G.night` oscurece el nivel y saca la luna (tras la campana).
+- Personajes nuevos `urraca` e `ibarra` (hojas en piezas.py); ilustraciones `esc_caida, esc_celda, esc_sacristia,
+  esc_gabinete` (imagenes.py las pasa a jpg). La carátula ya lleva el título nuevo.
+- prueba.lua pasa todas las escenas dibujándolas y luego el autómata recorre el nivel saltándolas.
+- Sin hacer del guion del capítulo 1: voces grabadas, sonidos nuevos (matracas, pluma, saeta, viola), remates
+  según el lugar, procesión en la calle, patada a la antorcha, corchetes que se rinden en vez de caer.

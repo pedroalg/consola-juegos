@@ -24,6 +24,13 @@ im = im.crop((X, Y, X+L, Y+L)).resize((512, 512), Image.LANCZOS)
 v = np.linspace(1, 0, 190)[:, None, None]; a = np.asarray(im).astype('f4').copy(); a[:190] = a[:190]*(1-.6*v)+np.array([10, 4, 26])*.6*v
 im = Image.fromarray(a.astype('u1')); d = ImageDraw.Draw(im); F = f'{J}/font/LiberationSerif-Bold.ttf'
 ver = re.search(r"return '(.+)'", open(f'{J}/version.lua').read()).group(1)
-f = ImageFont.truetype(F, 63); d.text((260, 50), 'CAPA Y ACERO', font=f, fill=(14, 5, 28), anchor='mm'); d.text((256, 46), 'CAPA Y ACERO', font=f, fill=(255, 219, 128), anchor='mm')
-d.rounded_rectangle((28, 88, 130, 124), 10, fill=(14, 5, 28), outline=(255, 219, 128), width=2)
-d.text((79, 105), ver, font=ImageFont.truetype(F, 27), fill=(255, 219, 128), anchor='mm'); im.save(f'{J}/cover.png')
+f = ImageFont.truetype(F, 30); d.text((258, 30), 'EL CAPITÁN', font=f, fill=(14, 5, 28), anchor='mm'); d.text((256, 28), 'EL CAPITÁN', font=f, fill=(255, 240, 210), anchor='mm')
+f = ImageFont.truetype(F, 52); d.text((259, 76), 'DE LAS SOMBRAS', font=f, fill=(14, 5, 28), anchor='mm'); d.text((256, 73), 'DE LAS SOMBRAS', font=f, fill=(255, 219, 128), anchor='mm')
+d.rounded_rectangle((28, 112, 130, 148), 10, fill=(14, 5, 28), outline=(255, 219, 128), width=2)
+d.text((79, 129), ver, font=ImageFont.truetype(F, 27), fill=(255, 219, 128), anchor='mm'); im.save(f'{J}/cover.png')
+
+# ilustraciones de las escenas (esc_*.png), a 1280x720
+for f in sorted(os.listdir(D)):
+    if f.startswith('esc_') and f.endswith('.png'):
+        Image.open(f'{D}/{f}').convert('RGB').resize((1280, 720), Image.LANCZOS).save(f'{SAL}/{f[:-4]}.jpg', quality=88)
+        print(f)
