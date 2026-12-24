@@ -3,12 +3,14 @@ local A = {}
 local L = require 'level'
 local K = require 'kit'
 local F = require 'fondo'
+local S = require 'figura'
 local THEMES = require 'temas'
 require 'kit_puerto'
 require 'kit_palacio'
 require 'kit_sierra'
 local lg
 local sin, cos, pi, abs, min, max, floor, sqrt = math.sin, math.cos, math.pi, math.abs, math.min, math.max, math.floor, math.sqrt
+local atan2 = math.atan2
 
 local function hash(a, b, c) local n = sin(a*127.1 + (b or 0)*311.7 + (c or 0)*74.7)*43758.5453; return n - floor(n) end
 local function clamp01(v) return max(0, min(1, v)) end
@@ -231,7 +233,7 @@ local function enemyPose(e, P, t)
     P.lean = (chase and 0.2 or 0.05) + S.lean; P.tw = sin(e.runPh)*0.7
     P.hx = (S.sway or 0)*sin(e.runPh)*2.5
     if chase or kind == 'elite' then P.armA = 0.45; P.swA = -0.25 + sin(e.runPh)*0.05; P.armL = 23
-    elseif kind == 'guard' then P.armA = -1.25; P.swA = -2.45; P.armL = 14              -- de ronda, la espada al hombro
+    elseif kind == 'guard' then P.armA = 0.6; P.swA = -1.38; P.armL = 18                -- de ronda, la espada en alto
     elseif kind == 'halberd' or kind == 'monk' then P.armA = 0.9; P.swA = -1.5; P.armL = 16 -- el asta vertical
     else P.armA = 1.0; P.swA = 0.6; P.armL = 20 end
     P.ox = -6 + cos(e.runPh)*8; P.oy = -54; P.rate = 30
@@ -246,7 +248,7 @@ local function enemyPose(e, P, t)
     elseif kind == 'guard' then
       if alert then set(P, {armA=0.45, swA=-0.3 + b*0.03, armL=23})
       else
-        set(P, {armA=-1.25, swA=-2.45, armL=14, ox=-8, oy=-50})
+        set(P, {armA=0.6, swA=-1.42, armL=18, ox=-8, oy=-50})
         local c = (t + (e.home or 0)*0.01) % 8
         if c > 6 and c < 7.3 then P.ox = 6; P.oy = -84; P.head = -0.35; P.lean = -0.08; P.rate = 8 end  -- bostezo
       end
@@ -442,6 +444,16 @@ local function drawCape(e, pal, alpha)
     Lx[i], Ly[i] = X[i]+NX[i]*hw, Y[i]+NY[i]*hw
     Rx[i], Ry[i] = X[i]-NX[i]*hw, Y[i]-NY[i]*hw
   end
+  local sk = S.skin[e.kind]
+  if sk and sk.box.cape then
+    local shade = {}
+    for i = 1, n do
+      local a, b, d = max(1, i-1), i, min(n, i+1)
+      local bend = abs((X[d]-X[b])*(Y[b]-Y[a]) - (Y[d]-Y[b])*(X[b]-X[a]))
+      shade[i] = 1 - min(0.35, bend*0.035)
+    end
+    return S.cape(sk, X, Y, Lx, Ly, Rx, Ry, shade, n, alpha)
+  end
   local cr, cg, cb = pal.cape[1], pal.cape[2], pal.cape[3]
   for i = 1, n-1 do
     -- los pliegues se oscurecen donde la tela se curva
@@ -531,8 +543,43 @@ local function body(e, P, pal, mode, flat)
   local guard = helm or archer or sailor or monk -- tropa: sin galas de caballero
   local detail = not mode
 
-  -- brazo de atrás
   local tw = P.tw or 0
+  local hdx, hdy = at(TORSO+12.5, 1.8)
+  local fsx, fsy = at(TORSO-2, 4 + tw*3)
+  local reach = min(P.armL, 28.6)
+  local hxx, hyy = fsx + cos(P.armA)*reach, fsy + sin(P.armA)*reach
+  local e2x, e2y = ik(fsx, fsy, hxx, hyy, 15, 14, 1)
+  local sk = S.skin[e.kind]
+  if sk then
+    local J = {at=at, hdx=hdx, hdy=hdy, fsx=fsx, fsy=fsy, ex=e2x, ey=e2y, hx=hxx, hy=hyy}
+    J.bsx, J.bsy = at(TORSO-2, -4 - tw*3)
+    J.bex, J.bey, J.box, J.boy = ik(J.bsx, J.bsy, P.ox, P.oy, 15, 14, 1)
+    for i = 1, 2 do
+      local fx, fy = (i == 1 and P.f1x or P.f2x), (i == 1 and P.f1y or P.f2y) - 4
+      local lx, ly = hx + (i == 1 and 2.5 or -2.5)*(1 - tw*0.5*(i == 1 and 1 or -1)), hy
+      local kx, ky, ax, ay = ik(lx, ly, fx, fy, THIGH, SHIN, -1)
+      J['leg'..i] = {lx=lx, ly=ly, kx=kx, ky=ky, ax=ax, ay=ay, lift=clamp01((-fy-5)/12)}
+    end
+    if (hero or elite or e.kind == 'guard') and mode ~= 'rim' then
+      J.scabbard = function()
+        local vx, vy = at(3, -5)
+        local x2, y2 = vx-px*27-ux*27+2, vy-py*27-uy*27+3
+        if mode then lg.setColor(flat) else lg.setColor(0.09, 0.06, 0.06) end
+        lg.setLineWidth(3.4); lg.line(vx, vy, x2, y2)
+        if not mode then
+          lg.setColor(0.42, 0.28, 0.18); lg.setLineWidth(0.9); lg.line(vx+0.6, vy-0.9, x2+0.6, y2-0.9)
+          lg.setColor(pal.gold); lg.setLineWidth(3.6); lg.line(x2+(vx-x2)*0.12, y2+(vy-y2)*0.12, x2, y2)
+        end
+        if P.hide == 'sheath' then
+          if mode then lg.setColor(flat) else lg.setColor(1, 1, 1) end
+          S.weapon(e.kind, sk, vx+px*7+ux*7, vy+py*7+uy*7, atan2(y2-vy, x2-vx))
+        end
+      end
+    end
+    S.body(e.kind, sk, P, J, t, function(m) if mode then lg.setColor(flat) else lg.setColor(m, m, m) end end)
+    sk.J = J
+  else
+  -- brazo de atrás
   local bsx, bsy = at(TORSO-2, -5 - tw*3)
   local ex, ey, ox, oy = ik(bsx, bsy, P.ox, P.oy, 15, 14, 1)
   col(pal.body, 0.72); taper(bsx, bsy, ex, ey, 6.8, 5.6); taper(ex, ey, ox, oy, 5.6, 4.4)
@@ -661,7 +708,6 @@ local function body(e, P, pal, mode, flat)
       lg.setColor(0.72, 0.7, 0.68); lg.setLineWidth(1); lg.line((a1x+a2x)/2, (a1y+a2y)/2, (a3x+a4x)/2+1, (a3y+a4y)/2)
     end
   end
-  local hdx, hdy = at(TORSO+12.5, 1.8)
   lg.push()
   lg.translate(hdx, hdy); lg.rotate(P.lean*0.45 + P.head)
   col(pal.hair); lg.ellipse('fill', -2.3, 1.6, 5.7, 8.3)
@@ -727,10 +773,6 @@ local function body(e, P, pal, mode, flat)
   lg.pop()
 
   -- brazo de la espada
-  local fsx, fsy = at(TORSO-2, 4 + tw*3)
-  local reach = min(P.armL, 28.6)
-  local hxx, hyy = fsx + cos(P.armA)*reach, fsy + sin(P.armA)*reach
-  local e2x, e2y = ik(fsx, fsy, hxx, hyy, 15, 14, 1)
   col(pal.body); lg.circle('fill', fsx, fsy, 5.4)
   taper(fsx, fsy, e2x, e2y, 7.6, 6); taper(e2x, e2y, hxx, hyy, 6, 4.6)
   if detail and not guard then
@@ -752,6 +794,9 @@ local function body(e, P, pal, mode, flat)
     end
   end
 
+  end
+  local function paint(m) if mode then lg.setColor(flat) else lg.setColor(m or 1, m or 1, m or 1) end end
+
   if P.hide or P.noW then
     -- sin arma en la mano: envainada o soltada
   elseif (halb or monk) and mode ~= 'rim' then
@@ -761,13 +806,16 @@ local function body(e, P, pal, mode, flat)
     local b0, b1 = monk and 52 or 44, monk and 62 or 98
     col(pal.steel == nil and pal.leather or (monk and pal.steel or pal.leather), monk and 1 or 1.2); lg.setLineWidth(monk and 4.2 or 3.4)
     lg.line(hxx-dx*b0, hyy-dy*b0, hxx+dx*b1, hyy+dy*b1)
+    if sk and detail then lg.setColor(0.62, 0.42, 0.26); lg.setLineWidth(1); lg.line(hxx-dx*b0+nx, hyy-dy*b0+ny, hxx+dx*b1+nx, hyy+dy*b1+ny) end
     if halb then
       local tx, ty = hxx+dx*98, hyy+dy*98
+      if sk then paint(); S.weapon(e.kind, sk, tx-dx*30, ty-dy*30, P.swA) else
       col(pal.steel)
       lg.polygon('fill', tx-dx*4+nx*2, ty-dy*4+ny*2, tx+dx*26, ty+dy*26, tx-dx*4-nx*2, ty-dy*4-ny*2)                     -- pica
       lg.polygon('fill', tx-dx*18, ty-dy*18, tx-dx*24-nx*20, ty-dy*24-ny*20, tx-dx*8-nx*24, ty-dy*8-ny*24, tx+dx*2-nx*16, ty+dy*2-ny*16, tx, ty)  -- hacha
       lg.polygon('fill', tx-dx*14, ty-dy*14, tx-dx*10+nx*13, ty-dy*10+ny*13, tx-dx*4, ty-dy*4)                            -- gancho
       if detail then lg.setColor(1, 1, 1, 0.5); lg.setLineWidth(1); lg.line(tx-dx*24-nx*20, ty-dy*24-ny*20, tx-dx*8-nx*24, ty-dy*8-ny*24) end
+      end
       if P.glint and detail then
         local r = 5 + 13*P.glint + sin(t*30)*2
         lg.setColor(1, 0.3 + 0.6*(1-P.glint), 0.25, 0.95)
@@ -788,8 +836,10 @@ local function body(e, P, pal, mode, flat)
     -- cuchillo de lanzar (lo lleva en la mano salvo cuando acaba de tirarlo)
     if e.state ~= 'reload' then
       local dx, dy = cos(P.swA), sin(P.swA)
+      if sk then paint(); S.weapon(e.kind, sk, hxx, hyy, P.swA) else
       col(pal.steel); lg.polygon('fill', hxx-dy*1.8, hyy+dx*1.8, hxx+dx*20, hyy+dy*20, hxx+dy*1.8, hyy-dx*1.8)
       col(pal.leather); lg.setLineWidth(3); lg.line(hxx-dx*5, hyy-dy*5, hxx, hyy)
+      end
       if P.glint and detail then
         local r = 3 + 8*P.glint
         lg.setColor(1, 0.9, 0.6, 0.9); lg.polygon('fill', hxx+dx*20-r, hyy+dy*20, hxx+dx*20, hyy+dy*20-r*0.25, hxx+dx*20+r, hyy+dy*20, hxx+dx*20, hyy+dy*20+r*0.25)
@@ -799,6 +849,7 @@ local function body(e, P, pal, mode, flat)
     -- ballesta: tablero, arco de acero, cuerda y virote montado
     local dx, dy = cos(P.swA), sin(P.swA)
     local nx, ny = -dy, dx
+    if sk then paint(); S.weapon(e.kind, sk, hxx, hyy, P.swA) else
     col(pal.leather, 1.1); lg.setLineWidth(3.4); lg.line(hxx-dx*12, hyy-dy*12, hxx+dx*24, hyy+dy*24)
     local bx, by = hxx+dx*20, hyy+dy*20
     col(pal.steel, 0.8); lg.setLineWidth(2.2)
@@ -807,7 +858,11 @@ local function body(e, P, pal, mode, flat)
     local sx, sy = hxx+dx*(armed and 2 or 14), hyy+dy*(armed and 2 or 14)
     col(pal.feather, 0.9); lg.setLineWidth(0.9)
     lg.line(bx+nx*15-dx*6, by+ny*15-dy*6, sx, sy, bx-nx*15-dx*6, by-ny*15-dy*6)
-    if armed and detail then lg.setColor(0.95, 0.9, 0.8); lg.setLineWidth(1.5); lg.line(sx, sy, hxx+dx*32, hyy+dy*32) end
+    end
+    if e.state == 'aim' and detail then
+      local sx, sy = hxx+dx*2, hyy+dy*2-2
+      lg.setColor(0.95, 0.9, 0.8); lg.setLineWidth(1.5); lg.line(sx, sy, hxx+dx*32, hyy+dy*32-2)
+    end
   elseif mode ~= 'rim' then
     local sl = elite and 68 or 64
     local dx, dy = cos(P.swA), sin(P.swA)
@@ -816,11 +871,16 @@ local function body(e, P, pal, mode, flat)
     local tx, ty = gx+dx*sl, gy+dy*sl               -- punta
     local qx, qy = hxx-dx*5.6, hyy-dy*5.6           -- pomo
     col(pal.steel)
-    lg.polygon('fill', gx+nx*1.5, gy+ny*1.5, tx, ty, gx-nx*1.5, gy-ny*1.5)
-    if detail then
+    local hw = sk and 1.8 or 1.5
+    lg.polygon('fill', gx+nx*hw, gy+ny*hw, tx, ty, gx-nx*hw, gy-ny*hw)
+    if sk and detail then
+      col(pal.steel, 0.6); lg.polygon('fill', gx, gy, tx, ty, gx+nx*hw, gy+ny*hw)
+      lg.setColor(1, 1, 1, 0.9); lg.setLineWidth(0.8); lg.line(gx+dx*8, gy+dy*8, tx-dx*4, ty-dy*4)
+    elseif detail then
       lg.setColor(1, 1, 1, 0.9); lg.setLineWidth(0.9); lg.line(gx+dx*4, gy+dy*4, tx-dx*6, ty-dy*6)
       lg.setColor(0.12, 0.08, 0.08); lg.setLineWidth(2.6); lg.line(gx, gy, qx, qy)        -- puño
     end
+    if sk then paint(); S.weapon(e.kind, sk, hxx, hyy, P.swA) else
     col(pal.gold)
     lg.arc('fill', 'pie', gx, gy, 5.4, P.swA+pi*0.5, P.swA+pi*1.5, 10)                    -- cazoleta
     lg.setLineWidth(1.6); lg.line(gx+nx*9, gy+ny*9, gx-nx*9, gy-ny*9)                    -- gavilanes
@@ -828,6 +888,7 @@ local function body(e, P, pal, mode, flat)
     lg.setLineWidth(1.3); lg.line(gx+nx*7, gy+ny*7, (gx+qx)/2+nx*7, (gy+qy)/2+ny*7, qx+nx*1.5, qy+ny*1.5)  -- guardamano
     lg.circle('fill', qx, qy, 2.3)
     if detail then lg.setColor(1, 1, 1, 0.5); lg.circle('fill', gx-dx*2+nx*1.5, gy-dy*2+ny*1.5, 1.2) end
+    end
 
     if detail then
       if P.trail and P.trail.fade > 0 then
@@ -863,6 +924,7 @@ local function body(e, P, pal, mode, flat)
       end
     end
   end
+  if sk then paint(); S.swordArm(sk, sk.J) end
   if P.stars and detail then
     for i = 0, 2 do
       local a = t*5 + i*2.094
@@ -887,7 +949,9 @@ function A.fighter(e, mode, flat, alpha)
     lg.scale(e.face*sc, sc)
     local pv = P.pv or 0
     lg.translate(0, -pv); lg.rotate(P.rot); lg.translate(0, pv)
+    if m and S.skin[e.kind] then lg.setShader(S.flat) end
     body(e, P, pal, m or nil, m == 'rim' and RIM or flat)
+    if m and S.skin[e.kind] then lg.setShader() end
     lg.pop()
   end
 end
@@ -896,6 +960,7 @@ end
 function A.init()
   lg = love.graphics
   K.init()
+  S.init()
   A.glow, A.gradUp = K.glow, K.gradUp
   A.fTitle = lg.newFont('font/LiberationSerif-Bold.ttf', 104)
   A.fBig   = lg.newFont('font/LiberationSerif-Bold.ttf', 54)
@@ -1004,6 +1069,13 @@ local function drawLantern(c, lit, t)
   lg.setLineWidth(1.6)
   lg.arc('line', 'open', px+9, y-101, 5.5, -0.3, pi*1.4, 10)                                     -- voluta
   lg.line(lx, ly-12, lx, ly-8)
+  local lb = K.box and K.box.lantern
+  local function body()
+    local s = 40/lb[4]
+    if lit then lg.setColor(1, 1, 1) else lg.setColor(0.42, 0.42, 0.55) end
+    lg.draw(K.obj, K.oq.lantern, lx, ly-14, 0, s, s, lb[3]/2, 0)
+  end
+  if lb then body() end
   if lit then
     local fl = 0.8 + 0.12*sin(t*11 + x) + 0.08*sin(t*27 + x*2)
     lg.setBlendMode('add')
@@ -1011,10 +1083,15 @@ local function drawLantern(c, lit, t)
     lg.setColor(1, 0.7, 0.3, 0.8*fl); lg.draw(A.glow, lx-60, ly+11-60, 0, 120/64)
     lg.setColor(1, 0.6, 0.25, 0.6*fl); lg.draw(A.glow, lx-170, y-12, 0, 340/64, 30/64)             -- claro sobre las tejas
     lg.setBlendMode('alpha')
+    if lb then
+      lg.setBlendMode('add'); lg.setColor(1, 0.75, 0.35, 0.9*fl); lg.draw(A.glow, lx-15, ly-3, 0, 30/64, 32/64); lg.setBlendMode('alpha')
+      return
+    end
     lg.setColor(0.95, 0.6, 0.22, 0.95); lg.polygon('fill', lx-8, ly, lx+8, ly, lx+5.2, ly+22, lx-5.2, ly+22)
     lg.setColor(1, 0.85, 0.5, 0.9*fl); lg.ellipse('fill', lx, ly+12, 4.6, 8.5)
     local sw = sin(t*9 + x)*0.9
     lg.setColor(1, 0.97, 0.8); lg.polygon('fill', lx-2.2, ly+17, lx+2.2, ly+17, lx+1.4+sw*0.4, ly+11, lx+sw, ly+5.5, lx-1.4+sw*0.4, ly+11)
+  elseif lb then return
   else
     lg.setColor(0.1, 0.1, 0.16); lg.polygon('fill', lx-8, ly, lx+8, ly, lx+5.2, ly+22, lx-5.2, ly+22)
     lg.setColor(0.4, 0.42, 0.55, 0.35); lg.polygon('fill', lx-6, ly+2, lx-3.5, ly+2, lx-3, ly+19, lx-4.6, ly+19)
@@ -1125,6 +1202,14 @@ function A.drawWorld(G, ui, t)
       local y = c.y + sin(t*3 + c.x*0.02)*4
       local rx = abs(cos(t*4 + c.x*0.013))*9 + 1.5
       lg.setBlendMode('add'); lg.setColor(1, 0.65, 0.25, 0.4); lg.draw(A.glow, c.x-34, y-34, 0, 68/64); lg.setBlendMode('alpha')
+      local cb = K.box and K.box.coin
+      if cb then
+        local sx = (rx+1)/(cb[3]/2)
+        lg.setColor(0.5, 0.32, 0.08); lg.ellipse('fill', c.x+1.6, y, rx+1, 11)
+        lg.setColor(1, 0.96, 0.85); lg.draw(K.obj, K.oq.coin, c.x, y, 0, sx, 11/(cb[4]/2), cb[3]/2, cb[4]/2)
+        lg.setBlendMode('add'); lg.setColor(1, 0.85, 0.5, 0.35); lg.draw(K.obj, K.oq.coin, c.x, y, 0, sx, 11/(cb[4]/2), cb[3]/2, cb[4]/2); lg.setBlendMode('alpha')
+        lg.setColor(1, 1, 0.85, 0.75*max(0, cos(t*4 + c.x*0.013))^8); lg.ellipse('fill', c.x-rx*0.3, y-4, rx*0.3, 2.4)
+      else
       lg.setColor(0.6, 0.4, 0.1); lg.ellipse('fill', c.x, y, rx+1.5, 10.5)
       lg.setColor(0.98, 0.78, 0.3); lg.ellipse('fill', c.x, y, rx, 9)
       if rx > 5 then -- canto y cruz acuñada
@@ -1132,6 +1217,7 @@ function A.drawWorld(G, ui, t)
         lg.line(c.x, y-4, c.x, y+4); lg.line(c.x-rx*0.4, y, c.x+rx*0.4, y)
       end
       lg.setColor(1, 0.95, 0.7, 0.9); lg.ellipse('fill', c.x-rx*0.3, y-3.2, rx*0.32, 2.6)
+      end
     end
   end
 
@@ -1177,9 +1263,12 @@ function A.drawWorld(G, ui, t)
     local dx, dy = b.vx/d, b.vy/d
     lg.setColor(1, 0.9, 0.7, 0.35); lg.setLineWidth(3); lg.line(b.x-dx*46, b.y-dy*46, b.x-dx*14, b.y-dy*14)
     if b.knife then local a = t*22; dx, dy = cos(a), sin(a) end
+    local ks = b.knife and S.skin.sailor
+    if ks then lg.setColor(1, 1, 1); S.weapon('sailor', ks, b.x-dx*8, b.y-dy*8, atan2(dy, dx)) else
     if b.from == 'player' then lg.setColor(1, 0.85, 0.4) else lg.setColor(0.9, 0.86, 0.8) end
     lg.setLineWidth(2.2); lg.line(b.x-dx*22, b.y-dy*22, b.x, b.y)
     lg.polygon('fill', b.x+dx*5, b.y+dy*5, b.x-dy*3, b.y+dx*3, b.x+dy*3, b.y-dx*3)
+    end
   end
 
   -- héroe y sus imágenes fantasma

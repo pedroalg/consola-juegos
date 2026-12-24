@@ -173,6 +173,7 @@ K.prop.crates = function(p)
   local x, y = p.x, p.y
   if not seen(x-10, y-100, 130, 110) then return end
   local function crate(cx, cy, s)
+    if K.sprite('crate', cx, cy+1, s+4, s+3, 0, 1, 0.9) then return end
     col('wood', 1.1); rect(cx, cy-s, s, s)
     col('wood', 0.7); lg.setLineWidth(2); lg.rectangle('line', cx+1, cy-s+1, s-2, s-2); lg.line(cx+1, cy-s+1, cx+s-1, cy-1)
     rim(0.4); rect(cx+s-3, cy-s, 3, s); rim(0.5); rect(cx, cy-s, s, 1.6)

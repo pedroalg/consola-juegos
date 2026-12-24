@@ -87,7 +87,30 @@ function K.init()
       K.tex[n] = img
     end
   end
+  local ok, all = pcall(require, 'piezas')
+  K.box, K.img, K.oq = nil, {}, {}
+  for _, sheet in ipairs{'objetos', 'arboles'} do
+    local good, img = pcall(lg.newImage, 'img/'..sheet..'.png', {mipmaps=true})
+    if ok and good and all[sheet] then
+      img:setFilter('linear', 'linear'); K.box = K.box or {}
+      if sheet == 'objetos' then K.obj = img end
+      local iw, ih = img:getDimensions()
+      for n, b in pairs(all[sheet]) do K.box[n] = b; K.img[n] = img; K.oq[n] = lg.newQuad(b[1], b[2], b[3], b[4], iw, ih) end
+    end
+  end
   if K.tex.stone then K.quad = lg.newQuad(0, 0, 1, 1, 512, 512) end
+end
+
+-- objeto pintado (img/objetos.png y img/arboles.png): (x, y) es su punto (cx, cy) en fracciones del dibujo, w su ancho o h su alto.
+-- Devuelve false si no hay lámina, y entonces cada pieza se dibuja por código.
+function K.sprite(name, x, y, w, h, cx, cy, m, rot, a)
+  local b = K.box and K.box[name]
+  if not b then return false end
+  local sx = w and w/b[3] or h/b[4]
+  local sy = h and h/b[4] or abs(sx)
+  col({1, 1, 1}, m, a)
+  lg.draw(K.img[name], K.oq[name], x, y, rot or 0, sx, sy, b[3]*(cx or 0.5), b[4]*(cy or 1))
+  return true
 end
 
 -- rellena un rectángulo con una textura teñida; ax, ay = punto fijo al que se agarra el dibujo.
@@ -438,6 +461,8 @@ end
 
 ---------------------------------------------------------------- vegetación
 function K.tree(x, base, kind, s, seed)
+  if kind == 'cypress' and K.sprite('cypress', x, base, nil, 215*s, 0.5, 0.99, 0.95) then return end
+  if kind == 'pine' and K.sprite('umbrella', x, base, nil, 205*s, 0.5, 0.99, 0.95) then return end
   if kind == 'cypress' then
     local h = 210*s
     col('bark'); rect(x-3*s, base-22*s, 6*s, 22*s)
@@ -513,6 +538,7 @@ end
 function K.torch(x, y, seed)
   if not seen(x-200, y-200, 400, 400) then return end
   local t = K.t
+  if not K.sprite('torch', x-3, y-8, nil, 42, 0, 0.05, 1.1) then
   col('iron', 1.3); rect(x-2.5, y-2, 5, 26); rect(x-4, y+2, 8, 2.5); rect(x-4, y+18, 8, 2.5)       -- placa de pared
   lg.setLineWidth(2.6); lg.line(x, y+18, x+6, y+13, x+10, y+6)
   lg.setLineWidth(1.4); lg.arc('line', 'open', x+4.5, y+17.5, 4, 0.4, pi*1.5, 8)
@@ -521,7 +547,8 @@ function K.torch(x, y, seed)
   for k = 0, 3 do lg.line(x+2.5+k*5, y-2, x+3.5+k*4.3, y-9) end                                    -- cestillo
   rect(x+2, y-10, 16, 1.4)
   col('bronze', 0.7); rect(x+1, y-4, 18, 2.5)
-  local fx, fy = x+10, y-4
+  end
+  local fx, fy = x+(K.box and 17.5 or 10), y-4
   if K.lights ~= nil then
     lightc(1.1); lg.polygon('fill', fx-5, fy, fx+5, fy, fx, fy-16)
     halo(fx, fy-8, 60, seed)
@@ -550,6 +577,22 @@ end
 function K.banner(x, y, w, h, cloth, seed)
   if not seen(x-10, y-10, w+20, h+30) then return end
   local t = K.t
+  local name = ({cloth3='bannerB', cloth4='bannerG'})[cloth] or 'banner'
+  local b = K.box and K.box[name]
+  if b then
+    -- la tela se dibuja en tiras que ondean; la barra, quieta
+    if not K.bq then K.bq = lg.newQuad(0, 0, 1, 1, K.obj:getDimensions()) end
+    local cw = w/0.66                                     -- la barra sobresale de la tela
+    local n, H = 16, h*1.3
+    for k = 0, n-1 do
+      local u = k/n
+      local dx = sin(t*1.6 + u*5.4 + (seed or 0))*3.4*max(0, u-0.08)
+      K.bq:setViewport(b[1], b[2]+b[4]*u, b[3], b[4]/n+0.6)
+      col({1, 1, 1}, 0.9 + 0.12*sin(u*7.8 + t*1.6 + (seed or 0))*min(1, u*4))
+      lg.draw(K.obj, K.bq, x+w/2-cw/2+dx, y-5+H*u, 0, cw/b[3], H/b[4])
+    end
+    return
+  end
   col('wood', 0.7); rect(x-5, y-3, w+10, 4)
   col('bronze'); lg.circle('fill', x-5, y-1, 3); lg.circle('fill', x+w+5, y-1, 3)
   local n = 6
@@ -600,6 +643,7 @@ end
 -- cántaros de barro
 function K.pots(x, base, seed)
   if not seen(x-10, base-50, 90, 60) then return end
+  if K.sprite('pots', x+22, base+1, 52, nil, 0.5, 1, 0.9) then return end
   for k = 0, 2 do
     if k == 0 or hash(seed, k) > 0.35 then
       local s = 0.7 + hash(seed, k, 2)*0.5
@@ -616,6 +660,7 @@ end
 
 function K.barrel(x, base, seed)
   if not seen(x-20, base-50, 40, 60) then return end
+  if K.sprite('barrel', x, base+1, 34, nil, 0.5, 1, 0.9) then return end
   col('wood', 0.95); lg.rectangle('fill', x-13, base-36, 26, 36, 5, 5)
   col('wood', 0.65); for k = -1, 1 do rect(x+k*8, base-35, 1.2, 34) end
   col('iron', 2.2); rect(x-13.5, base-30, 27, 3); rect(x-13.5, base-10, 27, 3)
@@ -624,6 +669,10 @@ end
 
 -- nido de cigüeña
 function K.stork(x, y, seed)
+  if K.box then
+    col('wood', 0.8); lg.ellipse('fill', x, y-3, 16, 5)
+    K.sprite('stork', x, y-3, nil, 34, 0.5, 1); return
+  end
   col('wood', 0.8); lg.ellipse('fill', x, y-3, 16, 5)
   lg.setColor(0.9, 0.9, 0.88, 1-K.depth*0.6); lg.ellipse('fill', x, y-13, 5, 8)
   lg.setLineWidth(1.6); lg.line(x+2, y-19, x+4, y-27)
@@ -957,6 +1006,7 @@ end
 function K.bell(x, y)
   if not seen(x-90, y-40, 180, 200) then return end
   col('wood', 0.8); rect(x-110, y-22, 220, 14)
+  if K.sprite('bell', x, y-12, 100, 124, 0.5, 0.02, 0.95, sin(K.t*1.1)*0.09) then return end
   lg.push(); lg.translate(x, y-10); lg.rotate(sin(K.t*1.1)*0.09)
   col('wood', 1.1); rect(-34, -4, 68, 16)
   col('bronze', 0.75)

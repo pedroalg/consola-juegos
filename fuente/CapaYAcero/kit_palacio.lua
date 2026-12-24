@@ -75,22 +75,32 @@ function K.solid.chandelier(s, i)
   col('iron', 2); lg.setLineWidth(2.2); lg.line(cx, y-6, cx, y-900)
   lg.setLineWidth(1.5); lg.line(cx, y-70, s.x+10, y); lg.line(cx, y-70, s.x+w-10, y)
   col('bronze', 0.9); lg.circle('fill', cx, y-70, 6)
+  -- el aro pintado: la parte alta del aro coincide con el suelo que se pisa
+  local painted = K.sprite('chandelier', cx, y, w+6, (w+6)*0.45, 0.5, 0.52, 1)
+  if not painted then
   col('bronze', 0.7); lg.rectangle('fill', s.x, y, w, s.h, 5, 5)
   col('bronze', 1.1); rect(s.x+4, y, w-8, 3)
-  for k = 0, 4 do
+  end
+  if painted then
+    local cw, ch = w+6, (w+6)*0.45
+    for _, f in ipairs{{0.07, 0.21}, {0.258, 0.06}, {0.524, 0.19}, {0.716, 0.07}, {0.926, 0.2}} do
+      local bx, by = cx+(f[1]-0.5)*cw, y+(f[2]-0.52)*ch+2
+      lg.setColor(1, 0.85, 0.5, 0.95); lg.polygon('fill', bx-2.4, by, bx+2.4, by, bx+sin(t*9+bx)*1.2, by-9-2*sin(t*12+bx))
+    end
+  else for k = 0, 4 do
     local bx = s.x + 12 + k*(w-24)/4
     col('marble', 0.95); rect(bx-2.5, y-16, 5, 16)
     local fl = 0.8 + 0.2*sin(t*12 + bx)
     lg.setColor(1, 0.85, 0.5, 0.95); lg.polygon('fill', bx-2.4, y-16, bx+2.4, y-16, bx+sin(t*9+bx)*1.2, y-25*fl)
     col('moon', 1.4, 0.8); lg.polygon('fill', bx-2.5, y+s.h, bx+2.5, y+s.h, bx, y+s.h+11+2*sin(t*2+k))
-  end
+  end end
   if K.lights == nil then
     lg.setBlendMode('add')
     lg.setColor(1, 0.62, 0.25, 0.5); lg.draw(K.glow, cx-230, y-250, 0, 460/64)
     lg.setColor(1, 0.7, 0.3, 0.45); lg.draw(K.glow, cx-90, y-90, 0, 180/64, 130/64)
     lg.setBlendMode('alpha')
   end
-  rim(0.6); rect(s.x, y, w, 1.6)
+  if not painted then rim(0.6); rect(s.x, y, w, 1.6) end
 end
 
 -- ventanal apuntado con tracería y luz de luna que entra en haz
@@ -156,6 +166,14 @@ K.sizes.drape = function(r, h) return 360+r()*200, h*(1.3+r()*0.2), 1.4+r()*0.6 
 K.prop.candelabra = function(p)
   local x, y, t = p.x, p.y, K.t
   if not seen(x-150, y-250, 300, 260) then return end
+  if K.sprite('candelabra', x, y+1, nil, 134, 0.5, 1, 1) then
+    for _, f in ipairs{{-30.5, 113}, {0, 127}, {30.5, 113}} do
+      local bx, by = x+f[1], y-f[2]
+      lg.setColor(1, 0.85, 0.5); lg.polygon('fill', bx-2.6, by, bx+2.6, by, bx+sin(t*9+bx)*1.3, by-11-2*sin(t*13+bx))
+    end
+    lg.setBlendMode('add'); lg.setColor(1, 0.6, 0.25, 0.5); lg.draw(K.glow, x-150, y-270, 0, 300/64); lg.setBlendMode('alpha')
+    return
+  end
   col('bronze', 0.8); rect(x-2.5, y-96, 5, 96); lg.polygon('fill', x-16, y, x+16, y, x+4, y-12, x-4, y-12)
   lg.setLineWidth(3); lg.line(x-20, y-104, x-20, y-92, x, y-84, x+20, y-92, x+20, y-104)
   for k = -1, 1 do
@@ -170,6 +188,7 @@ end
 K.prop.armor = function(p)
   local x, y = p.x, p.y
   if not seen(x-40, y-150, 80, 150) then return end
+  if K.sprite('armor', x, y+1, nil, 146, 0.5, 1, 0.95) then return end
   col('trim', 0.7); rect(x-22, y-16, 44, 16)
   col('iron', 3.2)
   rect(x-9, y-62, 7, 46); rect(x+2, y-62, 7, 46)
