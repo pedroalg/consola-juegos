@@ -401,7 +401,9 @@ for a_, nom in saltos:
         ds = (sp-a_-b_[0]+np.abs(Lp)*.42-1.0+L/2) % L-L/2; cal = np.maximum(cal, b_[1]*np.clip((.42-np.abs(ds))*5, 0, 1)*(np.abs(Lp) < HW-1.2)*(np.abs(Lp) > .0))
     if nom == 'doble': pass
 cal *= np.clip(.95+.25*r1+.25*r03, 0, 1.15); tierra = mz(tierra, col('#fbf4e6' if TIPO != 'nieve' else '#e2392f'), np.clip(cal*1.45, 0, .85))
-bd = Dp+.35*r1+.25*r03; col_ = mz(tierra, suelo, ss(bd, HW-.1, HW+1.1).astype('f4')); col_ *= (1+.045*r03+.015*r1)[..., None]
+bd = Dp+.35*r1+.25*r03; fuera_ = ss(bd, HW-.1, HW+1.1).astype('f4'); col_ = mz(tierra, suelo, fuera_)
+Image.fromarray((fuera_.reshape(MH//2, 2, MW//2, 2).mean((1, 3))*255).astype('u1')).save(os.path.join(D, 'mascara.png'))   # 0 pista, 1 campo: elige la textura de detalle
+col_ *= (1+.045*r03+.015*r1)[..., None]
 agp = agua(Xp, Yp)+.05*r1; barro = 1-ss(agp, 1.0, 1.55); col_ = mz(col_, col(COL['ba']), (barro*.85).astype('f4'))
 mj = np.abs((sp-META+L/2) % L-L/2); da = (np.floor((sp-META)/.75)+np.floor(Lp/.75)) % 2; lin = (mj < 1.5) & (Dp < HW+.3); col_[lin] = col_[lin]*.25+np.where(da[lin][:, None] > 0, col('#f4efe2'), col('#26242a'))*.75
 # cajones de salida
