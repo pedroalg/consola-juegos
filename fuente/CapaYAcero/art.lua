@@ -1011,18 +1011,20 @@ function A.init()
   K.init()
   S.init()
   A.glow, A.gradUp = K.glow, K.gradUp
-  -- IM Fell English: letra copiada de imprentas del siglo XVII (licencia libre OFL)
-  local RM, IT, SC = 'font/IMFeENrm28P.ttf', 'font/IMFeENit28P.ttf', 'font/IMFeENsc28P.ttf'
-  A.fTitle = lg.newFont(SC, 104)
-  A.fBig   = lg.newFont(SC, 54)
-  A.fMid   = lg.newFont(SC, 34)
-  A.fHud   = lg.newFont(RM, 28)
+  -- Torre Farfán (Estefanía González Sánchez, OFL): letra de un libro impreso en Sevilla en 1671. La eligió Pedro.
+  -- Solo tiene redonda: la cursiva y los signos que le faltan salen de IM Fell English (OFL).
+  local TF, RM, IT = 'font/TorreFarfan.ttf', 'font/IMFeENrm28P.ttf', 'font/IMFeENit28P.ttf'
+  local function tf(size) local f = lg.newFont(TF, size); f:setFallbacks(lg.newFont(RM, size)); return f end
+  A.fTitle = tf(108)
+  A.fBig   = tf(56)
+  A.fMid   = tf(36)
+  A.fHud   = tf(29)
   A.fText  = lg.newFont(IT, 29)
   A.fSmall = lg.newFont(IT, 23)
-  A.fSay   = lg.newFont(RM, 30)
-  A.fName  = lg.newFont(SC, 22)
-  A.fBub   = lg.newFont(RM, 27)
-  A.fCap   = lg.newFont(RM, 84)
+  A.fSay   = tf(31)
+  A.fName  = tf(21)
+  A.fBub   = tf(28)
+  A.fCap   = tf(88)
   local vw, vh = 96, 54
   local id = love.image.newImageData(vw, vh)
   for y = 0, vh-1 do for x = 0, vw-1 do
@@ -1490,9 +1492,9 @@ function A.drawTitle(G, ui, t)
   else
     lg.setColor(0.04, 0.01, 0.08, 0.35); lg.rectangle('fill', 0, 0, W, 720)
   end
-  shadowText(A.fHud, 'EL CAPITÁN', 0, ty-2, W, 'center', 1, 0.93, 0.82)
-  shadowText(A.fTitle, 'DE LAS SOMBRAS', 4, ty+26, W, 'center', 0.05, 0.02, 0.1, 0.6)
-  shadowText(A.fTitle, 'DE LAS SOMBRAS', 0, ty+20, W, 'center', 1, 0.86, 0.5)
+  shadowText(A.fMid, 'EL CAPITÁN', 0, ty-14, W, 'center', 1, 0.93, 0.82)
+  shadowText(A.fTitle, 'DE LAS SOMBRAS', 4, ty+34, W, 'center', 0.05, 0.02, 0.1, 0.6)
+  shadowText(A.fTitle, 'DE LAS SOMBRAS', 0, ty+28, W, 'center', 1, 0.86, 0.5)
   if not A.keyArt then ornament(W/2, 246, 520) else ornament(W/2, my-14, 420) end
   shadowText(A.fText, (L.story and 'Capítulo ' or 'Escenario ')..L.num..' · '..L.name, 0, my, W, 'center', 1, 0.93, 0.82)
   if ui.acts > 1 then
