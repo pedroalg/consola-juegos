@@ -22,7 +22,7 @@ for n, c in CONTRASTE.items():
 im = Image.open(f'{D}/portada.png').convert('RGB'); X, Y, L = [int(v) for v in os.environ.get('RECORTE', '1024,0,1024').split(',')]
 im = im.crop((X, Y, X+L, Y+L)).resize((512, 512), Image.LANCZOS)
 v = np.linspace(1, 0, 190)[:, None, None]; a = np.asarray(im).astype('f4').copy(); a[:190] = a[:190]*(1-.6*v)+np.array([10, 4, 26])*.6*v
-im = Image.fromarray(a.astype('u1')); d = ImageDraw.Draw(im); F = f'{J}/font/LiberationSerif-Bold.ttf'
+im = Image.fromarray(a.astype('u1')); d = ImageDraw.Draw(im); F = f'{J}/font/TorreFarfan.ttf'
 ver = re.search(r"return '(.+)'", open(f'{J}/version.lua').read()).group(1)
 f = ImageFont.truetype(F, 30); d.text((258, 30), 'EL CAPITÁN', font=f, fill=(14, 5, 28), anchor='mm'); d.text((256, 28), 'EL CAPITÁN', font=f, fill=(255, 240, 210), anchor='mm')
 f = ImageFont.truetype(F, 52); d.text((259, 76), 'DE LAS SOMBRAS', font=f, fill=(14, 5, 28), anchor='mm'); d.text((256, 73), 'DE LAS SOMBRAS', font=f, fill=(255, 219, 128), anchor='mm')

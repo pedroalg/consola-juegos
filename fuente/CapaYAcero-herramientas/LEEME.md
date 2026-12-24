@@ -95,3 +95,15 @@ Pedro: no quiere páginas de cómic ni ilustraciones («cuadros») en medio del 
   (`G.addEnemy`), tres tajos a la soga mirando a la izquierda y cae la campana (`G.slay`, `G.flags.campana` abre la reja).
   `C.bot` enseña al autómata de prueba a cortarla.
 - Retrato en el globo (`face=`, cabeza de la hoja de piezas) y poses vivas de los personajes que no pelean (art.lua, rama npc).
+
+## 2.5: estética de los textos
+
+Pedro: los carteles amarillos eran «grandes y bestias». Ahora: letra IM Fell English (OFL, font/), el objetivo y las ayudas
+los dice «el cronista» en una cinta de pergamino abajo (`ribbon`, `E.tip` desde art.lua), la pantalla de misión es una página
+de libro con letra capital (`brief.text`), y los globos son de papel. Los números del marcador son de estilo antiguo.
+
+## 2.6: Torre Farfán
+
+Pedro propuso la fuente Torre Farfán (fontesk.com/torre-farfan-font, OFL, de un libro de Sevilla de 1671). Solo tiene redonda
+y le falta algún signo («·»): `tf()` en art.lua la carga con IM Fell de reserva; la cursiva sigue siendo IM Fell.
+El botón de descarga de fontesk es /download/42180/ (el otro enlace es publicidad).

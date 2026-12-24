@@ -1011,14 +1011,20 @@ function A.init()
   K.init()
   S.init()
   A.glow, A.gradUp = K.glow, K.gradUp
-  A.fTitle = lg.newFont('font/LiberationSerif-Bold.ttf', 104)
-  A.fBig   = lg.newFont('font/LiberationSerif-Bold.ttf', 54)
-  A.fHud   = lg.newFont('font/LiberationSerif-Bold.ttf', 26)
-  A.fText  = lg.newFont('font/LiberationSerif-Italic.ttf', 27)
-  A.fSmall = lg.newFont('font/LiberationSerif-Italic.ttf', 21)
-  A.fSay   = lg.newFont('font/LiberationSerif-Regular.ttf', 28)
-  A.fName  = lg.newFont('font/LiberationSerif-Bold.ttf', 21)
-  A.fBub   = lg.newFont('font/LiberationSerif-Regular.ttf', 25)
+  -- Torre Farfán (Estefanía González Sánchez, OFL): letra de un libro impreso en Sevilla en 1671. La eligió Pedro.
+  -- Solo tiene redonda: la cursiva y los signos que le faltan salen de IM Fell English (OFL).
+  local TF, RM, IT = 'font/TorreFarfan.ttf', 'font/IMFeENrm28P.ttf', 'font/IMFeENit28P.ttf'
+  local function tf(size) local f = lg.newFont(TF, size); f:setFallbacks(lg.newFont(RM, size)); return f end
+  A.fTitle = tf(108)
+  A.fBig   = tf(56)
+  A.fMid   = tf(36)
+  A.fHud   = tf(29)
+  A.fText  = lg.newFont(IT, 29)
+  A.fSmall = lg.newFont(IT, 23)
+  A.fSay   = tf(31)
+  A.fName  = tf(21)
+  A.fBub   = tf(28)
+  A.fCap   = tf(88)
   local vw, vh = 96, 54
   local id = love.image.newImageData(vw, vh)
   for y = 0, vh-1 do for x = 0, vw-1 do
@@ -1272,7 +1278,7 @@ function A.drawWorld(G, ui, t)
     local d = abs(h.x - (p.x+p.w/2))
     if d < 240 and G.st == 'play' then
       local a = clamp01((240-d)/90)
-      shadowText(A.fText, h.txt or HINT[h.id][ui.mode], h.x-300, h.y, 600, 'center', 1, 0.93, 0.8, a)
+      E.tip((h.txt or HINT[h.id][ui.mode]):gsub('\n', ' '), a)   -- lo dice el cronista, abajo
     end
   end
 
@@ -1451,7 +1457,7 @@ function A.drawHud(G, ui, t)
   end
   if G.windWarn then shadowText(A.fText, '¡Arrecia el viento!', 0, 150, W, 'center', 0.85, 0.92, 1, 0.6+0.4*sin(t*10)) end
   if G.cpFlash > 0 then
-    shadowText(A.fText, 'Farol encendido: aquí volverás', 0, 640, W, 'center', 1, 0.9, 0.7, clamp01(G.cpFlash*2))
+    E.tip('Farol encendido: aquí volverás', clamp01(G.cpFlash*2))
   end
   -- vida del Alguacil
   for _, e in ipairs(G.enemies) do
@@ -1486,9 +1492,9 @@ function A.drawTitle(G, ui, t)
   else
     lg.setColor(0.04, 0.01, 0.08, 0.35); lg.rectangle('fill', 0, 0, W, 720)
   end
-  shadowText(A.fHud, 'EL CAPITÁN', 0, ty-2, W, 'center', 1, 0.93, 0.82)
-  shadowText(A.fTitle, 'DE LAS SOMBRAS', 4, ty+26, W, 'center', 0.05, 0.02, 0.1, 0.6)
-  shadowText(A.fTitle, 'DE LAS SOMBRAS', 0, ty+20, W, 'center', 1, 0.86, 0.5)
+  shadowText(A.fMid, 'EL CAPITÁN', 0, ty-14, W, 'center', 1, 0.93, 0.82)
+  shadowText(A.fTitle, 'DE LAS SOMBRAS', 4, ty+34, W, 'center', 0.05, 0.02, 0.1, 0.6)
+  shadowText(A.fTitle, 'DE LAS SOMBRAS', 0, ty+28, W, 'center', 1, 0.86, 0.5)
   if not A.keyArt then ornament(W/2, 246, 520) else ornament(W/2, my-14, 420) end
   shadowText(A.fText, (L.story and 'Capítulo ' or 'Escenario ')..L.num..' · '..L.name, 0, my, W, 'center', 1, 0.93, 0.82)
   if ui.acts > 1 then
