@@ -41,6 +41,7 @@ L.solids = {
   {x=10700, y=-760, w=40, h=1050, kind='tower'},
   {x=11260, y=-380, w=40, h=800,  kind='tower'},
   {x=11260, y=-760, w=40, h=250,  kind='tower'},
+  {x=10740, y=-800, w=520, h=40,  kind='tower'},   -- bóveda: de la torre solo se sale por la ventana
   {x=11060, y=290,  w=200, h=16, kind='plank', oneway=true, name='p1'},
   {x=10740, y=160,  w=190, h=16, kind='plank', oneway=true, name='p2'},
   {x=11060, y=30,   w=200, h=16, kind='plank', oneway=true, name='p3'},

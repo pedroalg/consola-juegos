@@ -189,18 +189,36 @@ local function enemyPose(e, P, t)
   if e.npc then
     -- personajes que no pelean: sentados, heridos, a la carrera
     P.noW = true
+    local talk = (e.talkT or 0) > 0
+    local nk = e.nearK or 0
     if st == 'sit' then
-      set(P, {hy=-19, lean=-0.1, head=0.05 + sin(t*0.9)*0.05, f1x=30, f1y=0, f2x=21, f2y=0, armA=0.5, armL=16, ox=14, oy=-22, rate=10})
+      -- sentada en el alero: balancea las piernas, mira alrededor y juega con una moneda
+      local sw = sin(t*2.6)
+      set(P, {hy=-19 + sin(t*1.9)*0.8, lean=-0.1 + sin(t*1.3)*0.03, head=sin(t*0.8)*0.14 - 0.1*nk,
+        f1x=30 + sw*5, f1y=-3 - max(0, sw)*5, f2x=21 - sw*5, f2y=-3 - max(0, -sw)*5,
+        armA=0.5, armL=16, ox=15, oy=-24 - abs(sin(t*3))*5, rate=12})
+      if talk then P.ox = 22 + sin(t*9)*5; P.oy = -52 + cos(t*7)*7; P.head = -0.12 + sin(t*6)*0.05; P.rate = 22 end
     elseif st == 'slump' or st == 'dead' then
-      set(P, {hy=-18, lean=-0.42, head=st == 'dead' and 0.8 or 0.25 + sin(t*2.6)*0.05, f1x=32, f1y=0, f2x=20, f2y=0, armA=0.3, armL=15, ox=6, oy=-24, rate=5})
+      if st == 'dead' then
+        set(P, {hy=-16, lean=-0.5, head=0.85, f1x=34, f1y=0, f2x=20, f2y=0, armA=0.3, armL=15, ox=2, oy=-8, rate=3})
+      else
+        -- malherido: respira a golpes, tose, y al acercarte levanta la cabeza y tiende la mano
+        local br = sin(t*2.4)
+        local c = t % 4.5
+        local cough = c < 0.6 and sin(c*42)*(0.6-c) or 0
+        set(P, {hy=-18 + br*1.3, lean=-0.42 + br*0.035 + cough*0.12, head=0.3 - 0.4*nk + cough*0.5 + br*0.04, f1x=32, f1y=0, f2x=20 + br*0.8, f2y=0,
+          armA=0.3, armL=15 + 7*nk, ox=6 + 30*nk + (talk and sin(t*7)*3 or 0), oy=-24 - 22*nk + br*1.2, rate=9})
+      end
     elseif st == 'run' then
       runLegs(P, e.runPh, 22, 16)
       set(P, {lean=0.28, armA=1.0, armL=18, swA=0.6, ox=-10 + cos(e.runPh)*10, oy=-56, rate=30, tw=sin(e.runPh)*0.7})
     elseif st == 'air' then
       set(P, {lean=0.12, f1x=12, f1y=-20, f2x=-12, f2y=-8, armA=-0.6, armL=20, ox=-14, oy=-78, rate=30})
     else
-      P.hy = -HIP + sin(t*2.2)*0.9
-      set(P, {armA=1.2, armL=22, ox=-8, oy=-50})
+      -- de pie: cambia el peso de pierna, mira, y gesticula al hablar
+      P.hy = -HIP + sin(t*2.2)*1.1
+      set(P, {hx=sin(t*0.9)*2, lean=sin(t*0.9)*0.03, head=sin(t*0.7)*0.12, f1x=8, f2x=-8, armA=1.2, armL=22, ox=-8 + sin(t*1.8)*2, oy=-50 + sin(t*2.2)*1.5, rate=14})
+      if talk then P.ox = 18 + sin(t*8)*7; P.oy = -62 + cos(t*6.3)*9; P.armL = 20; P.head = -0.1 + sin(t*5)*0.06; P.rate = 24 end
     end
   elseif st == 'kneel' then
     set(P, {hy=-33, lean=0.16, head=0.5, f1x=14, f1y=0, f2x=-20, f2y=0, armA=1.5, armL=18, ox=10, oy=-22, noW=true, rate=14})

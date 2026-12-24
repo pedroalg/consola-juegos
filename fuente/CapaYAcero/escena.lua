@@ -10,6 +10,7 @@
 --   {wait=1}, {snd={'bell', 0.7}}, {fn=function(G, E) ... end}
 local E = {seen={}, q={}, npcs={}, found={}, inkT=0}
 local S = require 'sfx'
+local F = require 'figura'
 local G, L
 local abs, min, max, floor, sin, cos = math.abs, math.min, math.max, math.floor, math.sin, math.cos
 
@@ -67,6 +68,12 @@ end
 
 local function npcStep(n, dt)
   n.t = n.t + dt
+  n.talkT = max(0, (n.talkT or 0) - dt)
+  local p = G.p
+  local d = (p.x+p.w/2) - (n.x+n.w/2)
+  local near = (abs(d) < 260 and abs(p.y-n.y) < 160) and 1 or 0
+  n.nearK = (n.nearK or 0) + (near-(n.nearK or 0))*min(1, dt*4)
+  if not n.path and n.state ~= 'dead' and n.state ~= 'slump' and abs(d) > 30 then n.face = d > 0 and 1 or -1 end
   local pa = n.path
   if not pa then return end
   local a, b = pa.pts[pa.i], pa.pts[pa.i+1]
@@ -109,6 +116,10 @@ local function goalPos()
   if a.w then return a.x+a.w/2, a.y+a.h/2 end
   return a.x, a.y
 end
+function E.speaker(who)
+  local e = E.story and E.story.who and E.story.who(G, E, who)
+  if e and not e.hidden then return e end
+end
 function E.once(id) if E.seen[id] then return false end E.seen[id] = true; return true end
 function E.flag(text, secs) E.banner = {txt=text, t=0, dur=secs or 4} end
 
@@ -127,12 +138,10 @@ local function nextStep()
     local s = c.steps[c.i]
     if not s then finish(); return end
     if s.img ~= nil then c.img = s.img or nil; c.imgT = 0 end
-    if s.page ~= nil then c.page = s.page and {ws=s.page, n=#s.page, t=0} or nil end
-    if s.panel and c.page then c.page[#c.page+1] = {p=s.panel, t=0} end
     if s.snd then S.play(s.snd[1], s.snd[2], s.snd[3]) end
     if s.fn then s.fn(G, E) end
     if s.ink then E.inkT = 0.9; S.play('rewind', 0.5) end
-    if s.txt or s.title or s.paper or s.prompt or s.wait or s.ink or s.panel then return end
+    if s.txt or s.title or s.paper or s.prompt or s.wait or s.ink or s.brief then return end
   end
 end
 
@@ -153,7 +162,7 @@ function E.update(dt)
   local c = E.cur
   if not c then return end
   c.t = c.t + dt; c.imgT = (c.imgT or 0) + dt
-  if c.page then for _, pn in ipairs(c.page) do pn.t = pn.t + dt end end
+  for _, n in ipairs(E.npcs) do n.talkT = max(0, (n.talkT or 0) - dt) end
   local s = c.steps[c.i]
   if s and ((s.wait and c.t >= s.wait) or (s.ink and not s.txt and c.t >= 0.9)) then nextStep() end
 end
@@ -169,11 +178,12 @@ function E.press(kind)
     c.n = c.n + 1; c.pt = c.t
     if s.each then s.each(G, E, c.n) end
     if c.n >= (s.n or 1) then nextStep() end
+  elseif s.txt and s.who and E.speaker(s.who) then
+    if c.t > 0.35 then nextStep() end
   elseif s.txt then
     if c.t*CPS < #s.txt then c.t = #s.txt/CPS + 0.01 else nextStep() end
-  elseif s.panel then
-    local need = 0.5 + 0.45*#(s.panel.says or {})
-    if c.t < need then for _, pn in ipairs(c.page or {}) do pn.t = pn.t + 9 end; c.t = need else nextStep() end
+  elseif s.brief then
+    if c.t > 0.6 then nextStep() end
   elseif s.title or s.paper then
     if c.t > 0.5 then nextStep() end
   end
@@ -211,6 +221,7 @@ function E.step(dt)
   -- subtítulos en cola
   if E.line then
     E.line.t = E.line.t + dt
+    local sp = E.speaker(E.line.who); if sp then sp.talkT = 0.25 end
     if E.line.t >= E.line.dur then E.line = nil end
   elseif E.q[1] and not (E.goal and E.goalT < 2.5) then   -- el cartel del objetivo va primero
     E.line = table.remove(E.q, 1)
@@ -302,7 +313,8 @@ function E.bubble(A, cx, edge, tx, ty, txt, o)
   local lh = font:getHeight()*1.06
   local nameH = o.who and 23 or 0
   if o.who then tw = max(tw, A.fName:getWidth(o.who)) end
-  local w, h = tw + 36, #lines*lh + nameH + 22
+  local fpad = (o.face and F.skin[o.face]) and 24 or 0   -- sitio para el retrato
+  local w, h = tw + 36 + fpad, #lines*lh + nameH + 22
   local x = max(o.lo or 10, min((o.hi or 1e9) - w, cx - w/2))
   local y = o.down and edge or edge - h
   local pop = min(1, a*1.25)
@@ -330,72 +342,21 @@ function E.bubble(A, cx, edge, tx, ty, txt, o)
   lg.setColor(0, 0, 0, 0.28*a); lg.rectangle('fill', x+4, y+6, w, h, 17, 17)
   lg.setColor(INK[1], INK[2], INK[3], a); shape('fill', 3)
   lg.setColor(PAPER[1], PAPER[2], PAPER[3], a); shape('fill', 0)
+  if o.face and F.skin[o.face] then
+    -- retrato: la cabeza pintada del personaje, en un medallón en la esquina
+    local sk = F.skin[o.face]
+    local b = sk.box.head
+    local px, py, r = x + 2, y + 4, 30
+    lg.setColor(INK[1], INK[2], INK[3], a); lg.circle('fill', px, py, r+3)
+    lg.setColor(0.93, 0.8, 0.52, a); lg.circle('fill', px, py, r)
+    local sc = 54/max(b[3], b[4])
+    lg.setColor(1, 1, 1, a); lg.draw(sk.img, sk.q.head, px, py+2, 0, sc, sc, sk.face[1]-b[1], sk.face[2]-b[2])
+  end
   local ty0 = y + 10
-  if o.who then lg.setFont(A.fName); lg.setColor(0.62, 0.16, 0.12, a); lg.printf(o.who, x+18, ty0-2, w-36, 'center'); ty0 = ty0 + nameH end
-  lg.setFont(font); lg.setColor(INK[1], INK[2], INK[3], a); lg.printf(txt, x+18, ty0, w-36, 'center')
+  if o.who then lg.setFont(A.fName); lg.setColor(0.62, 0.16, 0.12, a); lg.printf(o.who, x+18+fpad, ty0-2, w-36-fpad, 'center'); ty0 = ty0 + nameH end
+  lg.setFont(font); lg.setColor(INK[1], INK[2], INK[3], a); lg.printf(txt, x+18+fpad, ty0, w-36-fpad, 'center')
   lg.pop()
   return x, y, w, h
-end
-
--- cartela de narrador: caja amarilla de esquina
-local function caption(A, x, y, w, txt, a, big)
-  local font = big and A.fHud or A.fText
-  local tw, lines = font:getWrap(txt, w-28)
-  local bw, bh = tw + 28, #lines*font:getHeight()*1.05 + 16
-  lg.setColor(INK[1], INK[2], INK[3], a); lg.rectangle('fill', x-3, y-3, bw+6, bh+6)
-  lg.setColor(0.98, 0.86, 0.5, a); lg.rectangle('fill', x, y, bw, bh)
-  lg.setFont(font); lg.setColor(INK[1], INK[2], INK[3], a); lg.printf(txt, x+14, y+8, bw-28, 'left')
-  return bh
-end
-
--- página de cómic: las viñetas entran una a una
-local quads = {}
-local function drawPage(A, W, pg, t)
-  lg.setColor(0.9, 0.86, 0.76); lg.rectangle('fill', 0, 0, W, 720)
-  lg.setColor(0.84, 0.79, 0.68); for i = 0, 8 do lg.rectangle('fill', 0, i*90+40, W, 2) end
-  local n, gut, top, bot = pg.n, 18, 60, 690
-  local tot = min(W - 56, n == 1 and 900 or 1500)
-  local sum = 0
-  for _, w in ipairs(pg.ws) do sum = sum + w end
-  local px = (W - tot)/2 - gut
-  local pw = 0
-  for i, pn in ipairs(pg) do
-    local P = pn.p
-    local k = min(1, pn.t/0.32); k = 1-(1-k)*(1-k)
-    px = px + pw + gut
-    pw = (tot - gut*(n-1))*pg.ws[i]/sum
-    local py = top + ((i % 2 == 0) and 26 or 0) + (1-k)*38
-    local ph = bot - top - 26
-    pg.cx = px + pw/2
-    local im = P.img and image(P.img)
-    lg.setColor(0, 0, 0, 0.3*k); lg.rectangle('fill', px+7, py+9, pw, ph)
-    lg.setColor(INK[1], INK[2], INK[3], k); lg.rectangle('fill', px-5, py-5, pw+10, ph+10)
-    if im then
-      local iw, ih = im:getDimensions()
-      local sc = max(pw/iw, ph/ih)
-      local qw, qh = pw/sc, ph/sc
-      local qx, qy = (iw-qw)*(P.fx or 0.5), (ih-qh)*(P.fy or 0.5)
-      local key = P.img..':'..floor(pw)
-      quads[key] = quads[key] or love.graphics.newQuad(qx, qy, qw, qh, iw, ih)
-      lg.setColor(k, k, k, 1); lg.draw(im, quads[key], px, py, 0, sc, sc)
-    else
-      lg.setColor(0.12, 0.08, 0.12, k); lg.rectangle('fill', px, py, pw, ph)
-    end
-    local a = max(0, min(1, (pn.t-0.2)*4))
-    if P.cap then caption(A, px-9, py+16, pw-30, P.cap, a, P.big) end
-    if P.foot then
-      local _, ls = A.fText:getWrap(P.foot, pw-58)
-      caption(A, px+18, py+ph-(#ls*A.fText:getHeight()*1.05+16)-14, pw-30, P.foot, a)
-    end
-    for j, sy in ipairs(P.says or {}) do
-      local ba = max(0, min(1, (pn.t-0.3-(j-1)*0.45)*5))
-      if ba > 0 then
-        local tx, ty = px + pw*sy.x, py + ph*sy.y
-        local edge = py + ph*(sy.at or 0.9)
-        E.bubble(A, px + pw*(sy.cx or sy.x), edge, tx, ty, sy[2], {who=sy[1], a=ba, maxw=min(380, pw-70), lo=px+10, hi=px+pw-10, down=edge > ty, shout=sy.shout, notail=sy.notail})
-      end
-    end
-  end
 end
 
 -- pergamino con un título y unas líneas
@@ -449,12 +410,12 @@ function E.drawOverlay(g, ui, t, A)
   local l = E.line
   if l then
     local a = min(1, l.t*6, (l.dur-l.t)*4)
-    local who = E.story and E.story.who and E.story.who(g, E, l.who)
-    if who and not who.hidden then
+    local who = E.speaker(l.who)
+    if who then
       -- bocadillo que sigue a quien habla; si está fuera de pantalla, asoma por el borde
       local sx, sy = who.x + who.w/2 - g.cam.x, who.y - 16 - g.cam.y
       sx = max(46, min(W-46, sx)); sy = max(170, min(600, sy))
-      E.bubble(A, sx + (who.face or 1)*40, sy - 26, sx, sy, l.txt, {who=who ~= g.p and l.who or nil, a=a, maxw=380, lo=12 + (ui.safeL or 0), hi=W-12-(ui.safeR or 0)})
+      E.bubble(A, sx + (who.face or 1)*40, sy - 26, sx, sy, l.txt, {who=who ~= g.p and l.who or nil, face=who.kind, a=a, maxw=380, lo=12 + (ui.safeL or 0), hi=W-12-(ui.safeR or 0)})
     else
       E.bubble(A, W/2, 610, W/2, 610, l.txt, {who=l.who, a=a, maxw=640, notail=true})
     end
@@ -527,7 +488,7 @@ end
 -- la escena en curso. Devuelve true si tapa el nivel entero
 function E.covers()
   local c = E.cur
-  return c and (c.page or (c.img and image(c.img))) and true or false
+  return c and (c.img and image(c.img)) and true or false
 end
 
 function E.draw(g, ui, t, A)
@@ -538,9 +499,7 @@ function E.draw(g, ui, t, A)
   local s = c.steps[c.i] or {}
   local im = c.img and image(c.img)
   if c.img and not im then lg.setColor(0.03, 0.02, 0.06); lg.rectangle('fill', 0, 0, W, 720) end
-  if c.page then
-    drawPage(A, W, c.page, t)
-  elseif im then
+  if im then
     local iw, ih = im:getDimensions()
     local z = 1.04 + min(0.1, c.imgT*0.006)
     local sc = max(W/iw, 720/ih)*z
@@ -561,27 +520,47 @@ function E.draw(g, ui, t, A)
     if s.sub then text(A.fText, s.sub, 60, 360, W-120, 'center', 1, 0.93, 0.82, a) end
   elseif s.paper then
     paper(A, W, s.paper, min(1, c.t*3))
-  elseif s.prompt and c.page then
-    local k = max(0, 1 - (c.t-(c.pt or -1))*5)
-    local how = ui.mode == 'touch' and 'toca la pantalla' or (ui.mode == 'pad' and 'botón A' or (s.need == 'rew' and 'pulsa R' or 'pulsa X'))
-    local lab = s.prompt..': '..how..((s.n or 1) > 1 and string.format('   %d / %d', c.n, s.n) or '')
-    local tw = A.fHud:getWidth(lab) + 60
-    local yy = 640 + k*6
-    local W = 2*max(tw/2+10, min(W-tw/2-10, c.page.cx or W/2))
-    lg.setColor(INK[1], INK[2], INK[3]); lg.rectangle('fill', W/2-tw/2-4, yy-4, tw+8, 56, 12, 12)
-    lg.setColor(1, 0.82+0.1*sin(t*7), 0.32); lg.rectangle('fill', W/2-tw/2, yy, tw, 48, 9, 9)
-    lg.setFont(A.fHud); lg.setColor(INK[1], INK[2], INK[3]); lg.printf(lab, W/2-tw/2, yy+9, tw, 'center')
-  elseif s.panel then
-    if c.t > 0.5 + 0.45*#(s.panel.says or {}) then
-      local bx, by = W-44-(ui.safeR or 0), 690 + sin(t*5)*3
-      lg.setColor(INK[1], INK[2], INK[3]); lg.polygon('fill', bx-14, by-11, bx+14, by-11, bx, by+12)
-      lg.setColor(1, 0.82, 0.32); lg.polygon('fill', bx-9, by-8, bx+9, by-8, bx, by+7)
+  elseif s.brief then
+    -- pantalla de misión: de qué va el nivel, sobre el propio nivel
+    local B = s.brief
+    local a = min(1, c.t*3)
+    local w, x = 780, W/2-390
+    local nl = 0
+    for _, l in ipairs(B) do local _, ls = A.fSay:getWrap(l, w-80); nl = nl + #ls end
+    local h = 250 + nl*36
+    local y = 360 - h/2
+    lg.setColor(0.02, 0.01, 0.04, 0.55*a); lg.rectangle('fill', 0, 64, W, 656)
+    lg.setColor(0.95, 0.74, 0.36, a); lg.rectangle('fill', x-3, y-3, w+6, h+6, 12, 12)
+    lg.setColor(0.06, 0.035, 0.09, a); lg.rectangle('fill', x, y, w, h, 10, 10)
+    text(A.fName, B.chapter, x, y+24, w, 'center', 0.95, 0.74, 0.36, a)
+    text(A.fBig, B.title, x, y+48, w, 'center', 1, 0.93, 0.82, a)
+    lg.setColor(0.95, 0.74, 0.36, 0.6*a); lg.rectangle('fill', x+w/2-120, y+120, 240, 2)
+    local ly = y + 138
+    for _, l in ipairs(B) do
+      local _, ls = A.fSay:getWrap(l, w-80)
+      text(A.fSay, l, x+40, ly, w-80, 'center', 0.92, 0.9, 0.95, a); ly = ly + #ls*36
+    end
+    text(A.fHud, 'Objetivo: '..B.goal, x, y+h-98, w, 'center', 1, 0.82, 0.32, a)
+    if c.t > 0.6 then
+      local how = ui.mode == 'touch' and 'Toca para empezar' or (ui.mode == 'pad' and 'Pulsa A para empezar' or 'Pulsa X para empezar')
+      text(A.fSmall, how, x, y+h-48, w, 'center', 1, 0.95, 0.86, 0.6 + 0.4*sin(t*5))
     end
   elseif s.prompt then
     local k = max(0, 1 - (c.t-(c.pt or -1))*5)
     local how = ui.mode == 'touch' and 'Toca la pantalla' or (ui.mode == 'pad' and (s.need == 'rew' and 'Gatillo izquierdo o A' or 'Botón X o A') or (s.need == 'rew' and 'Pulsa R' or 'Pulsa X'))
     text(A.fBig, s.prompt, 0, 520 + k*6, W, 'center', 1, 0.9, 0.6, 0.7 + 0.3*sin(t*6))
     text(A.fText, how..((s.n or 1) > 1 and string.format('   %d / %d', c.n, s.n) or ''), 0, 590, W, 'center', 1, 0.95, 0.86)
+  elseif s.txt and s.who and E.speaker(s.who) then
+    -- en el nivel: bocadillo sobre quien habla
+    local who = E.speaker(s.who)
+    local sx, sy = who.x + who.w/2 - g.cam.x, who.y - 16 - g.cam.y
+    sx = max(46, min(W-46, sx)); sy = max(190, min(600, sy))
+    who.talkT = 0.25
+    E.bubble(A, sx + (who.face or 1)*40, sy - 26, sx, sy, s.txt, {who=who ~= g.p and s.who or nil, face=who.kind, a=min(1, c.t*6), maxw=400, lo=12, hi=W-12})
+    if c.t > 0.35 then
+      local bx, by = W/2, 676 + sin(t*5)*3
+      lg.setColor(1, 0.86, 0.5, 0.9); lg.polygon('fill', bx-9, by-7, bx+9, by-7, bx, by+7)
+    end
   elseif s.txt then
     local shown = upto(s.txt, c.t*CPS)
     local y = 548

@@ -164,6 +164,18 @@ local function newEnemy(d)
   return e
 end
 
+-- para el guion: meter un enemigo nuevo o tumbar uno sin tocarlo
+function G.addEnemy(d)
+  local e = newEnemy(d)
+  if d.minX then e.minX, e.maxX = d.minX, d.maxX end
+  G.enemies[#G.enemies+1] = e
+  return e
+end
+function G.slay(e, dir)
+  if e.state == 'dead' then return end
+  e.hp = 0; e.state = 'dead'; e.t = 0; e.vx = dir*260; e.vy = -380; e.ground = false; e.deathKind = 1; e.shout = nil
+end
+
 function G.reset()
   for _, s in ipairs(L.solids) do
     s.bx, s.by = s.bx or s.x, s.by or s.y

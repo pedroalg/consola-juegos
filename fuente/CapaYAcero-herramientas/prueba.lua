@@ -61,6 +61,7 @@ local function runAct(n)
     I = {mx=1, jump=false}
     if p.dead then target = nil; return end
     if p.rope then I.mx = 0; target = nil; return end -- en la soga: dejarse llevar
+    if ES.story and ES.story.bot and ES.story.bot(G, I) then target = nil; return end
     for _, b in ipairs(G.bolts) do
       if b.from == 'enemy' and math.abs(b.x-cx) < 95 and math.abs(b.y-(p.y+40)) < 80 and (b.x-cx)*b.vx < 0 then I.parryP = true end
     end

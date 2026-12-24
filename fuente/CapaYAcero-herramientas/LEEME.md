@@ -85,3 +85,13 @@ Pedro: la 2.2 «mucho mejor, aunque un poco simple y seco»; eligió bocadillos,
 - Páginas de cómic en las escenas: `{page={anchos}}`, un paso `{panel={img=, cap=, foot=, says={...}}}` por viñeta y `{page=false}`.
   Las viñetas nuevas son cuadradas (`esc_v_*.png`, 337 créditos cada una: el descuento se acabó).
 - `E.setGoal(texto, destino, nombre corto)`: cartel grande 2,5 s y flecha dorada (en el borde con metros, o botando sobre el destino).
+
+## 2.4: historia jugada, sin cuadros
+
+Pedro: no quiere páginas de cómic ni ilustraciones («cuadros») en medio del juego; los globos dentro del juego sí.
+- Fuera `page/panel` y todas las `esc_*.jpg` (originales renombrados `sin_usar_*`). El rebobinado ya no es parte del argumento.
+- `{brief={...}}`: pantalla de misión al empezar, sobre el nivel. Las réplicas de escena con hablante presente salen como globo.
+- La torre se juega (cap1 `C.update`): reja en la ventana y bóveda (solo se sale por la ventana), guardias que suben sin parar
+  (`G.addEnemy`), tres tajos a la soga mirando a la izquierda y cae la campana (`G.slay`, `G.flags.campana` abre la reja).
+  `C.bot` enseña al autómata de prueba a cortarla.
+- Retrato en el globo (`face=`, cabeza de la hoja de piezas) y poses vivas de los personajes que no pelean (art.lua, rama npc).

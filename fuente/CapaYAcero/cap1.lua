@@ -19,54 +19,39 @@ C.names = {
 }
 
 ---------------------------------------------------------------- escenas
-local function nightfall(G, E)
-  -- tras la campana: de noche, en el tejado vecino, con la ronda detrás
-  local p = G.p
+local ROPE = {x=11066, y=-386, bx=11000, by=-548}   -- la soga va de la campana a una argolla en el tablón
+
+-- cae la campana: tumba a los guardias de la torre, abre la ventana y se hace de noche
+local function bellFalls(G, E)
+  C.stage = 'fall'; C.bellV = 0
+  G.flags.campana = true
+  for _, e in ipairs(G.enemies) do if e.zone == 'torre' then G.slay(e, e.x < 11160 and -1 or 1) end end
+  S.play('bell', 1); S.play('crumble', 0.8); G.shake = 20; G.flash = 0.7
   G.night = true
-  p.x = 11352 - p.w/2; p.y = -380 - p.h; p.vx, p.vy = 0, 0; p.ground = true; p.face = 1
-  p.hp = p.maxhp; G.rewN = G.rewMax; G.hist = {}
   for i, c in ipairs(G.L.checkpoints) do if c.x == 11390 then G.cp = max(G.cp, i) end end
-  G.snapCamera()
   if C.ibarra then C.ibarra.state = 'dead' end
+  E.q = {}
+  E.say(M, '¡Por la ventana!')
   E.setGoal('Escapa por los tejados', {x=22800, y=-140}, 'Salida')
 end
 
 -- Lenguaje llano y frases cortas (lo pidió Pedro). Solo paran el juego el arranque (una frase), la campana y el final.
--- Las tres se cuentan como páginas de cómic: {page={anchos}} y luego una viñeta por paso.
--- En says: {quién, frase, x=, y= (a dónde apunta el pico, en fracción de la viñeta), at= (borde de la caja), cx=}
+-- Solo paran el juego la pantalla de misión del principio y la charla del final, que ocurre en el propio nivel.
 C.scenes = {
   intro = {
-    {page={1}},
-    {panel={img='v_torre', fy=0, cap='Madrid, 1628', big=true,
-      says={{M, 'Me pagan por recoger un libro en esa torre.', x=0.4, y=0.22, at=0.36, cx=0.6}}}},
-    {page=false, fn=function(G, E) E.setGoal('Llega a la torre', {x=11160, y=-430}, 'Torre') end},
-  },
-
-  contador = {
-    {page={1, 1, 1}},
-    {panel={img='v_libro', fx=0.4, says={
-      {I, 'Toma el libro. Alguien cobra la paga de mil soldados muertos.', x=0.2, y=0.4, at=0.58, cx=0.42},
-      {I, 'Me han matado por saberlo. Ahora irán a por ti.', x=0.2, y=0.4, at=0.82, cx=0.5, notail=true}}},
-      fn=function(G, E) if C.ibarra then C.ibarra.state = 'dead' end end},
-    {panel={img='v_campana', fx=0.3, cap='Los guardias rodean la torre.',
-      says={{M, '¡La campana los distraerá!', x=0.24, y=0.36, at=0.62, cx=0.45}}},
-      prompt='Tira de la soga', n=3, each=function(G, E, n)
-        if n < 3 then S.play('rope', 0.7, 0.8); G.shake = 6
-        else S.play('bell', 1); G.shake = 16; G.flash = 0.7 end
-      end},
-    {panel={img='caida', fx=0.29, foot='La soga se rompe. ¡Caes al vacío!'}, prompt='Rebobina', need='rew'},
-    {page=false, fn=nightfall},
+    {brief={chapter='CAPÍTULO 1', title='Los tejados de Madrid',
+      'Madrid, 1628. Te pagan por recoger un libro en una torre.',
+      'Los guardias vigilan los tejados.', goal='Llega a la torre'}},
+    {fn=function(G, E) E.setGoal('Llega a la torre', {x=11160, y=-430}, 'Torre') end},
   },
 
   final = {
-    {page={1.25, 0.85, 1.1}},
-    {panel={img='sacristia', says={
-      {M, 'En el libro están mis 43 soldados. Muertos. Y todos cobran.', x=0.42, y=0.5, at=0.6, cx=0.4},
-      {U, '¿Y quién se queda el dinero?', x=0.86, y=0.3, at=0.25, cx=0.68}}}},
-    {panel={img='v_cuentas', fx=0.6, says={
-      {M, 'Uno firmó hace un mes, en Sevilla. ¡Está vivo!', x=0.75, y=0.06, at=0.16, cx=0.5}}}},
-    {panel={img='gabinete', fx=0.3, cap='En un palacio de Madrid...', foot='Alguien ya sabe que tienes el libro.'}},
-    {page=false, img='negro', snd={'bell', 0.8}}, {title='Capítulo 2', sub='Sevilla'},
+    say(U, '¡Lo has conseguido! ¿Qué pone en ese libro?'),
+    say(M, 'Mis 43 soldados. Todos muertos. Y alguien cobra su paga.'),
+    say(U, '¿Quién?'),
+    say(M, 'Uno firmó hace un mes en Sevilla. Está vivo. Voy a buscarlo.'),
+    say(U, 'Pues voy contigo.'),
+    {snd={'bell', 0.8}, title='Capítulo 2', sub='Sevilla'},
     {fn=function(G, E) G.st = 'end'; G.endT = 0; S.play('fanfare', 0.6) end},
   },
 }
@@ -77,9 +62,12 @@ function C.who(G, E, who)
   if who == M then return p end
   if who == I then return C.ibarra end
   if who == U then
-    local a, b = C.urraca, C.urraca2
-    if not a or a.hidden then return b end
-    return (b and abs(b.x-p.x) < abs(a.x-p.x)) and b or a
+    local best, bd
+    for _, n in ipairs{C.urraca, C.urraca2, C.urraca3} do
+      local d = abs(n.x-p.x)
+      if not n.hidden and (not bd or d < bd) then best, bd = n, d end
+    end
+    return best
   end
   local best, bd
   for _, e in ipairs(G.enemies) do
@@ -109,7 +97,11 @@ C.triggers = {
   {id='bolsa', x0=10110, x1=10500, y0=410, y1=430, fn=function(G, E)
     if C.coin then C.coin.hidden = false end
   end, say={{U, 'Corres bien. Toma, te dejo una moneda.'}}},
-  {id='contador', x0=11060, x1=11260, sup='p5', scene='contador'},
+  {id='contador', x0=11080, x1=11260, sup='p5', fn=function(G, E)
+    -- Ibarra entrega el libro y los guardias suben por la escalera; la ventana tiene reja desde el principio
+    C.stage = 'book'; C.tt = 0; C.cuts = 0; C.spawnT = 0; C.told = false
+    E.setGoal(nil)
+  end, say={{I, 'Toma el libro. Prueba que alguien cobra la paga de soldados muertos.'}, {I, '¡Ya suben a por ti!'}, {I, 'Corta la soga. La campana los aplastará y romperá la reja.'}}},
   {id='tregua', x0=15560, x1=15700, sup='r1', say={{U, 'Conozco una salida: la iglesia de San Felipe. Sigue por los tejados.'}}},
   {id='desvan', x0=21040, x1=21200, y0=110, y1=130, say={{M, 'Estatuas de madera... Alguna respira.'}}},
   {id='bracamonte', x0=22750, x1=23000, y0=-110, y1=-90, fn=function(G, E) E.setGoal('Vence al alguacil', function(G) for _, e in ipairs(G.enemies) do if e.boss then return e end end end) end, say={
@@ -122,6 +114,8 @@ C.on = {
   fase2 = function(G, E) E.q = {}; E.say(B, 'Ahora yo. Aviso cada golpe: así de bueno soy.') end,
   fase3 = function(G, E) E.q = {}; E.say(B, '¡Se acabaron las reglas!') end,
   bossdown = function(G, E)
+    C.urraca3.hidden = false
+    E.walk(C.urraca3, {{23120, -100}, {G.L.door.x-86, -100}}, 380)
     E.q = {}; E.setGoal('Sal por la puerta', {x=G.L.door.x, y=G.L.door.y-60}, 'Puerta')
     E.say{{B, 'Me rindo. Vete.'}}
   end,
@@ -134,6 +128,17 @@ function C.setup(G, E)
   C.urraca = E.npc('urraca', 8790, 380, 'sit', -1)
   C.urraca2 = E.npc('urraca', 15668, 260, 'sit', -1)
   C.ibarra = E.npc('ibarra', 11228, -380, 'slump', -1)
+  C.urraca3 = E.npc('urraca', 23120, -100, 'idle', 1); C.urraca3.hidden = true
+  -- la torre: campana, soga y la reja de la ventana (cerrada hasta que cae la campana)
+  C.stage, C.cuts, C.swing, C.told = nil, 0, 0, false
+  for _, pr in ipairs(G.L.props) do if pr.kind == 'bell' and pr.x == 11000 then C.bell = pr; pr.y = -640 end end
+  C.gate = nil
+  for _, sd in ipairs(G.L.solids) do if sd.name == 'reja_torre' then C.gate = sd end end
+  if not C.gate then
+    C.gate = {x=11260, y=-510, w=40, h=130, kind='gate', lever='campana', name='reja_torre'}
+    G.L.solids[#G.L.solids+1] = C.gate
+  end
+  C.gate.open = false; C.gate.gone = false; C.gate.openT = nil
   -- la moneda que la Urraca deja en la bolsa
   C.coin = {x=10240, y=372, got=false, hidden=true}
   G.coins[#G.coins+1] = C.coin; G.goldMax = G.goldMax + 1
@@ -145,7 +150,57 @@ function C.setup(G, E)
   end
 end
 
-function C.update(G, E, dt) end
+function C.update(G, E, dt)
+  local p = G.p
+  C.swing = max(0, (C.swing or 0) - dt)
+  if (C.stage == 'book' or C.stage == 'guards') and not C.told then
+    C.tt = C.tt + dt
+    if C.tt > 10 or (not E.line and not E.q[1] and C.tt > 1) then C.told = true; E.setGoal('Corta la soga', {x=ROPE.x-14, y=ROPE.y-70}) end
+  end
+  if C.stage == 'book' then
+    if C.tt > 3 then C.stage = 'guards'; C.spawnT = 0.2 end
+  elseif C.stage == 'guards' then
+    -- guardias que no se acaban: suben por la escalera mientras la campana siga colgada
+    local alive = 0
+    for _, e in ipairs(G.enemies) do if e.zone == 'torre' and e.state ~= 'dead' then alive = alive + 1 end end
+    C.spawnT = C.spawnT - dt
+    if alive < 2 and C.spawnT <= 0 then
+      local e = G.addEnemy{kind='guard', x=11092, y=-380, zone='torre', minX=11064, maxX=11222}
+      e.flash = 0.2; e.alert = 0.6; C.spawnT = 3.4
+      if E.once('suben') then E.say('GUARDIA', '¡Arriba! ¡Está arriba!') end
+    end
+    -- tajos a la soga
+    local a = p.atk
+    local pcx = p.x + p.w/2
+    if a and a.t > 0.06 and not a.hit.rope and p.face == -1 and pcx > ROPE.x-10 and pcx < ROPE.x+96 and abs(p.y+p.h-ROPE.y) < 70 then
+      a.hit.rope = true
+      C.cuts = C.cuts + 1; C.swing = 0.5
+      S.play('rope', 0.8, 0.8 + C.cuts*0.15); S.play('hit', 0.4, 1.4); G.shake = max(G.shake, 7)
+      if C.cuts >= 3 then bellFalls(G, E) end
+    end
+  elseif C.stage == 'fall' and C.bell then
+    C.bellV = C.bellV + 2600*dt
+    C.bell.y = C.bell.y + C.bellV*dt
+    if C.bell.y >= 308 then
+      C.bell.y = 308; C.stage = 'done'
+      S.play('bell', 0.9, 0.7); S.play('thud', 0.9, 0.6); G.shake = max(G.shake, 16)
+    end
+  end
+end
+
+-- para la prueba automática: qué hace el autómata en la torre
+function C.bot(G, I)
+  local p = G.p
+  if (C.stage ~= 'book' and C.stage ~= 'guards') or not (p.ground and p.support and p.support.name == 'p5') then return false end
+  local pcx = p.x + p.w/2
+  I.mx = pcx > 11118 and -1 or 0; I.jump = false
+  if I.mx == 0 then
+    p.face = -1
+    C.botT = (C.botT or 0) - 1/120
+    if C.botT <= 0 then I.atkP = true; C.botT = 0.2 end
+  end
+  return true
+end
 
 ---------------------------------------------------------------- dibujo propio del capítulo
 local WOOD = {0.36, 0.26, 0.17, 1}
@@ -180,6 +235,31 @@ function C.draw(G, E, t, A, x0, x1)
     lg.setColor(1, 0.78, 0.35, 0.35 + 0.12*sin(t*3)); lg.draw(A.glow, 11160-190, -470-190, 0, 380/64)
     lg.setColor(1, 0.9, 0.6, 0.5 + 0.2*sin(t*4.3)); lg.draw(A.glow, 11160-70, -470-70, 0, 140/64)
     lg.setBlendMode('alpha')
+  end
+  -- soga de la campana, con su argolla; se tensa a cada tajo y desaparece al cortarla
+  if x1 > 10900 and x0 < 11300 and C.bell and (C.stage ~= 'fall' and C.stage ~= 'done') then
+    local k = sin((C.swing or 0)*30)*(C.swing or 0)*16
+    lg.setColor(0.2, 0.14, 0.09); lg.setLineWidth(7); lg.line(ROPE.bx, ROPE.by, (ROPE.bx+ROPE.x)/2 + k, (ROPE.by+ROPE.y)/2 + 14, ROPE.x, ROPE.y)
+    lg.setColor(0.72, 0.6, 0.38); lg.setLineWidth(4); lg.line(ROPE.bx, ROPE.by, (ROPE.bx+ROPE.x)/2 + k, (ROPE.by+ROPE.y)/2 + 14, ROPE.x, ROPE.y)
+    lg.setColor(0.25, 0.22, 0.2); lg.circle('fill', ROPE.x, ROPE.y, 6)
+    for i = 1, C.cuts or 0 do   -- hilos rotos
+      local u = 0.45 + i*0.09
+      local fx, fy = ROPE.bx + (ROPE.x-ROPE.bx)*u + k, ROPE.by + (ROPE.y-ROPE.by)*u + 12
+      lg.setColor(0.85, 0.75, 0.5); lg.setLineWidth(2); lg.line(fx, fy, fx+9, fy-7); lg.line(fx, fy, fx+10, fy+3)
+    end
+    -- escalera de mano por la que suben
+    lg.setColor(0.3, 0.2, 0.12); lg.setLineWidth(5)
+    lg.line(11066, -380, 11066, -330); lg.line(11088, -380, 11088, -330)
+    lg.setLineWidth(3); lg.line(11066, -352, 11088, -352)
+  end
+  -- moneda con la que juega la Urraca sentada
+  for _, n in ipairs{C.urraca, C.urraca2} do
+    if n and not n.hidden and n.state == 'sit' and (n.talkT or 0) <= 0 and n.x > x0-60 and n.x < x1+60 then
+      local ph = (t*1.5 + n.x) % 1
+      local cx, cy = n.x + n.w/2 + n.face*17, n.y + n.h - 36 - 4*ph*(1-ph)*46
+      lg.setColor(0.35, 0.22, 0.05); lg.ellipse('fill', cx, cy, 5.5*abs(cos(t*11)) + 1.5, 5.5)
+      lg.setColor(1, 0.84, 0.3); lg.ellipse('fill', cx, cy, 4*abs(cos(t*11)) + 1, 4)
+    end
   end
   -- figuras del desván
   for _, s in ipairs(C.statues or {}) do
