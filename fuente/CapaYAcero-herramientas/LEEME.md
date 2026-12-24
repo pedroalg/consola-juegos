@@ -20,11 +20,11 @@ Para publicar: `cd fuente/CapaYAcero && zip -9 -r -X ../../juegos/CapaYAcero.lov
   `kit_puerto.lua` (barcos, muelles, grúa, agua), `kit_palacio.lua` (mármol, lámparas, ventanales, columnas, palancas),
   `kit_sierra.lua` (roca, nieve, pinos, braseros). Un ambiente nuevo es otro `kit_*.lua` que añade a `K.solid`, `K.prop` y `K.sizes`.
 - `fondo.lua` — compone los planos del tema con el kit y los guarda en lienzos al cargar el acto.
-- `musica.lua` — secuenciador: cada pieza se escribe como texto (una nota por paso) y se compone al cargar. `sfx.lua` tiene los efectos.
+- `sfx.lua` — efectos, ambiente y música desde `snd/*.ogg` (hechos con ElevenLabs). Un efecto con varias tomas (`clang1`, `clang2`...) las alterna; el número va en `TOMAS`. La `music` y el `ambient` de un tema son `snd/mus_*.ogg` y `snd/amb_*.ogg`.
 - `game.lua` — reglas: movimiento, esgrima, enemigos (guard, archer, sailor, halberd, monk, elite), andamios, tejas, rejas, sogas, viento.
 
 ## Pruebas
 
 - `python3 run.py . ../CapaYAcero [acto] [v]`: el autómata recorre todos los actos (o uno). Sus rutas están en `rutas/N.lua`.
 - `ACT=2 python3 render.py . ../CapaYAcero salida/ fotos2.lua`: capturas de un acto.
-- `python3 audio.py . ../CapaYAcero salida/`: compone la música a WAV y comprueba pico, volumen y tonalidad.
+- `python3 sonidos.py <carpeta con los mp3>`: recorta e iguala los mp3 de ElevenLabs y crea `../CapaYAcero/snd/`. Los originales están en los archivos del proyecto, `capa-y-acero/sonidos-originales/`.
