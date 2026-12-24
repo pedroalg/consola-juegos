@@ -11,4 +11,5 @@ if [ "$1" = sim ]; then
 fi
 cp "$here/dev.lua" "$tmp/dev.lua"
 r=${RES:-1280x720}; sed -i "s/= 1280, 720/= ${r%x*}, ${r#*x}/; s/highdpi = true/highdpi = false/" "$tmp/conf.lua"
+[ "$GZ" = mandos ] && export XDG_DATA_HOME="$tmp/datos"
 GALLIUM_DRIVER=softpipe SDL_AUDIODRIVER=dummy xvfb-run -a -s "-screen 0 ${r}x24" love "$tmp"

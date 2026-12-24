@@ -1,7 +1,7 @@
 -- Invasores: criaturas marinas del espacio. juego.lua calcula, dibujo.lua pinta; aquí van pantallas, controles y sonido.
 io.stdout:setvbuf('no')
-VERSION = '2.0'
-local J, D, MUNDOS = require 'juego', require 'dibujo', require 'niveles'
+VERSION = '2.1'
+local J, D, R, MUNDOS = require 'juego', require 'dibujo', require 'red', require 'niveles'
 local g = love.graphics
 local W, H = 1280, 720
 local sin, cos, abs, min, max, floor = math.sin, math.cos, math.abs, math.min, math.max, math.floor
@@ -11,7 +11,11 @@ local st, acc, reloj, tst = 'portada', 0, 0, 0
 local mostrar, toques, arrastre = movil, {}, nil      -- mostrar: botones táctiles a la vista
 local mundo, nivel = 1, 1
 local prog, musica, arsenal = {}, true, nil           -- prog['arrecife.3'] = {estrellas, puntos}
-local arsenalEntrada, resultado
+local arsenal2, entrada, resultado = nil, {}, nil      -- entrada: con qué mejoras se empezó el nivel
+local modo, nota, notaT = 'solo', nil, 0               -- 'solo', 'mandos' (dos en este aparato) o 'red' (dos consolas)
+local function enRed() return modo == 'red' and R.listo() end
+local function invitada() return enRed() and not R.anfitrion() end
+local function dice(s, t) nota, notaT = s, t or 4 end
 local botones, foco = {}, 1
 local S, mus, sonando = {}, {}, nil
 
@@ -29,18 +33,25 @@ local BL, AM, CI, RO, GR = { 1, 1, 1 }, { 1, .88, .45 }, { .5, .95, 1 }, { 1, .4
 local function guarda()
   local l = { 'musica '..(musica and 1 or 0) }
   for k, v in pairs(prog) do l[#l+1] = ('nivel %s %d %d'):format(k, v[1], v[2]) end
-  if arsenal then l[#l+1] = ('arsenal %s %d %d %d'):format(arsenal.arma, arsenal.nivel, arsenal.misiles, arsenal.bombas) end
+  for i, a in pairs{ arsenal or false, arsenal2 or false } do if a then l[#l+1] = ('arsenal%s %s %d %d %d'):format(i == 2 and '2' or '', a.arma, a.nivel, a.misiles, a.bombas) end end
   love.filesystem.write('progreso.txt', table.concat(l, '\n'))
 end
 local function lee()
   for l in (love.filesystem.read('progreso.txt') or ''):gmatch('[^\n]+') do
     local k, e, p = l:match('^nivel (%S+) (%d+) (%d+)'); if k then prog[k] = { tonumber(e), tonumber(p) } end
     if l == 'musica 0' then musica = false end
-    local a, n, m, b = l:match('^arsenal (%a+) (%d) (%d) (%d)'); if a == 'doble' or a == 'laser' then arsenal = { arma = a, nivel = max(1, min(3, tonumber(n))), misiles = min(2, tonumber(m)), bombas = min(3, tonumber(b)) } end
+    local z, a, n, m, b = l:match('^arsenal(2?) (%a+) (%d) (%d) (%d)'); if a == 'doble' or a == 'laser' then local t = { arma = a, nivel = max(1, min(3, tonumber(n))), misiles = min(2, tonumber(m)), bombas = min(3, tonumber(b)) }; if z == '2' then arsenal2 = t else arsenal = t end end
   end
 end
-local function clave(m, i) return MUNDOS[m].id..'.'..i end
-local function abierto(m, i) return i == 1 or prog[clave(m, i-1)] ~= nil end
+local function clave(m, i, doble) return (doble and 'doble.' or '')..MUNDOS[m].id..'.'..i end
+local function logro(m, i)                            -- estrellas y récord de ese nivel en el modo elegido; la invitada ve los de la otra
+  if invitada() then local o = R.otra; return o and o.e[i] and o.e[i] > 0 and { o.e[i], o.r[i] or 0 } or nil end
+  return prog[clave(m, i, modo ~= 'solo')]
+end
+local function abierto(m, i)
+  if invitada() then return R.otra ~= nil and (i == 1 or (R.otra.a[i] or 0) == 1) end
+  return i == 1 or prog[clave(m, i-1)] ~= nil or prog[clave(m, i-1, true)] ~= nil
+end
 local VOL = { disparo = .32, laser = .3, misil = .35, coraza = .35, muere = .6, picado = .35, mejora = .8, explosion = .9, bomba = 1, rugido = .9, victoria = .8 }
 local ultimo = {}
 local function suena(n, tono, vol)
@@ -52,7 +63,7 @@ local function ponMusica(n)
   elseif n and musica and not mus[n]:isPlaying() then mus[n]:play() end
   if not musica and n then mus[n]:pause() end
 end
-local SON = { disparo = { 'disparo' }, laser = { 'laser' }, misil = { 'misil' }, coraza = { 'coraza' }, rompe = { 'coraza', .7, 1.6 }, muere = { 'muere' }, picado = { 'picado' }, mejora = { 'mejora' }, herido = { 'explosion' }, perdido = { 'explosion', .8 }, sinescudo = { 'coraza', .6, 2 },
+local SON = { disparo = { 'disparo' }, laser = { 'laser' }, misil = { 'misil' }, coraza = { 'coraza' }, rompe = { 'coraza', .7, 1.6 }, muere = { 'muere' }, picado = { 'picado' }, mejora = { 'mejora' }, herido = { 'explosion' }, perdido = { 'explosion', .8 }, sinescudo = { 'coraza', .6, 2 }, caida = { 'explosion', .7 }, vuelve = { 'mejora', 1.3, 1.2 },
   estalla = { 'explosion', 1.2, .6 }, bomba = { 'bomba' }, jefe = { 'bomba', .8 }, rugido = { 'rugido' }, golpazo = { 'explosion', .8, .8 }, carga = { 'rugido', 1.5, .6 }, rayo = { 'bomba', 1.4, .7 }, ganado = { 'victoria' }, coral = { 'muere', 1.4, .5 }, pez = { 'mejora', .7, .5 }, tiro = { 'muere', 1.8, .3 } }
 local function avisos()
   for _, a in ipairs(J.avisos) do D.aviso(a); local s = SON[a.t]; if s then suena(s[1], s[2], s[3]) end
@@ -63,39 +74,120 @@ end
 ---------------------------------------------------------------- pantallas
 local function cambia(s) st = s; tst = 0; botones, foco = {}, 1; toques, arrastre = {}, nil end
 local function boton(t, x, y, w, h, fn, extra) local b = { t = t, x = x, y = y, w = w, h = h, fn = fn }; for k, v in pairs(extra or {}) do b[k] = v end; botones[#botones+1] = b; return b end
-local irMapa
-local function empieza(i, ars)
-  local n = MUNDOS[mundo].niveles[i]; nivel = i
-  ars = ars or arsenal or {}; ars = { arma = ars.arma or 'doble', nivel = max(ars.nivel or 1, i >= 4 and 2 or 1), misiles = ars.misiles or 0, bombas = max(1, ars.bombas or 1) }
-  arsenalEntrada = ars; D.limpia(); J.empieza(n, ars, D.coral); acc = 0; cambia('juego'); ponMusica(n.jefe and 'mus_jefe' or 'mus_nivel')
+local irMapa, empieza
+local function pads() local l = {}; for _, j in ipairs(love.joystick.getJoysticks()) do if j:isGamepad() then l[#l+1] = j end end; return l end
+local function dueno(j) local l = pads(); if modo ~= 'mandos' or (#l > 1 and j == l[1]) then return 1 end; return 2 end   -- con un solo mando, el 1 usa la pantalla o el teclado
+local function ajusta(a, i) a = a or {}
+  return { arma = a.arma == 'laser' and 'laser' or 'doble', nivel = max(R.num(a.nivel, 1, 3) or 1, i >= 4 and 2 or 1), misiles = R.num(a.misiles, 0, 2) or 0, bombas = max(1, R.num(a.bombas, 0, 3) or 1) } end
+local function arranca(i, a1, a2, yo)                 -- las dos consolas pasan por aquí
+  local n = MUNDOS[mundo].niveles[i]; nivel = i; entrada = { a1, a2 }; D.limpia(); J.empieza(n, a1, D.coral, a2, yo, a2 and modo == 'red'); J.eco = yo == 2; J.eligio = modo == 'red' and a2 ~= nil
+  acc = 0; nota = nil; cambia('juego'); ponMusica(n.jefe and 'mus_jefe' or 'mus_nivel')
+end
+empieza = function(i, a1, a2)
+  if modo ~= 'solo' and not a1 then a2 = a2 or (modo == 'red' and R.otra and R.otra.ars or arsenal2) end
+  a1 = ajusta(a1 or arsenal, i); a2 = modo ~= 'solo' and ajusta(a2, i) or nil
+  if modo == 'red' then
+    if invitada() then return end
+    if not (R.otra and R.otra.en) then dice(R.nombre()..' todavía no está en el mapa a dobles') return end
+    R.empieza(R.partida%9000+1); R.envia{ t = 'empieza', p = R.partida, m = mundo, i = i, a = a1, b = a2 }
+  end
+  arranca(i, a1, a2, 1)
+end
+local function dejaDobles() R.envia{ t = 'sal' }; modo = 'solo'; irMapa() end
+local function ponPausa()
+  cambia('pausa')
+  boton('Seguir', 640, 300, 380, 66, function() R.envia{ t = 'pausa', on = false }; cambia('juego') end)
+  if invitada() then boton('Dejar el juego a dobles', 640, 380, 380, 66, dejaDobles)
+  else
+    boton('Empezar el nivel de nuevo', 640, 380, 380, 66, function() empieza(nivel, entrada[1], entrada[2]) end)
+    boton('Ir al mapa', 640, 460, 380, 66, function() irMapa() end) end
+  boton(musica and 'Música: sí' or 'Música: no', 640, invitada() and 460 or 540, 380, 66, function(b) musica = not musica; b.t = musica and 'Música: sí' or 'Música: no'; ponMusica(sonando); guarda() end)
 end
 local function pausa()
-  if st ~= 'juego' or J.fin then return end; cambia('pausa')
-  boton('Seguir', 640, 300, 380, 66, function() cambia('juego') end)
-  boton('Empezar el nivel de nuevo', 640, 380, 380, 66, function() empieza(nivel, arsenalEntrada) end)
-  boton('Ir al mapa', 640, 460, 380, 66, function() irMapa() end)
-  boton(musica and 'Música: sí' or 'Música: no', 640, 540, 380, 66, function(b) musica = not musica; b.t = musica and 'Música: sí' or 'Música: no'; ponMusica(sonando); guarda() end)
+  if st ~= 'juego' or J.fin then return end; ponPausa(); if modo == 'red' then R.envia{ t = 'pausa', on = true } end
 end
 local NODOS = { { 170, 505 }, { 330, 395 }, { 480, 515 }, { 640, 420 }, { 610, 262 }, { 785, 225 }, { 865, 385 }, { 1080, 330 } }
+local MODOS = { solo = 'Un jugador', mandos = 'A dobles aquí', red = 'A dobles en red' }
+local function cambiaModo()
+  local l = { 'solo' }; if #pads() > 0 then l[#l+1] = 'mandos' end; if R.listo() then l[#l+1] = 'red' end
+  if #l == 1 then dice('Para jugar a dobles, conecta otra Consola desde los cartuchos o un mando a este aparato', 7) return end
+  local k = 1; for i, m in ipairs(l) do if m == modo then k = i end end
+  modo = l[k%#l+1]; irMapa()
+  if modo == 'mandos' then dice(#pads() > 1 and 'Un mando para cada uno' or movil and 'Nave azul: pantalla o teclado · Nave roja: mando' or 'Nave azul: teclado · Nave roja: mando', 6) end
+end
 irMapa = function(i)
   cambia('mapa'); ponMusica('mus_nivel'); D.limpia()
   local ult = 1
   for k = 1, #MUNDOS[mundo].niveles do local n = NODOS[k]; local ab = abierto(mundo, k); if ab then ult = k end
     boton(tostring(k), n[1], n[2], k == 8 and 190 or 92, k == 8 and 160 or 92, function() if ab then empieza(k) end end, { nodo = k, ab = ab }) end
   foco = i and abierto(mundo, i) and i or ult
+  boton(MODOS[modo], 1128, 661, 250, 58, cambiaModo, { modo = true })
 end
-local function termina()
-  local gana = J.fin == 'ganado'; local ultimo_ = nivel == #MUNDOS[mundo].niveles
-  resultado = { gana = gana, puntos = J.puntos, est = gana and J.estrellas() or 0, bono = J.bonoVidas }
+local function textoSala()                            -- lo que se cuentan las dos consolas en el mapa
+  local e, r, a = {}, {}, {}; for i = 1, #MUNDOS[mundo].niveles do local p = prog[clave(mundo, i, true)]; e[i], r[i], a[i] = p and p[1] or 0, p and p[2] or 0, (i == 1 or prog[clave(mundo, i-1)] or prog[clave(mundo, i-1, true)]) and 1 or 0 end
+  return { t = 'sala', en = modo == 'red' and (st == 'mapa' or st == 'portada' or st == 'fin' and J.duo), mapa = st == 'mapa', m = mundo, f = st == 'mapa' and botones[foco] and botones[foco].nodo or 1, e = e, r = r, a = a, ars = arsenal or { arma = 'doble', nivel = 1, misiles = 0, bombas = 1 } }
+end
+local salaT, salaEn = 0, nil
+local function mandaSala(dt)
+  if not R.sesion or st == 'juego' or st == 'pausa' then salaT = 0 return end
+  salaT = salaT-dt; local en = st..modo..foco; if salaT <= 0 or en ~= salaEn then salaT, salaEn = 1, en; R.envia(textoSala()) end
+end
+local function apuntaLogro(est, pts, doble)
+  local k = clave(mundo, nivel, doble); local a = prog[k]; local rec = not a or pts > a[2]
+  prog[k] = { max(a and a[1] or 0, est), max(a and a[2] or 0, pts) }; return rec
+end
+local function termina(m)                             -- m: lo que manda la anfitriona a la invitada
+  local gana = J.fin == 'ganado'; local ultimo_ = nivel == #MUNDOS[mundo].niveles; local duo = J.duo
+  local pts = J.total(); resultado = { gana = gana, puntos = pts, est = gana and J.estrellas() or 0, duo = duo and { J.naves[1].puntos, J.naves[2].puntos } }
+  if m then resultado.est, resultado.duo, resultado.puntos = m.est, { m.p1, m.p2 }, m.p1+m.p2 end
   if gana then
-    local k = clave(mundo, nivel); local a = prog[k]; resultado.record = not a or J.puntos > a[2]
-    prog[k] = { max(a and a[1] or 0, resultado.est), max(a and a[2] or 0, J.puntos) }; arsenal = J.arsenal(); guarda()
+    resultado.record = apuntaLogro(resultado.est, resultado.puntos, duo)
+    arsenal = J.arsenal(); if duo and modo == 'mandos' then arsenal2 = J.arsenal(J.naves[2]) end; guarda()
   end
   cambia('fin')
-  if gana and not ultimo_ then boton('Siguiente nivel', 640, 500, 380, 70, function() empieza(nivel+1) end) end
-  if not gana then boton('Volver a intentarlo', 640, 500, 380, 70, function() empieza(nivel, arsenalEntrada) end) end
-  boton('Mapa', 640, (gana and ultimo_) and 520 or 586, 380, 62, function() irMapa(gana and min(#MUNDOS[mundo].niveles, nivel+1) or nivel) end)
+  if duo and modo == 'red' and not m then R.envia{ t = 'fin', p = R.partida, gana = gana, est = resultado.est, p1 = J.naves[1].puntos, p2 = J.naves[2].puntos } end
+  if duo and J.eco then boton('Dejar el juego a dobles', 640, 586, 380, 62, dejaDobles) return end
+  local a2 = duo and J.arsenal(J.naves[2]) or nil
+  if gana and not ultimo_ then boton('Siguiente nivel', 640, 500, 380, 70, function() empieza(nivel+1, arsenal, a2) end) end
+  if not gana then boton('Volver a intentarlo', 640, 500, 380, 70, function() empieza(nivel, entrada[1], entrada[2]) end) end
+  boton('Mapa', 640, (gana and ultimo_) and 550 or 586, 380, 62, function() irMapa(gana and min(#MUNDOS[mundo].niveles, nivel+1) or nivel) end)
 end
+---------------------------------------------------------------- la otra consola
+R.al('junta', function() if st == 'mapa' or st == 'portada' then modo = 'red'; if st == 'mapa' then irMapa(); dice('Conectado con '..R.nombre()..': ya podéis jugar a dobles', 5) end
+  elseif modo == 'solo' then dice(R.nombre()..' se ha conectado: en el mapa podéis jugar a dobles', 5) end end)
+R.al('corta', function()
+  if modo ~= 'red' then return end; local jugaba = J.eligio and (st == 'juego' or st == 'pausa'); local eco = J.eco; modo = 'solo'; J.eligio = false
+  if jugaba and not eco then J.sueltaPareja(); if st == 'pausa' then ponPausa() end; dice('Se ha cortado la conexión: sigues tú', 5)
+  elseif jugaba or st == 'mapa' or st == 'fin' and J.duo then irMapa(); dice('Se ha cortado la conexión con la otra consola', 5) end
+end)
+R.al('sala', function(m)
+  local ars = type(m.ars) == 'table' and m.ars; if not ars or type(m.e) ~= 'table' or type(m.r) ~= 'table' or type(m.a) ~= 'table' then return end
+  local o = { en = m.en == true, f = R.num(m.f, 1, 8) or 1, ars = ajusta(ars, 1), e = {}, r = {}, a = {} }
+  for i = 1, 8 do o.e[i], o.r[i], o.a[i] = floor(R.num(m.e[i], 0, 3) or 0), floor(R.num(m.r[i], 0, 1e8) or 0), R.num(m.a[i], 0, 1) or 0 end
+  local antes = R.otra; R.otra = o
+  if invitada() and (st == 'mapa' or st == 'fin' and J.eco and o.en and m.mapa == true) then
+    local cambio = not antes or st == 'fin' or antes.f ~= o.f; for i = 1, 8 do cambio = cambio or antes.a[i] ~= o.a[i] or antes.e[i] ~= o.e[i] end
+    if cambio then local t, n, nt, enModo = tst, nota, notaT, botones[foco] and botones[foco].modo; irMapa(floor(o.f)); if enModo then foco = #botones end; tst, nota, notaT = max(t, .2), n, nt end end
+end)
+R.al('empieza', function(m)
+  if R.anfitrion() or modo ~= 'red' or not MUNDOS[m.m] or not MUNDOS[m.m].niveles[m.i] or not R.num(m.p, 0, 1e5) or type(m.a) ~= 'table' or type(m.b) ~= 'table' then return end
+  mundo = m.m; D.mundo(MUNDOS[mundo].id); R.empieza(m.p); arranca(m.i, ajusta(m.a, m.i), ajusta(m.b, m.i), 2)
+end)
+R.al('pausa', function(m)
+  if modo ~= 'red' or not J.eligio then return end
+  if m.on == true and st == 'juego' and not J.fin then ponPausa() elseif m.on == false and st == 'pausa' then cambia('juego') end
+end)
+R.al('fin', function(m)
+  if not J.eco or m.p ~= R.partida or (st ~= 'juego' and st ~= 'pausa') then return end
+  J.fin = m.gana == true and 'ganado' or 'perdido'; termina{ est = floor(R.num(m.est, 0, 3) or 0), p1 = floor(R.num(m.p1, 0, 1e8) or 0), p2 = floor(R.num(m.p2, 0, 1e8) or 0) }
+end)
+R.al('bomba', function() if R.anfitrion() and st == 'juego' and J.naves[2] and J.eligio then J.bomba(J.naves[2]) end end)
+R.al('sal', function()
+  if modo ~= 'red' then return end
+  if st == 'juego' or st == 'pausa' then
+    if J.eco then irMapa() else J.sueltaPareja(); J.eligio = false; if st == 'pausa' then ponPausa() end; dice(R.nombre()..' lo ha dejado: sigues tú', 5); modo = 'solo' end
+  elseif st == 'fin' and J.duo then irMapa(); dice(R.nombre()..' ha dejado el juego a dobles', 5) end
+end)
 local function pulsa(b) if b and tst > .15 then suena('coraza', 1.7, .7); b.fn(b) end end
 
 ---------------------------------------------------------------- controles
@@ -112,11 +204,16 @@ local function tocaMenu(x, y)
   if st == 'portada' then if tst > .3 then suena('mejora'); irMapa() end; return end
   x, y = campo(x, y); for i, b in ipairs(botones) do if abs(x-b.x) < b.w/2+8 and abs(y-b.y) < b.h/2+6 then foco = i; pulsa(b); return end end
 end
+local ultBomba = 0
+local function tiraBomba(n)
+  n = J.eco and J.nave or n or J.nave
+  if J.eco then if n.bombas > 0 and not n.caida and reloj-ultBomba > .5 then ultBomba = reloj; R.envia{ t = 'bomba' } end else J.bomba(n) end
+end
 function love.touchpressed(id, x, y)
   mostrar = true
   if st ~= 'juego' then tocaMenu(x, y) return end
   local a = cual(x, y)
-  if a == 'pausa' then pausa() elseif a == 'bomba' then J.bomba(); toques[id] = 'nada'
+  if a == 'pausa' then pausa() elseif a == 'bomba' then tiraBomba(); toques[id] = 'nada'
   elseif a then toques[id] = a else toques[id] = 'nave'; arrastre = { id = id, x = x, n = J.nave.x } end
 end
 function love.touchmoved(id, x, y)
@@ -129,18 +226,21 @@ function love.touchreleased(id) if arrastre and arrastre.id == id then arrastre 
 function love.mousepressed(x, y, b, istouch) if not istouch and b == 1 and st ~= 'juego' then tocaMenu(x, y) end end
 local function mueveFoco(dx, dy)
   if #botones == 0 then return end
-  if st == 'mapa' then local d = (dx ~= 0 and dx) or -dy; foco = max(1, min(#botones, foco+d)); if not botones[foco].ab then foco = foco-d end
+  if st == 'mapa' then
+    if botones[foco].modo then if dy < 0 or dx < 0 then foco = 1; for i, b in ipairs(botones) do if b.nodo and b.ab then foco = i end end end return end
+    if dy > 0 then foco = #botones return end
+    local d = (dx ~= 0 and dx) or -dy; foco = max(1, min(#botones, foco+d)); if not botones[foco].ab then foco = foco-d end; foco = max(1, foco)
   else foco = (foco-1+(dy ~= 0 and dy or dx))%#botones+1 end
   foco = max(1, foco)
 end
 local function acepta() if st == 'portada' then if tst > .3 then suena('mejora'); irMapa() end else pulsa(botones[foco]) end end
-local function atras() if st == 'juego' then pausa() elseif st == 'pausa' then cambia('juego') elseif st == 'fin' then irMapa(nivel) elseif st == 'mapa' then cambia('portada') end end
+local function atras() if st == 'juego' then pausa() elseif st == 'pausa' then R.envia{ t = 'pausa', on = false }; cambia('juego') elseif st == 'fin' then if not J.eco then irMapa(nivel) end elseif st == 'mapa' then cambia('portada') end end
 function love.keypressed(k)
   mostrar = false; arrastre = nil
   if love.keyboard.isDown('lgui', 'rgui') then return end
   if k == 'escape' or k == 'p' then atras() return end
   if k == 'm' then musica = not musica; ponMusica(sonando); guarda() return end
-  if st == 'juego' then if k == 'x' or k == 'b' or k == 'down' or k == 's' then J.bomba() end return end
+  if st == 'juego' then if k == 'x' or k == 'b' or k == 'down' or k == 's' then tiraBomba() end return end
   if k == 'return' or k == 'space' or k == 'z' or k == 'kpenter' then acepta()
   elseif k == 'left' or k == 'a' then mueveFoco(-1, 0) elseif k == 'right' or k == 'd' then mueveFoco(1, 0)
   elseif k == 'up' or k == 'w' then mueveFoco(0, -1) elseif k == 'down' or k == 's' then mueveFoco(0, 1) end
@@ -149,7 +249,7 @@ function love.gamepadpressed(j, b)
   mostrar = false; arrastre = nil
   if b == 'back' or j:isGamepadDown('back') then return end
   if b == 'start' then if st == 'juego' or st == 'pausa' then atras() else acepta() end return end
-  if st == 'juego' then if b == 'b' or b == 'y' or b == 'leftshoulder' then J.bomba() end return end
+  if st == 'juego' then if b == 'b' or b == 'y' or b == 'leftshoulder' then tiraBomba(J.naves[dueno(j)]) end return end
   if b == 'a' then acepta() elseif b == 'b' then atras()
   elseif b == 'dpleft' then mueveFoco(-1, 0) elseif b == 'dpright' then mueveFoco(1, 0) elseif b == 'dpup' then mueveFoco(0, -1) elseif b == 'dpdown' then mueveFoco(0, 1) end
 end
@@ -160,18 +260,20 @@ function love.gamepadaxis(j, e, v)                    -- el stick también mueve
   local d = v > .6 and 1 or v < -.6 and -1 or abs(v) < .3 and 0 or nil
   if d and d ~= (ejes[e] or 0) then ejes[e] = d; if d ~= 0 then if e == 'leftx' then mueveFoco(d, 0) else mueveFoco(0, d) end end end
 end
-local function control()
-  local x, f = 0, false; local k = love.keyboard.isDown
+local function control()                              -- devuelve los controles de cada jugador en este aparato
+  local x, f = 0, false; local x2, f2 = 0, false; local k = love.keyboard.isDown
   if k('left', 'a') then x = x-1 end; if k('right', 'd') then x = x+1 end; if k('space', 'z', 'up', 'w') then f = true end
-  for _, j in ipairs(love.joystick.getJoysticks()) do if j:isGamepad() then
-    local a = j:getGamepadAxis('leftx'); if abs(a) > .18 then x = x+a end
-    if j:isGamepadDown('dpleft') then x = x-1 end; if j:isGamepadDown('dpright') then x = x+1 end
-    if j:isGamepadDown('a') or j:isGamepadDown('x') or j:isGamepadDown('rightshoulder') or j:getGamepadAxis('triggerright') > .4 then f = true end
-  end end
+  for _, j in ipairs(pads()) do
+    local x0, fu = 0, false; local a = j:getGamepadAxis('leftx'); if abs(a) > .18 then x0 = x0+a end
+    if j:isGamepadDown('dpleft') then x0 = x0-1 end; if j:isGamepadDown('dpright') then x0 = x0+1 end
+    if j:isGamepadDown('a') or j:isGamepadDown('x') or j:isGamepadDown('rightshoulder') or j:getGamepadAxis('triggerright') > .4 then fu = true end
+    if dueno(j) == 2 and modo == 'mandos' then x2, f2 = x2+x0, f2 or fu else x, f = x+x0, f or fu end
+  end
   for _, a in pairs(toques) do if a == 'izq' then x = x-1 elseif a == 'der' then x = x+1 elseif a == 'fuego' or a == 'nave' then f = true end end
   if x ~= 0 and arrastre then arrastre.n = arrastre.n+(J.nave.x-(arrastre.d or J.nave.x)); arrastre.d = nil end
-  return { x = max(-1, min(1, x)), fuego = f, destino = x == 0 and arrastre and arrastre.d or nil }
+  return { x = max(-1, min(1, x)), fuego = f, destino = x == 0 and arrastre and arrastre.d or nil }, { x = max(-1, min(1, x2)), fuego = f2 }
 end
+function love.joystickremoved() if modo == 'mandos' and st == 'juego' then pausa() end end
 function love.focus(f) if not f then pausa(); if sonando then mus[sonando]:pause() end else ponMusica(sonando) end end
 function love.visible(v) if not v then pausa() end end
 
@@ -190,13 +292,26 @@ local function dibujaBotones()
 end
 local function velo(a) g.origin(); g.setColor(.02, .01, .1, a); g.rectangle('fill', 0, 0, g.getDimensions()); g.translate(ox, oy); g.scale(esc) end
 local function corazon(x, y, k, a) g.setColor(1, .28, .45, a); g.circle('fill', x-5*k, y-3*k, 6*k, 20); g.circle('fill', x+5*k, y-3*k, 6*k, 20); g.polygon('fill', x-10.4*k, y-.6*k, x+10.4*k, y-.6*k, x, y+11*k) end
+local function mejoras(n, x, y, s)                      -- s: hacia dónde crece la fila (-1 izquierda, 1 derecha)
+  local function icono(im, v, a) g.setColor(1, 1, 1, a or 1); D.pon(D.img[im], s < 0 and x or x+24, y, 38); letra(tostring(v), s < 0 and x-27 or x, y-16, 24, BL, 'd'); x = x+s*72 end
+  icono(n.arma == 'laser' and 'm_laser' or 'm_doble', n.nivel); if n.misiles > 0 then icono('m_misil', n.misiles) end; icono('m_bomba', n.bombas, n.bombas > 0 and 1 or .35)
+end
+local function quien(i) if J.eligio then return i == J.nave.i and 'Tú' or R.nombre() end; return i == 1 and 'Azul' or 'Roja' end
 local function marcador()
-  letra(tostring(J.puntos), 106, 12, 34, BL); if J.mult > 1 then letra('x'..J.mult, 106, 50, 24, { .5, 1, .85 }) end
-  local x = 1186; for i = 1, J.vidas do corazon(x-(i-1)*34, 34, 1.25, 1) end
-  local n = J.nave; g.setColor(1, 1, 1)
-  D.pon(D.img[n.arma == 'laser' and 'm_laser' or 'm_doble'], 1190, 82, 38); letra(tostring(n.nivel), 1163, 66, 24, BL, 'd'); g.setColor(1, 1, 1)
-  local q = 1118; if n.misiles > 0 then D.pon(D.img.m_misil, q, 82, 38); letra(tostring(n.misiles), q-27, 66, 24, BL, 'd'); q = q-72 end; g.setColor(1, 1, 1, n.bombas > 0 and 1 or .35)
-  D.pon(D.img.m_bomba, q, 82, 38); letra(tostring(n.bombas), q-27, 66, 24, BL, 'd')
+  if not J.duo then
+    local n = J.nave; letra(tostring(n.puntos), 106, 12, 34, BL); if n.mult > 1 then letra('x'..n.mult, 106, 50, 24, { .5, 1, .85 }) end
+    for i = 1, n.vidas do corazon(1186-(i-1)*34, 34, 1.25, 1) end; mejoras(n, 1190, 82, -1)
+  else for i, n in ipairs(J.naves) do
+    local s = i == 1 and 1 or -1; local x = i == 1 and 106 or 1190; local al = i == 2 and 'd' or nil; local a = n.caida and .45 or 1
+    letra(quien(i), x, 6, 20, D.COLOR[i], al, a); local w = letra(tostring(n.puntos), x, 24, 32, BL, al, a); if n.mult > 1 then letra('x'..n.mult, x+s*(w+10), 31, 24, { .5, 1, .85 }, al) end
+    if n.caida then letra('Caída', x, 62, 26, { 1, .45, .5 }, al) else for k = 1, n.vidas do corazon(x+s*(12+(k-1)*28), 78, 1.02, 1) end; mejoras(n, x+(i == 1 and 10 or 0), 118, s) end
+  end end
+  if J.duo and not J.fin then
+    for i, n in ipairs(J.naves) do
+      if J.t < 4.5 and not n.caida then letra(quien(i), n.x, 556, 24, D.COLOR[i], 'c', min(1, 4.5-J.t)) end
+      if n.caida then letra(n == J.nave and J.eligio and 'Has caído: vuelves si la otra nave coge tu burbuja' or 'Coge la burbuja con la nave dentro para rescatar a la '..(i == 1 and 'azul' or 'roja'), 640, 690, 22, AM, 'c', .75+.25*sin(reloj*6)) end
+    end end
+  if nota then letra(nota, 640, 150, 28, AM, 'c', min(1, notaT)) end
   local b = J.jefe
   if b and not b.muere then
     letra('La Reina del Arrecife', 640, 6, 20, BL, 'c'); g.setColor(.05, .02, .15, .8); g.rectangle('fill', 400, 34, 480, 14, 7); g.setColor(1, .3+.3*b.golpe, .55); g.rectangle('fill', 402, 36, 476*max(0, b.vida/b.max), 10, 5)
@@ -214,7 +329,7 @@ local function dibujaMandos()
     if b.a == 'izq' then g.polygon('fill', b.x-q, b.y, b.x+q*.7, b.y-q, b.x+q*.7, b.y+q) elseif b.a == 'der' then g.polygon('fill', b.x+q, b.y, b.x-q*.7, b.y-q, b.x-q*.7, b.y+q)
     elseif b.a == 'pausa' then g.rectangle('fill', b.x-q*.8, b.y-q, q*.55, q*2); g.rectangle('fill', b.x+q*.25, b.y-q, q*.55, q*2)
     elseif b.a == 'fuego' then for s = 0, 1 do local y = b.y+s*q*.85-q*.2; g.polygon('fill', b.x, y-q*.75, b.x+q*.85, y+q*.1, b.x+q*.85, y+q*.5, b.x, y-q*.3); g.polygon('fill', b.x, y-q*.75, b.x-q*.85, y+q*.1, b.x-q*.85, y+q*.5, b.x, y-q*.3) end
-    else g.setColor(1, 1, 1, J.nave.bombas > 0 and .9 or .3); D.pon(D.img.m_bomba, b.x, b.y, b.r*1.35) end
+    else g.setColor(1, 1, 1, J.nave.bombas > 0 and not J.nave.caida and .9 or .3); D.pon(D.img.m_bomba, b.x, b.y, b.r*1.35) end
   end
 end
 local function portada()
@@ -230,13 +345,13 @@ local function portada()
 end
 local function mapa()
   local m = MUNDOS[mundo]; local tot = 0
-  for i = 1, #m.niveles do local p = prog[clave(mundo, i)]; tot = tot+(p and p[1] or 0) end
+  for i = 1, #m.niveles do local p = logro(mundo, i); tot = tot+(p and p[1] or 0) end
   letra('Mundo '..mundo, 640, 22, 26, CI, 'c'); letra(m.nombre, 640, 46, 54, BL, 'c'); estrella(1130, 52, 18, true); letra(tot..' / '..#m.niveles*3, 1158, 32, 30, BL)
   for i = 1, #m.niveles-1 do local a, b = NODOS[i], NODOS[i+1]; local ab = abierto(mundo, i+1); local n = 9
     for k = 1, n do local q = k/(n+1); local x, y = a[1]+(b[1]-a[1])*q, a[2]+(b[2]-a[2])*q-sin(q*math.pi)*16
       if ab then g.setBlendMode('add'); D.luzEn(x, y, 14, CI, .9); g.setBlendMode('alpha') else g.setColor(.5, .5, .75, .45); g.circle('fill', x, y, 3, 12) end end end
-  for i, b in ipairs(botones) do
-    local f = i == foco; local p = prog[clave(mundo, i)]; local r = 40+(f and 5+2*sin(D.t*5) or 0)
+  for i, b in ipairs(botones) do if b.nodo then
+    local f = i == foco; local p = logro(mundo, i); local r = 40+(f and 5+2*sin(D.t*5) or 0)
     if f then g.setBlendMode('add'); D.luzEn(b.x, b.y, i == 8 and 190 or 110, CI, .75); g.setBlendMode('alpha') end
     if i == 8 then
       local s = D.sh; g.setShader(s); s:send('t', D.t%(2*math.pi)); s:send('modo', 3); s:send('golpe', 0); if b.ab then g.setColor(1, 1, 1) else g.setColor(.12, .09, .25) end; D.pon(D.img.jefe, b.x, b.y, f and 262 or 240); g.setShader()
@@ -246,10 +361,23 @@ local function mapa()
       letra(b.t, b.x, b.y-32, 44, b.ab and BL or { .45, .45, .65 }, 'c')
     end
     if b.ab then for s = -1, 1 do estrella(b.x+s*27, b.y+(i == 8 and 100 or 62)-abs(s)*4, 12, p and p[1] >= s+2) end end
-  end
-  local n = m.niveles[foco]; local p = prog[clave(mundo, foco)]
-  g.setColor(.04, .03, .16, .8); g.rectangle('fill', 290, 622, 700, 78, 26); letra(foco..'. '..n.nombre, 640, 624, 34, BL, 'c')
+  end end
+  dibujaBotones(); local foco = botones[foco].nodo or 0; local n = m.niveles[foco]; local p = logro(mundo, foco)
+  if modo ~= 'solo' then D.nave(1128-34, 588, 46, 0, false, 1); D.nave(1128+34, 588, 46, 0, false, 2) end
+  g.setColor(.04, .03, .16, .8); g.rectangle('fill', 290, 622, 700, 78, 26)
+  local espera = invitada() and (R.otra and R.otra.en and R.nombre()..' elige el nivel' or 'Esperando a que '..R.nombre()..' entre a dobles')
+  if nota then letra(nota, 640, 646, #nota > 66 and 18 or #nota > 48 and 22 or 26, AM, 'c') return end
+  if not n then letra(modo == 'solo' and 'Toca para jugar a dobles' or 'Cambia entre un jugador y dobles', 640, 644, 28, AM, 'c') return end
+  letra(foco..'. '..n.nombre, 640, 624, 34, BL, 'c')
+  if espera then letra(espera, 640, 664, 22, AM, 'c') return end
   letra(p and ('Récord: '..p[2]) or (mostrar and 'Tócalo para jugar' or 'Intro o A para jugar'), 640, 664, 22, AM, 'c')
+end
+local function duelo(r, y)                             -- quién ha sumado más
+  local a, b = r.duo[1], r.duo[2]
+  for i = 1, 2 do local x = 640+(i*2-3)*205; local g_ = r.duo[i] >= r.duo[3-i]
+    g.setColor(.05, .04, .18, .8); g.rectangle('fill', x-180, y, 360, 84, 24); g.setColor(D.COLOR[i][1], D.COLOR[i][2], D.COLOR[i][3], g_ and 1 or .3); g.setLineWidth(g_ and 4 or 2); g.rectangle('line', x-180, y, 360, 84, 24)
+    D.nave(x-132, y+38, 58, 0, false, i); letra(quien(i), x-86, y+8, 24, D.COLOR[i]); letra(tostring(r.duo[i]), x-86, y+32, 38, BL)
+    if a ~= b and g_ then letra('¡Más puntos!', x+166, y+48, 20, AM, 'd') end end
 end
 local function fin()
   local r = resultado; velo(.55*min(1, tst*3))
@@ -257,9 +385,11 @@ local function fin()
     local ult = nivel == #MUNDOS[mundo].niveles
     letra(ult and '¡Arrecife liberado!' or '¡Nivel superado!', 640, 96, 70, BL, 'c')
     for i = 1, 3 do local q = max(0, min(1, tst*3-i*.55)); estrella(640+(i-2)*128, 262-(i == 2 and 14 or 0), 52*(1+(1-q)*.8), r.est >= i, q) end
-    letra(r.puntos..' puntos', 640, 340, 44, AM, 'c'); letra(r.record and '¡Nuevo récord!' or r.est == 3 and 'Sin un solo golpe' or 'Tres estrellas si no te tocan', 640, 394, 26, CI, 'c')
-    if ult then letra('Próximo mundo: '..MUNDOS[mundo].siguiente, 640, 440, 28, RO, 'c') end
-  else letra('Te han hundido', 640, 150, 74, BL, 'c'); letra(J.jefe and not J.jefe.muere and ('A la Reina le quedaba un '..math.ceil(J.jefe.vida/J.jefe.max*100)..' %') or r.puntos..' puntos', 640, 270, 36, AM, 'c'); letra('Conservas las mejoras con las que empezaste', 640, 330, 26, CI, 'c') end
+    if r.duo then duelo(r, 326); if not ult then letra(r.record and '¡Nuevo récord a dobles!' or 'Entre las dos: '..r.puntos, 640, 424, 24, CI, 'c') end
+    else letra(r.puntos..' puntos', 640, 340, 44, AM, 'c'); letra(r.record and '¡Nuevo récord!' or r.est == 3 and 'Sin un solo golpe' or 'Tres estrellas si no te tocan', 640, 394, 26, CI, 'c') end
+    if ult then letra('Próximo mundo: '..MUNDOS[mundo].siguiente, 640, 440+(r.duo and 6 or 0), 28, RO, 'c') end
+  else letra(r.duo and 'Os han hundido' or 'Te han hundido', 640, r.duo and 90 or 150, 74, BL, 'c'); if r.duo then duelo(r, 372) end; letra(J.jefe and not J.jefe.muere and ('A la Reina le quedaba un '..math.ceil(J.jefe.vida/J.jefe.max*100)..' %') or r.puntos..' puntos', 640, 270, 36, AM, 'c'); letra(r.duo and 'Conserváis las mejoras con las que empezasteis' or 'Conservas las mejoras con las que empezaste', 640, 330, 26, CI, 'c') end
+  if r.duo and J.eco then letra('Esperando a '..R.nombre()..'…', 640, 494, 30, AM, 'c') end
   dibujaBotones()
 end
 
@@ -269,13 +399,21 @@ function love.load()
   for n in pairs(VOL) do local d = love.sound.newSoundData('snd/'..n..'.ogg'); S[n] = { i = 0 }; for i = 1, (n == 'muere' or n == 'coraza' or n == 'disparo') and 5 or 3 do S[n][i] = love.audio.newSource(d) end end
   for _, n in ipairs{ 'mus_nivel', 'mus_jefe' } do mus[n] = love.audio.newSource('snd/'..n..'.ogg', 'static'); mus[n]:setLooping(true); mus[n]:setVolume(.5) end
   J.empieza(MUNDOS[1].niveles[1], nil, nil); ponMusica('mus_nivel')
-  if love.filesystem.getInfo('dev.lua') then require('dev')({ J = J, empieza = empieza, irMapa = irMapa, pausa = pausa, prog = prog, st = function() return st end, control = function(f) control = f or control end, mandos = mandos, mostrar = function() return mostrar end }) end
+  if love.filesystem.getInfo('dev.lua') then require('dev')({ J = J, empieza = empieza, irMapa = irMapa, pausa = pausa, prog = prog, st = function() return st end, control = function(f) control = f or control end, mandos = mandos, mostrar = function() return mostrar end, R = R, modo = function(m) if m then modo = m end; return modo end, fin = function() return resultado end }) end
 end
+local sinSenal = 0
 function love.update(dt)
-  dt = min(dt, .1); reloj = reloj+dt; tst = tst+dt
+  dt = min(dt, .1); reloj = reloj+dt; tst = tst+dt; notaT = notaT-dt; if notaT <= 0 then nota = nil end
+  R.mueve(); mandaSala(dt)
   if st == 'juego' then
     acc = acc+dt
-    while acc >= 1/60 and st == 'juego' do J.paso(control()); acc = acc-1/60; avisos(); if J.fin and J.tfin > (J.fin == 'ganado' and 1.9 or 1.6) then termina() end end
+    while acc >= 1/60 and st == 'juego' do
+      local c1, c2 = control(); acc = acc-1/60
+      if J.eco then sinSenal = R.sigue(1/60, c1) and sinSenal+1/60 or 0
+      elseif J.eligio then J.paso(c1, { pon = R.mando.x, fuego = R.mando.fuego }); R.apunta(J.avisos); R.manda(1/60, c1)
+      else J.paso(c1, c2) end
+      avisos(); if not J.eco and J.fin and J.tfin > (J.fin == 'ganado' and 1.9 or 1.6) then termina() end
+    end
   end
   if st ~= 'pausa' then D.pasa(dt) end
 end
@@ -292,7 +430,7 @@ function love.draw()
   if enjuego then
     D.campo()
     for _, a in ipairs(D.textos) do local k = a.t/a.vida; letra(a.s, a.x, a.y-a.tam*.6-40*k, a.tam, a.c, 'c', min(1, (1-k)*2.5)) end
-    g.origin(); g.translate(ox, oy); g.scale(esc); if st == 'juego' then marcador() end
+    g.origin(); g.translate(ox, oy); g.scale(esc); if st == 'juego' then marcador(); if J.eco and sinSenal > 1 then letra('Esperando a '..R.nombre()..'…', 640, 330, 40, AM, 'c') end end
     if D.fogonazo > 0 then g.origin(); if D.rojo then g.setColor(1, .1, .25, D.fogonazo*.7) else g.setColor(.8, .95, 1, D.fogonazo) end; g.rectangle('fill', 0, 0, w, h); g.translate(ox, oy); g.scale(esc) end
     if st == 'pausa' then velo(.6); letra('Pausa', 640, 140, 80, BL, 'c'); dibujaBotones() elseif st == 'fin' then fin() elseif mostrar then dibujaMandos() end
   elseif st == 'portada' then portada() else mapa() end

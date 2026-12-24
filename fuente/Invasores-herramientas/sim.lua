@@ -1,11 +1,12 @@
--- Partidas sin pantalla con un piloto automático, para medir la dificultad. sh probar.sh sim  (N=partidas, TORPE=0..1)
+-- Partidas sin pantalla con un piloto automático, para medir la dificultad. sh probar.sh sim  (N=partidas, TORPE=0..1, NIVEL=n, DUO=1)
 package.path = package.path
 local J = require 'juego'; local M = require 'niveles'
 local N, TORPE = tonumber(os.getenv('N') or 12), tonumber(os.getenv('TORPE') or .35)
 local rnd = love.math.random
-local function piloto(m)                              -- mira cada poco; esquiva lo que cae encima y si no, apunta
+local DUO = os.getenv('DUO') ~= nil
+local function piloto(m, n)                              -- mira cada poco; esquiva lo que cae encima y si no, apunta
   m.t = (m.t or 0)-1/60; if m.t > 0 then return m.ct end
-  m.t = .08+TORPE*.3*rnd(); local n = J.nave; local best, bx = 1e9, n.x
+  m.t = .08+TORPE*.3*rnd(); local best, bx = 1e9, n.x
   for c = -6, 6 do local x = n.x+c*42; if x > 45 and x < 1235 then
     local p = math.abs(c)*.15
     for _, b in ipairs(J.balas) do local tt = (J.YNAVE-b.y)/math.max(60, b.vy); if tt > -.05 and tt < .9 then local d = math.abs(b.x+b.vx*tt-x); if d < 46 then p = p+(46-d)*.5*(1-tt*.6) end end end
@@ -15,7 +16,8 @@ local function piloto(m)                              -- mira cada poco; esquiva
     local j = J.jefe
     if j then ob = math.min(ob, math.abs(j.x-x)); for _, q in ipairs(j.pinzas) do if q.vida > 0 and q.st ~= 'quieta' then local d = math.abs((q.dx or q.x)-x); if d < 130 then p = p+(130-d)*.3 end end end
       if j.at and j.at.q == 'rayo' and j.at.x then local d = math.abs(j.at.x-x); if d < 120 then p = p+(120-d)*.3 end end end
-    for _, q in ipairs(J.mejoras) do if q.y > 300 then ob = math.min(ob, math.abs(q.x-x)*.5) end end
+    for _, q in ipairs(J.mejoras) do if q.y > 300 then ob = math.min(ob, math.abs(q.x-x)*(q.q == 'rescate' and .15 or .5)) end end
+    for _, o in ipairs(J.naves) do if o ~= n and not o.caida then p = p+math.max(0, 90-math.abs(o.x-x))*.02 end end
     if ob < 1e9 then p = p+ob*.012 end
     p = p+rnd()*TORPE*6
     if p < best then best, bx = p, x end end end
@@ -28,13 +30,13 @@ function love.load()
     for i, nv in ipairs(mundo.niveles) do if not os.getenv('NIVEL') or tonumber(os.getenv('NIVEL')) == i then local g, T, V, P, H, A, L = 0, 0, 0, 0, 0, 0, 0
       local guarda
       for k = 1, N do love.math.setRandomSeed(k*7+i)
-        J.empieza(nv, ars, coral); local m = {}; local mb = 0
-        while not (J.fin and J.tfin > 1) and J.t < 400 do J.paso(piloto(m)); mb = math.max(mb, #J.balas)
-          if J.nave.inv <= 0 and J.vidas == 1 and #J.balas > 5 and J.nave.bombas > 0 and rnd() < .02 then J.bomba() end; J.avisos = {} end
-        if J.fin == 'ganado' then g = g+1; guarda = J.arsenal() end; T = T+J.t; V = V+J.vidas; P = P+J.puntos; H = H+J.golpes; if J.jefe then L = L+J.jefe.vida/J.jefe.max/N end; A = math.max(A, mb)
+        J.empieza(nv, ars, coral, DUO and (ars or {}) or nil); local m, m2 = {}, {}; local mb = 0
+        while not (J.fin and J.tfin > 1) and J.t < 400 do J.paso(piloto(m, J.naves[1]), DUO and piloto(m2, J.naves[2]) or nil); for _, a in ipairs(J.avisos) do if a.t == 'caida' then C2 = (C2 or 0)+1/N end end; mb = math.max(mb, #J.balas)
+          for _, n in ipairs(J.naves) do if n.inv <= 0 and n.vidas == 1 and #J.balas > 5 and n.bombas > 0 and rnd() < .02 then J.bomba(n) end end; J.avisos = {} end
+        if J.fin == 'ganado' then g = g+1; guarda = J.arsenal() end; T = T+J.t; local tp, th, tv = J.total(); V = V+tv; P = P+tp; H = H+th; if J.jefe then L = L+J.jefe.vida/J.jefe.max/N end; A = math.max(A, mb)
       end
       ars = guarda or ars
-      print(('%d.%d %-24s gana %3d%%  %5.1f s  golpes %.1f  puntos %5d  balas max %d  arma %s%d misil %d  jefe %.2f'):format(w, i, nv.nombre, g/N*100, T/N, H/N, P/N, A, ars and ars.arma or '-', ars and ars.nivel or 0, ars and ars.misiles or 0, L))
+      print(('%d.%d %-24s gana %3d%%  %5.1f s  golpes %.1f  puntos %5d  balas max %d  arma %s%d misil %d  jefe %.2f  caídas %.1f'):format(w, i, nv.nombre, g/N*100, T/N, H/N, P/N, A, ars and ars.arma or '-', ars and ars.nivel or 0, ars and ars.misiles or 0, L, C2 or 0)); C2 = 0
     end end
   end
   love.event.quit()
