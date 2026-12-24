@@ -24,8 +24,9 @@ function R.cam(m, dt, snap)
   local tx = b.x + b.vx*.35
   local ty = b.y*.7 + b.vy*.2
   local hx, hy = H/2/(S*KY), W/2/S
-  tx = max(-HL - 6 + hx, min(HL + 6 - hx, tx))
-  ty = max(-HW - 5 + hy, min(HW + 5 - hy, ty))
+  -- deja ver las vallas y las primeras filas de la grada
+  tx = max(-HL - 12 + hx, min(HL + 13 - hx, tx))
+  ty = max(-HW - 11 + hy, min(HW + 11 - hy, ty))
   if snap then m.camX, m.camY = tx, ty end
   m.camX = m.camX or tx; m.camY = m.camY or ty
   local k = min(1, dt*3.4)
@@ -35,6 +36,7 @@ end
 
 ---------------------------------------------------------------- recursos
 local pixel, crowd, vignette
+local standImg, adsImg, adQ, benchImg
 local JUG = {}            -- texturas de los jugadores: dos capas por imagen
 local LAYER = {shadow={0, 0}, outline={0, 1}, boots={1, 0}, socks={1, 1}, skin={2, 0}, shorts={2, 1}, shirt={3, 0},
   shirt2_solid={3, 1}, shirt2_stripes={4, 0}, shirt2_band={4, 1}, shirt2_sash={5, 0}, hands={5, 1}, hair={6, 0}, spec={6, 1},
@@ -93,7 +95,24 @@ function R.load()
   grassImg = g.newImage('sprites/cesped.png')
   grassImg:setWrap('repeat', 'repeat')
   local TILE = 12
-  grassQ = g.newQuad(0, 0, (2*HL + 12)/TILE*256, (2*HW + 12)/TILE*256, 256, 256)
+  local gw = grassImg:getWidth()
+  grassQ = g.newQuad(0, 0, (2*HL + 12)/TILE*gw, (2*HW + 12)/TILE*gw, gw, gw)
+  R.grassK = TILE/gw
+  -- grada con público, vallas y banquillos (imágenes generadas; si faltan se dibuja lo de antes)
+  local function img(n, wrap)
+    if not love.filesystem.getInfo(n) then return nil end
+    local i = g.newImage(n, {mipmaps=true})
+    i:setFilter('linear', 'linear')
+    if wrap then i:setWrap('repeat', 'clamp') end
+    return i
+  end
+  standImg = img('sprites/grada.jpg', true)
+  adsImg = img('sprites/vallas.png')
+  benchImg = img('sprites/banquillo.png')
+  if adsImg then
+    adQ = {}
+    for i = 1, floor(adsImg:getHeight()/72) do adQ[i] = g.newQuad(0, (i - 1)*72 + 1, 320, 70, adsImg:getDimensions()) end
+  end
   -- público
   crowd = g.newSpriteBatch(pixel, 14000, 'static')
   local rng = love.math.newRandomGenerator(7)
@@ -152,14 +171,31 @@ local function drawPitch(m, fonts)
   g.applyTransform(worldT())
   g.setColor(.08, .09, .13)
   g.rectangle('fill', -HL - 40, -HW - 40, 2*HL + 80, 2*HW + 80)
-  g.setColor(.12, .13, .18)
-  for r = 0, 13 do
-    g.rectangle('fill', -HL - 14, HW + 8.7 + r, 2*HL + 28, .45)
-    g.rectangle('fill', -HL - 14, -HW - 9.3 - r, 2*HL + 28, .45)
-  end
   local bounce = m.phase == 'goal' and abs(sin(m.phaseT*14))*.3 or 0
-  g.setColor(1, 1, 1)
-  g.draw(crowd, bounce, 0)
+  if standImg then
+    -- gradas: la imagen se repite a lo largo; 14 m de fondo. Arriba y abajo de frente, a los lados girada hacia el campo
+    local k = 14/standImg:getHeight()
+    local iw, ih = standImg:getDimensions()
+    local nl = cond.night and .78 or 1
+    g.setColor(nl, nl, nl)
+    local qs = g.newQuad(0, 0, (2*HL + 30)/k, ih, iw, ih)
+    g.draw(standImg, qs, -HL - 15, -HW - 23 - bounce, 0, k, k)
+    g.draw(standImg, qs, HL + 15, HW + 23 + bounce, math.pi, k, k)
+    local qe = g.newQuad(120, 0, (2*HW + 46)/k, ih, iw, ih)
+    g.draw(standImg, qe, HL + 22 + bounce, -HW - 23, math.pi/2, k, k)
+    g.draw(standImg, qe, -HL - 8 + bounce, -HW - 23, math.pi/2, k, k)
+    -- pasillo oscuro entre la grada y las vallas
+    g.setColor(.07, .08, .11)
+    g.rectangle('fill', -HL - 8, -HW - 9, 2*HL + 16, 2*HW + 18)
+  else
+    g.setColor(.12, .13, .18)
+    for r = 0, 13 do
+      g.rectangle('fill', -HL - 14, HW + 8.7 + r, 2*HL + 28, .45)
+      g.rectangle('fill', -HL - 14, -HW - 9.3 - r, 2*HL + 28, .45)
+    end
+    g.setColor(1, 1, 1)
+    g.draw(crowd, bounce, 0)
+  end
   -- césped
   g.setColor(.2, .5, .23)
   g.rectangle('fill', -HL - 6, -HW - 6, 2*HL + 12, 2*HW + 12)
@@ -172,7 +208,7 @@ local function drawPitch(m, fonts)
     if i % 2 == 0 then g.setColor(0, 0, 0, .05); g.rectangle('fill', -HL, -HW + i*2*HW/10, 2*HL, 2*HW/10) end
   end
   g.setColor(1, 1, 1)
-  g.draw(grassImg, grassQ, -HL - 6, -HW - 6, 0, 12/256, 12/256)
+  g.draw(grassImg, grassQ, -HL - 6, -HW - 6, 0, R.grassK, R.grassK)
   -- desgaste: bocas de gol, puntos de penalti, centro y bandas, más manchas de riego
   local ww, wh = wearImg:getDimensions()
   g.setColor(1, 1, 1, cond.rain and .7 or 1)
@@ -183,6 +219,32 @@ local function drawPitch(m, fonts)
   g.rectangle('fill', -HL - 6, -HW - 6.8, 2*HL + 12, 1.3)
   g.rectangle('fill', HL + 5.5, -HW - 6, 1.3, 2*HW + 12)
   g.rectangle('fill', -HL - 6.8, -HW - 6, 1.3, 2*HW + 12)
+  if adsImg then
+    -- vallas luminosas: carteles de 6,6 m seguidos; un parpadeo suave
+    local bw, bh = 6.6, 1.5
+    local kx, ky = bw/320, bh/70
+    local tt = love.timer.getTime()
+    local n = 0
+    local function board(x, y, r)
+      n = n + 1
+      local pl = (cond.night and .96 or .9) + .04*sin(tt*1.7 + n)
+      g.setColor(pl, pl, pl)
+      g.draw(adsImg, adQ[(n*3 + floor(tt/9)) % #adQ + 1], x, y, r, kx, ky)
+    end
+    for i = -8, 7 do
+      board(-HL - 5 + (i + 8)*bw + .4, -HW - 5.5, math.pi)                -- banda izquierda (se lee desde el campo)
+      board(-HL - 5 + (i + 9)*bw + .4 - bw, HW + 5.5, 0)
+    end
+    for i = -6, 5 do
+      board(HL + 7, i*bw, math.pi/2)                                       -- fondos
+      board(-HL - 5.5, i*bw, math.pi/2)
+    end
+  end
+  if benchImg then
+    local k = 9/benchImg:getWidth()
+    g.setColor(1, 1, 1)
+    for _, x in ipairs{-16, 7} do g.draw(benchImg, x, -HW - 4.5, 0, k, k) end
+  end
   -- líneas
   g.setColor(LINE)
   g.setLineWidth(.15)
@@ -206,6 +268,7 @@ local function drawPitch(m, fonts)
   end
   g.pop()
   -- textos de las vallas laterales (en vertical) y de fondo
+  if adsImg then return end
   local f = fonts[18]
   g.setFont(f)
   local t = love.timer.getTime()
@@ -598,6 +661,8 @@ function R.clearFx() parts, confetti = {}, {} end
 ---------------------------------------------------------------- escena
 local items = {}
 function R.liftUnit() return S*KZ end
+-- zoom de la cámara: 1 es lo normal
+function R.setZoom(z) S = 21*(z or 1); R.S = S end
 
 function R.drawMatch(m, fonts, ctrl1, ctrl2)
   camX, camY = m.camX or 0, m.camY or 0

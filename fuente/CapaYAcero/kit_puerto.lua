@@ -1,5 +1,6 @@
 -- KIT · PUERTO: barcos, muelles, grúas y agua. Amplía el kit base con piezas para ambientes marineros.
 local K = require 'kit'
+local L = require 'level'
 local lg = love.graphics
 local sin, cos, pi, abs, min, max, floor = math.sin, math.cos, math.pi, math.abs, math.min, math.max, math.floor
 local col, rim, lightc, hash, seen = K.col, K.rim, K.lightc, K.hash, K.seen
@@ -19,6 +20,12 @@ local function mast(mx, y, m, t, seed)
   end
   for i, yd in ipairs(m.yards or {}) do
     local yy, hw = y-yd[1], yd[2]/2
+    if K.box and K.box.furled then
+      -- vela cosida a su verga: largada (con un poco de vaivén) o aferrada
+      if yd[3] then K.sprite('sail', mx, yy-4, hw*2.05, yd[3]*1.12*(1+0.02*sin(t*0.8+mx)), 0.5, 0.02, 0.92)
+      else K.sprite('furled', mx, yy, hw*2.05, nil, 0.5, 0.14, 0.95) end
+      goto next
+    end
     if yd[3] then -- vela largada: paño con costuras, algo hinchado
       local bh = yd[3]
       local bulge = 10 + sin(t*0.8+mx)*3
@@ -33,6 +40,7 @@ local function mast(mx, y, m, t, seed)
     end
     col('wood', 0.8); rect(mx-hw, yy-3, hw*2, 6)
     rim(0.4); rect(mx-hw, yy-3, hw*2, 1.4)
+    ::next::
   end
   local fl = sin(t*3+mx)*4
   col(m.flag or 'cloth1'); lg.polygon('fill', mx+2, y-h-2, mx+46, y-h+7+fl, mx+2, y-h+16)
@@ -43,7 +51,22 @@ end
 function K.solid.hull(s, i)
   local x, y, w, t = s.x, s.y, s.w, K.t
   for n, m in ipairs(s.masts or {}) do mast(x+m.dx, y, m, t, i+n) end
-  col('hull'); rect(x, y, w, 320)
+  if K.box and K.box.hull then
+    -- casco pintado de una pieza: la cubierta va del píxel 228 al 1835 y se pisa a la altura 225.
+    -- La popa queda del lado del castillo.
+    if s.flip == nil then
+      s.flip = false
+      for _, c in ipairs(L.solids) do if c.kind == 'castle' and c.x > x+w/2 and c.x < x+w then s.flip = true end end
+    end
+    local sx = w/(1835-228)
+    lg.push(); lg.translate(s.flip and x+w or x, y); if s.flip then lg.scale(-1, 1) end
+    col({1, 1, 1}, 1.05); lg.draw(K.img.hull, K.oq.hull, 0, 0, 0, sx, sx, 228, 225)
+    lg.pop()
+    rim(0.45); rect(x, y, w, 1.4)
+    return
+  end
+  if not (K.lod >= 1 and K.fill('wood', x, y, w, 320, 'hull', 1, x, y, 190)) then col('hull'); rect(x, y, w, 320) end
+  col('hull')
   lg.polygon('fill', x+w, y, x+w+78, y-20, x+w+30, y+130, x+w, y+170)
   lg.polygon('fill', x, y, x-30, y-10, x-20, y+150, x, y+170)
   col('wood', 0.9); lg.setLineWidth(6); lg.line(x+w+50, y-12, x+w+200, y-74)
@@ -67,7 +90,20 @@ end
 -- castillo de popa: galería de ventanas, tallas doradas y farol
 function K.solid.castle(s, i)
   local x, y, w, h = s.x, s.y, s.w, s.h
-  col('hull', 1.15); rect(x-22, y, w+22, h+8)
+  if K.box and K.box.castle then
+    -- la barandilla sobresale por encima de donde se pisa; lo que sobra por abajo no se dibuja
+    local b = K.box.castle
+    K.cq = K.cq or lg.newQuad(b[1], b[2], b[3], 1382-b[2], K.img.castle:getDimensions())
+    local sy = h/(1382-1184)
+    col({1, 1, 1}, 1.05); lg.draw(K.img.castle, K.cq, x-4, y+h, 0, (w+8)/b[3], sy, 0, 1382-b[2])
+    for k = 0, 3 do
+      local wx = x+w*(0.225+k*0.16)
+      lg.setBlendMode('add'); lightc(0.3); rect(wx-10, y+20, 20, 32); lg.setBlendMode('alpha')
+      K.halo(wx, y+36, 50, wx)
+    end
+    return
+  end
+  if not (K.lod >= 1 and K.fill('wood', x-22, y, w+22, h+8, 'hull', 1.15, x, y, 190)) then col('hull', 1.15); rect(x-22, y, w+22, h+8) end
   col('cloth4', 0.85); rect(x-24, y+8, w+24, 4); rect(x-24, y+h-10, w+24, 4)
   for k = 0, floor((w-30)/46) do
     local wx = x+14+k*46
@@ -91,6 +127,10 @@ end
 
 -- cofa: plataforma en lo alto del palo
 function K.solid.nest(s, i)
+  if K.box and K.box.nest then
+    local b = K.box.nest
+    K.sprite('nest', s.x+s.w/2, s.y, s.w+8, nil, 0.5, (762-b[2])/b[4], 1); return
+  end
   col('wood', 0.75); lg.polygon('fill', s.x+8, s.y+s.h, s.x+s.w-8, s.y+s.h, s.x+s.w-30, s.y+s.h+34, s.x+30, s.y+s.h+34)
   col('wood', 1.2); rect(s.x, s.y, s.w, s.h)
   col('iron', 1.6)
@@ -101,6 +141,7 @@ end
 
 -- verga con la vela aferrada: sirve de escalón
 function K.solid.yard(s, i)
+  if K.sprite('furled', s.x+s.w/2, s.y, s.w+20, nil, 0.5, 0.09, 1) then rim(0.5); rect(s.x-4, s.y, s.w+8, 1.4); return end
   col('sail', 0.85)
   for k = 0, 5 do lg.ellipse('fill', s.x+s.w*(k+0.5)/6, s.y+s.h+5, s.w/11, 7) end
   col('wood', 1.1); rect(s.x-6, s.y, s.w+12, s.h)
@@ -114,9 +155,11 @@ function K.solid.quay(s, i)
   local wy = K.waterY or (s.y+140)
   col('leaf', 0.8, 0.5); rect(s.x, wy-46, s.w, 60)
   K.shadeDown(s.x, s.y+10, s.w, hgt)
+  if not K.strip('coping', s.x-5, s.y, s.w+10, 24, 0.95, 0) then
   col('trim', 1.05); rect(s.x-5, s.y, s.w+10, 12)
   col('trim', 0.8)
   for k = 0, floor(s.w/64) do rect(s.x+k*64, s.y, 1.5, 12) end
+  end
   rim(0.7); rect(s.x-5, s.y, s.w+10, 2)
   for k = 0, floor((s.w-80)/260) do
     local bx = s.x+50+k*260
@@ -133,6 +176,7 @@ function K.solid.pier(s, i)
     rect(px, s.y+s.h, 10, 400)
     if k > 0 then lg.setLineWidth(3); lg.line(px+5, s.y+s.h+10, px-65, s.y+s.h+70) end
   end
+  if K.strip('plank', s.x-4, s.y, s.w+8, s.h+2, 1.05, 0) then rim(0.55); rect(s.x-4, s.y, s.w+8, 1.8); return end
   col('wood', 1.2); rect(s.x-4, s.y, s.w+8, s.h)
   col('wood', 0.75)
   for k = 1, floor(s.w/22) do rect(s.x+k*22, s.y, 1.2, s.h) end
@@ -142,6 +186,12 @@ end
 -- barca de remos amarrada
 function K.solid.boat(s, i)
   local x, y, w = s.x, s.y, s.w
+  if K.box and K.box.boat then
+    -- la barca toca el agua; se pisa sobre las tablas que cubren su carga
+    for k = 0, 3 do K.sprite('crate', x+w*(k+0.5)/4, y+52, w/4, 42, 0.5, 1, 0.8) end
+    K.strip('plank', x-2, y, w+4, 14, 1.05, 0); rim(0.55); rect(x-2, y, w+4, 1.6)
+    K.sprite('boat', x+w/2, y+92, w+64, 60, 0.5, 1, 1.05); return
+  end
   col('hull', 1.2); lg.polygon('fill', x-22, y, x+w+22, y, x+w+4, y+40, x-4, y+40)
   col('hull', 0.8); rect(x-16, y+14, w+32, 1.5); rect(x-10, y+27, w+20, 1.5)
   col('cloth3', 0.9); rect(x-20, y+3, w+40, 4)
@@ -155,6 +205,17 @@ end
 K.prop.crane = function(p)
   local x, y = p.x, p.y
   if not seen(x-60, y-320, 300, 330) then return end
+  if K.box and K.box.crane then
+    local s = 170/(458-189)                              -- la polea cae donde siempre
+    local b = K.box.crane
+    local tx, ty = x+170, y-(1012-602)*s
+    local sw = sin(K.t*1.1+x)*10
+    col('iron', 1.6); lg.setLineWidth(1.8); lg.line(tx, ty+8, tx+sw, y-150); lg.line(tx+sw, y-150, tx-17+sw, y-138); lg.line(tx+sw, y-150, tx+17+sw, y-138)
+    K.sprite('crate', tx+sw, y-94, 48, 46, 0.5, 1, 0.95)
+    col({1, 1, 1}, 1); lg.draw(K.img.crane, K.oq.crane, x, y+1, 0, s, s, 189-b[1], b[4])
+    K.sprite('wheel', x, y-62, 78, 78, 0.5, 0.5, 1.05, K.t*0.2)
+    return
+  end
   col('wood', 0.9); rect(x-8, y-250, 16, 250)
   lg.setLineWidth(10); lg.line(x, y-230, x+170, y-300)
   lg.setLineWidth(6); lg.line(x, y-120, x+90, y-266); lg.line(x-50, y, x, y-90); lg.line(x+50, y, x, y-90)
@@ -172,6 +233,7 @@ K.prop.crates = function(p)
   local x, y = p.x, p.y
   if not seen(x-10, y-100, 130, 110) then return end
   local function crate(cx, cy, s)
+    if K.sprite('crate', cx, cy+1, s+4, s+3, 0, 1, 0.9) then return end
     col('wood', 1.1); rect(cx, cy-s, s, s)
     col('wood', 0.7); lg.setLineWidth(2); lg.rectangle('line', cx+1, cy-s+1, s-2, s-2); lg.line(cx+1, cy-s+1, cx+s-1, cy-1)
     rim(0.4); rect(cx+s-3, cy-s, 3, s); rim(0.5); rect(cx, cy-s, s, 1.6)
@@ -181,6 +243,12 @@ end
 
 -- barco al fondo: casco, palos y velas aferradas
 function K.ship(x, base, w, h, seed)
+  local n = w > 330 and 'galleon' or 'caravel'
+  local side = hash(seed, 5) > 0.5 and -1 or 1
+  if K.sprite(n, x+w/2, base+6, side*w*(n == 'galleon' and 1.25 or 1.05), w*(n == 'galleon' and 1.05 or 0.99), 0.5, 1, 1) then
+    if hash(seed, 9) > 0.4 then K.halo(x+w/2-side*w*0.58, base-w*0.42, 30, seed) end
+    return
+  end
   local y = base - h*0.16
   col('hull', 0.9); lg.polygon('fill', x, y, x+w, y-h*0.04, x+w+w*0.08, y-h*0.07, x+w*0.94, base+30, x+w*0.06, base+30)
   col('hull', 1.2); rect(x-w*0.02, y-h*0.08, w*0.2, h*0.09)

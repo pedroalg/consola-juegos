@@ -1,7 +1,7 @@
 function love.conf(t)
   t.identity = "capayacero"
   t.version = "11.0"
-  t.window.title = "Capa y Acero"
+  t.window.title = "El Capitán de las Sombras"
   t.window.width, t.window.height = 1280, 720
   t.window.msaa = 4
   t.window.resizable = true

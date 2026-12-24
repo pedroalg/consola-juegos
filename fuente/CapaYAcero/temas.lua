@@ -1,10 +1,13 @@
 -- AMBIENTES: cada tema describe el cielo y los planos de fondo. Un nivel elige el suyo con L.theme.
 -- Los planos se componen solos con edificios del kit; "mix" reparte qué se construye y con qué peso.
+-- painting: lámina pintada (img/*.jpg) que hace de cielo y de horizonte; sustituye al sol, las nubes, las
+-- cordilleras y el primer plano de layers, que solo se dibujan si falta la imagen.
 -- Opciones de un tema: sky, sun (moon=true para luna), stars, cloud, birds, ridges (cordilleras), layers,
 -- water (lámina de agua tras un plano), front (bruma y siluetas), particles (embers, snow, mist, dust),
 -- lightning, rim (color del contraluz), shade (luz del plano de juego), colors (cambia colores del kit), snow.
 return {
   villa = {
+    painting = 'fondo_villa',
     sky = {{0, 0.02, 0.02, 0.075}, {0.34, 0.075, 0.045, 0.17}, {0.56, 0.23, 0.08, 0.23},
            {0.72, 0.55, 0.16, 0.18}, {0.85, 0.88, 0.36, 0.15}, {1, 0.97, 0.56, 0.24}},
     sun = {x=0.7, y=588},
@@ -24,6 +27,7 @@ return {
   },
   -- Puerto al amanecer: luz fría y dorada, la ciudad al otro lado del río y barcos fondeados
   arenal = {
+    painting = 'fondo_arenal', sheets = {'puerto', 'casco'},
     sky = {{0, 0.10, 0.17, 0.30}, {0.35, 0.22, 0.34, 0.47}, {0.6, 0.52, 0.52, 0.56},
            {0.76, 0.88, 0.66, 0.52}, {0.9, 1.0, 0.82, 0.56}, {1, 1.0, 0.9, 0.7}},
     stars = false,
@@ -47,6 +51,7 @@ return {
   },
   -- Palacio de noche: muros oscuros, ventanales con luna, columnas y polvo en la luz de las velas
   alcazar = {
+    painting = 'fondo_alcazar',
     sky = {{0, 0.03, 0.02, 0.05}, {0.6, 0.07, 0.04, 0.07}, {1, 0.12, 0.07, 0.07}},
     stars = false, birds = false, cloud = false,
     rim = {1, 0.78, 0.45}, shade = 0.74, particles = 'dust', music = 'alcazar',
@@ -63,6 +68,7 @@ return {
   },
   -- Sierra en ventisca: cielo plomizo, cumbres nevadas, pinares, relámpagos y nieve al viento
   sierra = {
+    painting = 'fondo_sierra',
     sky = {{0, 0.04, 0.06, 0.11}, {0.4, 0.11, 0.15, 0.23}, {0.75, 0.24, 0.29, 0.38}, {1, 0.36, 0.4, 0.48}},
     stars = false, birds = false,
     cloud = {dark={0.06, 0.08, 0.13, 0.7}, lit={0.5, 0.56, 0.68, 0.3}},
@@ -79,7 +85,7 @@ return {
        h=520, jitter=40, mix={{'pines', 5}, {'crag', 2}, {'church', 0.5}}, mass='rock', massY=-14,
        veil={0.5, 0.56, 0.68, 0.3}, fog={0.7, 0.76, 0.88, 0.3}, glow=0.5},
       {par=0.4, vpar=0.13, base=800, scale=0.85, shade=0.42, depth=0.2, haze={0.16, 0.2, 0.3}, lod=1, seed=102, chunks=3, ch=640, dpi=1.25,
-       h=520, jitter=30, mix={{'pines', 5}, {'crag', 1.6}}, mass='rock', massY=-14,
+       h=520, jitter=30, mix={{'pines', 1}}, mass='rock', massY=-14,
        veil={0.3, 0.36, 0.48, 0.25}, fog={0.6, 0.66, 0.8, 0.3}, glow=0.8},
     },
   },

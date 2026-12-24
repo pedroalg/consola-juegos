@@ -4,7 +4,7 @@ No hace falta LÖVE instalado: usan Python con `lupa` (LuaJIT) y `cairocffi`.
 
 - `python3 run.py . ../CapaYAcero`: arranca el juego con un LÖVE simulado (`mock.lua`), dibuja todos los estados y un autómata recorre el nivel entero (`prueba.lua`). Falla si el nivel no se puede terminar.
 - `python3 render.py . ../CapaYAcero salida/`: dibuja capturas de revisión (`fotos.lua`) traduciendo `love.graphics` a cairo.
-- `python3 render.py . ../CapaYAcero salida/ caratula.lua`: genera `cover.png`.
+- `python3 imagenes.py <carpeta con los png>`: crea `../CapaYAcero/img/` y `cover.png` con las imágenes de ElevenLabs. Los originales están en los archivos del proyecto, `capa-y-acero/imagenes-originales/`. Cambiar `version.lua` antes: la carátula lleva la versión.
 
 El nivel está en `../CapaYAcero/level.lua`; el movimiento y la esgrima en `game.lua`; todo el dibujo en `art.lua`.
 Para publicar: `cd fuente/CapaYAcero && zip -9 -r -X ../../juegos/CapaYAcero.love . -x '.*'`
@@ -16,15 +16,56 @@ Para publicar: `cd fuente/CapaYAcero && zip -9 -r -X ../../juegos/CapaYAcero.lov
   y según el acto `hazards` (púas), `ropes` (sogas), `levers` (palancas), `water`, `wind`; además enemigos, doblones, faroles y carteles.
 - `temas.lua` — **ambientes**: cielo, sol o luna, cordilleras, planos de fondo (`mix` de piezas), agua, niebla, partículas,
   relámpagos, color del contraluz, nieve, y la `music` y el `ambient` del acto.
+- `img/` — láminas pintadas de cada acto (`painting` del tema: cielo y horizonte), `portada.jpg` (título) y `tex_*.png`, texturas grises que `K.fill` tiñe
+  con el color del material. `render.py` no las carga: para verlas hay que abrir el juego con LÖVE. Si falta una, se dibuja lo antiguo por código.
+- `figura.lua` — personajes pintados: coloca las piezas de `img/pj_*.png` sobre el esqueleto que mueve `art.lua` (posturas, capa, muelles). Escalas y puntos
+  de giro están ahí; los recuadros, en `piezas.lua` (lo escribe `piezas.py`). `K.sprite` dibuja los objetos pintados.
+- Decorado pintado (1.6): `huecos.png` (ventanas, portada, chimenea), `remates.png` (chapitel, cúpula, campanario, portón, reja), `franjas.png` (aleros, cornisas,
+  tablones, muelle, balaustrada: `K.strip` las repite en espejo y `K.slope` las recorta en tejado), y `puerto.png` y `casco.png`, que solo se cargan en los temas que las
+  piden con `sheets`. Son solo dibujo: donde se pisa lo sigue diciendo `L.solids`.
 - `kit.lua` — piezas base (muros, huecos, remates, vegetación, atrezo, edificios). Se amplía por ambiente:
   `kit_puerto.lua` (barcos, muelles, grúa, agua), `kit_palacio.lua` (mármol, lámparas, ventanales, columnas, palancas),
   `kit_sierra.lua` (roca, nieve, pinos, braseros). Un ambiente nuevo es otro `kit_*.lua` que añade a `K.solid`, `K.prop` y `K.sizes`.
 - `fondo.lua` — compone los planos del tema con el kit y los guarda en lienzos al cargar el acto.
-- `musica.lua` — secuenciador: cada pieza se escribe como texto (una nota por paso) y se compone al cargar. `sfx.lua` tiene los efectos.
+- `sfx.lua` — efectos, ambiente y música desde `snd/*.ogg` (hechos con ElevenLabs). Un efecto con varias tomas (`clang1`, `clang2`...) las alterna; el número va en `TOMAS`. La `music` y el `ambient` de un tema son `snd/mus_*.ogg` y `snd/amb_*.ogg`.
 - `game.lua` — reglas: movimiento, esgrima, enemigos (guard, archer, sailor, halberd, monk, elite), andamios, tejas, rejas, sogas, viento.
 
 ## Pruebas
 
 - `python3 run.py . ../CapaYAcero [acto] [v]`: el autómata recorre todos los actos (o uno). Sus rutas están en `rutas/N.lua`.
 - `ACT=2 python3 render.py . ../CapaYAcero salida/ fotos2.lua`: capturas de un acto.
-- `python3 audio.py . ../CapaYAcero salida/`: compone la música a WAV y comprueba pico, volumen y tonalidad.
+- `python3 sonidos.py <carpeta con los mp3>`: recorta e iguala los mp3 de ElevenLabs y crea `../CapaYAcero/snd/`. Los originales están en los archivos del proyecto, `capa-y-acero/sonidos-originales/`.
+- `python3 piezas.py <carpeta con las hojas>`: crea `img/pj_*.png`, `objetos.png`, `arboles.png` y `piezas.lua`. Las hojas (3x3 por personaje, 4x4 los objetos) están también en `imagenes-originales/`.
+
+## 2.0: El Capitán de las Sombras (la historia dentro del juego)
+
+El juego pasa a llamarse El Capitán de las Sombras (título, carátula y catálogo). El archivo sigue siendo
+`juegos/CapaYAcero.love` y la carpeta de guardado `capayacero`, para que la Consola lo trate como el mismo cartucho.
+El guion completo está en el documento «El Capitán de las Sombras: Biblia y capítulo 1».
+
+- `escena.lua`: motor de escenas. Una escena detiene el juego (`G.st = 'scene'`) y es una lista de pasos: réplica,
+  acotación, ilustración a toda pantalla (`img/esc_*.jpg`), rótulo, carta, espera de pulsaciones, raya de tinta,
+  sonido o función. Se avanza con salto, espada, Intro o un toque; se salta con Esc, Start o tocando arriba a la
+  derecha, y al saltarla sus funciones se ejecutan igual. Además: frases sueltas (`E.say`, subtítulos mientras se
+  juega), disparadores por lugar, sucesos (`E.event` desde game.lua: rewind, jump2, walljump, parry, hurt,
+  guardbreak, turno, fase2, fase3, tiro, bossdown, respawn, door), personajes que no pelean (`E.npc`, `E.walk`)
+  y nombres escondidos (se guardan en `nombres.txt`).
+- `cap1.lua`: el capítulo 1 como datos: escenas, disparadores, sucesos, nombres y su dibujo propio (vecinos de la
+  corrala, figuras del desván, círculo de tiza, nieve de la memoria). Un nivel tiene historia si pone `L.story`.
+  Un capítulo nuevo es otro `capN.lua` y su nivel.
+- game.lua: enemigos `still=true` (quietos como figuras; un golpe por sorpresa les rompe la guardia), jefe con
+  fases cuando el nivel tiene historia (1: espera mientras viven los de `zone='jefe'`; 2: anuncia sus golpes y da
+  pasos de lado; 3, con 5 de vida o menos: embestida, cadenas de tres y un tiro de pistola) y queda de rodillas
+  en vez de morir. `G.night` oscurece el nivel y saca la luna (tras la campana).
+- Personajes nuevos `urraca` e `ibarra` (hojas en piezas.py); ilustraciones `esc_caida, esc_celda, esc_sacristia,
+  esc_gabinete` (imagenes.py las pasa a jpg). La carátula ya lleva el título nuevo.
+- prueba.lua pasa todas las escenas dibujándolas y luego el autómata recorre el nivel saltándolas.
+- Sin hacer del guion del capítulo 1: voces grabadas, sonidos nuevos (matracas, pluma, saeta, viola), remates
+  según el lugar, procesión en la calle, patada a la antorcha, corchetes que se rinden en vez de caer.
+
+## 2.1: la historia mientras se juega
+
+A Pedro la 2.0 le pareció «mucho texto e interrupción». Desde la 2.1 solo tres escenas detienen el juego (apertura,
+campana y final, las tres acortadas); todo lo demás son frases sueltas de `cap1.lua` (`say` en los disparadores) y los
+nombres escondidos salen en una tarjeta que no para la partida (`E.card`). Regla para los capítulos siguientes:
+no añadir escenas que paren el juego salvo al abrir y cerrar el capítulo o si se juegan.

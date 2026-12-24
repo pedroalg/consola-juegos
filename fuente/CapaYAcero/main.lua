@@ -1,8 +1,9 @@
--- Capa y Acero: plataformas de capa y espada en los tejados de la Villa y Corte.
+-- El Capitán de las Sombras: plataformas de capa y espada en el Madrid de 1628.
 local G = require 'game'
 local A = require 'art'
 local S = require 'sfx'
 local N = require 'niveles'
+local E = require 'escena'
 local lg = love.graphics
 
 local osName = love.system.getOS()
@@ -102,7 +103,7 @@ local function togglePause()
   if G.st == 'play' then G.st = 'pause' elseif G.st == 'pause' then G.st = 'play' end
 end
 local function startOrContinue()
-  if G.st == 'title' then G.st = 'play'; pressed = {}
+  if G.st == 'title' then G.st = 'play'; pressed = {}; E.start()
   elseif G.st == 'pause' then G.st = 'play'; pressed = {}
   elseif G.st == 'end' and G.endT > 1.5 then
     if G.act < #N.list then loadAct(G.act+1); G.st = 'play' else loadAct(1); G.st = 'title' end
@@ -115,7 +116,10 @@ function love.keypressed(k)
   if k == 'm' then S.toggleMute() end
   if k == 'f' or k == 'f11' then love.window.setFullscreen(not love.window.getFullscreen()) end
   for a, list in pairs(bind) do for _, q in ipairs(list) do if q == k then pressed[a] = true end end end
-  if G.st ~= 'play' then
+  if G.st == 'scene' then
+    if pressed.pause then E.skip() elseif pressed.rew then E.press('rew') elseif pressed.jump or pressed.atk or pressed.start then E.press('go') end
+    pressed = {}
+  elseif G.st ~= 'play' then
     if pressed.pause and G.st == 'pause' then togglePause(); pressed = {}
     elseif G.st == 'title' and (k == 'left' or k == 'a') then changeAct(-1)
     elseif G.st == 'title' and (k == 'right' or k == 'd') then changeAct(1)
@@ -126,7 +130,10 @@ end
 function love.gamepadpressed(_, b)
   showPad = false; mode = 'pad'
   for a, list in pairs(padBind) do for _, q in ipairs(list) do if q == b then pressed[a] = true end end end
-  if G.st ~= 'play' then
+  if G.st == 'scene' then
+    if b == 'start' then E.skip() elseif pressed.rew then E.press('rew') elseif pressed.jump or pressed.atk then E.press('go') end
+    pressed = {}
+  elseif G.st ~= 'play' then
     if G.st == 'title' and b == 'dpleft' then changeAct(-1)
     elseif G.st == 'title' and b == 'dpright' then changeAct(1)
     elseif pressed.start then startOrContinue() end
@@ -136,6 +143,13 @@ end
 
 function love.touchpressed(id, x, y)
   showPad = true; mode = 'touch'
+  if G.st == 'scene' then
+    -- arriba a la derecha, saltar la escena; en cualquier otro sitio, seguir
+    local w, h = lg.getDimensions()
+    touches[id] = {a='none', x=x, y=y}
+    if x > w*0.78 and y < h*0.17 then E.skip() else E.press('go') end
+    return
+  end
   if G.st ~= 'play' then
     touches[id] = {a='none', x=x, y=y}
     local w = lg.getDimensions()
@@ -150,7 +164,10 @@ function love.touchpressed(id, x, y)
 end
 function love.touchmoved(id, x, y) local t = touches[id]; if t then t.x, t.y = x, y end end
 function love.touchreleased(id) touches[id] = nil end
-function love.mousepressed(x, y, _, istouch) if not istouch and G.st ~= 'play' then startOrContinue() end end
+function love.mousepressed(x, y, _, istouch)
+  if istouch then return end
+  if G.st == 'scene' then E.press('go') elseif G.st ~= 'play' then startOrContinue() end
+end
 
 function love.focus(f) if not f and G.st == 'play' then G.st = 'pause' end end
 function love.visible(v) if not v and G.st == 'play' then G.st = 'pause' end end
@@ -177,9 +194,24 @@ function love.update(dt)
   dt = math.min(dt, 0.1)
   time = time + dt
   G.W = viewport()
-  S.setMusic(G.st == 'play' or G.st == 'title')
+  S.setMusic(G.st == 'play' or G.st == 'title' or G.st == 'scene')
+  E.inkT = math.max(0, E.inkT - dt)
   if G.thunder then G.thunder = nil; S.play('thunder', 0.7) end
   if G.st == 'end' then G.endT = G.endT + dt end
+  if G.st == 'scene' then
+    -- el juego espera; los personajes siguen respirando
+    local trigL = padAxis('triggerleft') > 0.5
+    if trigL and not trigLPrev then E.press('rew') end
+    trigLPrev = trigL
+    pressed = {}; acc = 0
+    G.shake = math.max(0, G.shake - dt*40); G.flash = math.max(0, G.flash-dt); G.fade = math.max(0, G.fade-dt*1.6); G.red = math.max(0, G.red-dt)
+    E.update(dt)
+    G.p.animT = G.p.animT + dt
+    A.animate(G.p, dt); A.updateCape(G.p, dt, time)
+    for _, e in ipairs(G.enemies) do e.animT = e.animT + dt; A.animate(e, dt); if e.kind == 'elite' then A.updateCape(e, dt, time) end end
+    for _, n in ipairs(E.npcs) do n.animT = n.animT + dt; A.animate(n, dt) end
+    return
+  end
   if G.st ~= 'play' then
     pressed = {}; acc = 0
     if G.st ~= 'pause' then G.p.animT = G.p.animT + dt; A.animate(G.p, dt); A.updateCape(G.p, dt, time) end
@@ -219,6 +251,7 @@ function love.update(dt)
     A.animate(e, dt)
     if e.kind == 'elite' then A.updateCape(e, dt, time) end
   end
+  for _, n in ipairs(E.npcs) do n.animT = n.animT + dt; A.animate(n, dt) end
 end
 
 ---------------------------------------------------------------- botones táctiles
@@ -233,7 +266,7 @@ local function icon(a, x, y, r)
   elseif a == 'rew' then lg.line(x+r*0.05, y-r*0.4, x-r*0.3, y-r*0.1, x+r*0.05, y+r*0.2); lg.line(x+r*0.4, y-r*0.4, x+r*0.05, y-r*0.1, x+r*0.4, y+r*0.2)
   elseif a == 'pause' then lg.rectangle('fill', x-r*0.3, y-r*0.35, r*0.2, r*0.7); lg.rectangle('fill', x+r*0.1, y-r*0.35, r*0.2, r*0.7) end
 end
-local LABEL = {jump='SALTO', atk='ESPADA', dash='CARRERA', parry='PARADA', rew='ATRÁS'}
+local LABEL = {jump='SALTO', atk='ESPADA', dash='CARRERA', parry='PARADA', rew='TACHAR'}
 local padFont, padFontU
 
 local function drawPad()
@@ -265,8 +298,10 @@ function love.draw()
   end
   lg.push()
   lg.translate(ox, oy); lg.scale(sc)
-  A.drawWorld(G, ui, time)
-  if G.st == 'play' then A.drawHud(G, ui, time)
+  ui.safeR = math.max(0, ui.hudX - 84)
+  if not (G.st == 'scene' and E.covers()) then A.drawWorld(G, ui, time) end
+  if G.st == 'play' then A.drawHud(G, ui, time); E.drawOverlay(G, ui, time, A)
+  elseif G.st == 'scene' then E.draw(G, ui, time, A)
   elseif G.st == 'title' then A.drawTitle(G, ui, time)
   elseif G.st == 'pause' then A.drawHud(G, ui, time); A.drawPause(G, ui, time)
   elseif G.st == 'end' then A.drawEnd(G, ui, time) end

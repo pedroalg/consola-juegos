@@ -6,6 +6,7 @@ local R = require 'draw'
 local Snd = require 'sound'
 local Comp = require 'comp'
 local N = require 'net'
+local Voz = require 'voz'
 -- conexión entre dos consolas: solo existe dentro de la Consola (y al pedirla, el juego se abre también en la otra)
 local hayRed, red = pcall(require, 'consola.red')
 if not hayRed or type(red) ~= 'table' then red = nil end
@@ -17,7 +18,7 @@ local OS = love.system.getOS()
 local mobile = OS == 'iOS' or OS == 'Android' or os.getenv('MOB') ~= nil
 local abs, min, max, floor, sin = math.abs, math.min, math.max, math.floor, math.sin
 
-local app = {screen='title', sel=5, kind=1, csel=1, mode=1, dur=2, diff=2, home=16, away=4, step=1, cursor=16, paused=false, psel=1, t=0, form=1, style=2, tsel=3, offside=true, weather=1, replay=true, assist=2, osel=1}
+local app = {screen='title', sel=5, kind=1, csel=1, mode=1, dur=2, diff=2, home=16, away=4, step=1, cursor=16, paused=false, psel=1, t=0, form=1, style=2, tsel=3, offside=true, weather=1, replay=true, assist=2, osel=1, zoom=2}
 local DURS = {{'3 min', 3}, {'5 min', 5}, {'8 min', 8}}
 local DIFFS = {'Fácil', 'Normal', 'Difícil'}
 local MODES = {'1 jugador', '2 jugadores', 'CPU contra CPU', 'En red'}
@@ -26,6 +27,7 @@ local KINDID = {nil, 'liga', 'copa'}
 local STYLE_LABEL = {'Defensiva', 'Equilibrada', 'Ofensiva'}
 local WEATHER = {'Aleatorio', 'De día', 'De noche', 'Lluvia', 'Noche con lluvia'}
 local ASSIST = {'Mucha', 'Normal', 'Poca'}
+local ZOOMS = {{'Lejos', .85}, {'Normal', 1}, {'Cerca', 1.3}, {'Muy cerca', 1.6}}
 local STYLE_HELP = {'Bloque atrás y a la contra', 'Ni muy arriba ni muy atrás', 'Bloque adelantado, presión y más desmarques'}
 local match, demo
 local showPad = mobile
@@ -88,7 +90,7 @@ end
 ---------------------------------------------------------------- ajustes guardados
 local function saveSettings()
   pcall(love.filesystem.write, 'ajustes2.txt', table.concat({app.mode == 4 and 1 or app.mode, app.dur, app.diff, app.home, app.away, app.kind, Snd.musicOn and 1 or 0, app.offside and 1 or 0,
-    app.weather, app.replay and 1 or 0, app.assist}, ','))
+    app.weather, app.replay and 1 or 0, app.assist, Voz.on and 1 or 0, app.zoom}, ','))
 end
 local function loadSettings()
   local ok, s = pcall(love.filesystem.read, 'ajustes2.txt')
@@ -100,6 +102,7 @@ local function loadSettings()
       Snd.musicOn = v[7] ~= 0
       app.offside = v[8] ~= 0
       app.weather = min(#WEATHER, max(1, v[9] or 1)); app.replay = v[10] ~= 0; app.assist = min(3, max(1, v[11] or 2))
+      Voz.on = v[12] ~= 0; app.zoom = min(#ZOOMS, max(1, v[13] or 2))
       app.mode = min(3, max(1, v[1])); app.dur = min(3, max(1, v[2])); app.diff = min(3, max(1, v[3]))
       app.home = min(#Teams, max(1, v[4])); app.away = min(#Teams, max(1, v[5]))
     end
@@ -197,6 +200,7 @@ local function mine(tm) return not net.role or tm.id == myId() end
 local function setPause(v)
   if net.role == 'guest' then if red then red.enviar({t='pausa', v=v and 1 or 0}) end return end
   app.paused = v
+  Voz.pause(v)
   if v then app.psel, app.sub = 1, nil end
   Snd.crowd(not v)
 end
@@ -236,6 +240,7 @@ local function startMatch(rival)
   banner = nil
   if not guest then saveSettings() end
   Snd.crowd(true)
+  Voz.reset()
   Snd.play('whistle1', .55)
 end
 
@@ -269,7 +274,7 @@ local function leaveMatch()
   net.role = nil
   app.screen = (match and match.isComp and app.comp) and 'comp' or 'title'
   app.paused = false; match = nil; Snd.crowd(false); app.csel, app.confirm = 1, false
-  replay = nil; intro = nil; R.setCond(nil); Snd.rain(false)
+  replay = nil; intro = nil; R.setCond(nil); Snd.rain(false); Voz.stop()
 end
 
 local function openComp()
@@ -364,6 +369,11 @@ end
 ---------------------------------------------------------------- navegación de menús
 local function matchOver() return match and match.phase == 'end' and match.phaseT > 1.5 end
 
+local function pauseOpts()
+  if app.mode == 1 and not net.role then return {'cont', 'form', 'style', 'subs', 'cam', 'exit'} end
+  return {'cont', 'cam', 'exit'}
+end
+
 local function menuAction(a)
   if a == 'ok' or a == 'back' then Snd.ui(a) elseif a ~= 'pause' then Snd.ui('move') end
   if app.screen == 'title' then
@@ -383,16 +393,18 @@ local function menuAction(a)
       else menuAction('right') end
     end
   elseif app.screen == 'options' then
-    if a == 'up' then app.osel = (app.osel - 2) % 6 + 1
-    elseif a == 'down' then app.osel = app.osel % 6 + 1
-    elseif a == 'back' or (a == 'ok' and app.osel == 6) then saveSettings(); app.screen = 'title'
+    if a == 'up' then app.osel = (app.osel - 2) % 8 + 1
+    elseif a == 'down' then app.osel = app.osel % 8 + 1
+    elseif a == 'back' or (a == 'ok' and app.osel == 8) then saveSettings(); app.screen = 'title'
     elseif a == 'left' or a == 'right' or a == 'ok' then
       local d = a == 'left' and -1 or 1
       if app.osel == 1 then Snd.musicOn = not Snd.musicOn
       elseif app.osel == 2 then app.offside = not app.offside
       elseif app.osel == 3 then app.weather = (app.weather - 1 + d) % #WEATHER + 1
       elseif app.osel == 4 then app.replay = not app.replay
-      elseif app.osel == 5 then app.assist = (app.assist - 1 + d) % 3 + 1 end
+      elseif app.osel == 5 then app.assist = (app.assist - 1 + d) % 3 + 1
+      elseif app.osel == 6 then Voz.on = not Voz.on; if not Voz.on then Voz.stop() end
+      elseif app.osel == 7 then app.zoom = (app.zoom - 1 + d) % #ZOOMS + 1; R.setZoom(ZOOMS[app.zoom][2]) end
       saveSettings()
     end
   elseif app.screen == 'comp' then
@@ -460,18 +472,20 @@ local function menuAction(a)
         elseif a == 'back' or a == 'pause' then sb.step = 1 end
       end
     elseif app.paused then
-      local np = app.mode == 1 and 5 or 2
+      local ops = pauseOpts()
+      local np, id = #ops, ops[app.psel] or 'cont'
       if a == 'back' or a == 'pause' then setPause(false)
       elseif a == 'up' then app.psel = (app.psel - 2) % np + 1
       elseif a == 'down' then app.psel = app.psel % np + 1
-      elseif np == 4 and (app.psel == 2 or app.psel == 3) and (a == 'left' or a == 'right' or a == 'ok') then
+      elseif (id == 'form' or id == 'style' or id == 'cam') and (a == 'left' or a == 'right' or a == 'ok') then
         local d = a == 'left' and -1 or 1
-        if app.psel == 2 then app.form = (app.form - 1 + d) % #M.FORM_NAMES + 1 else app.style = (app.style - 1 + d) % 3 + 1 end
-        applyTactics()
-      elseif np == 5 and app.psel == 4 then
+        if id == 'form' then app.form = (app.form - 1 + d) % #M.FORM_NAMES + 1; applyTactics()
+        elseif id == 'style' then app.style = (app.style - 1 + d) % 3 + 1; applyTactics()
+        else app.zoom = (app.zoom - 1 + d) % #ZOOMS + 1; R.setZoom(ZOOMS[app.zoom][2]); R.cam(match, 0, true); saveSettings() end
+      elseif id == 'subs' then
         if a == 'ok' then app.sub = {step=1, sel=2, bsel=1} end
       elseif a == 'ok' then
-        if app.psel == 1 then setPause(false) else leaveMatch() end
+        if id == 'cont' then setPause(false) elseif id == 'exit' then leaveMatch() end
       elseif a == 'back' or a == 'pause' then setPause(false) end
     elseif matchOver() then
       if a == 'ok' or a == 'pause' or a == 'back' then leaveMatch() end
@@ -630,7 +644,9 @@ function love.load()
   layout()
   loadSettings()
   Snd.load()
+  Voz.load()
   R.load()
+  R.setZoom(ZOOMS[app.zoom][2])
   newDemo()
   if love.filesystem.getInfo('dev.lua') then require('dev')(app, {M=M, R=R, Teams=Teams, startMatch=startMatch, menuAction=menuAction, latched=latched, getMatch=function() return match end, setInput=function(m) inputMode=m end}) end
 end
@@ -663,6 +679,7 @@ local function handleEvents(m)
       banner = {text=e[3] == 'ofensivo' and (nm .. ' se vuelca al ataque') or (e[3] == 'defensivo' and (nm .. ' se cierra atrás') or (nm .. ' se recoloca')), t=2}
     end
   end
+  Voz.events(m)
   Snd.events(m)
 end
 
@@ -795,6 +812,7 @@ local function guestUpdate(dt)
     if d ~= 0 then Snd.play(d > 0 and 'victoria' or 'derrota', .7) end
   end
   Snd.update(dt, match)
+  Voz.update(dt, match)
   R.updateTrail(match.ball)
   R.update(match, dt)
   handleEvents(match)
@@ -837,6 +855,7 @@ function love.update(dt)
   if replay then
     stepReplay(match, dt)
     Snd.update(dt, match)
+  Voz.update(dt, match)
     return
   end
   if match.phase == 'half' and match.phaseT > 2.4 and not match.halfAck then
@@ -868,6 +887,7 @@ function love.update(dt)
     if (app.mode == 1 or net.role) and d ~= 0 then Snd.play(d > 0 and 'victoria' or 'derrota', .7) end
   end
   Snd.update(dt, match)
+  Voz.update(dt, match)
   R.updateTrail(match.ball)
   R.update(match, dt)
   handleEvents(match)
@@ -1031,9 +1051,25 @@ local function arrowBtn(x, y, dir, fn)
   hit(x - 24, y - 24, 48, 48, fn)
 end
 
+-- fondo de los menús: el estadio de noche (o, si falta la imagen, el partido de exhibición)
+local fondoImg
+local function backdrop()
+  if fondoImg == nil then
+    fondoImg = love.filesystem.getInfo('fondo.jpg') and g.newImage('fondo.jpg') or false
+    if fondoImg then fondoImg:setFilter('linear', 'linear') end
+  end
+  if not fondoImg then R.drawMatch(demo, fonts) return end
+  local iw, ih = fondoImg:getDimensions()
+  local k = max(W/iw, H/ih)*1.04
+  -- un vaivén muy lento para que no quede como una foto fija
+  local ox = sin(app.t*.11)*W*.015
+  g.setColor(1, 1, 1)
+  g.draw(fondoImg, W/2 + ox, H/2, 0, k, k, iw/2, ih/2)
+end
+
 local function drawTitle()
-  R.drawMatch(demo, fonts)
-  g.setColor(.03, .05, .1, .62); g.rectangle('fill', 0, 0, W, H)
+  backdrop()
+  g.setColor(.03, .05, .1, fondoImg and .45 or .62); g.rectangle('fill', 0, 0, W, H)
   drawLogo(380, 52, 1)
   local items = {
     {'Competición', KINDS[app.kind]}, {'Modo', app.kind == 1 and MODES[app.mode] or MODES[1]},
@@ -1088,35 +1124,37 @@ local function drawTitle()
 end
 
 local function drawOptions()
-  R.drawMatch(demo, fonts)
+  backdrop()
   g.setColor(.03, .05, .1, .7); g.rectangle('fill', 0, 0, W, H)
-  txt('Opciones', W/2, 40, 52, WHITE, 'center')
+  txt('Opciones', W/2, 26, 48, WHITE, 'center')
   local rows = {
     {'Música', Snd.musicOn and 'Sí' or 'No', 'En los menús'},
     {'Fuera de juego', app.offside and 'Sí' or 'No', 'El árbitro pita si recibes por detrás de la defensa'},
     {'Ambiente', WEATHER[app.weather], 'Con lluvia el balón corre más y las entradas resbalan'},
     {'Repetición del gol', app.replay and 'Sí' or 'No', 'Se salta con cualquier botón'},
     {'Ayuda en los pases', ASSIST[app.assist], 'Cuánto corrige el juego la dirección y la recepción'},
+    {'Comentaristas', Voz.on and 'Sí' or 'No', 'Dos voces que narran el partido'},
+    {'Cámara', ZOOMS[app.zoom][1], 'Más cerca se ve más grande; más lejos, más campo'},
   }
-  local x, y, w = W/2 - 380, 130, 760
+  local x, y, w = W/2 - 380, 104, 760
   for i, it in ipairs(rows) do
-    local yy = y + (i - 1)*86
+    local yy = y + (i - 1)*70
     local sel = app.osel == i
-    panel(x, yy, w, 76, 14, sel and .92 or .7, sel and {.12, .2, .34} or nil)
-    if sel then g.setColor(R.P1[1], R.P1[2], R.P1[3]); g.setLineWidth(3); g.rectangle('line', x, yy, w, 76, 14) end
-    txt(it[1], x + 24, yy + 8, 28, WHITE)
-    txt(it[3], x + 24, yy + 44, 19, MUTED)
-    txt(it[2], x + w - 150, yy + 20, 28, GOLD, 'center')
-    arrowBtn(x + w - 290, yy + 38, 'left', function() app.osel = i; menuAction('left') end)
-    arrowBtn(x + w - 30, yy + 38, 'right', function() app.osel = i; menuAction('right') end)
-    hit(x, yy, w - 320, 76, function() app.osel = i; menuAction('right') end)
+    panel(x, yy, w, 62, 14, sel and .92 or .7, sel and {.12, .2, .34} or nil)
+    if sel then g.setColor(R.P1[1], R.P1[2], R.P1[3]); g.setLineWidth(3); g.rectangle('line', x, yy, w, 62, 14) end
+    txt(it[1], x + 24, yy + 3, 26, WHITE)
+    txt(it[3], x + 24, yy + 35, 17, MUTED)
+    txt(it[2], x + w - 160, yy + 13, 26, GOLD, 'center')
+    arrowBtn(x + w - 290, yy + 31, 'left', function() app.osel = i; menuAction('left') end)
+    arrowBtn(x + w - 30, yy + 31, 'right', function() app.osel = i; menuAction('right') end)
+    hit(x, yy, w - 320, 62, function() app.osel = i; menuAction('right') end)
   end
-  local yy = y + 5*86 + 4
-  local sel = app.osel == 6
+  local yy = y + 7*70 + 2
+  local sel = app.osel == 8
   panel(W/2 - 150, yy, 300, 60, 14, sel and .95 or .75, sel and {.12, .2, .34} or nil)
   if sel then g.setColor(R.P1[1], R.P1[2], R.P1[3]); g.setLineWidth(3); g.rectangle('line', W/2 - 150, yy, 300, 60, 14) end
   txt('Volver', W/2, yy + 12, 28, WHITE, 'center')
-  hit(W/2 - 150, yy, 300, 60, function() app.osel = 6; menuAction('ok') end)
+  hit(W/2 - 150, yy, 300, 60, function() app.osel = 8; menuAction('ok') end)
   menuHints(W/2, yy + 72)
 end
 
@@ -1145,7 +1183,7 @@ local function drawTeamCard(i, x, y, w, h, selected, taken)
 end
 
 local function drawTeams()
-  R.drawMatch(demo, fonts)
+  backdrop()
   g.setColor(.03, .05, .1, .8); g.rectangle('fill', 0, 0, W, H)
   local title
   if app.kind > 1 then title = 'Elige tu equipo para la ' .. KINDS[app.kind]:lower()
@@ -1207,7 +1245,7 @@ local function miniPitch(x, y, w, h, mine, rival)
 end
 
 local function drawTactics()
-  R.drawMatch(demo, fonts)
+  backdrop()
   g.setColor(.03, .05, .1, .84); g.rectangle('fill', 0, 0, W, H)
   local mine, rival = Teams[app.tact.mine], Teams[app.tact.rival]
   txt('Tu táctica', W/2, 14, 46, WHITE, 'center')
@@ -1366,7 +1404,7 @@ local function drawCopa()
 end
 
 local function drawComp()
-  R.drawMatch(demo, fonts)
+  backdrop()
   g.setColor(.03, .05, .1, .84); g.rectangle('fill', 0, 0, W, H)
   if app.comp.kind == 'liga' then drawLiga() else drawCopa() end
   compButtons()
@@ -1804,21 +1842,23 @@ local function drawMatchScreen()
     local cx = 330
     txt('Pausa', cx, 96, 60, WHITE, 'center')
     txt(m.teams[1].def.short .. '  ' .. m.score[1] .. ' - ' .. m.score[2] .. '  ' .. m.teams[2].def.short .. '  ·  ' .. M.minute(m) .. "'", cx, 168, 24, GOLD, 'center')
-    local opts = {'Continuar', 'Salir del partido'}
-    if app.mode == 1 then opts = {'Continuar', 'Formación:  ' .. M.FORM_NAMES[app.form], 'Táctica:  ' .. STYLE_LABEL[app.style], 'Cambios  (quedan ' .. m.teams[1].subsLeft .. ')', 'Salir del partido'} end
-    for i, o in ipairs(opts) do
-      local y = 216 + (i - 1)*72
+    local ids = pauseOpts()
+    local label = {cont='Continuar', exit='Salir del partido', form='Formación:  ' .. M.FORM_NAMES[app.form], style='Táctica:  ' .. STYLE_LABEL[app.style],
+      subs='Cambios  (quedan ' .. m.teams[1].subsLeft .. ')', cam='Cámara:  ' .. ZOOMS[app.zoom][1]}
+    local step, hh = #ids > 5 and 66 or 72, #ids > 5 and 58 or 64
+    for i, id in ipairs(ids) do
+      local y = 216 + (i - 1)*step
       local sel = app.psel == i
-      panel(cx - 210, y, 420, 64, 16, sel and .95 or .7, sel and {.12, .22, .38} or nil)
-      if sel then g.setColor(R.P1); g.setLineWidth(3); g.rectangle('line', cx - 210, y, 420, 64, 16) end
-      txt(o, cx, y + 12, 30, WHITE, 'center')
-      hit(cx - 210, y, 420, 64, function() app.psel = i; menuAction('ok') end)
-      if #opts == 5 and (i == 2 or i == 3) then
-        arrowBtn(cx - 178, y + 32, 'left', function() app.psel = i; menuAction('left') end)
-        arrowBtn(cx + 178, y + 32, 'right', function() app.psel = i; menuAction('right') end)
+      panel(cx - 210, y, 420, hh, 16, sel and .95 or .7, sel and {.12, .22, .38} or nil)
+      if sel then g.setColor(R.P1); g.setLineWidth(3); g.rectangle('line', cx - 210, y, 420, hh, 16) end
+      txt(label[id], cx, y + hh/2 - 20, 30, WHITE, 'center')
+      hit(cx - 210, y, 420, hh, function() app.psel = i; menuAction('ok') end)
+      if id == 'form' or id == 'style' or id == 'cam' then
+        arrowBtn(cx - 178, y + hh/2, 'left', function() app.psel = i; menuAction('left') end)
+        arrowBtn(cx + 178, y + hh/2, 'right', function() app.psel = i; menuAction('right') end)
       end
     end
-    menuHints(cx, 216 + #opts*72 + 12)
+    menuHints(cx, 216 + #ids*step + 8)
     if app.sub then drawSubs(m) else drawControls(620, 130, 540, 'Controles') end
   end
 end

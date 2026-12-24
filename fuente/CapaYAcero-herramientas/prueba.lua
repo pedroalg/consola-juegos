@@ -9,6 +9,7 @@ local G = require 'game'
 local L = require 'level'
 local A = require 'art'
 local NV = require 'niveles'
+local ES = require 'escena'
 love.load()
 if require('fondo').bakeError then error('fondo: '..tostring(require('fondo').bakeError)) end
 print('sonido', require('sfx').on, 'suma de muestras', SAMPLESUM)
@@ -24,8 +25,28 @@ local SFX = require 'sfx'
 local playOld, cnt = SFX.play, {}
 SFX.play = function(name, ...) cnt[name] = (cnt[name] or 0) + 1; return playOld(name, ...) end
 
+-- pasa todas las escenas del capítulo paso a paso, dibujándolas, por si alguna falla
+local function runScenes(n)
+  G.loadAct(n)
+  if not ES.story then return end
+  local k = 0
+  for name in pairs(ES.story.scenes) do
+    G.st = 'play'
+    assert(ES.play(name), 'no arranca la escena '..name)
+    for i = 1, 400 do
+      if not ES.cur then break end
+      love.update(0.2); love.draw(); ES.press('go'); love.update(0.2); ES.press('go'); ES.press('rew')
+    end
+    assert(not ES.cur, 'la escena '..name..' no termina')
+    k = k + 1
+  end
+  for _, nm in ipairs(ES.names) do ES.found[nm.id] = nil end
+  print('escenas pasadas: '..k)
+end
+
 local function runAct(n)
   cnt = {}
+  runScenes(n)
   G.loadAct(n)
   if require('fondo').bakeError then error('fondo: '..tostring(require('fondo').bakeError)) end
   G.st = 'play'
@@ -71,7 +92,7 @@ local function runAct(n)
     local near
     for _, e in ipairs(G.enemies) do
       local d = (e.x+e.w/2)-cx
-      if e.state ~= 'dead' and math.abs(d) < (e.kind == 'halberd' and 190 or 150) and math.abs((e.y+e.h)-feet) < 100 then near = e; break end
+      if e.state ~= 'dead' and e.state ~= 'kneel' and math.abs(d) < (e.kind == 'halberd' and 190 or 150) and math.abs((e.y+e.h)-feet) < 100 then near = e; break end
     end
     if near and p.ground then
       local d = (near.x+near.w/2)-cx
@@ -142,6 +163,7 @@ local function runAct(n)
   for f = 1, 120*420 do
     bot()
     G.step(1/120, I)
+    if G.st == 'scene' then nScenes = (nScenes or 0) + 1; ES.skip() end
     local p = G.p
     if p.hp < lastHp then log[#log+1] = string.format('  t=%.1f daño en x=%d y=%d (vida %d)', G.t, p.x, p.y, p.hp) end
     if p.hp > lastHp and lastHp <= 1 then deaths = deaths + 1 end
@@ -149,6 +171,7 @@ local function runAct(n)
     if G.cp ~= lastCp then lastCp = G.cp; log[#log+1] = string.format('  t=%.1f farol %d', G.t, G.cp) end
     maxX = math.max(maxX, p.x)
     if f % 12 == 0 then love.draw() end
+    if f % 12 == 0 and G.st == 'play' then ES.drawOverlay(G, {mode='kb'}, f/120, A) end
     if f % 2 == 0 then A.animate(p, 1/60); A.updateCape(p, 1/60, f/120); for _, e in ipairs(G.enemies) do A.animate(e, 1/60) end end
     if VERBOSE and f % (TRACE or 600) == 0 and G.t > (T0 or 0) and G.t < (T1 or 40) then print(string.format('   t=%.2f vx=%d vy=%d mx=%s tgt=%s x=%d y=%d apoyo=%s soga=%s vida=%d', G.t, p.vx, p.vy, tostring(I.mx), tostring(target and (target.to.name or 'pt')), p.x, p.y, tostring(p.support and (p.support.name or p.support.kind)), tostring(p.rope ~= nil), p.hp)) end
     if G.st == 'end' then done = true; break end
@@ -156,6 +179,7 @@ local function runAct(n)
   if VERBOSE or not done then for _, l in ipairs(log) do print(l) end end
   print(string.format('Acto %s: fin=%s  t=%.1fs  x máx=%d (y=%d)  doblones=%d/%d  faroles=%d/%d  muertes=%d  enemigos vivos=%d',
     L.num, tostring(done), G.t, maxX, G.p.y, G.gold, G.goldMax, G.cp, #L.checkpoints, deaths, #G.enemies))
+  if ES.story then local t = {}; for k in pairs(ES.seen) do t[#t+1] = k end; table.sort(t); print('         escenas saltadas: '..(nScenes or 0)..'  de noche: '..tostring(G.night)..'  vistos: '..table.concat(t, ' ')) end
   print(string.format('         combate: golpes=%d  bloqueos=%d  choques y paradas=%d  caídos=%d  heridas=%d', cnt.hit or 0, cnt.block or 0, cnt.clang or 0, cnt.thud or 0, cnt.hurt or 0))
   G.endT = 2; love.update(1/60); love.draw()
   return done
