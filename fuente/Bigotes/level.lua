@@ -53,9 +53,9 @@ function B.lamp(x, y) spawn{t='cp', x=x, y=y or GY} end
 function B.crate(x, y) spawn{t='crate', x=x*TS+1, y=(y or GY)*TS-14} end
 function B.fish(x, y) spawn{t='fish', x=x*TS+2, y=y*TS+6, w=12, h=8} end
 function B.milk(x, y) spawn{t='milk', x=x*TS+5, y=y*TS+5, w=6, h=10} end
--- vecinos animales de pie: el perro mide 24 de alto y la rata 19
-function B.dog(a, b, y) spawn{t='dog', x=(a+1)*TS, y=(y or GY)*TS-24, w=12, h=24, x1=a*TS, x2=b*TS} end
-function B.rat(a, b, y) spawn{t='rat', x=(a+1)*TS, y=(y or GY)*TS-19, w=10, h=19, x1=a*TS, x2=b*TS} end
+-- animales a cuatro patas: el perro mide 20x15 y la rata 14x9
+function B.dog(a, b, y) spawn{t='dog', x=(a+1)*TS, y=(y or GY)*TS-15, w=20, h=15, x1=a*TS, x2=b*TS} end
+function B.rat(a, b, y) spawn{t='rat', x=(a+1)*TS, y=(y or GY)*TS-9, w=14, h=9, x1=a*TS, x2=b*TS} end
 -- n pescados desde x, cada 'step' casillas, en la fila y
 function B.fishes(x, y, n, step) for i = 0, n-1 do B.fish(x+i*(step or 2), y) end end
 
@@ -69,11 +69,25 @@ function L.load(n)
   n = math.max(1, math.min(n, #defs))
   local d = defs[n]
   COLS = d.cols
-  L.COLS, L.LW, L.n, L.name, L.theme, L.final = COLS, COLS*TS, n, d.name, d.theme, n == #defs
+  L.COLS, L.LW, L.n, L.name, L.theme, L.final = COLS, COLS*TS, n, d.name, require('themes')[d.theme], n == #defs
   clear(deco); clear(spawns); clear(cps)
   for y = 0, ROWS-1 do map[y], lad[y] = {}, {} for x = 0, COLS-1 do map[y][x] = 0 end end
   fill(0, GY, COLS, ROWS-GY, S); fill(0, 0, 1, GY, S); fill(COLS-1, 0, 1, GY, S)
   d.build(B)
+  -- voladores: se posan en lo más alto cada cierto trecho (bajo tierra cuelgan del techo)
+  if n > 1 then
+    local gap = math.max(26, 44-n)
+    for x = 24+n%5, COLS-22, gap do
+      local top
+      for y = 0, ROWS-1 do if map[y][x] ~= 0 then top = y break end end
+      if d.under then
+        local y = top or 0
+        while y < GY and map[y][x] == S do y = y+1 end
+        if GY-y >= 8 then spawn{t='fly', x=x*TS+2, y=y*TS+6, w=12, h=10, roost=true} end
+      elseif top and top >= 5 then spawn{t='fly', x=x*TS+2, y=top*TS-10, w=12, h=10}
+      elseif not top then spawn{t='fly', x=x*TS+2, y=9*TS, w=12, h=10, air=true} end
+    end
+  end
   L.fishTotal = 0
   for _, s in ipairs(spawns) do
     if s.t == 'cp' then cps[#cps+1] = s elseif s.t == 'fish' then L.fishTotal = L.fishTotal+1 end

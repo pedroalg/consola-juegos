@@ -10,6 +10,7 @@ local VH = 180
 local web = love.system.getOS() == 'Web'
 local mobile = love.system.getOS() == 'iOS' or love.system.getOS() == 'Android' or os.getenv('MOB') ~= nil
 local fonts, scene, b1, b2, blur, final = {}, nil, nil, nil, nil, nil
+local sframe = 0
 local S, sx, sy, scaleOut, acc, time, portrait = 4, 0, 0, 1, 0, 0, false
 
 ---------------------------------------------------------------- entrada: teclado, mando y pantalla táctil
@@ -33,7 +34,7 @@ local function buttons()
   return {
     {a='left', x=cx-r*1.45, y=cy, r=r, d=math.pi}, {a='right', x=cx+r*1.45, y=cy, r=r, d=0},
     {a='up', x=cx, y=cy-r*1.45, r=r, d=-math.pi/2}, {a='down', x=cx, y=cy+r*1.45, r=r, d=math.pi/2},
-    {a='jump', x=rx-r*1.35, y=b-r*1.35, r=r*1.35, txt='Saltar'}, {a='act', x=rx-r*ax, y=b-r*ay, r=r*1.15, txt=G.pl and G.pl.carry and 'Lanzar' or 'Coger'},
+    {a='jump', x=rx-r*1.35, y=b-r*1.35, r=r*1.35, txt='Saltar'}, {a='act', x=rx-r*ax, y=b-r*ay, r=r*1.15, txt=G.pl and G.pl.carry and 'Lanzar' or 'Zarpa'},
     {a='pause', x=rx-5*u, y=st+(portrait and 7 or 14)*u, r=5*u, txt='II'},
   }
 end
@@ -93,25 +94,24 @@ local function load()
 end
 
 ---------------------------------------------------------------- ventana y efectos
-local msaa = 0
 local function resize()
   local pw, ph = g.getPixelDimensions()
   portrait = ph > pw
   G.VW = math.floor(math.max(320, math.min(400, VH*pw/ph)))
-  S = math.max(2, math.min(web and 3 or mobile and 5 or 8, math.min(pw/G.VW, ph/VH)))
+  S = math.max(2, math.min(web and 3 or mobile and 5 or 6, math.min(pw/G.VW, ph/VH)))
   local w, h = math.floor(G.VW*S), math.floor(VH*S)
-  scene = g.newCanvas(w, h, {dpiscale=1, msaa=msaa}); scene:setFilter('linear', 'linear')
+  scene = g.newCanvas(w, h, {dpiscale=1}); scene:setFilter('linear', 'linear')
   b1 = g.newCanvas(math.floor(w/5), math.floor(h/5), {dpiscale=1}); b2 = g.newCanvas(b1:getWidth(), b1:getHeight(), {dpiscale=1})
   local dw, dh = g.getDimensions()
   scaleOut = math.min(dw/w, dh/h)
   sx, sy = (dw-w*scaleOut)/2, portrait and math.min((dh-h*scaleOut)/2, dh*.14) or (dh-h*scaleOut)/2
+  Scene.resize(G.VW, S); Scene.main = {scene, stencil=true}
   if G.pl then G.upCam(true) end
 end
 function love.resize() resize() end
 function love.load()
   love.keyboard.setKeyRepeat(false)
-  msaa = math.min(4, g.getSystemLimits().canvasmsaa or 0)
-  D, Scene, A = require 'draw', require 'scene', require 'actors'
+  D, Scene, A = require 'dibujo', require 'scene', require 'actors'
   for _, s in ipairs{32, 64, 160} do fonts[s] = g.newFont('font/baloo2-bold.ttf', s); fonts[s]:setFilter('linear', 'linear') end
   blur = g.newShader[[
     extern vec2 dir; extern float cut;
@@ -122,30 +122,40 @@ function love.load()
       return vec4(max(s-vec3(cut), 0.0)/(1.0-cut), 1.0);
     }]]
   final = g.newShader[[
-    extern Image bloom; extern float gy; extern float px; extern float time; extern float refl;
+    extern Image bloom; extern float gy; extern float px; extern float time; extern float refl; extern vec3 grade; extern float hurt;
+    float h2(vec2 p) { p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
+    float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
     vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
       vec3 c = Texel(tex, tc).rgb;
       float d = tc.y-gy;
-      if (d > 0.0) { // suelo mojado: refleja la calle
-        float wob = sin((tc.x+px)*90.0+time*1.3)*0.0016+sin(tc.y*260.0+time*2.1)*0.0022;
-        vec2 rc = vec2(tc.x+wob, gy-0.055-d*1.9);
-        vec3 r = Texel(tex, rc).rgb+Texel(bloom, rc).rgb*0.8;
-        c += r*refl*(1.0-smoothstep(0.0, 0.19, d));
+      if (refl > 0.01 && d > 0.0) { // suelo mojado: charcos que reflejan la calle
+        float pu = smoothstep(0.34, 0.62, ns(vec2((tc.x+px)*7.0, tc.y*34.0))*0.65+ns(vec2((tc.x+px)*23.0, tc.y*90.0))*0.35);
+        float wob = sin((tc.x+px)*90.0+time*1.3)*0.0012+sin(tc.y*300.0+time*2.4)*0.0018;
+        vec2 rc = vec2(tc.x+wob, gy-0.02-d*2.1);
+        vec3 r = Texel(tex, rc).rgb*0.7+Texel(tex, rc+vec2(0.003, 0.006)).rgb*0.3+Texel(bloom, rc).rgb*0.9;
+        c = c*(1.0-0.35*pu*refl)+r*refl*(0.30+0.85*pu)*(1.0-smoothstep(0.02, 0.24, d));
       }
-      c += Texel(bloom, tc).rgb*0.42;
-      vec2 v = tc-0.5; c *= 1.0-dot(v, v)*0.5;
+      c += Texel(bloom, tc).rgb*0.55;
+      vec2 v = tc-0.5; c *= 1.0-dot(v, v)*0.75;
+      c = c*(1.0+c*0.12)/(1.0+c*c*0.16);
+      float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, 1.12);
+      c = mix(c*vec3(0.94, 0.98, 1.09), c*vec3(1.06, 1.0, 0.93), smoothstep(0.1, 0.6, l))*grade;
+      c += (h2(tc*913.0+fract(time))-0.5)*0.022;
+      c = mix(c, vec3(0.5, 0.03, 0.05), hurt*smoothstep(0.12, 0.5, dot(v, v)*1.6));
       return vec4(c, 1.0)*color;
     }]]
-  Snd.load(); G.sfx = Snd.play
-  Scene.init(tonumber(os.getenv('CS')) or (web and 3 or mobile and 4 or 6), msaa)
-  local function theme() TH = Scene.theme; A.dogSkin, A.ratSkin = TH.dog, TH.rat end
+  Snd.load(); G.sfx = function(n, x) Snd.play(n, x and (x-G.cam.x-G.VW/2)/G.VW) end
+  Scene.init()
+  local function theme() TH = Scene.theme; Snd.theme(TH); A.resetScarf() end
   G.onLevel = function() Scene.build(); theme(); G.banner = 200 end
   load(); resize(); Scene.build(); theme(); G.respawn()
   if love.filesystem.getInfo('dev.lua') then require 'dev' (G, readInput) end
 end
+local steps = 0
 function love.update(dt)
   if G.auto then return end
-  time = time+dt; acc = acc+math.min(.1, dt)
+  time = time+dt; acc = acc+math.min(.1, dt); steps = 0
+  Snd.update(dt, G, I)
   if G.st == 'load' then
     if G.drawnLoad then -- ya se ha visto «Cargando»: ahora se construye el nivel
       G.drawnLoad = false
@@ -154,7 +164,10 @@ function love.update(dt)
     end
     return
   end
-  while acc >= 1/60 do readInput(); if I.muteP then Snd.muted = not Snd.muted end G.step(); if G.banner and G.banner > 0 and G.st == 'play' then G.banner = G.banner-1 end acc = acc-1/60 end
+  while acc >= 1/60 do readInput(); if I.muteP then Snd.mute() end G.step(); steps = steps+1; if G.banner and G.banner > 0 and G.st == 'play' then G.banner = G.banner-1 end acc = acc-1/60 end
+  -- tormenta
+  if TH.storm and G.st == 'play' then G.bolt = (G.bolt or 6)-dt; if G.bolt <= 0 then G.bolt = 7+math.random()*9; Scene.flash = 1; Snd.play('thunder') end end
+  Scene.flash = math.max(0, (Scene.flash or 0)-dt*(Scene.flash > .5 and 3 or 1.2))
 end
 
 ---------------------------------------------------------------- dibujo
@@ -163,51 +176,69 @@ local function txt(s, x, y, size, c, al, w)
   local k = size/f; w = w or 400
   local ox = al == 'center' and x-w/2 or al == 'right' and x-w or x
   g.setFont(fonts[f])
-  D.col('#140c2c', .85); for _, o in ipairs{{-1,0},{1,0},{0,-1},{0,1.6}} do g.printf(s, ox+o[1]*size*.055, y+o[2]*size*.055, w/k, al or 'left', 0, k) end
+  local ca = type(c) == 'table' and c[4] or 1
+  D.col('#0c0818', .8*ca); for _, o in ipairs{{-1,0},{1,0},{0,-1},{0,1.6}} do g.printf(s, ox+o[1]*size*.055, y+o[2]*size*.055, w/k, al or 'left', 0, k) end
   D.col(c or '#ffffff'); g.printf(s, ox, y, w/k, al or 'left', 0, k)
-end
-local function catPose(p)
-  if p.climb then return 'climb', p.anim*2 end
-  if not p.ground then return p.vy < 0 and 'jump' or 'fall', 0 end
-  if p.crouch then return 'crouch', 0 end
-  if math.abs(p.vx) > .2 then return 'walk', p.anim end
-  return 'stand', 0
 end
 local function world()
   local t, pl, W = time, G.pl, G.VW
   local X, Y = G.cam.x, G.cam.y
-  if G.shake > 0 then X = X+math.sin(G.shake*2.6)*G.shake*.22; Y = Y+math.cos(G.shake*3.1)*G.shake*.12 end
+  if G.shake > 0 then X = X+math.sin(G.shake*2.6)*G.shake*.24; Y = Y+math.cos(G.shake*3.1)*G.shake*.14 end
   X = math.floor(X*S+.5)/S; Y = math.floor(Y*S+.5)/S
-  Scene.sky(W, VH, X, t); Scene.back(W, X, Y, t)
-  g.push(); g.translate(-X, -Y)
-  Scene.level(W, X, Y); Scene.lights(W, X, t); Scene.ropes(X, W, t, pl)
-  for i, cp in ipairs(L.cps) do local x = cp.x*TS+8; if x > X-100 and x < X+W+100 then A.lamp(x, (cp.y or L.GY)*TS, G.lit[i], t, TH.lamp) end end
-  local function seen(e) return e.x > X-40 and e.x < X+W+40 end
+  local st = steps; steps = 0
+  Scene.lightmap(X, Y, t, G)
+  -- fondo
+  g.setCanvas(Scene.main); g.clear(0, 0, 0, 1); g.push(); g.scale(S); Scene.drawBack(X, Y, t, G); g.pop()
+  -- plano de juego, en su propio lienzo para iluminarlo
+  g.setCanvas{Scene.P, stencil=true}; g.clear(0, 0, 0, 0); g.push(); g.scale(S); g.translate(-X, -Y)
+  local function seen(e) return e.x > X-60 and e.x < X+W+60 end
+  Scene.drawLevel(X, t, G, 0, 14)
+  for _, e in ipairs(G.ents) do if e.t == 'nb' and seen(e) then A.vecina(e, t) end end
+  Scene.drawLevel(X, t, G, 14, 99)
+  for _, e in ipairs(G.ents) do if seen(e) then if e.t == 'fish' then A.fish(e.x, e.y, t) elseif e.t == 'milk' then A.milk(e.x, e.y, t) end end end
+  for _, k in ipairs(G.crates) do if k.st ~= 'held' and seen(k) then if k.st == 'rest' then A.shadow(k.x+7, k.y+14.5, 13, .7) end A.crate(k.x, k.y-k.lift, k.rot) end end
+  for _, e in ipairs(G.ents) do if (e.t == 'dog' or e.t == 'rat' or e.t == 'fly') and seen(e) then if e.t ~= 'fly' and not e.dead and e.ground then A.shadow(e.x+e.w/2, e.y+e.h+.5, e.w*.95, .75*(e.fade or 1)) end A.enemy(e, t) elseif e.t == 'pot' then A.pot(e.x+4, e.y+4, e.rot) end end
+  if G.st ~= 'title' then
+    if pl.ground then A.shadow(pl.x+5, pl.y+pl.h+.5, 15, .8) end
+    if pl.carry and pl.an == 'pick' then local k = pl.carry; local f = math.max(0, k.ft or 0); A.crate(k.x+((k.fx or k.x)-k.x)*f, k.y-k.lift+((k.fy or k.y)-k.y)*f, 0) end
+    local sq = pl.ground and (pl.land or 0) > 6 and .06 or (not pl.ground and pl.vy < -3.5) and -.05 or 0
+    local wind = (TH.wind or 0)+(TH.rain or 0)*.3
+    if G.st == 'dead' and not G.fell then A.cat(pl.x+5, pl.y+pl.h, pl.face, 'hurt', 0, {t=t, scarf=st, wind=wind, r=(100-G.tmr)*.07*pl.face})
+    elseif not G.fell then
+      A.cat(pl.x+5, pl.y+pl.h, pl.face, pl.an, pl.an == 'run' and pl.at*math.max(.75, math.abs(pl.vx)/1.95) or pl.at, {t=t, scarf=st, wind=wind, sq=sq, c=pl.inv > 0 and pl.acts ~= 'hurt' and G.st == 'play' and math.floor(G.frame/4)%2 == 1 and {1, 1, 1, .4} or nil, white=pl.acts == 'hurt' and pl.act > 11 and .7 or nil})
+    end
+    if pl.carry and pl.an ~= 'pick' then local k = pl.carry; A.crate(k.x+pl.face*.5, k.y-k.lift+(pl.an == 'crun' and math.sin(pl.at*.36)*.6 or 0), 0) end
+  end
+  for _, p in ipairs(G.parts) do A.part(p, false) end
+  Scene.drawFrontWater(X, t)
+  g.pop()
+  -- se ilumina y se posa sobre el fondo
+  g.setCanvas(Scene.main); g.setBlendMode('alpha', 'premultiplied'); local s = Scene.luz; g.setShader(s)
+  s:send('lm', Scene.lm); local m = TH.moon; s:send('off', {(m and m[1] < .5 and -1 or 1)*.8/W, -.9/VH}); local r = D.hex(TH.rim); s:send('rim', {r[1], r[2], r[3]}); s:send('flash', Scene.flash or 0)
+  g.setColor(1, 1, 1); g.draw(Scene.P); g.setShader(); g.setBlendMode('alpha')
+  -- lo que brilla
+  g.push(); g.scale(S); g.translate(-X, -Y)
+  Scene.drawEmit(X, Y, t, G); g.setBlendMode('add')
   for _, e in ipairs(G.ents) do if seen(e) then
-    if e.t == 'nb' then A.neighbour(e, e.x, e.y, t)
-    elseif e.t == 'fish' then A.fish(e.x, e.y, t) elseif e.t == 'milk' then A.milk(e.x, e.y, t)
-    elseif e.t == 'goal' then
-      D.glow('#ffc766', e.x+6, e.y+8, 60+6*math.sin(t*3), .6)
-      local b = math.sin(t*5)*2.4; D.col('#3a2030'); g.polygon('fill', e.x-1.6, e.y-50+b, e.x+13.6, e.y-50+b, e.x+6, e.y-40.6+b); D.col('#ffe27a'); g.polygon('fill', e.x+.4, e.y-49+b, e.x+11.6, e.y-49+b, e.x+6, e.y-42.2+b)
+    if e.t == 'fish' then D.glow('#50a8ff', e.x+6, e.y+4, 15, .28) elseif e.t == 'milk' then D.glow('#e0e8ff', e.x+3, e.y+5, 15, .22)
+    elseif e.t == 'goal' then local b = math.sin(t*4)*2.4; D.glow('#ffc766', e.x+6, e.y-42+b, 16, .5); g.setColor(1, .88, .5); g.polygon('fill', e.x, e.y-46+b, e.x+12, e.y-46+b, e.x+6, e.y-38+b)
+    elseif (e.t == 'dog' or e.t == 'rat' or e.t == 'fly') and not e.dead and e.s ~= 'flee' then
+      if e.stun > 0 and e.t == 'dog' then for i = 0, 2 do D.glow('#ffe27a', e.x+e.w/2+e.dir*6+math.cos(t*6+i*2.1)*8, e.y-11+math.sin(t*6+i*2.1)*2.4, 4, .9) end end
+      if e.s == 'warn' or e.s == 'guard' then D.glow('#ff4030', e.x+e.w/2+e.dir*e.w*.5, e.y+2, 11, .32+.22*math.sin(t*26)) end
     end
   end end
-  for _, k in ipairs(G.crates) do if k.st ~= 'held' and seen(k) then if k.st == 'rest' then D.shadow(k.x+7, k.y+14.2, 11, 2.2, .6) end A.crate(k.x, k.y-k.lift, k.rot) end end
-  for _, e in ipairs(G.ents) do if (e.t == 'dog' or e.t == 'rat') and seen(e) then if not e.dead then D.shadow(e.x+e.w/2, e.y+e.h, e.w*.85, 2.4, .7) end A[e.t](e, e.x, e.y, t) elseif e.t == 'pot' then A.pot(e.x+4, e.y+4, e.rot) end end
-  -- Bigotes
-  if pl.ground then D.shadow(pl.x+5, pl.y+pl.h+.2, 14, 2.6, .75) end
-  D.glow('#b8c4ff', pl.x+5, pl.y+8, 38, .16)
-  if G.st ~= 'title' and not (pl.inv > 0 and G.st == 'play' and math.floor(G.frame/5)%2 == 1) then
-    if G.st == 'dead' then g.push(); g.translate(pl.x+5, pl.y+8); g.rotate((100-G.tmr)*.07*pl.face); A.cat(0, 10, pl.face, 'fall', 0, t, {hurt=true}); g.pop()
-    else local p, a = catPose(pl); A.cat(pl.x+5, pl.y+pl.h, pl.face, p, a, t, {sq=pl.sq, carry=pl.carry, hurt=pl.inv > 70 and pl.hp < 4 and G.st == 'play'}) end
-  end
-  if pl.carry then local k = pl.carry; local f = math.max(0, k.ft or 0); A.crate(k.x+((k.fx or k.x)-k.x)*f, k.y-k.lift+((k.fy or k.y)-k.y)*f, 0) end
-  for _, p in ipairs(G.parts) do A.part(p) end
-  if TH.motes then for i = 0, 13 do -- luciérnagas (o polvo, o chispas, según el nivel)
-    local fx, fy = X+(i*61.7+math.sin(t*.4+i)*18-X*.2)%(W+20)-10, GYP-18-(i*37)%90+math.sin(t*.9+i*2)*7
-    D.glow(TH.motes, fx, fy, 3.2, .35+.35*math.sin(t*2.2+i*1.7))
-  end end
+  for _, p in ipairs(G.parts) do A.part(p, true) end
+  if pl.acts == 'swipe' and pl.act <= 13 and pl.act >= 3 then -- estela del zarpazo
+    local k = (13-pl.act)/10; local cx, cy = pl.x+5+pl.face*7, pl.y+5; g.setLineWidth(1.5*(1-k)+.3)
+    for i = -1, 1 do g.setColor(1, .95, .8, (1-k)*.9); local a0 = -1.25+k*1.5; g.arc('line', 'open', cx, cy, 13+i*3.2, pl.face > 0 and a0 or math.pi-a0, pl.face > 0 and a0+1.15 or math.pi-a0-1.15, 12) end
+  elseif pl.acts == 'pounce' or pl.acts == 'slide' then for i = 1, 4 do g.setColor(1, .9, .75, .18*(1-i/5)); g.setLineWidth(1); local y = pl.y+3+i*3.4; g.line(pl.x+5-pl.face*(8+i*2), y, pl.x+5-pl.face*(24+i*5), y) end
+  elseif pl.acts == 'pound' and pl.act <= 34 then for i = -1, 1 do g.setColor(1, .9, .75, .28); g.setLineWidth(1); g.line(pl.x+5+i*5, pl.y-6, pl.x+5+i*5, pl.y-28) end end
+  if G.slam then local k = G.slam.t/18; g.setColor(1, .92, .75, (1-k)*.6); g.setLineWidth(2*(1-k)+.4); g.ellipse('line', G.slam.x, G.slam.y, 8+k*42, 2+k*7) end
+  g.setBlendMode('alpha')
+  for _, e in ipairs(G.ents) do if e.mark and seen(e) then local k = math.min(1, (40-e.markT)/5); txt(e.mark, e.x+e.w/2, e.y-14-14*k, 15, e.mark == '!' and '#ff6a4a' or '#ffe27a', 'center') end end
   for _, p in ipairs(G.pops) do txt(p.t, p.x, p.y-4, 9, D.hex('#ffe27a', math.min(1, p.l/15)), 'center') end
   g.pop()
+  g.push(); g.scale(S); Scene.drawFront(X, Y, t); g.pop()
   return X, Y
 end
 local function veil(a) g.setColor(.04, .03, .14, a); g.rectangle('fill', 0, 0, G.VW, VH) end
@@ -217,8 +248,8 @@ local function hud(k)
   local sl = love.window.getSafeArea and love.window.getSafeArea() or 0
   local m = math.max(0, (sl+58-sx)/k)
   for i = 0, 3 do A.heart(m+13+i*13, 13, 1.12, i < pl.hp) end
-  g.push(); g.translate(m+75, 22); g.scale(.6); A.cat(0, 0, 1, 'stand', 0, 1); g.pop(); txt('×'..math.max(G.lives, 0), m+84, 5.5, 11)
-  A.fish(m+108, 9.6, 0); txt(G.fish..'/'..L.fishTotal, m+124, 5.5, 11)
+  g.push(); g.translate(m+75, 22); g.scale(.55); A.cat(0, 0, 1, 'idle', 0); g.pop(); txt('×'..math.max(G.lives, 0), m+84, 5.5, 11)
+  A.fish(m+107, 9, .15); txt(G.fish..'/'..L.fishTotal, m+124, 5.5, 11)
   txt(tostring(G.score), W-9-((showPad and not portrait) and 34 or 0), 5.5, 11, '#ffffff', 'right')
 end
 local function overlay()
@@ -226,28 +257,39 @@ local function overlay()
   local go = showPad and 'Toca' or 'Pulsa Intro o A'
   local on = math.sin(t*4) > -.4
   if G.st == 'title' then
-    veil(.5); D.glow('#ffb04e', c, 82, 120, .35, 70)
+    veil(.5); g.setBlendMode('add'); D.glow('#ffb04e', c, 100, 120, .3, 60); g.setBlendMode('alpha')
     txt('Bigotes', c, -6, 40, '#ffb054', 'center')
     local cont = G.resume and G.sel == L.n
     txt('Nivel '..G.sel..' de '..L.COUNT, c, 40, 10, '#cfd2ff', 'center'); txt(L.names[G.sel], c, 51, 14, '#fff0d8', 'center', 300)
     for _, s in ipairs{-1, 1} do local ax = c+s*(W*.5-22); D.col('#140c2c', .85); g.polygon('fill', ax+s*9, 62, ax-s*5, 52.5, ax-s*5, 71.5); D.col('#ffe27a'); g.polygon('fill', ax+s*7, 62, ax-s*4, 54.5, ax-s*4, 69.5) end
-    g.push(); g.translate(c, 127); g.scale(1.5); D.shadow(0, 0, 14, 2.4, .7); A.cat(0, 0, 1, 'stand', 0, t); g.pop()
+    g.push(); g.translate(c, 127); g.scale(1.5); A.shadow(0, 0, 15, .8); A.cat(0, 0, 1, math.floor(t/9)%2 == 0 and 'idle' or 'look', math.floor(t%9*60), {t=t, scarf=1, wind=.8}); g.pop()
     if on then txt(go..(cont and ' para continuar' or ' para jugar'), c, 132, 13, '#ffe27a', 'center') end
     txt(showPad and 'Toca las flechas para elegir nivel' or 'Flechas para elegir nivel', c, 153, 9, '#cfd2ff', 'center')
   elseif G.st == 'load' then veil(.75); txt('Cargando…', c, 70, 22, '#fff0d8', 'center'); G.drawnLoad = true
   elseif G.st == 'clear' then
     veil(.5); txt('¡Nivel superado!', c, 22, 25, '#ffb054', 'center'); txt(L.name, c, 56, 12, '#fff0d8', 'center', 300)
     txt('Pescados: '..G.fish..' de '..L.fishTotal..'   Bonus: '..(G.bonus or 0), c, 74, 11, '#fff0d8', 'center', 300)
-    g.push(); g.translate(c, 130); g.scale(1.4); D.shadow(0, 0, 14, 2.4, .7); A.cat(0, 0, 1, 'stand', 0, t); g.pop()
+    g.push(); g.translate(c, 130); g.scale(1.4); A.shadow(0, 0, 15, .8); A.cat(0, 0, 1, 'win', math.floor(t*60)); g.pop()
     if on and G.tmr <= 0 then txt(go..' para seguir: '..L.names[L.n+1], c, 140, 11, '#ffe27a', 'center', 320) end
+  elseif G.st == 'play' and L.n == 1 and (G.banner or 0) <= 0 and G.pl.x/TS < 70 then
+    local z, x = showPad and 'Zarpa' or 'X', G.pl.x/TS; local s
+    if x < 8 then s = showPad and 'Muévete a la izquierda y salta a la derecha' or 'Flechas para moverte, espacio para saltar'
+    elseif x > 9 and x < 17 then s = z..' junto a una caja la coge; otra vez la lanza'
+    elseif x > 23.5 and x < 34 then s = 'Arriba y abajo para usar las escaleras'
+    elseif x > 38 and x < 50 then s = '¡Un perro! '..z..' da un zarpazo; en el aire, embiste'
+    elseif x > 56 and x < 64 then s = 'Salta hacia un borde para agarrarte y subir' end
+    if s then txt(s, c, 160, 10, '#fff0d8', 'center', 330) end
   elseif G.st == 'play' and G.banner and G.banner > 0 then
     local a = math.min(1, G.banner/30, (200-G.banner)/20)
     txt('Nivel '..L.n, c, 30, 11, D.hex('#cfd2ff', a), 'center'); txt(L.name, c, 42, 18, D.hex('#ffe9c0', a), 'center', 320)
-  elseif G.st == 'pause' then veil(.5); txt('Pausa', c, 58, 32, '#ffb054', 'center'); txt(go..' para seguir', c, 98, 12, '#fff0d8', 'center')
+  elseif G.st == 'pause' then veil(.62); txt('Pausa', c, 14, 28, '#ffb054', 'center'); txt(go..' para seguir', c, 48, 11, '#fff0d8', 'center')
+    local z = showPad and 'Zarpa' or 'X'
+    for i, l in ipairs{{z, 'zarpazo, o coger y lanzar cajas'}, {'En el aire, '..z, 'embestida'}, {'En el aire, abajo + '..z, 'panzazo'}, {'Corriendo, abajo', 'deslizarse'}, {'Contra un muro, saltar', 'rebotar en la pared'}, {'Hacia un borde', 'agarrarse y subir'}, {'Abajo, quieto', 'agacharse: cuesta más verte'}} do
+      txt(l[1], c-6, 62+i*13, 8.5, '#ffe27a', 'right', 200); txt(l[2], c+2, 62+i*13, 8.5, '#fff0d8', 'left', 220) end
   elseif G.st == 'over' then veil(.65); txt('Fin de la partida', c, 46, 26, '#ffb054', 'center'); txt('Puntos: '..G.score, c, 84, 14, '#fff0d8', 'center'); if on then txt(go..' para reintentar', c, 112, 12, '#ffe27a', 'center') end
   elseif G.st == 'win' then
     veil(.5); txt('¡Bigotes llegó a casa!', c, 20, 25, '#ffb054', 'center'); txt('Puntos: '..G.score, c, 54, 14, '#fff0d8', 'center'); txt('Pescados: '..G.fish..' de '..L.fishTotal, c, 72, 12, '#fff0d8', 'center')
-    g.push(); g.translate(c, 134); g.scale(2.2); D.shadow(0, 0, 14, 2.4, .7); A.cat(0, 0, 1, 'crouch', 0, t); g.pop()
+    g.push(); g.translate(c, 134); g.scale(2.2); A.shadow(0, 0, 15, .8); A.cat(0, 0, 1, 'win', math.floor(t*60)); g.pop()
     if on then txt(go..' para jugar otra vez', c, 146, 12, '#ffe27a', 'center') end
   end
 end
@@ -262,17 +304,17 @@ local function pad()
   end
 end
 function love.draw()
-  if G.auto then time = G.frame/60 end
-  g.setCanvas{scene, stencil=true}; g.clear(0, 0, 0, 1); g.push(); g.scale(S); g.setLineStyle('smooth'); g.setLineJoin('bevel')
+  if G.auto then time = G.frame/60; steps = G.dsteps or 1 end
+  g.setLineStyle('smooth'); g.setLineJoin('bevel')
   local X, Y = world()
-  g.pop(); g.setCanvas()
+  g.setCanvas()
   local bw, bh, sw, shh = b1:getWidth(), b1:getHeight(), scene:getWidth(), scene:getHeight()
   g.setColor(1, 1, 1); g.setBlendMode('replace', 'premultiplied')
-  g.setShader(blur); blur:send('cut', .5); blur:send('dir', {1.6/bw, 0}); g.setCanvas(b1); g.draw(scene, 0, 0, 0, bw/sw, bh/shh)
+  g.setShader(blur); blur:send('cut', .52); blur:send('dir', {1.6/bw, 0}); g.setCanvas(b1); g.draw(scene, 0, 0, 0, bw/sw, bh/shh)
   blur:send('cut', 0); blur:send('dir', {0, 1.6/bh}); g.setCanvas(b2); g.draw(b1)
   blur:send('dir', {2.6/bw, 0}); g.setCanvas(b1); g.draw(b2); blur:send('dir', {0, 2.6/bh}); g.setCanvas(b2); g.draw(b1)
   g.setCanvas(); g.setShader(final)
-  final:send('bloom', b2); final:send('gy', (GYP+8-Y)/VH); final:send('px', X/G.VW); final:send('time', time); final:send('refl', TH.refl or .42)
+  final:send('bloom', b2); final:send('gy', (GYP+6-Y)/VH); final:send('px', X/G.VW); final:send('time', time%600); final:send('refl', TH.refl or 0); final:send('grade', TH.grade or {1, 1, 1}); final:send('hurt', G.pl.hp == 1 and G.st == 'play' and .35+.2*math.sin(time*5) or G.pl.acts == 'hurt' and .32 or 0)
   g.draw(scene, sx, sy, 0, scaleOut); g.setShader(); g.setBlendMode('alpha')
   local k = scaleOut*S
   g.push(); g.translate(sx, sy); g.scale(k)

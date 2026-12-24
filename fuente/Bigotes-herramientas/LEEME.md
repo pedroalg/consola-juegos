@@ -1,8 +1,27 @@
 # Herramientas de Bigotes
 
-- `check.lua`: comprueba con la física real del juego que cada nivel se puede terminar y que todos los pescados se alcanzan.
-  `luajit check.lua ../Bigotes [nivel]` (el nivel 1 necesita cajas para un muro y el comprobador no las usa).
-- `cover_dev.lua`: genera `cover.png`. Cópialo como `dev.lua` dentro de `../Bigotes` y ejecuta `love .`; la imagen queda en la carpeta de guardado de LÖVE (`bigotes/cover.png`).
+El juego usa imágenes renderizadas en 3D con Blender desde Python (`pip install bpy opencv-python-headless`), sin arte externo.
 
-Los niveles están en `../Bigotes/levels.lua` y los ambientes en `../Bigotes/themes.lua`.
+## Arte (`arte/`)
+- `kit3d.py`: materiales, geometría y cámara. `piezas.py`: muros, suelos, repisas, ventanas, faroles y atrezo. `fondos.py`: fondos con profundidad.
+- `bichos.py`: Bigotes y su esqueleto; cada animación es una función de poses. `fauna.py`: perros, ratas, cangrejo, escarabajo, aves, vecina y pescado.
+- `empaquetar.py`: recorta todo y crea `../Bigotes/arte/` y `../Bigotes/datos.lua` (necesita `pngquant`). `caratula.py`: `cover.png`.
+
+```
+python3 piezas.py /tmp/piezas [nombre...]
+python3 bichos.py /tmp/bichos gato [animación...]
+python3 fauna.py /tmp/bichos [bicho...]
+python3 fondos.py /tmp/fondos [nombre...]
+python3 empaquetar.py /tmp/piezas /tmp/bichos /tmp/fondos ../../Bigotes
+```
+El empaquetado necesita todos los renders; con dos núcleos tardan alrededor de una hora.
+
+## Sonido
+- `python3 sonidos.py ../Bigotes/snd ../CapaYAcero/snd`: efectos, ambientes y música (partituras en el propio archivo; necesita `fluidsynth` y `fluid-soundfont-gm`).
+
+## Pruebas
+- `luajit check.lua ../Bigotes [nivel]`: comprueba con la física real que cada nivel se puede terminar y que todos los pescados se alcanzan.
+- `luajit bichos_prueba.lua ../Bigotes`: un jugador torpe recorre los niveles; cuenta qué hacen los enemigos y cuánto daño reciben.
+
+Los mapas están en `../Bigotes/levels.lua`, los ambientes en `themes.lua`, las reglas y la inteligencia de los enemigos en `game.lua`, y el decorado, las luces y el tiempo en `scene.lua`.
 Para publicar: `cd fuente/Bigotes && zip -9 -r -X ../../juegos/Bigotes.love . -x '.*'`
