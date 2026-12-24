@@ -974,10 +974,19 @@ K.solid.arch = K.solid.tower
 
 -- tabla de madera sobre ménsulas
 function K.solid.plank(s, i)
-  col('wood', 0.6)
-  lg.polygon('fill', s.x+8, s.y+s.h, s.x+26, s.y+s.h, s.x+8, s.y+s.h+22)
-  lg.polygon('fill', s.x+s.w-8, s.y+s.h, s.x+s.w-26, s.y+s.h, s.x+s.w-8, s.y+s.h+22)
-  if K.strip('plank', s.x, s.y, s.w, s.h, 1.05, s.x % 90) then rim(0.5); rect(s.x, s.y, s.w, 1.6); return end
+  -- ménsulas: jabalcón en diagonal bajo cada extremo y la viga que asoma
+  for _, d in ipairs{{s.x+6, 1}, {s.x+s.w-6, -1}} do
+    local x, sg = d[1], d[2]
+    col('wood', 0.45); lg.setLineWidth(7); lg.line(x, s.y+s.h+30, x+sg*30, s.y+s.h+2)
+    col('wood', 0.8); lg.setLineWidth(4); lg.line(x, s.y+s.h+30, x+sg*30, s.y+s.h+2)
+    col('wood', 0.5); rect(x-4, s.y+s.h, 8, 34)
+    col('iron', 1.4); lg.circle('fill', x, s.y+s.h+29, 2.2)
+  end
+  col('wood', 0.5); rect(s.x-5, s.y+s.h-2, s.w+10, 6)
+  if K.strip('plank', s.x, s.y, s.w, s.h, 1.05, s.x % 90) then
+    col('iron', 1.6); for q = 0, floor(s.w/46) do lg.circle('fill', s.x+8+q*46, s.y+5, 1.5) end
+    rim(0.5); rect(s.x, s.y, s.w, 1.6); return
+  end
   col('wood', 1.25); rect(s.x, s.y, s.w, s.h)
   col('wood', 0.75)
   for k = 1, floor(s.w/38) do rect(s.x+k*38, s.y, 1.2, s.h) end
@@ -985,17 +994,56 @@ function K.solid.plank(s, i)
   rim(0.6); rect(s.x, s.y, s.w, 2)
 end
 
--- andamio colgado de sogas
+-- soga de cáñamo trenzada, de (x, y0) hacia arriba hasta y1; solo se dibuja lo que cae en pantalla
+local function hemp(x, y0, y1, sway)
+  local top = max(y1, (K.view and K.view.y0 or y1) - 20)
+  if top >= y0 then return end
+  local function sx(y) return x + (sway or 0)*((y0-y)/400) end
+  col('wood', 0.32); lg.setLineWidth(5.5); lg.line(sx(y0), y0, sx(top), top)
+  lg.setColor(0.74, 0.62, 0.4, 1-K.depth*0.5); lg.setLineWidth(3.2); lg.line(sx(y0), y0, sx(top), top)
+  lg.setColor(0.42, 0.32, 0.18, 0.9); lg.setLineWidth(1.2)
+  for y = y0 - 4, top, -7 do local xx = sx(y); lg.line(xx-1.8, y+2.4, xx+1.8, y-2.4) end   -- el trenzado
+  rim(0.35); lg.setLineWidth(1); lg.line(sx(y0)-1.6, y0, sx(top)-1.6, top)
+end
+K.hemp = hemp
+
+-- andamio de obra colgado de dos sogas: travesaños atados, tablones encima y, a veces, un cubo colgando
 function K.solid.scaffold(s, i)
-  col('wood', 0.5); lg.setLineWidth(2.2)
-  lg.line(s.x+12, s.y, s.x+12, s.y-900); lg.line(s.x+s.w-12, s.y, s.x+s.w-12, s.y-900)
-  if K.strip('plank', s.x, s.y, s.w, s.h, 1.05, 0) then rim(0.55); rect(s.x, s.y, s.w, 1.8); return end
-  col('wood', 1.3); rect(s.x, s.y, s.w, s.h)
-  col('wood', 0.75)
-  for k = 1, 3 do rect(s.x+k*s.w/4, s.y, 1.2, s.h) end
-  rect(s.x+4, s.y+s.h, 10, 7); rect(s.x+s.w-14, s.y+s.h, 10, 7)
-  col('iron', 2); rect(s.x+8, s.y-3, 8, 5); rect(s.x+s.w-16, s.y-3, 8, 5)
-  rim(0.65); rect(s.x, s.y, s.w, 2)
+  local sway = s.move and sin(K.t*1.7 + i)*5 or sin(K.t*0.9 + i)*1.5
+  local xa, xb = s.x+13, s.x+s.w-13
+  hemp(xa, s.y+s.h+6, s.y-900, sway); hemp(xb, s.y+s.h+6, s.y-900, -sway*0.7)
+  -- largueros bajo las tablas, con las cabezas asomando
+  col('wood', 0.5); rect(s.x-9, s.y+s.h-2, s.w+18, 8)
+  col('wood', 0.85); rect(s.x-9, s.y+s.h-2, s.w+18, 2.5)
+  col('wood', 0.38); rect(s.x-9, s.y+s.h+4, s.w+18, 2)
+  for _, x in ipairs{xa, xb} do
+    -- travesaño visto de testa y la ligadura de la soga
+    col('wood', 0.42); lg.circle('fill', x, s.y+s.h+9, 7.5)
+    col('wood', 0.95); lg.circle('fill', x, s.y+s.h+9, 5.5)
+    col('wood', 0.5); lg.circle('fill', x, s.y+s.h+9, 2.2)
+    lg.setColor(0.74, 0.62, 0.4, 1-K.depth*0.5); lg.setLineWidth(2.4)
+    lg.line(x-8, s.y+s.h+3, x+8, s.y+s.h+15); lg.line(x+8, s.y+s.h+3, x-8, s.y+s.h+15)
+    lg.setColor(0.42, 0.32, 0.18); lg.setLineWidth(1); lg.line(x-8, s.y+s.h+16, x+8, s.y+s.h+16)
+  end
+  if not K.strip('plank', s.x, s.y, s.w, s.h, 1.05, (i*37) % 90) then
+    col('wood', 1.3); rect(s.x, s.y, s.w, s.h)
+    col('wood', 0.75); for q = 1, 3 do rect(s.x+q*s.w/4, s.y, 1.2, s.h) end
+  end
+  -- juntas de las tablas y clavos
+  col('wood', 0.45); rect(s.x+s.w*0.36, s.y, 1.5, s.h); rect(s.x+s.w*0.7, s.y, 1.5, s.h)
+  col('iron', 1.6); for _, x in ipairs{s.x+6, s.x+s.w*0.36-5, s.x+s.w*0.7+5, s.x+s.w-8} do lg.circle('fill', x, s.y+5, 1.6) end
+  rim(0.6); rect(s.x, s.y, s.w, 1.8)
+  if i % 2 == 0 then
+    -- cubo de albañil colgando de un cabo
+    local a = sin(K.t*1.9 + i)*(s.move and 0.16 or 0.05)
+    local bx, by = s.x+s.w*0.5, s.y+s.h+6
+    lg.push(); lg.translate(bx, by); lg.rotate(a)
+    lg.setColor(0.6, 0.5, 0.32, 1-K.depth*0.5); lg.setLineWidth(1.6); lg.line(0, 0, 0, 30); lg.line(0, 30, -9, 40); lg.line(0, 30, 9, 40)
+    col('wood', 0.55); lg.polygon('fill', -11, 39, 11, 39, 8, 60, -8, 60)
+    col('wood', 1.0); lg.polygon('fill', -9, 41, 9, 41, 6.5, 58, -6.5, 58)
+    col('iron', 1.3); rect(-10, 44, 20, 2); rect(-8, 54, 16, 2)
+    lg.pop()
+  end
 end
 
 -- tejas sueltas: tiemblan antes de hundirse

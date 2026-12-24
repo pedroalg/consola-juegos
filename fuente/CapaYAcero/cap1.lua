@@ -46,7 +46,7 @@ local function bellFalls(G, E)
   G.flags.campana = true
   for _, e in ipairs(G.enemies) do if e.zone == 'torre' then G.slay(e, e.x < 11160 and -1 or 1) end end
   S.play('bell', 1); S.play('crumble', 0.8); G.shake = 20; G.flash = 0.7
-  G.night = true
+  G.night = true; C.nightT = 0; C.bellT = 3
   for i, c in ipairs(G.L.checkpoints) do if c.x == 11390 then G.cp = max(G.cp, i) end end
   if C.ibarra then C.ibarra.state = 'dead' end
   E.q = {}
@@ -163,6 +163,24 @@ function C.setup(G, E)
   C.urraca = E.npc('urraca', 8790, 380, 'sit', -1)
   C.urraca2 = E.npc('urraca', 11760, -380, 'idle', -1); C.urraca2.hidden = true   -- la guía de la huida
   C.gi, C.climb = nil, {}
+  C.nightT, C.bellT = 0, 0
+  -- vida en los tejados: palomas, gatos y ropa tendida, repartidos por los tejados del nivel
+  C.birds, C.cats, C.lines = {}, {}, {}
+  local roofs = {}
+  for _, s in ipairs(G.L.solids) do if s.kind == 'roof' and s.w >= 400 then roofs[#roofs+1] = s end end
+  table.sort(roofs, function(a, b) return a.x < b.x end)
+  for i, s in ipairs(roofs) do
+    local r = (s.x*7 + i*13) % 10
+    if r < 7 then
+      local bx = s.x + s.w*(0.25 + (r % 3)*0.2)
+      for q = 1, 3 + i % 3 do C.birds[#C.birds+1] = {x=bx + q*19 + (q*q*7) % 9, y=s.y, ph=q*1.7 + i, st='sit'} end
+    end
+    if i % 3 == 1 then C.cats[#C.cats+1] = {x=s.x + s.w*0.78, y=s.y, face=-1, st='sit', ph=i} end
+    local nx = roofs[i+1]
+    if nx and nx.x - (s.x+s.w) > 90 and nx.x - (s.x+s.w) < 560 and i % 2 == 0 then
+      C.lines[#C.lines+1] = {x1=s.x+s.w-6, y1=s.y-74, x2=nx.x+6, y2=nx.y-74, seed=i}
+    end
+  end
   C.ibarra = E.npc('ibarra', 11228, -380, 'slump', -1)
   C.urraca3 = E.npc('urraca', 23120, -100, 'idle', 1); C.urraca3.hidden = true
   -- la torre: campana, soga y la reja de la ventana (cerrada hasta que cae la campana)
@@ -188,6 +206,30 @@ end
 
 function C.update(G, E, dt)
   local p = G.p
+  local pcx0, feet0 = p.x + p.w/2, p.y + p.h
+  -- la ciudad en alarma: otras campanas responden a rebato
+  if G.night then
+    C.nightT = C.nightT + dt; C.bellT = C.bellT - dt
+    if C.bellT <= 0 then C.bellT = 5 + (C.nightT*7 % 4); S.play('bell', 0.12 + (C.nightT % 3)*0.03, 1.25 + (C.nightT*3 % 5)*0.09) end
+  end
+  -- palomas que levantan el vuelo y gatos que se escabullen cuando te acercas
+  for _, b in ipairs(C.birds) do
+    if b.st == 'sit' then
+      if abs(b.x-pcx0) < 150 and abs(b.y-feet0) < 130 then b.st = 'fly'; b.t = 0; b.dir = (b.x >= pcx0) and 1 or -1; b.vx = b.dir*(150 + (b.ph*37 % 90)); b.vy = -260 - (b.ph*53 % 120) end
+    elseif b.st == 'fly' then
+      b.t = b.t + dt; b.x = b.x + b.vx*dt; b.y = b.y + b.vy*dt; b.vy = b.vy + 60*dt
+      if b.t > 3 then b.st = 'gone' end
+    end
+  end
+  for _, k in ipairs(C.cats) do
+    if k.st == 'sit' then
+      k.face = (pcx0 > k.x) and 1 or -1
+      if abs(k.x-pcx0) < 120 and abs(k.y-feet0) < 100 then k.st = 'run'; k.t = 0; k.dir = (k.x >= pcx0) and 1 or -1; k.face = k.dir end
+    elseif k.st == 'run' then
+      k.t = k.t + dt; k.x = k.x + k.dir*420*dt; k.y = k.y - (k.t < 0.25 and 0 or 300*dt)
+      if k.t > 1.2 then k.st = 'gone' end
+    end
+  end
   -- el alguacil vencido se aparta de la puerta arrastrándose
   for _, e in ipairs(G.enemies) do
     if e.boss and e.state == 'kneel' and e.x > G.L.door.x - 300 then e.x = e.x - 90*dt end
@@ -307,6 +349,68 @@ function C.draw(G, E, t, A, x0, x1)
       end
     end
   end
+  -- ropa tendida entre tejados
+  for _, ln in ipairs(C.lines or {}) do
+    if ln.x2 > x0 and ln.x1 < x1 then
+      local n = 14
+      local pts = {}
+      for i = 0, n do
+        local u = i/n
+        pts[#pts+1] = ln.x1 + (ln.x2-ln.x1)*u; pts[#pts+1] = ln.y1 + (ln.y2-ln.y1)*u + 4*u*(1-u)*34
+      end
+      lg.setColor(0.3, 0.24, 0.16); lg.setLineWidth(1.6); lg.line(pts)
+      lg.setColor(0.25, 0.18, 0.12); lg.setLineWidth(3); lg.line(ln.x1, ln.y1, ln.x1, ln.y1+74); lg.line(ln.x2, ln.y2, ln.x2, ln.y2+74)
+      for i = 2, n-2, 2 do
+        local px, py = pts[i*2+1], pts[i*2+2]
+        local kind = (i + ln.seed) % 4
+        local sw = sin(t*2.1 + i*1.3 + ln.seed)*5 + (A.windNow or 0)*10
+        local cl = ({{0.9, 0.87, 0.78}, {0.62, 0.16, 0.14}, {0.85, 0.82, 0.72}, {0.2, 0.3, 0.5}})[kind+1]
+        local wd, hg = kind == 2 and 30 or 20, kind == 2 and 40 or 28
+        if G.night then cl = {cl[1]*0.42, cl[2]*0.46, cl[3]*0.7} end
+        lg.setColor(cl[1]*0.55, cl[2]*0.55, cl[3]*0.55); lg.polygon('fill', px-wd/2, py, px+wd/2, py, px+wd/2+sw+2, py+hg+2, px-wd/2+sw+2, py+hg+2)
+        lg.setColor(cl[1], cl[2], cl[3]); lg.polygon('fill', px-wd/2, py, px+wd/2, py, px+wd/2+sw, py+hg, px-wd/2+sw, py+hg)
+        if kind == 0 then lg.polygon('fill', px-wd/2, py+2, px-wd/2-8+sw*0.4, py+13, px-wd/2+sw*0.3, py+13); lg.polygon('fill', px+wd/2, py+2, px+wd/2+8+sw*0.4, py+13, px+wd/2+sw*0.3, py+13) end
+      end
+    end
+  end
+  -- gatos de tejado
+  for _, k in ipairs(C.cats or {}) do
+    if k.st ~= 'gone' and k.x > x0 and k.x < x1 then
+      lg.push(); lg.translate(k.x, k.y); lg.scale(k.face, 1)
+      lg.setColor(0.07, 0.05, 0.08)
+      if k.st == 'sit' then
+        lg.ellipse('fill', 0, -11, 9, 11); lg.circle('fill', 3, -25, 6.5)
+        lg.polygon('fill', -2, -29, 0, -37, 3, -30); lg.polygon('fill', 4, -30, 8, -37, 9, -28)
+        local tw = sin(t*2.3 + k.ph)*5
+        lg.setLineWidth(3); lg.line(-7, -3, -15, -5, -19 + tw*0.3, -14 + tw)
+        lg.setColor(0.95, 0.85, 0.3); lg.circle('fill', 5, -26, 1.1); lg.circle('fill', 8, -26, 1.1)
+      else
+        local st = sin(k.t*30)*5
+        lg.ellipse('fill', 0, -12, 15, 6.5); lg.circle('fill', 15, -17, 6)
+        lg.polygon('fill', 12, -21, 14, -28, 17, -22); lg.polygon('fill', 17, -22, 21, -27, 21, -19)
+        lg.setLineWidth(3); lg.line(-12, -13, -22, -20, -27, -26)
+        lg.line(-8, -8, -12-st, 0); lg.line(8, -8, 12+st, 0)
+      end
+      lg.pop()
+    end
+  end
+  -- palomas
+  for _, b in ipairs(C.birds or {}) do
+    if b.st ~= 'gone' and b.x > x0 and b.x < x1 then
+      if b.st == 'sit' then
+        local pk = max(0, sin(t*1.3 + b.ph*2.1) - 0.8)*18
+        lg.setColor(0.5, 0.5, 0.56); lg.ellipse('fill', b.x, b.y-6, 7, 5)
+        lg.setColor(0.4, 0.42, 0.5); lg.circle('fill', b.x+5, b.y-11+pk, 3.4)
+        lg.setColor(0.32, 0.3, 0.36); lg.polygon('fill', b.x-6, b.y-7, b.x-13, b.y-4, b.x-6, b.y-3)
+        lg.setColor(0.9, 0.6, 0.3); lg.polygon('fill', b.x+8, b.y-11+pk, b.x+11.5, b.y-10+pk, b.x+8, b.y-9+pk)
+      else
+        local fl = sin(b.t*26 + b.ph)*9
+        local a = max(0, 1 - b.t/3)
+        lg.setColor(0.5, 0.5, 0.56, a); lg.ellipse('fill', b.x, b.y-6, 6, 3.6)
+        lg.setColor(0.72, 0.72, 0.78, a); lg.polygon('fill', b.x-2, b.y-7, b.x-12, b.y-7-fl, b.x+1, b.y-5); lg.polygon('fill', b.x+2, b.y-7, b.x+12, b.y-7-fl, b.x-1, b.y-5)
+      end
+    end
+  end
   -- la torre brilla mientras sea el objetivo
   if E.goal == 'Llega a la torre' and x1 > 10700 and x0 < 11600 then
     lg.setBlendMode('add')
@@ -365,6 +469,46 @@ function C.draw(G, E, t, A, x0, x1)
     lg.setColor(0.95, 0.94, 0.9, a*0.5); lg.setLineWidth(1.5)
     lg.ellipse('line', 23330, -99, 150, 5); lg.line(23080, -99, 23580, -99)
   end
+end
+
+-- la lejanía: tras la campana, la ciudad despierta (ventanas que se encienden, rondas con antorchas, hogueras en las torres)
+function C.back(G, E, t, A)
+  if not G.night then return end
+  local lg = love.graphics
+  local W, cam = G.W, G.cam
+  local k = min(1, (C.nightT or 0)/14)
+  lg.setBlendMode('add')
+  -- ventanas: se van encendiendo poco a poco
+  for i = 1, 70 do
+    if i/70 < k*0.9 + 0.08 then
+      local sx = (i*173.3 - cam.x*0.12) % (W+80) - 40
+      local sy = 395 + (i*71 % 190) - cam.y*0.04
+      local fl = 0.55 + 0.25*sin(t*(2 + i % 3) + i)
+      lg.setColor(1, 0.72, 0.32, 0.5*fl); lg.rectangle('fill', cam.x+sx, cam.y+sy, 4, 6)
+      lg.setColor(1, 0.6, 0.25, 0.16*fl); lg.draw(A.glow, cam.x+sx-12, cam.y+sy-10, 0, 28/64)
+    end
+  end
+  -- rondas: filas de antorchas que recorren las calles
+  for r = 1, 3 do
+    local dir = r % 2 == 0 and 1 or -1
+    local base = (t*26*dir + r*400 - cam.x*0.2) % (W+500) - 250
+    local sy = 520 + r*34 - cam.y*0.06
+    for q = 0, 5 do
+      local sx = base + q*22*dir
+      local fl = 0.7 + 0.3*sin(t*11 + q*2 + r)
+      lg.setColor(1, 0.62, 0.22, 0.75*fl*k); lg.circle('fill', cam.x+sx, cam.y+sy - abs(sin(t*4 + q))*2, 2.6)
+      lg.setColor(1, 0.5, 0.18, 0.3*fl*k); lg.draw(A.glow, cam.x+sx-22, cam.y+sy-22, 0, 44/64)
+    end
+  end
+  -- hogueras de aviso en lo alto
+  for q = 1, 4 do
+    local sx = (q*397 - cam.x*0.08) % (W+200) - 100
+    local sy = 300 + (q*57 % 70) - cam.y*0.03
+    local fl = 0.6 + 0.4*sin(t*7 + q*3)*sin(t*3.1 + q)
+    lg.setColor(1, 0.55, 0.2, 0.55*fl*k); lg.draw(A.glow, cam.x+sx-46, cam.y+sy-46, 0, 92/64)
+    lg.setColor(1, 0.85, 0.5, 0.8*k); lg.circle('fill', cam.x+sx, cam.y+sy, 3 + fl*1.5)
+  end
+  lg.setBlendMode('alpha')
 end
 
 -- nieve y frío de la memoria, por encima de todo

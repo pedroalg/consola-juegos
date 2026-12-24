@@ -437,6 +437,12 @@ local function paper(A, W, P, a)
   if P.foot then lg.setFont(A.fSmall); lg.setColor(0.4, 0.3, 0.2, a); lg.printf(P.foot, x+30, y+h-56, w-60, 'center') end
 end
 
+-- detrás de todo el decorado (dentro de la cámara): la lejanía
+function E.drawBack(g, t, A)
+  lg = love.graphics
+  if E.story and E.story.back then E.story.back(g, E, t, A) end
+end
+
 -- dentro de la cámara del nivel: nombres escondidos, personajes y lo que añada el capítulo
 function E.drawWorld(g, t, A, x0, x1)
   lg = love.graphics
