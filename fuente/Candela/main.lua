@@ -117,6 +117,7 @@ function J.baja()
   anuncia('No hay sitio para bajar', 30)
 end
 function J.puerta() if M.yo or M.con then J.baja() elseif cercano then J.sube() else Go.roba() end end
+function J.roba() if not (M.yo or M.con) then Go.roba() end end      -- robar tiene además su tecla (R, X en el mando) y su botón: junto a un coche aparcado «puerta» es subir
 function J.claxon()
   local c = M.yo
   if not c then return end
@@ -150,8 +151,8 @@ local function colocaPad()
       {id = 'mano', s = 'Derrape', x = x - 35 * u, y = y - 32 * u, r = 7.5 * u, c = {.90, .62, .12}}, {id = 'puerta', s = 'Bajar', x = x - 13 * u, y = y - 40 * u, r = 7.5 * u, c = {.14, .46, .70}}}
   else
     botones = {{id = 'gas', s = 'Correr', x = x - 16 * u, y = y - 17 * u, r = 10 * u, c = {.16, .62, .38}}}
-    if cercano then botones[2] = {id = 'puerta', s = 'Subir', x = x - 13 * u, y = y - 40 * u, r = 8.5 * u, c = {.14, .46, .70}}
-    elseif Go.victima then botones[2] = {id = 'puerta', s = 'Robar', x = x - 13 * u, y = y - 40 * u, r = 8.5 * u, c = CORAL} end
+    if cercano then botones[2] = {id = 'puerta', s = 'Subir', x = x - 13 * u, y = y - 40 * u, r = 8.5 * u, c = {.14, .46, .70}} end
+    if Go.victima then botones[#botones + 1] = {id = 'roba', s = 'Robar', x = x - 37 * u, y = y - 14 * u, r = 8.5 * u, c = CORAL} end
   end
 end
 local pulsa = {}
@@ -161,9 +162,9 @@ local function repasaDedos()
     if d.tipo == 'boton' then
       local mejor, q = 1.5, nil
       for _, b in ipairs(botones) do local k = ((d.x - b.x) ^ 2 + (d.y - b.y) ^ 2) ^ .5 / b.r; if k < mejor then mejor, q = k, b end end
-      if q and q.id == 'puerta' and d.ido then q = nil end
+      if q and (q.id == 'puerta' or q.id == 'roba') and d.ido then q = nil end
       if q then
-        if q.id == 'puerta' then d.ido = true; J.puerta(); d.gastado = true elseif not d.gastado then n[q.id] = true end
+        if q.id == 'puerta' then d.ido = true; J.puerta(); d.gastado = true elseif q.id == 'roba' then d.ido = true; J.roba(); d.gastado = true elseif not d.gastado then n[q.id] = true end
       end
     end
   end
@@ -489,6 +490,12 @@ local function enLaCalle()
       if x and y > 30 then texto(l.cerrado > 0 and l.nombre .. ' (cerrado)' or l.nombre, x, y - 14, 26, c, 'c', .09) end
     end
   end
+  local p = Go.victima                                     -- a quién se le puede quitar la cartera ahora mismo
+  if p and not M.yo and not M.con then
+    aro(p.x, p.y, .75, CORAL, .8 + .2 * sin(J.t * 8))
+    local x, y = aSuelo(p.x, p.y, 2.25)
+    if x and y > 30 then texto('Robar', x, y - 12, 22, CORAL, 'c', .09) end
+  end
   if Go.dentro and Go.atraco > 0 and not Go.hecho then    -- cuánto falta para llevarse la caja
     local f = min(1, Go.atraco / Go.dentro.t.t)
     lg.setColor(MAR); lg.rectangle('fill', W / 2 - 164, 96, 328, 30, 12); lg.setColor(AMAR); lg.rectangle('fill', W / 2 - 158, 102, 316 * f, 18, 7)
@@ -594,10 +601,11 @@ local function marcador()
     texto(v, W / 2 - 4, H - 40, 46, BLANCO, 'd', .06); texto('km/h', W / 2 + 4, H - 35, 24, GRIS, nil, .08)
   elseif M.con then if J.t - (J.tc or 0) < 6 then ayuda = tactil and 'Para bajar, pulsa Bajar' or 'Intro: bajar' end
   elseif cercano then ayuda = (tactil and 'Pulsa Subir' or 'Intro (o Y en el mando): subir') .. (cercano.hum and ' con ' .. R.nombre() or ' al coche')
-  elseif Go.victima then ayuda = tactil and 'Pulsa Robar' or 'Intro (o Y en el mando): robarle la cartera'
-  elseif not J.subido then ayuda = 'Acércate a un coche para conducirlo' end
+  elseif not J.subido then ayuda = 'Acércate a un coche para conducirlo'
+  elseif zonaT > 3 and zonaT < 12 and not Go.robos then ayuda = 'A pie puedes robar carteras y entrar en los locales con toldo (cuadros amarillos del mapa)' end
   if not ayuda and not Mi.act and not M.con and J.subido and Mi.total() == 0 and zonaT > 3 then ayuda = 'Los cuadros rojos del mapa son encargos: para junto a quien te saluda' end
   if Mi.pista then ayuda = Mi.pista end
+  if Go.victima and not M.yo and not M.con then ayuda = tactil and 'Pulsa Robar' or 'R (o X en el mando): robarle la cartera' end
   if Go.pista then ayuda = Go.pista end
   if ayuda then texto(ayuda, W / 2, M.yo and H - 86 or H - 40, 26, BLANCO, 'c', .08) end
   if aj.fluidez == 1 then texto(floor(fps + .5) .. ' fps', W - (tactil and 60 * max(1, pad.u / 5.4 / E) or 0) - 22, 28, 22, fps > 52 and {.6, 1, .7} or fps > 28 and AMAR or CORAL, 'd', .09) end
@@ -690,6 +698,7 @@ function love.keypressed(k)
     if k == 'return' or k == 'kpenter' or k == 'e' or k == 'f' then J.puerta()
     elseif k == 'escape' or k == 'p' then pausa()
     elseif k == 'h' then J.claxon()
+    elseif k == 'r' or k == 'x' then J.roba()
     elseif k == 'c' then aj.camara = aj.camara % 7 + 1; tocado() end
     return
   end
@@ -702,6 +711,7 @@ function love.gamepadpressed(j, b)
   tactil = false
   if J.pantalla == 'juego' then
     if b == 'y' then J.puerta()
+    elseif b == 'x' then J.roba()
     elseif b == 'start' and not j:isGamepadDown 'back' then pausa()
     elseif b == 'leftshoulder' then J.claxon()
     elseif b == 'rightstick' then aj.camara = aj.camara % 7 + 1; tocado() end

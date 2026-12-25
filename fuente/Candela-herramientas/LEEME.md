@@ -112,3 +112,9 @@ Pedro: «añade edificios y estatuas icónicas. La Plaza Mayor también debería
 - **Monumentos por todas sus caras**: `MONU` lleva los cuatro lados en los edificios exentos.
 - **Postales de Madrid** (`misiones.lua`): `plano.lua` trae `postales` (34 sitios, `madrid_iconos.py`); a menos de 13 m se cobra 100 € (2.100 la última). Se guardan en `partida.txt` (`postales=0101…`), cada consola las suyas. Puntos crema en el minimapa y aro con el nombre a menos de 80 m.
 - Pruebas: `prueba` 15/15, `golpes` sin fallos. `poli` falla a veces en «esquinazo» (la patrulla detiene antes del salto de la prueba) y en red «la invitada ve las patrullas con sirena» falla si a los 4 s las patrullas siguen a más de la distancia de envío (salen a 55-210 m): son carreras de la prueba, no del juego.
+
+## 0.15: muchos más locales y robar más a mano
+
+- `madrid.py` (`mas_locales`): 31 puertas más repartidas en una rejilla de 8 × 4 (fachadas que miran al sur, con acera libre), que comparten los tres interiores. `puertas` lleva ahora clase y nombre (inventados): bar, tienda, farmacia, estanco, joyería y sucursal. Botín, segundos y estrellas por clase en `CLASE` (`golpes.lua`); un solo dependiente por interior.
+- Robar: tecla R o X (X en el mando) y botón táctil propio, porque junto a un coche aparcado «puerta» es subir y el robo quedaba tapado. Aro y «Robar» sobre la persona a tiro; aviso al ir a pie.
+- Pruebas: `golpes` entra y sale de los 31 locales nuevos; `prueba` 15/15; red 49 bien.

@@ -75,7 +75,11 @@ return function(J, aj, aplica)
         di('salgo por la puerta', Go.dentro == nil and math.abs(G.yo.x - l.px) < 2 and math.abs(G.yo.y - l.py) < 4, G.yo.x .. ' ' .. G.yo.y); pasa(30); ve(l); di('cerrado tras el atraco', Go.dentro == nil and l.cerrado > 200); return 'g5' end,
       function() P.limpia(); ve(L[2]); di('joyería', Go.dentro == L[2]); pasa(40); return 'g6' end,
       function() Go.sale(); pasa(5); P.limpia(); ve(L[3]); di('banco', Go.dentro == L[3]); local l = L[3]; G.yo.x, G.yo.y = l.x0 + l.t.punto[1], l.y0 + l.t.punto[2]; pasa(200); return 'g7' end,
-      function() pasa(240); di('banco: tres estrellas', Go.hecho and P.nivel == 3, P.nivel); Go.sale(); pasa(5); di('fuera me buscan con tres estrellas', P.nivel == 3 and not Go.dentro); pasa(420); di('llegan las patrullas', #P.patrullas > 0 or P.preso > 0, #P.patrullas); return 'g8' end}
+      function() pasa(240); di('banco: tres estrellas', Go.hecho and P.nivel == 3, P.nivel); Go.sale(); pasa(5); di('fuera me buscan con tres estrellas', P.nivel == 3 and not Go.dentro); pasa(420); di('llegan las patrullas', #P.patrullas > 0 or P.preso > 0, #P.patrullas); return 'g8' end,
+      function() local mal, n = {}, 0                      -- todos los locales nuevos: se entra, se sale y fuera se puede andar
+        for i = 4, #L do local l = L[i]; Go.sale(); pasa(2); P.limpia(); P.nueva(); ve(l); local ok = Go.dentro == l; Go.sale(); pasa(2); local y0 = G.yo.y; teclas.down = true; pasa(50); teclas.down = false
+          if ok and G.yo.y > y0 + 1 then n = n + 1 else mal[#mal + 1] = i .. ' ' .. l.nombre .. (ok and ' atascado' or ' no entra') end end
+        di('se entra y se sale de los ' .. (#L - 3) .. ' locales nuevos', #mal == 0, n .. ' ' .. table.concat(mal, ', ')); local l = L[6]; P.limpia(); apie(l.px - 3, l.py + 5); aj.camara = 7; aplica(); G.yo.a = -1.2; pasa(60); return 'g9' end}
   end
   if modo == 'poli' then                                 -- persecuciones, detención, fuga y los cuatro encargos
     local function K(x, y) local t, _, s = Q.tramoDe(x, y, true); local a, b = Q.punto(t, s); return a, b end

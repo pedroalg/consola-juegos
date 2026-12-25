@@ -287,6 +287,29 @@ def tipo_en(x, y):
     i, j = int(x), int(y); return tipo[j, i] if 0 <= i < W and 0 <= j < H else 0
 
 puerta_en('super', '#2f8f5a', nombre='El Corte Inglés'); puerta_en('joyeria', '#8e2434', -3.7015, 40.4168); puerta_en('banco', '#2f5f8f', nombre='Banco de España')
+# 0.15: muchos más locales donde entrar, repartidos por la ciudad. Comparten los tres interiores; nombres inventados.
+CLASES = [('bar', 'super', '#8a3b2a', ['Bar La Paloma', 'Taberna del Oso', 'Café Cuatro Calles', 'Bodega El Chotis', 'Churrería La Villa', 'Mesón del Gato']), ('tienda', 'super', '#2f8f5a', ['Ultramarinos Paco', 'Frutería Lola', 'Bazar Sol', 'Librería Cervantes', 'Ferretería El Clavo']),
+          ('farmacia', 'super', '#1f9a4c', ['Farmacia']*4), ('estanco', 'super', '#7a1f1f', ['Estanco']*4), ('joyeria', 'joyeria', '#8e2434', ['Joyería La Perla', 'Relojería Madrid', 'Casa de empeños', 'Platería Mayor']), ('sucursal', 'banco', '#2f5f8f', ['Caja de Ahorros', 'Banco del Oso', 'Caja Castiza', 'Banco de la Villa'])]
+PNOM = {0: ('super', 'El Corte Inglés'), 1: ('joyeria', 'Joyería'), 2: ('banco', 'Banco de España')}
+def mas_locales():
+    cand = []
+    for e in edif:
+        if e.get('mon') or e.get('anillo') or e.get('estf'): continue
+        a, b, L, nor, hv = vecinos(e)
+        for i in range(len(a)):
+            m = (a[i]+b[i])/2
+            if hv[i] < 1 and L[i] >= 7 and nor[i][1] > .92 and libre(*(m+nor[i]*2.2), .8) and libre(*(m+nor[i]*4), 1.) and 40 < m[0] < W-40 and 40 < m[1] < H-40: cand.append(m)
+    cand = np.array(cand); hechas = [np.array(p[1:3]) for p in puertas]; R = np.random.default_rng(15); orden = []; cuenta = {c[0]: 0 for c in CLASES}
+    for j in range(4):
+        for i in range(8): orden.append(np.array([(i+.5+R.uniform(-.25, .25))*W/8, (j+.5+R.uniform(-.25, .25))*H/4]))
+    for n, p in enumerate(orden):
+        d = np.hypot(*(cand-p).T); ok = d < 130
+        for q in hechas: ok &= np.hypot(*(cand-q).T) > 55
+        if not ok.any(): continue
+        m = cand[np.where(ok)[0][np.argmin(d[ok])]]; cl, tipo, color, noms = CLASES[[0, 1, 0, 2, 4, 0, 3, 5, 1, 0, 4, 5][n % 12]]
+        NOR['X'] = (0., 1., 0.); puerta(tipo, m[0], m[1]+.05, 'X', color); hechas.append(m); PNOM[len(puertas)-1] = (cl, noms[cuenta[cl] % len(noms)]); cuenta[cl] += 1
+    print(len(puertas), 'locales donde entrar', cuenta)
+mas_locales()
 for k in sorted(sueltos): trozos[('x', k)] = [(sueltos[k][0][0], None)]
 
 # La red de calles para el tráfico: nudos (conectores) y tramos entre ellos ----------------------------
@@ -550,7 +573,7 @@ o.append('tramos={'); o += ['{%d,%d,%s,%d,%d,%d,{%s}},' % (a, b, f2(m), u_, ni, 
 o.append('manzanas={')
 for r, P, den in L: o.append('{r={'+','.join(map(f2, r))+'},'+('dentro=true,' if den else '')+'p={'+','.join('{%d,%d%s%s}' % (a, c, ','+','.join(map(f2, b)) if b else '', ',h={%d,%d}' % h if h else '') for a, c, b, h in P)+'}},')
 o.append('},'); o.append('cajas={'+','.join('{'+','.join(map(f2, c))+'}' for c in cajas)+'},'); o.append('circulos={'+','.join('{'+','.join(map(f2, c))+'}' for c in circ)+'},')
-o.append('interiores={'+','.join('{"%s",%s,%s}' % (t, f2(a), f2(b)) for t, a, b in interiores)+'}, puertas={'+','.join('{"%s",%s,%s,%s,%s}' % (t, f2(a), f2(b), f2(c), f2(d)) for t, a, b, c, d in puertas)+'},'); o.append('aparcados={'+','.join('{'+','.join(map(f2, c))+'}' for c in aparca)+'},'); o.append('cosas={},')
+o.append('interiores={'+','.join('{"%s",%s,%s}' % (t, f2(a), f2(b)) for t, a, b in interiores)+'}, puertas={'+','.join('{"%s",%s,%s,%s,%s,"%s","%s"}' % (t, f2(a), f2(b), f2(c), f2(d), *PNOM[i_]) for i_, (t, a, b, c, d) in enumerate(puertas))+'},'); o.append('aparcados={'+','.join('{'+','.join(map(f2, c))+'}' for c in aparca)+'},'); o.append('cosas={},')
 o.append('edificios={'+','.join('{"%s",%d,%d}' % (e['nombre'].replace('"', ''), e['g'].centroid.x, e['g'].centroid.y) for e in edif if e['nombre'] and e['g'].area > 700 and JUEGO.contains(e['g'].centroid))+'},')
 sx, sy = (-3.70357-LON0)*KX, (LAT1-40.41690)*KY                # el punto de salida: la Puerta del Sol
 sx, sy = min(((sx+dx, sy+dy) for dx in range(-30, 31, 3) for dy in range(-30, 31, 3)), key=lambda q: (not (libre(q[0], q[1], 5) and libre(q[0]+5, q[1]+2.7, 3) and libre(q[0]-7, q[1]+2.7, 3)), (q[0]-sx)**2+(q[1]-sy)**2))
