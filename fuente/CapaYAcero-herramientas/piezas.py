@@ -95,4 +95,15 @@ s += hoja('taberna', 'taberna', ['table', 'bench', 'jar', 'jarSeal', 'shards', '
 s += hoja('minas', 'minas', ['rubble', 'planks', 'sluice', 'chain', 'grate', 'vault', 'spout', 'handlamp', 'well', 'roots', 'prop', 'puddle',
           'rat', 'bat', 'wlamp', 'ladder'], 4, 1024)
 s += hoja('fuego', 'fuego', ['fl1', 'fl2', 'fl3', 'fl4', 'smoke1', 'smoke2', 'brand', 'sparks', 'embers'], 3, 1024)
+# capítulo 3 (2.26): Vogel, Inés (abanico, faldón y libro en vez de pluma, capa y arma) y el pintor (paleta y pincel); obrador, archivo y cocinas
+for k in 'vogel', 'ines', 'pintor':
+    if os.path.exists(f'{D}/{k}.png'): s += hoja(k, 'pj_'+k, PJ, 3, 512)
+s += hoja('obrador', 'obrador', ['easel', 'dais', 'ptable', 'canvases', 'desk', 'cipher', 'cabinet', 'ladderL', 'chest', 'files', 'globe', 'chair',
+          'curtain', 'portraitM', 'portraitF', 'bust'], 4, 1024)
+# el globo y el retrato de la dama se tocan y salen como una sola mancha: se parte por la fila más vacía entre los dos
+al = np.asarray(Image.open(f'{J}/img/obrador.png'))[..., 3]; k = s.rindex('globe={'); q = [float(v) for v in s[k+7:].split('}')[0].split(',')]
+x0, x1 = int(q[0]), int(q[0]+q[2]); cut = 660 + int(np.argmin((al[660:760, x0:x1] > 40).sum(1)))
+s = s[:k] + 'globe={%g, %g, %g, %g}, portraitF={%g, %g, %g, %g}' % (q[0], q[1], q[2], cut-q[1], q[0], cut+1, q[2], q[1]+q[3]-cut-1) + s[k:][s[k:].index('}')+1:]
+s += hoja('cocinas', 'cocinas', ['fireplace', 'ktable', 'coppers', 'barrels3', 'sacks', 'kwell', 'game', 'kshelf', 'oven', 'crates', 'basket', 'cauldron',
+          'kgrate', 'firewood', 'cupboard', 'tub'], 4, 1024)
 open(f'{J}/piezas.lua', 'w').write(s+'}\n')

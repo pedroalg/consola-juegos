@@ -4,7 +4,7 @@ local N = {}
 N.list = {
   {file='nivel1', num='1',   name='Los tejados de Madrid'},
   {file='taberna', num='2', name='La Sirena Tuerta'},
-  {file='alcazar', num='3', name='El Alcázar duerme (borrador)', ruta=3},
+  {file='alcazar', num='3', name='El Alcázar duerme', ruta=3},
   {file='nivel2', num='6',  name='El Arenal', ruta=2},
   {file='nivel4', num='9',  name='El monasterio', ruta=4},
 }

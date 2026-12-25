@@ -251,3 +251,16 @@ Resumen aprobado por Pedro en la pestaña «Capítulo 3» del documento. Sin im�
 - **`cap3.lua`**: la ronda del obrador (quieto en la tarima = `G.pHidden`), la clave e Inés, la alarma del archivo, Vogel (`sub='vogel'`, `nokill=true`: se arrodilla y lanza el suceso `down`; a media vida llama a dos guardias) y la huida.
 - Figuras provisionales con rótulo (`tag`): Vogel y los tudescos son alabarderos, el pintor usa la figura de Ibarra e Inés la del monje.
 - Autómata: 88 s (el capítulo 2, 120 s). No usa el sigilo: pasa peleando.
+
+## 2.26: capítulo 3 pintado y con voces
+
+Pedro dijo «Ok complétalo» al borrador de la 2.25. No cambia el recorrido ni las reglas del sigilo.
+
+- **Fondos** (`img/fondo_cocinas.jpg`, `fondo_galeria.jpg`, `fondo_obrador.jpg`, `fondo_archivo.jpg`): paredes pintadas de cada estancia nueva, puestas con `K.tb.backdrop` en `C.back` de `cap3.lua`. Las salas antiguas, el rellano de Vogel y la huida siguen con el palacio de siempre.
+- **Piezas** (`img/obrador.png` y `img/cocinas.png`, 4x4; el tema `alcazar` las carga con `sheets`): caballete, tarima, mesa de la clave, libro con el disco de cifra, escalera, arca, legajos, globo, sillón, cortina, busto; chimenea, mesa, cobres, toneles, sacos, horno, leña, alacena, etc. `piezas.py` parte a mano el globo y el retrato de la dama, que salen pegados.
+- **Personajes** (`pj_vogel`, `pj_ines`, `pj_pintor`): Vogel es `kind='halberd'` con `skin='vogel'`; Inés es el NPC `monk` con `skin='ines'` (el faldón va en la casilla de la capa, como el hábito) y el pintor el NPC `ibarra` con `skin='pintor'`. Los tudescos son el alabardero que ya había (rojo y amarillo): no hizo falta hoja nueva. El retrato del globo sale de `who.skin or who.kind`.
+- **Voces**: bancos `vku` (Urraca), `vkm` (Montiel), `vkp` (pintor), `vki` (Inés) y `vkv` (Vogel) en `voces.lua`. Voces de biblioteca nuevas: Inés = Sira `vqz6mqPXzA1V4b3yox59`, el pintor = Aaron Abad `t9LRTh3y1ioN00e9wsNh`, Vogel = Hannes `6qywo1mnr9QS1iNi67no` (voz alemana hablando castellano). Cortadas por silencios sin oírlas.
+- **Música y ambiente**: `mus_sigilo.ogg` y `amb_palace.ogg`. `C.update` pone `sigilo/palace` hasta el obrador y en el archivo mientras no haya alarma, y `alcazar/palace` en lo demás.
+- Fuera los rótulos (`tag`) y las marcas dibujadas por código; el menú ya no dice «(borrador)».
+- Coste: 4.198 créditos (imágenes 3.154, voces 521, música 375, ambiente 148 porque salieron cuatro tomas en vez de una).
+- Autómata: acto 3 en 89 s; los demás, igual que antes.

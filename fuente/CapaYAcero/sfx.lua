@@ -11,6 +11,8 @@ local TOMAS = {
   vmk_start=1, vmk_hit=2, vmk_kill=2, vmk_parry=1, vmk_hurt=4, vuk_here=3, vuk_warn=2, vuk_cheer=3, vfu_fin=3, vfm_fin=3, vdu_d=7, vdi_d=3, vdm_d=2, vdb_d=9,
   -- capítulo 2 (2.24): Vela, la Urraca, Montiel, Blas, Gil y los gritos de los matones
   vcv_d=7, vcu_d=12, vcm_d=4, vcb_d=6, vcg_d=6, vt_alert=3, vt_atk=2, vt_die=2,
+  -- capítulo 3 (2.26): la Urraca, Montiel, el pintor, Inés y Vogel
+  vku_d=7, vkm_d=3, vkp_d=2, vki_d=2, vkv_d=3,
 }
 for v = 1, 3 do
   for kind, n in pairs{alert=3, atk=3, wave=1, yield=1, die=2} do TOMAS['vg'..v..'_'..kind] = n end

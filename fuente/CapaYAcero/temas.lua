@@ -51,7 +51,7 @@ return {
   },
   -- Palacio de noche: muros oscuros, ventanales con luna, columnas y polvo en la luz de las velas
   alcazar = {
-    painting = 'fondo_alcazar',
+    painting = 'fondo_alcazar', sheets = {'obrador', 'cocinas', 'minas'},
     sky = {{0, 0.03, 0.02, 0.05}, {0.6, 0.07, 0.04, 0.07}, {1, 0.12, 0.07, 0.07}},
     stars = false, birds = false, cloud = false,
     rim = {1, 0.78, 0.45}, shade = 0.74, particles = 'dust', music = 'alcazar',
