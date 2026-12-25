@@ -76,3 +76,6 @@ Pedro, tras la 0.9: «Sigue sin parecerse […] podría ser cualquier sitio». L
 - Pruebas (25-12): prueba 15/15, poli 27/27, golpes 13/13, red sin fallos (dos copias), ritmo 0,2 ms y 2 % de coches parados. `probar.sh` corta a los `MAX` segundos (la pantalla de error de LÖVE no termina sola).
 - Pendiente: plazas desnudas (sin estatuas ni fuentes pintadas), Retiro/Prado/Puerta de Alcalá/Atocha quedan fuera de esta primera zona, calles sin marcas viales, geometría pesada (1,35 M de triángulos, 113 MB sin comprimir; sin medir en iPhone SE), `ciudad.py` ya no se usa como generador.
 - `datos/ciudad.bin` (113 MB) ya no va en `fuente/` porque GitHub no admite archivos de más de 100 MB: se saca con `unzip juegos/Candela.love datos/ciudad.bin -d fuente/Candela` o se regenera con madrid.py.
+
+## 0.11: seis cámaras
+Pedro: «Dame más opciones en ajustes de cámara, incluyendo la más parecida a GTA posible». `Mu.VISTAS` en dibujo.lua (gira, inclinación coche/pie, ancho coche/pie, altura de mira, adelanto): 1 Desde arriba, 2 Detrás (como antes, para no cambiar lo guardado), 3 Persecución (14°, pegada y a ras de calle), 4 Arriba y gira, 5 Cenital, 6 Inclinada. `Mu.gira` sustituye a `Mu.modo == 2`. Tecla C o pulsar la palanca derecha: pasa a la siguiente. `GZ=camaras` saca las seis.

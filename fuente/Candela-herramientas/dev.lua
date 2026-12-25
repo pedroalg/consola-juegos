@@ -124,6 +124,12 @@ return function(J, aj, aplica)
       function() en(1700, 380); pasa(60); return 'k4' end, function() en(1150, 440); pasa(60); return 'k5' end,
       function() aj.camara = 1; aplica(); en(1500, 330); pasa(40); return 'k6' end}
   end
+  if modo == 'camaras' then                              -- las seis vistas en el mismo sitio, en coche y a pie
+    local L = {function() J.sigue(); if not M.yo then J.sube(); if not M.yo then M.aparca(4, G.yo.x + 2, G.yo.y, 0); pasa(2); J.sube() end end; pasa(5); return 'v0' end}
+    for i = 1, 6 do L[#L + 1] = function() aj.camara = i; aplica(); local t, _, q = Q.tramoDe(1280, 215, true); local x, y, dx, dy = Q.punto(t, q); pon(x, y, math.atan2(dy, dx)); teclas.up = true; pasa(70); return 'v' .. i end end
+    for i = 2, 3 do L[#L + 1] = function() teclas = {}; aj.camara = i; aplica(); local x, y = Q.choca(1051, 530, 1); apie(x, y); teclas.up = true; pasa(50); return 'p' .. i end end
+    return serie(L)
+  end
   if modo == 'menus' then
     return serie{function() pasa(200); return 'm1' end, function() J.sel = 2; love.keypressed 'return'; pasa(3); return 'm2' end, function() love.keypressed 'escape'; J.sel = 1; love.keypressed 'return'; J.pad(true); pasa(40); return 'm3' end,
       function() pasa(20); J.pad(true); return 'm4' end, function() J.sube(); teclas.up = true; pasa(100); J.pad(true); return 'm5' end, function() love.keypressed 'p'; return 'm6' end}
