@@ -1,0 +1,3 @@
+-- rutas del autómata para el capítulo 2 (borrador en gris): casi todo lo lleva cap2.lua (C.bot); aquí, solo el pozo
+local L, G = ...
+return {}, {{10600, 10820, 380, 1310}}

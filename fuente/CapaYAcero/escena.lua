@@ -497,7 +497,10 @@ function E.drawWorld(g, t, A, x0, x1)
     end
   end
   for _, n in ipairs(E.npcs) do
-    if not n.hidden and n.x > x0-80 and n.x < x1+80 then A.fighter(n) end
+    if not n.hidden and n.x > x0-80 and n.x < x1+80 then
+      if n.tint then A.fighter(n, 'flat', n.tint) else A.fighter(n) end   -- con tinte: figura provisional
+      if n.label then lg.setFont(A.fSmall); lg.setColor(0.9, 0.9, 0.95, 0.75); lg.printf(n.label, n.x+n.w/2-70, n.y-34, 140, 'center') end
+    end
   end
 end
 

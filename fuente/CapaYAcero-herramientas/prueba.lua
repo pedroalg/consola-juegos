@@ -51,7 +51,7 @@ local function runAct(n)
   if require('fondo').bakeError then error('fondo: '..tostring(require('fondo').bakeError)) end
   G.st = 'play'
   local R, shafts = {}, {}
-  local chunk = loadfile((HERE or '.')..'/rutas/'..n..'.lua')
+  local chunk = loadfile((HERE or '.')..'/rutas/'..(NV.list[n].ruta or NV.list[n].file)..'.lua')
   if chunk then R, shafts = chunk(L, G) end
   local I, log, lastCp, maxX = {}, {}, 1, 0
   local atkT, lastHp, target, deaths = 0, 5, nil, 0

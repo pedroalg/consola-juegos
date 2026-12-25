@@ -32,7 +32,7 @@ V.T = {
     'Así no me tocas.', '¡Se acabaron las reglas!', 'Me rindo. Vete.', '¡Golpe!', '¡Doble!', '¡Y otro!'}},
   -- la charla del final del capítulo 1, dicha entera (2.18); el texto debe ser idéntico al de cap1.lua
   vfu = {fin = {'¡Lo has conseguido! ¿Qué pone en ese libro?', '¿Quién?', 'Pues voy contigo.'}},
-  vfm = {fin = {'Mis 43 soldados. Todos muertos. Y alguien cobra su paga.', 'Uno firmó hace un mes en Sevilla. Está vivo. Voy a buscarlo.',
+  vfm = {fin = {'Casi todo son signos raros. Pero aquí firma un soldado mío. Y lleva tres años muerto.', 'Nuño, mi alférez. Han cerrado las puertas de Madrid. Conozco una taberna donde esconderme.',
     'Y tengo cuatro nombres. Uno de ellos me dirá quién paga.'}},
 }
 for bank, kinds in pairs(V.T) do

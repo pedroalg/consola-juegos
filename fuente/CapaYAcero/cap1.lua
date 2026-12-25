@@ -72,11 +72,11 @@ C.scenes = {
 
   final = {
     say(U, '¡Lo has conseguido! ¿Qué pone en ese libro?'),
-    say(M, 'Mis 43 soldados. Todos muertos. Y alguien cobra su paga.'),
+    say(M, 'Casi todo son signos raros. Pero aquí firma un soldado mío. Y lleva tres años muerto.'),
     say(U, '¿Quién?'),
-    say(M, 'Uno firmó hace un mes en Sevilla. Está vivo. Voy a buscarlo.'),
+    say(M, 'Nuño, mi alférez. Han cerrado las puertas de Madrid. Conozco una taberna donde esconderme.'),
     say(U, 'Pues voy contigo.'),
-    {snd={'bell', 0.8}, title='Capítulo 2', sub='Sevilla'},
+    {snd={'bell', 0.8}, title='Capítulo 2', sub='La Sirena Tuerta'},
     {fn=function(G, E) G.st = 'end'; G.endT = 0; S.play('fanfare', 0.6) end},
   },
 }

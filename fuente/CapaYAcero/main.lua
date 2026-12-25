@@ -226,6 +226,7 @@ function love.update(dt)
   local tm = touchMove(); if tm ~= 0 then mx = tm end
   I.mx = mx
   I.jump = anyDown(bind.jump) or padDown(padBind.jump) or touchHeld('jump')
+  I.atk = anyDown(bind.atk) or padDown(padBind.atk) or touchHeld('atk')               -- mantenida: golpe fuerte
   I.parry = anyDown(bind.parry) or padDown(padBind.parry) or touchHeld('parry')   -- mantenida: guardia
   -- abajo: tecla, cruceta, stick o arrastrar hacia abajo el dedo que mueve
   I.down = anyDown(bind.down) or padDown(padBind.down) or padAxis('lefty') > 0.55

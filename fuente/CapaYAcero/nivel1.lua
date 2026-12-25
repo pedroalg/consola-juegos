@@ -2,7 +2,7 @@
 -- Un nivel es solo datos: tema de fondo, sólidos, decorado, atrezo, peligros, enemigos y carteles.
 local L = {}
 L.theme = 'villa'   -- ambiente de fondo (temas.lua)
-L.outro = 'Continuará en el capítulo 2: Sevilla'
+L.outro = 'Continuará en el capítulo 2: La Sirena Tuerta'
 L.story = 'cap1'               -- escenas, diálogos y nombres escondidos
 L.bossName = 'EL ALGUACIL BRACAMONTE'
 L.width = 23750

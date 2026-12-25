@@ -205,3 +205,12 @@ Poses `hang` y `climb` en art.lua. Cartel de ayuda `ledge` al principio del cap�
 - Todos los diálogos del capítulo 1 están grabados (bancos `vdu`, `vdi`, `vdm`, `vdb` de voces.lua; `snd/vd?_dN.ogg`), también los gritos del alguacil (¡Golpe!, ¡Doble!, ¡Y otro!). Ibarra tiene voz propia (Alejandro, `BsKnJiNFINLoFHTDzR0f`); antes compartía la del alguacil. El globo de una frase suelta dura al menos lo que su grabación. 681 créditos; originales `v220-*.mp3`.
 - Barrido (game.lua): abajo + carrera en el suelo (`p.slideT` 0,48 s, `p.low`). Pasa bajo tajos de espada y virotes (no bajo alabardas ni el alguacil) y derriba al guardia que toca (aturdido y sin guardia). Pose `slide` en art.lua; cartel `slide` en x=5050.
 - Balcones altos en nivel1 (x=2950, 3960, 14630): a 365 px del tejado, solo se sube agarrándose al borde. Doblones encima (158 en total).
+
+## 2.21: final del capítulo 1 corregido y capítulo 2 en gris
+
+- El final del capítulo 1 ya no lee el libro ni nombra Sevilla (chocaba con la Biblia): Montiel reconoce la firma de Nuño y se esconde en la taberna. Dos frases regrabadas (`vfm_fin1`, `vfm_fin2`; original `v221-fm.mp3`).
+- Capítulo 2, «La Sirena Tuerta», como BORRADOR EN GRIS: `taberna.lua` (nivel, `L.gray`) y `cap2.lua` (guion y autómata). Sin imágenes, voces ni música nuevas. El orden de trabajo está en la pestaña «Instrucciones» del documento del juego.
+- Mecánicas nuevas en `game.lua`: golpe fuerte (`L.heavy`; ESPADA mantenida 0,5 s y soltar; `brk` en un sólido = se rompe; `heavy` en una palanca = cadena), paso bajo (`crawl`, solo con el barrido), corrientes (`L.flows`), enemigos por `sub` (`thug` arena, `club` garrote que no se para, `twin` los Cordero con turnos en `e.order`), corchete con linterna (`lamp`), `hunt`, límites `minX/maxX` y faroles con `near`.
+- Dibujo provisional en `art.lua`: `graySolid`, `grayDoor`, `darkness` (`L.dark`, luces) y siluetas de un color (`tint`, `label`).
+- `niveles.lua`: el capítulo 2 va segundo; los escenarios sueltos llevan el número de su capítulo (3, 6 y 9) y su ruta de pruebas en `ruta`.
+- Pruebas: `run.py` termina los cinco niveles. El capítulo 2 le dura 78 s al autómata (el 1, 144 s): es corto a propósito, hasta que Pedro apruebe el recorrido.
