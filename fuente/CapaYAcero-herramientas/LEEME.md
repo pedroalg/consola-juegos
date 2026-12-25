@@ -307,3 +307,8 @@ Pedro: «El garfio no se entiende bien, sale la cuerda ahí como "de repente"» 
 - **Música y ambiente**: `mus_corpus` (calles), `mus_esgrima` (desde la puerta de la escuela), `amb_fiesta` y `amb_forja`; `C.update` cambia de escena según la zona. Pasados con `lazo.py`.
 - Coste: 4.951 créditos (imágenes 3.096, voces 1.001, música 780, ambientes 74).
 - Prueba del autómata: Acto 4 en 132 s, sin muertes; los otros cinco actos siguen terminando.
+
+## 2.31: la forja como edificio y alumnos distintos
+
+- La forja empezaba y acababa en un corte seco contra el cielo. `C.back` pone ahora un hastial de piedra con dintel en 13400 y 16300: se entra y se sale por un portón.
+- Tres alumnos distintos: `piezas.py` saca de `pj_alumno` dos variantes (`pj_alumno2` rubio de verde, `pj_alumno3` pelirrojo de pardo) cambiando el pelo y el color de faja, calzas y capa. Cada alumno lleva la figura y la talla de su voz (`e.voice`). La cara es la misma: caras distintas pedirían dos hojas nuevas de ElevenLabs.
