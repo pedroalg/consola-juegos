@@ -134,14 +134,20 @@ local MUEVE = [[
         float s = pieza > 0.7 ? 1.0 : -1.0;
         float t = sin(f) * s, sube = max(0.0, cos(f) * s);
         if (p.z < 0.47) gira(p, n, 0.47, -(am * (0.35 + 1.25 * sube) * (0.8 + 0.5 * pose.z)));
-        gira(p, n, 0.90, am * t * 0.95 + pose.z * sube * 0.25);
+        gira(p, n, 0.90, am * t * (0.82 - 0.22 * pose.z) + pose.z * sube * 0.25);    // al correr, zancada más corta: antes se abría de piernas
       } else if (pieza < 0.55) {
+        // el antebrazo es una pieza suelta y el brazo va pegado al cuerpo: todo lo que hace lo hace doblando el CODO (pose2.x alto, pose2.y a qué lado),
+        // nunca girando desde el hombro, que es lo que lo arrancaba del cuerpo
         float s = pieza > 0.4 ? -1.0 : 1.0;
         float t = sin(f) * s;
-        if (p.z < 1.15) gira(p, n, 1.15, 0.18 + 1.25 * pose.z + 0.25 * am);
-        gira(p, n, 1.42, am * t * 0.85 + pose.w * 2.7);
+        float a = 0.10 + 0.22 * am + 1.05 * pose.z * am + am * t * (0.55 - 0.2 * pose.z);
+        a = mix(a, 2.8, pose.w);                               // manos arriba: codos pegados y antebrazos levantados
+        gira(p, n, pose2.x, a);
+        float lado = p.y > 0.0 ? 1.0 : -1.0, y0 = lado * pose2.y, b = lado * pose.w * 0.30, cb = cos(b), sb = sin(b);   // y se abren un poco
+        float y = p.y - y0, z = p.z - pose2.x; p.y = y0 + y * cb + z * sb; p.z = pose2.x + z * cb - y * sb; n = vec3(n.x, n.y * cb + n.z * sb, n.z * cb - n.y * sb);
+        gira(p, n, 0.9, -(0.05 + 0.24 * pose.z) * am);         // y va con el cuerpo, entero, cuando este se echa adelante
       }
-      if (p.z > 0.9) gira(p, n, 0.9, -(0.05 + 0.24 * pose.z) * am);      // el cuerpo se echa adelante al correr
+      if (pieza > 0.9 && p.z > 0.9) gira(p, n, 0.9, -(0.05 + 0.24 * pose.z) * am);      // el cuerpo se echa adelante al correr
       p.z += (abs(cos(f)) - 0.6) * (0.06 + 0.05 * pose.z) * am;
     } else if (tipo > 0.5 && pieza < 0.9) {
       vec2 e = vec2(pose.y, p.y > 0.0 ? pose.z : -pose.z);
@@ -511,11 +517,15 @@ local function pintaCoche(c, s, som)
   end
   lg.draw(modelos[c.m.id])
 end
+-- dónde tiene el codo cada muñeco: alto y separación del centro (un poco por debajo del borde de la pieza del antebrazo, para que no se abra hueco)
+local CODO = {heroe = {1.07, .25}, chico = {1.16, .235}, mujer = {1.11, .17}, vestido = {1.12, .19}, senor = {1.07, .32}, traje = {1.12, .245}, abuela = {.96, .215}, rizos = {.88, .25},
+  camarero = {1.14, .24}, turista = {1.04, .26}, corredora = {1.06, .18}, guardia = {1.09, .25}}
+for _, v in pairs(CODO) do v[3], v[4] = 0, 0 end
 local function pintaPersona(p, s, som)
   local inc = p.est == 'anda' and .03 or p.corre * .16
   s:send('modelo', matriz(p.x, p.y, p.z + (p.cab > .3 and .14 * p.cab or 0), p.a, p.cab - inc, p.giro or 0, p.e))
   pose[1], pose[2], pose[3], pose[4] = p.fase, p.amp, p.corre, p.brazos
-  s:send('pose', pose)
+  s:send('pose', pose); s:send('pose2', CODO[p.tipo] or CODO.heroe)
   if not som then s:send('c1', p.c1); s:send('c2', p.c2); s:send('c3', p.c3); s:send('c4', p.c4) end
   lg.draw(modelos[p.tipo])
 end
