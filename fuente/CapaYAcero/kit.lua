@@ -89,8 +89,33 @@ function K.init()
     end
   end
   K.box, K.img, K.oq, K.sheets = nil, {}, {}, {}
-  for _, sheet in ipairs{'objetos', 'arboles', 'huecos', 'remates', 'franjas'} do K.sheet(sheet) end
+  for _, sheet in ipairs{'objetos', 'arboles', 'huecos', 'remates', 'franjas', 'tejados', 'marcador'} do K.sheet(sheet) end
   if K.tex.stone then K.quad = lg.newQuad(0, 0, 1, 1, 512, 512) end
+end
+
+-- icono pintado sin luz de escena (marcador y carteles): centrado en (x, y) salvo que se dé otro punto
+function K.icon(name, x, y, w, h, a, rot, cx, cy)
+  local b = K.box and K.box[name]
+  if not b then return false end
+  local sx = w and w/b[3] or h/b[4]
+  lg.setColor(1, 1, 1, a or 1)
+  lg.draw(K.img[name], K.oq[name], x, y, rot or 0, sx, h and h/b[4] or sx, b[3]*(cx or 0.5), b[4]*(cy or 0.5))
+  return true
+end
+
+-- soga pintada de (x1, y1) a (x2, y2), en tramos enteros; devuelve false si no hay lámina
+function K.ropeLine(x1, y1, x2, y2, w, m, a)
+  local b = K.box and K.box.rope
+  if not b then return false end
+  if not K.ropeQ then local iw, ih = K.img.rope:getDimensions(); K.ropeQ = lg.newQuad(b[1], b[2]+12, b[3], b[4]-24, iw, ih) end
+  local dx, dy = x2-x1, y2-y1
+  local len = math.sqrt(dx*dx + dy*dy); if len < 1 then return true end
+  local sx, qh = w/b[3], b[4]-24
+  local n = max(1, floor(len/(qh*sx) + 0.5))
+  local rot, sy = math.atan2(dy, dx) - math.pi/2, len/(n*qh)
+  col({1, 1, 1}, m, a)
+  for k = 0, n-1 do lg.draw(K.img.rope, K.ropeQ, x1 + dx*k/n, y1 + dy*k/n, rot, sx, sy*1.01, b[3]/2, 0) end
+  return true
 end
 
 -- carga una lámina de piezas pintadas y apunta sus recuadros
@@ -999,6 +1024,16 @@ local function hemp(x, y0, y1, sway)
   local top = max(y1, (K.view and K.view.y0 or y1) - 20)
   if top >= y0 then return end
   local function sx(y) return x + (sway or 0)*((y0-y)/400) end
+  if K.box and K.box.rope then
+    -- tramos fijos contados desde abajo, para que el trenzado no resbale al moverse la cámara
+    local y = y0
+    while y > top do
+      local ya = max(y-66, y1)
+      if ya < (K.view and K.view.y1 or ya+1) + 20 then K.ropeLine(sx(ya), ya, sx(y), y, 8.5, 1.3) end
+      y = y - 66
+    end
+    return
+  end
   col('wood', 0.32); lg.setLineWidth(5.5); lg.line(sx(y0), y0, sx(top), top)
   lg.setColor(0.74, 0.62, 0.4, 1-K.depth*0.5); lg.setLineWidth(3.2); lg.line(sx(y0), y0, sx(top), top)
   lg.setColor(0.42, 0.32, 0.18, 0.9); lg.setLineWidth(1.2)
@@ -1011,6 +1046,20 @@ K.hemp = hemp
 function K.solid.scaffold(s, i)
   local sway = s.move and sin(K.t*1.7 + i)*5 or sin(K.t*0.9 + i)*1.5
   local xa, xb = s.x+13, s.x+s.w-13
+  if K.box and K.box.scaffold then
+    -- andamio pintado: las sogas bajan hasta las ligaduras de los travesaños
+    local w = s.w + 30
+    local left = s.x - 15
+    hemp(left+w*0.155, s.y+8, s.y-900, sway); hemp(left+w*0.85, s.y+8, s.y-900, -sway*0.7)
+    K.sprite('scaffold', s.x+s.w/2, s.y, w, w*0.235, 0.5, 0.36, 1.4)
+    if i % 2 == 0 then
+      local a = sin(K.t*1.9 + i)*(s.move and 0.16 or 0.05)
+      K.sprite('bucket', s.x+s.w*0.5, s.y+s.h+4, nil, 66, 0.5, 0.02, 1.35, a)
+    else
+      K.sprite('coil', s.x+s.w*0.68, s.y+5, 46, nil, 0.5, 1, 1.35)
+    end
+    return
+  end
   hemp(xa, s.y+s.h+6, s.y-900, sway); hemp(xb, s.y+s.h+6, s.y-900, -sway*0.7)
   -- largueros bajo las tablas, con las cabezas asomando
   col('wood', 0.5); rect(s.x-9, s.y+s.h-2, s.w+18, 8)

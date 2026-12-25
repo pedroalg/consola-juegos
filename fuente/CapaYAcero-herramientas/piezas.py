@@ -64,4 +64,8 @@ a = np.asarray(Image.open(f'{D}/franjas.png').convert('RGBA')).copy()
 rows = (a[..., 3] > 128).mean(1) > .25; lab, n = nd.label(rows); y = [(q[0].start, q[0].stop) for q in nd.find_objects(lab)]; assert n == 8, y
 Image.fromarray(a).save(f'{J}/img/franjas.png')
 s += '  franjas = {%s},\n' % ', '.join('%s={0, %d, 1024, %d}' % (k, y0, y1-y0) for k, (y0, y1) in zip(['eave', 'cornice', 'plank', 'coping', 'balusters', 'tiles', 'slates', 'coffer'], y))
+# vida de los tejados y aparejos (2.11), y los iconos del marcador
+s += hoja('tejados', 'tejados', ['shirt', 'sheet', 'breeches', 'doublet', 'dove', 'dovePeck', 'doveUp', 'doveDown', 'catSit', 'catRun',
+          'bucket', 'pulley', 'scaffold', 'rope', 'coil', 'loft'], 4, 1024)
+s += hoja('marcador', 'marcador', ['cross', 'crossOff', 'doubloon', 'glass', 'glassOff', 'letter', 'quill', 'arrow', 'scroll'], 3, 768)
 open(f'{J}/piezas.lua', 'w').write(s+'}\n')

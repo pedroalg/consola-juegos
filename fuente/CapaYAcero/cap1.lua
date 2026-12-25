@@ -1,6 +1,7 @@
 -- Capítulo 1: Los tejados de Madrid. Guion, disparadores y sucesos sobre el nivel1 (ver escena.lua).
 -- Solo datos y pequeñas funciones: lo que se dice, dónde y cuándo.
 local S = require 'sfx'
+local K = require 'kit'
 local C = {}
 local abs, min, max, sin, cos, floor = math.abs, math.min, math.max, math.sin, math.cos, math.floor
 
@@ -165,7 +166,7 @@ function C.setup(G, E)
   C.gi, C.climb = nil, {}
   C.nightT, C.bellT = 0, 0
   -- vida en los tejados: palomas, gatos y ropa tendida, repartidos por los tejados del nivel
-  C.birds, C.cats, C.lines = {}, {}, {}
+  C.birds, C.cats, C.lines, C.lofts = {}, {}, {}, {}
   local roofs = {}
   for _, s in ipairs(G.L.solids) do if s.kind == 'roof' and s.w >= 400 then roofs[#roofs+1] = s end end
   table.sort(roofs, function(a, b) return a.x < b.x end)
@@ -173,6 +174,7 @@ function C.setup(G, E)
     local r = (s.x*7 + i*13) % 10
     if r < 7 then
       local bx = s.x + s.w*(0.25 + (r % 3)*0.2)
+      if i % 2 == 1 then C.lofts[#C.lofts+1] = {x=bx - 34, y=s.y} end
       for q = 1, 3 + i % 3 do C.birds[#C.birds+1] = {x=bx + q*19 + (q*q*7) % 9, y=s.y, ph=q*1.7 + i, st='sit'} end
     end
     if i % 3 == 1 then C.cats[#C.cats+1] = {x=s.x + s.w*0.78, y=s.y, face=-1, st='sit', ph=i} end
@@ -349,65 +351,51 @@ function C.draw(G, E, t, A, x0, x1)
       end
     end
   end
-  -- ropa tendida entre tejados
+  -- ropa tendida entre tejados (piezas pintadas de img/tejados.png)
+  local nm = G.night and 0.5 or 1
   for _, ln in ipairs(C.lines or {}) do
     if ln.x2 > x0 and ln.x1 < x1 then
-      local n = 14
+      local function at(u) return ln.x1 + (ln.x2-ln.x1)*u, ln.y1 + (ln.y2-ln.y1)*u + 4*u*(1-u)*30 end
       local pts = {}
-      for i = 0, n do
-        local u = i/n
-        pts[#pts+1] = ln.x1 + (ln.x2-ln.x1)*u; pts[#pts+1] = ln.y1 + (ln.y2-ln.y1)*u + 4*u*(1-u)*34
-      end
-      lg.setColor(0.3, 0.24, 0.16); lg.setLineWidth(1.6); lg.line(pts)
-      lg.setColor(0.25, 0.18, 0.12); lg.setLineWidth(3); lg.line(ln.x1, ln.y1, ln.x1, ln.y1+74); lg.line(ln.x2, ln.y2, ln.x2, ln.y2+74)
-      for i = 2, n-2, 2 do
-        local px, py = pts[i*2+1], pts[i*2+2]
+      for i = 0, 14 do local px, py = at(i/14); pts[#pts+1] = px; pts[#pts+1] = py end
+      -- los palos y la cuerda
+      lg.setColor(0.2*nm, 0.14*nm, 0.09*nm); lg.setLineWidth(4.5); lg.line(ln.x1, ln.y1-3, ln.x1, ln.y1+74); lg.line(ln.x2, ln.y2-3, ln.x2, ln.y2+74)
+      lg.setColor(0.42*nm, 0.3*nm, 0.18*nm); lg.setLineWidth(2); lg.line(ln.x1-1, ln.y1-3, ln.x1-1, ln.y1+74); lg.line(ln.x2-1, ln.y2-3, ln.x2-1, ln.y2+74)
+      lg.setColor(0.5*nm, 0.4*nm, 0.26*nm); lg.setLineWidth(1.6); lg.line(pts)
+      local cnt = max(1, floor((ln.x2-ln.x1)/54))
+      for i = 1, cnt do
+        local px, py = at(i/(cnt+1))
         local kind = (i + ln.seed) % 4
-        local sw = sin(t*2.1 + i*1.3 + ln.seed)*5 + (A.windNow or 0)*10
-        local cl = ({{0.9, 0.87, 0.78}, {0.62, 0.16, 0.14}, {0.85, 0.82, 0.72}, {0.2, 0.3, 0.5}})[kind+1]
-        local wd, hg = kind == 2 and 30 or 20, kind == 2 and 40 or 28
-        if G.night then cl = {cl[1]*0.42, cl[2]*0.46, cl[3]*0.7} end
-        lg.setColor(cl[1]*0.55, cl[2]*0.55, cl[3]*0.55); lg.polygon('fill', px-wd/2, py, px+wd/2, py, px+wd/2+sw+2, py+hg+2, px-wd/2+sw+2, py+hg+2)
-        lg.setColor(cl[1], cl[2], cl[3]); lg.polygon('fill', px-wd/2, py, px+wd/2, py, px+wd/2+sw, py+hg, px-wd/2+sw, py+hg)
-        if kind == 0 then lg.polygon('fill', px-wd/2, py+2, px-wd/2-8+sw*0.4, py+13, px-wd/2+sw*0.3, py+13); lg.polygon('fill', px+wd/2, py+2, px+wd/2+8+sw*0.4, py+13, px+wd/2+sw*0.3, py+13) end
+        local sw = sin(t*1.9 + i*1.3 + ln.seed)*0.07 + (A.windNow or 0)*0.22
+        lg.push(); lg.translate(px, py); lg.shear(sw, 0)
+        K.sprite(({'shirt', 'breeches', 'sheet', 'doublet'})[kind+1], 0, 0, ({44, 36, 46, 42})[kind+1], nil, 0.5, 0.075, nm)
+        lg.pop()
       end
     end
+  end
+  -- palomares
+  for _, l in ipairs(C.lofts or {}) do
+    if l.x > x0-60 and l.x < x1+60 then K.sprite('loft', l.x, l.y+2, 60, nil, 0.5, 1, nm) end
   end
   -- gatos de tejado
   for _, k in ipairs(C.cats or {}) do
     if k.st ~= 'gone' and k.x > x0 and k.x < x1 then
-      lg.push(); lg.translate(k.x, k.y); lg.scale(k.face, 1)
-      lg.setColor(0.07, 0.05, 0.08)
       if k.st == 'sit' then
-        lg.ellipse('fill', 0, -11, 9, 11); lg.circle('fill', 3, -25, 6.5)
-        lg.polygon('fill', -2, -29, 0, -37, 3, -30); lg.polygon('fill', 4, -30, 8, -37, 9, -28)
-        local tw = sin(t*2.3 + k.ph)*5
-        lg.setLineWidth(3); lg.line(-7, -3, -15, -5, -19 + tw*0.3, -14 + tw)
-        lg.setColor(0.95, 0.85, 0.3); lg.circle('fill', 5, -26, 1.1); lg.circle('fill', 8, -26, 1.1)
+        K.sprite('catSit', k.x, k.y+1, 30*k.face, 46 + sin(t*1.6 + k.ph)*0.8, 0.5, 1, max(nm, 0.75))
       else
-        local st = sin(k.t*30)*5
-        lg.ellipse('fill', 0, -12, 15, 6.5); lg.circle('fill', 15, -17, 6)
-        lg.polygon('fill', 12, -21, 14, -28, 17, -22); lg.polygon('fill', 17, -22, 21, -27, 21, -19)
-        lg.setLineWidth(3); lg.line(-12, -13, -22, -20, -27, -26)
-        lg.line(-8, -8, -12-st, 0); lg.line(8, -8, 12+st, 0)
+        K.sprite('catRun', k.x, k.y - 4 - abs(sin(k.t*13))*7, 66*k.face, nil, 0.5, 1, max(nm, 0.75), sin(k.t*13)*0.08*k.face)
       end
-      lg.pop()
     end
   end
   -- palomas
   for _, b in ipairs(C.birds or {}) do
     if b.st ~= 'gone' and b.x > x0 and b.x < x1 then
       if b.st == 'sit' then
-        local pk = max(0, sin(t*1.3 + b.ph*2.1) - 0.8)*18
-        lg.setColor(0.5, 0.5, 0.56); lg.ellipse('fill', b.x, b.y-6, 7, 5)
-        lg.setColor(0.4, 0.42, 0.5); lg.circle('fill', b.x+5, b.y-11+pk, 3.4)
-        lg.setColor(0.32, 0.3, 0.36); lg.polygon('fill', b.x-6, b.y-7, b.x-13, b.y-4, b.x-6, b.y-3)
-        lg.setColor(0.9, 0.6, 0.3); lg.polygon('fill', b.x+8, b.y-11+pk, b.x+11.5, b.y-10+pk, b.x+8, b.y-9+pk)
+        local f = (floor(b.ph*3) % 2 == 0) and 1 or -1
+        if sin(t*1.3 + b.ph*2.1) > 0.8 then K.sprite('dovePeck', b.x, b.y+1, 27*f, nil, 0.5, 1, nm)
+        else K.sprite('dove', b.x, b.y+1, 25*f, nil, 0.5, 1, nm) end
       else
-        local fl = sin(b.t*26 + b.ph)*9
-        local a = max(0, 1 - b.t/3)
-        lg.setColor(0.5, 0.5, 0.56, a); lg.ellipse('fill', b.x, b.y-6, 6, 3.6)
-        lg.setColor(0.72, 0.72, 0.78, a); lg.polygon('fill', b.x-2, b.y-7, b.x-12, b.y-7-fl, b.x+1, b.y-5); lg.polygon('fill', b.x+2, b.y-7, b.x+12, b.y-7-fl, b.x-1, b.y-5)
+        K.sprite(sin(b.t*24 + b.ph) > 0 and 'doveUp' or 'doveDown', b.x, b.y-8, 32*b.dir, nil, 0.5, 0.6, nm, nil, max(0, 1 - b.t/3))
       end
     end
   end
@@ -421,8 +409,8 @@ function C.draw(G, E, t, A, x0, x1)
   -- soga de la campana, con su argolla; se tensa a cada tajo y desaparece al cortarla
   if x1 > 10900 and x0 < 11300 and C.bell and (C.stage ~= 'fall' and C.stage ~= 'done') then
     local k = sin((C.swing or 0)*30)*(C.swing or 0)*16
-    lg.setColor(0.2, 0.14, 0.09); lg.setLineWidth(7); lg.line(ROPE.bx, ROPE.by, (ROPE.bx+ROPE.x)/2 + k, (ROPE.by+ROPE.y)/2 + 14, ROPE.x, ROPE.y)
-    lg.setColor(0.72, 0.6, 0.38); lg.setLineWidth(4); lg.line(ROPE.bx, ROPE.by, (ROPE.bx+ROPE.x)/2 + k, (ROPE.by+ROPE.y)/2 + 14, ROPE.x, ROPE.y)
+    local mx, my = (ROPE.bx+ROPE.x)/2 + k, (ROPE.by+ROPE.y)/2 + 14
+    K.ropeLine(ROPE.bx, ROPE.by, mx, my, 10, 1); K.ropeLine(mx, my, ROPE.x, ROPE.y, 10, 1)
     lg.setColor(0.25, 0.22, 0.2); lg.circle('fill', ROPE.x, ROPE.y, 6)
     for i = 1, C.cuts or 0 do   -- hilos rotos
       local u = 0.45 + i*0.09

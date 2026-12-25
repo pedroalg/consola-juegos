@@ -1270,11 +1270,13 @@ function A.drawWorld(G, ui, t)
   -- sogas para deslizarse
   for _, r in ipairs(L.ropes or {}) do
     if max(r.x1, r.x2) > x0 and min(r.x1, r.x2) < x1 then
+      if not K.ropeLine(r.x1, r.y1, r.x2, r.y2, 7.5, 1) then
       lg.setColor(0.05, 0.03, 0.04); lg.setLineWidth(4.5); lg.line(r.x1, r.y1, r.x2, r.y2)
       lg.setColor(0.62, 0.5, 0.34); lg.setLineWidth(2.4); lg.line(r.x1, r.y1, r.x2, r.y2)
       local n = floor(abs(r.x2-r.x1)/26)
       lg.setColor(0.4, 0.3, 0.2); lg.setLineWidth(1)
       for k = 1, n-1 do local u = k/n; local px, py = r.x1+(r.x2-r.x1)*u, r.y1+(r.y2-r.y1)*u; lg.line(px-2, py-2, px+2, py+2) end
+      end
       lg.setColor(RIM[1], RIM[2], RIM[3], 0.5); lg.setLineWidth(1); lg.line(r.x1, r.y1-1.5, r.x2, r.y2-1.5)
     end
   end
@@ -1436,7 +1438,8 @@ function A.drawHud(G, ui, t)
   for i = 1, p.maxhp do
     local cx = x + (i-1)*34
     local on = i <= p.hp
-    lg.setColor(0.05, 0.02, 0.1, 0.7); lg.circle('fill', cx+1.5, y+2.5, 15.5)
+    lg.setColor(0.05, 0.02, 0.1, 0.6); lg.circle('fill', cx+1.5, y+2.5, 15.5)
+    if not K.icon(on and 'cross' or 'crossOff', cx, y, 32) then
     lg.setColor(0.72, 0.52, 0.2); lg.circle('fill', cx, y, 15)
     if on then lg.setColor(0.95, 0.9, 0.76) else lg.setColor(0.2, 0.15, 0.2) end
     lg.circle('fill', cx, y, 12.6)
@@ -1447,22 +1450,26 @@ function A.drawHud(G, ui, t)
     lg.rectangle('fill', cx-8, y-4.2, 16, 3.4)                                     -- los gavilanes, con sus lises
     lg.circle('fill', cx-8.6, y-2.5, 2.3); lg.circle('fill', cx+8.6, y-2.5, 2.3)
     lg.circle('fill', cx-7.2, y-5.4, 1.5); lg.circle('fill', cx-7.2, y+0.4, 1.5); lg.circle('fill', cx+7.2, y-5.4, 1.5); lg.circle('fill', cx+7.2, y+0.4, 1.5)
+    end
   end
   -- doblones: la moneda con su cruz
   local gx = x + p.maxhp*34 + 26
-  lg.setColor(0.05, 0.02, 0.1, 0.7); lg.circle('fill', gx+1.5, y+2.5, 14)
+  lg.setColor(0.05, 0.02, 0.1, 0.6); lg.circle('fill', gx+1.5, y+2.5, 14)
+  if not K.icon('doubloon', gx, y, 31) then
   lg.setColor(0.6, 0.4, 0.1); lg.circle('fill', gx, y, 13.5)
   lg.setColor(0.98, 0.78, 0.3); lg.circle('fill', gx, y, 11.5)
   lg.setColor(0.72, 0.5, 0.14); lg.setLineWidth(1.2); lg.circle('line', gx, y, 9)
   lg.rectangle('fill', gx-1.3, y-7, 2.6, 14); lg.rectangle('fill', gx-7, y-1.3, 14, 2.6)
   lg.rectangle('fill', gx-3, y-7.6, 6, 1.8); lg.rectangle('fill', gx-3, y+5.8, 6, 1.8); lg.rectangle('fill', gx-7.6, y-3, 1.8, 6); lg.rectangle('fill', gx+5.8, y-3, 1.8, 6)
   lg.setColor(1, 0.95, 0.7, 0.8); lg.circle('fill', gx-4.5, y-4.5, 2.2)
+  end
   shadowText(A.fHud, G.gold..' / '..G.goldMax, gx+20, y-17, 200, 'left', 1, 0.92, 0.75)
   -- cargas de rebobinado: relojes de arena con su armazón de madera
   for i = 1, G.rewMax or 0 do
     local rx = gx + 152 + (i-1)*28
     local on = i <= (G.rewN or 0)
-    lg.setColor(0.05, 0.02, 0.1, 0.7); lg.rectangle('fill', rx-8.5, y-12, 20, 28, 2, 2)
+    lg.setColor(0.05, 0.02, 0.1, 0.5); lg.rectangle('fill', rx-8.5, y-12, 20, 28, 2, 2)
+    if not K.icon(on and 'glass' or 'glassOff', rx, y, nil, 36, on and 1 or 0.75) then
     lg.setColor(0.5, 0.33, 0.16); lg.rectangle('fill', rx-9.5, y-14, 19, 4, 1, 1); lg.rectangle('fill', rx-9.5, y+11, 19, 4, 1, 1)
     lg.rectangle('fill', rx-8.5, y-11, 2, 23); lg.rectangle('fill', rx+6.5, y-11, 2, 23)
     lg.setColor(0.8, 0.9, 1, 0.35); lg.polygon('fill', rx-5.5, y-10, rx+5.5, y-10, rx, y+0.5); lg.polygon('fill', rx-5.5, y+11, rx+5.5, y+11, rx, y+0.5)
@@ -1471,14 +1478,17 @@ function A.drawHud(G, ui, t)
     else
       lg.setColor(0.45, 0.42, 0.4); lg.polygon('fill', rx-5.2, y+11, rx+5.2, y+11, rx, y+3)
     end
+    end
   end
   if E.story then
     -- nombres escondidos del capítulo
     local k, n = E.count()
     local nx = gx + 152 + (G.rewMax or 0)*28 + 22
+    if not K.icon('letter', nx, y, 34) then
     lg.setColor(0.1, 0.06, 0.05); lg.rectangle('fill', nx-12, y-9, 24, 18, 2, 2)
     lg.setColor(0.9, 0.84, 0.68); lg.rectangle('fill', nx-10.5, y-7.5, 21, 15, 2, 2)
     lg.setColor(0.72, 0.1, 0.12); lg.circle('fill', nx, y+1, 3.4)
+    end
     shadowText(A.fHud, k..' / '..n, nx+20, y-17, 120, 'left', 1, 0.92, 0.75)
   end
   if G.windWarn then shadowText(A.fText, '¡Arrecia el viento!', 0, 150, W, 'center', 0.85, 0.92, 1, 0.6+0.4*sin(t*10)) end

@@ -11,6 +11,7 @@
 local E = {seen={}, q={}, npcs={}, found={}, inkT=0}
 local S = require 'sfx'
 local F = require 'figura'
+local K = require 'kit'
 local G, L
 local abs, min, max, floor, sin, cos = math.abs, math.min, math.max, math.floor, math.sin, math.cos
 
@@ -390,6 +391,24 @@ local function ribbon(A, W, txt, k, a, strong)
   local w = (tw + 64)*k
   local cx, y = W/2 + 24, 648 - h
   local x = cx - w/2
+  local sb = K.box and K.box.scroll
+  if sb then
+    if not E.scrollQ then
+      local iw, ih = K.img.scroll:getDimensions()
+      local e = sb[3]*0.2
+      E.scrollQ = {lg.newQuad(sb[1], sb[2], e, sb[4], iw, ih), lg.newQuad(sb[1]+e, sb[2], sb[3]-2*e, sb[4], iw, ih), lg.newQuad(sb[1]+sb[3]-e, sb[2], e, sb[4], iw, ih), e}
+    end
+    local q, e = E.scrollQ, E.scrollQ[4]
+    local hh = h + 26
+    local sy = hh/sb[4]
+    local ew = min(e*sy, 40)
+    local yy = y - 13
+    lg.setColor(0, 0, 0, 0.3*a); lg.rectangle('fill', x+2, y+8, w, h-4, 3, 3)
+    lg.setColor(1, 1, 1, a)
+    lg.draw(K.img.scroll, q[2], x-2, yy, 0, (w+4)/(sb[3]-2*e), sy)
+    lg.draw(K.img.scroll, q[1], x-ew+2, yy, 0, ew/e, sy)
+    lg.draw(K.img.scroll, q[3], x+w-2, yy, 0, ew/e, sy)
+  else
   -- sombra, papel y bordes roídos
   lg.setColor(0, 0, 0, 0.35*a); lg.rectangle('fill', x+4, y+6, w, h, 3, 3)
   lg.setColor(PAPEL[1], PAPEL[2], PAPEL[3], a); lg.rectangle('fill', x, y, w, h, 3, 3)
@@ -399,11 +418,14 @@ local function ribbon(A, W, txt, k, a, strong)
   lg.setColor(0.7, 0.58, 0.38, a); lg.rectangle('fill', x+w-4, y-4, 15, h+8, 6, 6)
   lg.setColor(0.86, 0.76, 0.56, a); lg.rectangle('fill', x+w-1, y-4, 6, h+8, 3, 3)
   lg.setColor(0.45, 0.34, 0.2, a); lg.setLineWidth(1.5); lg.rectangle('line', x+w-4, y-4, 15, h+8, 6, 6)
+  end
   if k > 0.97 then
     lg.setFont(font); lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], a); lg.printf(txt, cx - tw/2 + 8, y + 9, tw + 2, 'center')
   end
   -- medallón del cronista: pluma y tintero
-  local mx, my, r = x - 12, y + h/2, 31
+  local mx, my, r = x - (sb and 30 or 12), y + h/2, 31
+  lg.setColor(0, 0, 0, 0.35*a); lg.circle('fill', mx+3, my+5, r+3)
+  if K.icon('quill', mx, my, 2*r+10, nil, a) then return end
   lg.setColor(0, 0, 0, 0.35*a); lg.circle('fill', mx+3, my+5, r+3)
   lg.setColor(0.3, 0.2, 0.11, a); lg.circle('fill', mx, my, r+4)
   lg.setColor(0.78, 0.62, 0.3, a); lg.circle('fill', mx, my, r+1.5)
@@ -509,8 +531,10 @@ function E.drawOverlay(g, ui, t, A)
         -- a la vista: flecha que bota encima
         local yy = sy - 92 + sin(t*5)*8
         lg.setBlendMode('add'); lg.setColor(1, 0.8, 0.35, 0.4*a); lg.draw(A.glow, sx-60, yy-50, 0, 120/64); lg.setBlendMode('alpha')
+        if not K.icon('arrow', sx, yy+2, 62, nil, a, math.pi/2) then
         lg.setColor(INK[1], INK[2], INK[3], a); lg.polygon('fill', sx-23, yy-19, sx+23, yy-19, sx, yy+25)
         lg.setColor(1, 0.82, 0.32, a); lg.polygon('fill', sx-16, yy-15, sx+16, yy-15, sx, yy+17)
+        end
       elseif dist > 3 then
         -- lejos: flecha en el borde con la distancia
         local ex = max(64 + (ui.safeL or 0), min(W-64-(ui.safeR or 0), sx))
@@ -519,8 +543,10 @@ function E.drawOverlay(g, ui, t, A)
         if abs(sx-ex) < 1 and abs(sy-ey) < 1 then an = 0 end
         local bob = sin(t*5)*5
         lg.push(); lg.translate(ex + cos(an)*bob, ey + sin(an)*bob); lg.rotate(an)
+        if not K.icon('arrow', 0, 0, 68, nil, a) then
         lg.setColor(INK[1], INK[2], INK[3], a); lg.polygon('fill', -24, -25, 30, 0, -24, 25)
         lg.setColor(1, 0.82, 0.32, a); lg.polygon('fill', -18, -16, 21, 0, -18, 16)
+        end
         lg.pop()
         local lab = (E.goalShort and (E.goalShort..'  ') or '')..dist..' m'
         local lw = A.fName:getWidth(lab) + 20

@@ -129,3 +129,16 @@ El botón de descarga de fontesk es /download/42180/ (el otro enlace es publicid
 - Marcador (art.lua `drawHud`): vidas = cruces de Santiago en venera, doblón con cruz, relojes de arena con armazón.
 - cap1.lua: `C.back` (lejanía en alarma tras la campana: ventanas, rondas con antorchas, hogueras; `E.drawBack` es el gancho),
   campanas lejanas, y vida en los tejados generada a partir de los `roof` del nivel (palomas, gatos, ropa tendida).
+
+## 2.11: piezas pintadas en lugar de dibujos por código
+
+Pedro encontró «cutres» los dibujos por código de la 2.10 (la ropa tendida, sobre todo). Dos hojas nuevas pintadas con ElevenLabs
+(`tejados.png` 4×4 y `marcador.png` 3×3 en la carpeta de originales; 337 créditos cada una, fondo transparente con el parámetro
+`background: transparent`). `piezas.py` las pasa a `img/tejados.png` e `img/marcador.png`.
+
+- `tejados`: shirt, sheet, breeches, doublet (ropa tendida, se mece con `lg.shear`), dove, dovePeck, doveUp, doveDown, catSit, catRun,
+  bucket, pulley (sin usar), scaffold, rope, coil, loft (palomar).
+- `marcador`: cross / crossOff (vidas), doubloon, glass / glassOff (rebobinado), letter (nombres), quill (medallón del cronista),
+  arrow (flecha de objetivo), scroll (cinta del cronista, en tres trozos: extremos y centro estirado).
+- `K.icon` dibuja un icono sin la luz de la escena; `K.ropeLine` tiende la soga pintada entre dos puntos (andamios, soga de la campana
+  y sogas para deslizarse). Si falta la lámina, todo vuelve al dibujo por código de la 2.10.
