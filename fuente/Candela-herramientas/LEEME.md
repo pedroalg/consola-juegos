@@ -162,3 +162,7 @@ Pedro sobre la 0.20: «la postura es rara, como echados hacia delante», la carr
 - Animaciones por cuerpo (`anim_h.bin`, `anim_m.bin`): las ROTACIONES de la librería sobre los huesos propios de cada cuerpo (solo la pelvis se traslada), con la inversa de su piel ya dentro: el juego no multiplica nada. Parado se endereza un 80 % hacia la postura recta (el maniquí espera agachado y abierto de piernas) y al andar el tronco un 45 %.
 - Mallas con índices de 16 bits (`m_<tipo>.idx`): 9.000 a 12.000 vértices y 15.000 a 18.000 triángulos por persona (antes 5.400 triángulos). Si en el iPhone va lento, lo primero es aligerar estas mallas o quitarles la sombra lejos.
 - Los muñecos de antes (0.20) están en `/mnt/project-files/candela/modelos-rigidos/` y `gente-0.20/`.
+
+## 0.22: vuelven los muñecos pintados
+
+Pedro sobre la 0.21: «Están fatal, vuelve a poner los que hiciste tú». `fuente/Candela` vuelve a ser la de la 0.20 (los doce muñecos pintados con esqueleto por cercanía, `piel.py`, `anim.bin`). `cuerpos.py` se queda en herramientas, descartado: NO pasarlo (pisa gente.jpg, mascara.png y los m_<persona>.bin). El apartado 0.21 de este archivo describe algo que ya no está en el juego.

@@ -128,10 +128,11 @@ local MUEVE = [[
   }
 #ifdef PIEL
   // personas: cada vértice lleva hasta cuatro huesos (Mat) y sus pesos (VertexColor); hueso[] trae 3 filas por hueso
-  uniform vec4 hueso[69];
+  uniform vec4 hueso[69]; uniform float talla;
   void anima(inout vec3 p, inout vec3 n, float pieza) {
     vec4 w = VertexColor, a = vec4(0.0), b = vec4(0.0), c = vec4(0.0);
     for (int k = 0; k < 4; k++) { int i = int(Mat[k] * 255.0 + 0.5) * 3; a += hueso[i] * w[k]; b += hueso[i + 1] * w[k]; c += hueso[i + 2] * w[k]; }
+    a.w *= talla; b.w *= talla; c.w *= talla;
     vec4 q = vec4(p, 1.0);
     p = vec3(dot(a, q), dot(b, q), dot(c, q)); n = vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n));
   }
@@ -363,7 +364,7 @@ function Mu.carga()
   for i, n in ipairs{'medallon', 'calcos'} do local m = malla('suelo_' .. n .. '.bin', F_CIU, 28); m:setTexture(tex[n]); calcos[i] = m end
   modelos = {}
   for _, m in ipairs(M.MODELOS) do modelos[m.id] = malla('m_' .. m.id .. '.bin', F_OBJ, 32) end
-  for _, n in ipairs(G.TODOS) do modelos[n] = malla('m_' .. n .. '.bin', F_OBJ, 32); modelos[n]:setVertexMap(love.filesystem.newFileData('datos/m_' .. n .. '.idx'), 'uint16'); modelos[n]:setTexture(tex.gente) end
+  for _, n in ipairs(G.TODOS) do modelos[n] = malla('m_' .. n .. '.bin', F_OBJ, 32); modelos[n]:setTexture(tex.gente) end
   for _, n in ipairs{'caja', 'cubo', 'maceta', 'maceta2', 'maceta3', 'maceta4', 'mesa', 'fruta', 'fruta2', 'fruta3', 'luz'} do modelos[n] = malla('m_' .. n .. '.bin', F_OBJ, 32); modelos[n]:setTexture(tex.cosas) end
   local v = {}
   for i = 0, floor((P.lim[3] - P.lim[1] + 240) / 60) do   -- el río, en franjas para que el reparto de vértices sea fino
@@ -524,19 +525,20 @@ local function pintaCoche(c, s, som)
   lg.draw(modelos[c.m.id])
 end
 local Hu = require 'huesos'
-local ESC = {}; for k, v in pairs(Hu.tipo) do ESC[k] = v.e end   -- escala de cada tipo de persona
+local TALLA = {chico = 1.80, mujer = 1.71, vestido = 1.71, senor = 1.80, traje = 1.82, abuela = 1.64, rizos = 1.76, camarero = 1.82, heroe = 1.80, guardia = 1.86, turista = 1.80, corredora = 1.74}
+for k, v in pairs(TALLA) do TALLA[k] = v / Hu.talla end
+Mu.TALLA = TALLA
 local cuadro, dtCuadro = 0, 0
-local BLANCO = {1, 1, 1}
 local QUIETO = {vuela = true, suelo = true, levanta = true}
 local function pintaPersona(p, s, som)
   if p.cuadro ~= cuadro then                              -- una vez por imagen: avanza su animación
     p.cuadro = cuadro
     local vx, vy = p.vx2 or 0, p.vy2 or 0
     p.clipFijo = p.clipDev or p.saluda and not QUIETO[p.est] and 'habla' or nil
-    Hu.paso(p, dtCuadro, QUIETO[p.est] and 0 or sqrt(vx * vx + vy * vy), (ESC[p.tipo] or 1) * (p.e or 1))
+    Hu.paso(p, dtCuadro, QUIETO[p.est] and 0 or sqrt(vx * vx + vy * vy), (TALLA[p.tipo] or 1) * (p.e or 1))
   end
-  s:send('modelo', matriz(p.x, p.y, p.z + (p.cab > .3 and .14 * p.cab or 0), p.a, p.cab, p.giro or 0, (p.e or 1) * (ESC[p.tipo] or 1)))
-  s:send('hueso', unpack(p.pose or Hu.quieta, 1, Hu.N))
+  s:send('modelo', matriz(p.x, p.y, p.z + (p.cab > .3 and .14 * p.cab or 0), p.a, p.cab, p.giro or 0, p.e))
+  s:send('hueso', unpack(p.pose or Hu.quieta, 1, Hu.N)); s:send('talla', TALLA[p.tipo] or 1)
   if not som then s:send('c1', p.c1); s:send('c2', p.c2); s:send('c3', p.c3); s:send('c4', p.c4) end
   lg.draw(modelos[p.tipo])
 end
