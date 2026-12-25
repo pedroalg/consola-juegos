@@ -29,7 +29,7 @@ local function mezcla(d, a, b, f) for i = 1, 3 do d[i] = a[i] + (b[i] - a[i]) * 
 A.sol, A.suelo, A.cielo, A.tono, A.farola, A.bruma, A.nube = {}, {}, {}, {}, {}, {0, 0, 0, 0}, {0, 0, 1 / 190, 0}
 local puesta
 function A.pon(t, dt)
-  local h = FIJA[A.modo] or A.hora(t)
+  local h = A.dentro and 13 or FIJA[A.modo] or A.hora(t)        -- dentro de un local siempre hay luz
   -- al cambiar el ajuste la luz no salta: va hacia la hora nueva
   if puesta and dt and dt < .5 then local d = (h - A.h + 12) % 24 - 12; if math.abs(d) > .02 then h = (A.h + d * min(1, dt * 3)) % 24 end end
   puesta = true; A.h = h

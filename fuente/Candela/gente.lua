@@ -21,10 +21,12 @@ G.FRASES = {
   golpe = {'¡Mi parachoques!', '¡El seguro, el seguro!', '¿Pero tú qué miras?', '¡Recién pintado!'},
   gracias = {'¡Gracias!', '¡Qué rápido!', 'Quédese con el cambio', '¡Justo a tiempo!'},
   alto = {'¡Alto ahí!', '¡Queda detenido!', '¡Policía!', '¡No corras!'},
+  atraco = {'¡Mi cartera!', '¡Al ladrón!', '¡Policía, policía!', '¡Sinvergüenza!', '¡Tome, tome!'},
+  manos = {'¡No dispare!', '¡Llévese lo que quiera!', '¡Tranquilo, tranquilo!', '¡La caja está abierta!'},
 }
 
 local EST = {'anda', 'salta', 'huye', 'protesta', 'vuela', 'suelo', 'levanta', 'pie', 'persigue'}
-G.EST, G.NEST, G.CLAVES = EST, {}, {'susto', 'caida', 'roba', 'roce', 'golpe', 'gracias', 'alto'}
+G.EST, G.NEST, G.CLAVES = EST, {}, {'susto', 'caida', 'roba', 'roce', 'golpe', 'gracias', 'alto', 'atraco', 'manos'}
 for i, e in ipairs(EST) do G.NEST[e] = i end
 local idp, salto = 0, 1
 -- num y ropa llegan de la otra consola; si no, al azar
@@ -384,7 +386,7 @@ function G.paso(dt, mx, my, corre)
   G.apie = not M.yo and not M.con
   G.objetivo = M.yo or G.yo
   for _, p in ipairs(G.lista) do
-    if p.fijo then mueve(p, 0, 0, dt); p.brazos = p.saluda and .5 + .5 * sin(p.fase2 or 0) or 0; p.fase2 = (p.fase2 or 0) + dt * 9
+    if p.fijo then mueve(p, 0, 0, dt); p.brazos = p.manos and 1 or p.saluda and .5 + .5 * sin(p.fase2 or 0) or 0; p.fase2 = (p.fase2 or 0) + dt * 9
     elseif p.rem then remoto(p, dt); atropella(p, dt) else paseante(p, dt); atropella(p, dt) end
     if p.dice then p.dice.t = p.dice.t - dt; if p.dice.t <= 0 then p.dice = nil end end
   end

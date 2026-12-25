@@ -496,8 +496,57 @@ for e in edif:
     else: azotea(T, e, x0, y0, x1, y1, h, est); top = h+1.; alt.append((x0, y0, x1, y1, h+.6, True, 0, 0, 1))
     if est == 'centro' and 'S' in e['calles'] and R.random() < .55: w = x1-x0; cx = (x0+x1)/2; T.caja(cx-2.1, y1-1.2, h+.9, cx+2.1, y1-1.0, h+1.3, '#5a6066'); T.quad([(cx-2.1, y1-.98, h+5.0), (cx+2.1, y1-.98, h+5.0), (cx+2.1, y1-.98, h+1.2), (cx-2.1, y1-.98, h+1.2)], ['cartel', 'cartel2', 'cartel3', 'cartel4'][RT.integers(4)], '#ffffff', (0, 1, 0), ao=1.); T.caja(cx-2.1, y1-1.2, h+1.2, cx+2.1, y1-1., h+5., '#5a6066', None, 'NEOT')
     sueltos[e['manz']].append((T, (x0, y0, x1, y1, top))); cajas.append((x0, y0, x1, y1))
+# Interiores: los locales que se atracan. Están fuera del plano (al este) y solo se dibujan cuando el jugador está dentro
+DENTRO, interiores, puertas = set(), [], []
+def interior(tipo, x0, y0):
+    k = len(rects); m = Trozo(); x1, y1 = x0+14, y0+10; zf = Z+.01; RI = np.random.default_rng(len(tipo)*7)
+    cel, col, pared = {'super': ('baldosa', '#f2efe8', '#e9e2d0'), 'joyeria': ('tablones', '#b98a5e', '#6d2f3a'), 'banco': ('hormigon', '#d9dde0', '#c9d3cf')}[tipo]
+    for i in range(7):
+        for j in range(5): m.quad([(x0+2*i, y0+2*j, zf), (x0+2*i+2, y0+2*j, zf), (x0+2*i+2, y0+2*j+2, zf), (x0+2*i, y0+2*j+2, zf)], cel, col, n=(0, 0, 1), ao=1.)
+    def mueble(a, b, c, d, h, color, z0=None, choca=True, cel=None):
+        m.caja(x0+a, y0+b, Z if z0 is None else Z+z0, x0+c, y0+d, Z+h, color, cel, ao=1.)
+        if choca: cajas.append((x0+a, y0+b, x0+c, y0+d))
+    def generos(a, b, c, d, h, colores, paso=.45, alto=.28):   # cajitas de colores encima de un mueble
+        for q in np.arange(a+.08, c-paso+.05, paso):
+            for r in np.arange(b+.08, d-.3, .42): mueble(q, r, q+paso-.1, r+.3, h+alto*RI.uniform(.6, 1.2), colores[RI.integers(len(colores))], h, False)
+    mueble(-.3, -.3, 14.3, 0, 2.4, pared); mueble(-.3, 0, 0, 10, 1.5, pared); mueble(14, 0, 14.3, 10, 1.5, pared)
+    mueble(-.3, 10, 6, 10.3, .6, pared); mueble(8, 10, 14.3, 10.3, .6, pared)
+    cajas.extend([(x0+5.7, y1+.3, x0+6, y1+1.4), (x0+8, y1+.3, x0+8.3, y1+1.4), (x0+5.7, y1+1.1, x0+8.3, y1+1.4)])
+    m.quad([(x0+6, y1-1.2, zf+.01), (x0+8, y1-1.2, zf+.01), (x0+8, y1+.3, zf+.01), (x0+6, y1+.3, zf+.01)], None, '#2f7d4f', n=(0, 0, 1), ao=1.)   # felpudo de la salida
+    VIVOS = ['#d8482f', '#e8b22a', '#2f8f5a', '#2f6f9a', '#e07a2c', '#f2efe8', '#8a4fa0']
+    if tipo == 'super':
+        mueble(8.5, 2.3, 12.5, 3.1, 1.0, '#c9ccd1'); mueble(10.9, 2.4, 11.5, 2.9, 1.38, '#2c2f33', 1.0, False); mueble(9.0, 2.45, 10.2, 2.95, 1.04, '#3a3d42', 1.0, False)
+        mueble(.15, .05, 7.6, .7, 1.9, '#e8e4da'); generos(.15, .05, 7.6, .9, 1.9, VIVOS)
+        for b in (4.2, 6.6): mueble(1.4, b, 6.6, b+.8, 1.25, '#dcd7ca'); generos(1.4, b, 6.6, b+1.05, 1.25, VIVOS)
+        mueble(.05, 1.6, .8, 8.6, 1.8, '#dfe9ee'); mueble(.8, 1.7, .86, 8.5, 1.7, '#9fd0df', .25, False)
+        for q in (9.2, 10.4, 11.6): mueble(q, 6.9, q+.9, 7.6, .75, '#a8703f'); generos(q, 6.9, q+.9, 7.85, .75, ['#e8532f', '#f0c030', '#7fb23a'], .3, .2)
+    elif tipo == 'joyeria':
+        m.quad([(x0+3.5, y0+4, zf+.01), (x0+10.5, y0+4, zf+.01), (x0+10.5, y0+9, zf+.01), (x0+3.5, y0+9, zf+.01)], None, '#8e2434', n=(0, 0, 1), ao=1.)
+        def vitrina(a, b, c, d, h=1.0):
+            mueble(a, b, c, d, h, '#4a2c20'); mueble(a+.06, b+.06, c-.06, d-.06, h+.05, '#cfeef2', h, False)
+            for _ in range(int((c-a)*(d-b)*5)): q, r = RI.uniform(a+.15, c-.3), RI.uniform(b+.12, d-.27); mueble(q, r, q+.16, r+.16, h+.1, ['#f0c84a', '#f0c84a', '#e9eef2', '#d8482f'][RI.integers(4)], h+.05, False)
+        vitrina(3, 2.4, 11, 3.2); vitrina(.2, 3, 1.0, 8.4); vitrina(13, 3, 13.8, 8.4); vitrina(5.6, 5.6, 8.4, 6.6)
+        mueble(6.6, 2.5, 7.4, 3.0, 1.42, '#2c2f33', 1.05, False); mueble(1.5, .05, 12.5, .5, 2.0, '#3b241b'); generos(1.5, .05, 12.5, .75, 2.0, ['#f0c84a', '#e9eef2'], .7, .15)
+    else:
+        mueble(2, 2.6, 12, 3.3, 1.1, '#3d4a57'); mueble(2, 2.6, 12, 2.72, 1.7, '#a9d3dd', 1.1, False)
+        for q in (4.5, 7, 9.5): mueble(q-.05, 2.6, q+.05, 3.3, 1.7, '#3d4a57', 1.1, False)
+        mueble(9.6, .0, 13.7, 1.9, 2.15, '#9aa1a8'); mueble(10.9, 1.9, 12.5, 2.02, 1.85, '#555b62', .25, False); mueble(11.5, 2.02, 11.9, 2.1, 1.25, '#e8c14a', .85, False)
+        mueble(.9, 5.2, 2.7, 6.2, .78, '#7a5236'); mueble(1.5, 5.5, 2.1, 5.9, 1.05, '#2c2f33', .78, False); mueble(.9, 7.4, 2.7, 8.4, .78, '#7a5236')
+        mueble(9.6, 8.2, 12.8, 8.95, .48, '#2f6f9a'); mueble(9.6, 8.8, 12.8, 8.95, .95, '#285e83', .48, False)
+        for q in (5.2, 6.6, 8.0): mueble(q, 5.4, q+.14, 5.54, .95, '#c8a23a'); mueble(q, 7.0, q+.14, 7.14, .95, '#c8a23a')
+        m.quad([(x0+5.2, y0+5.4, zf+.01), (x0+8.14, y0+5.4, zf+.01), (x0+8.14, y0+7.14, zf+.01), (x0+5.2, y0+7.14, zf+.01)], None, '#7b2a34', n=(0, 0, 1), ao=1.)
+    rects.append((x0-1, y0-1, x1+1, y1+2)); sueltos[k] = [(m, None)]; DENTRO.add(k); interiores.append((tipo, x0, y0))
+def puerta(tipo, x, y, lado, color):                          # toldo y felpudo en la fachada: por aquí se entra
+    k = len(rects); m = Trozo(); nx_, ny_ = NOR[lado][:2]; tx, ty = abs(ny_), abs(nx_)
+    a, b = x-tx*1.7, y-ty*1.7; c, d = x+tx*1.7+nx_*1.25, y+ty*1.7+ny_*1.25
+    m.caja(min(a, c), min(b, d), Z+2.75, max(a, c), max(b, d), Z+2.95, color); m.caja(min(a, c), min(b, d), Z+2.5, max(a, c), max(b, d), Z+2.75, '#f4f1ea')
+    a, b = x-tx*.9+nx_*.1, y-ty*.9+ny_*.1; c, d = x+tx*.9+nx_*1.3, y+ty*.9+ny_*1.3
+    m.quad([(min(a, c), min(b, d), Z+.012), (max(a, c), min(b, d), Z+.012), (max(a, c), max(b, d), Z+.012), (min(a, c), max(b, d), Z+.012)], None, color, n=(0, 0, 1), ao=1.)
+    rects.append((x-3, y-3, x+3, y+3)); sueltos[k] = [(m, None)]; puertas.append((tipo, x+nx_*.9, y+ny_*.9, nx_, ny_))
+for n_, t in enumerate(('super', 'joyeria', 'banco')): interior(t, 443, 14+46*n_)
+puerta('super', 146, Y[1]-HR-AC, 'S', '#2f8f5a'); puerta('joyeria', 282, Y[2]-HR-AC, 'S', '#8e2434'); puerta('banco', 282, Y[1]-HR-AC, 'S', '#2f5f8f')
 # muros invisibles de los bordes
-cajas += [(-60, -60, 460, ya-AC-13), (-60, -60, xa-AC-13, 320), (xb+AC+13, -60, 480, 320), (-60, 275.6, PLAYA, 330), (PLAYA, 285.5, 480, 330), (-60, yb, xa-2, 330), (xb+4, yb, 480, 330)]
+cajas += [(-60, -60, 460, ya-AC-13), (-60, -60, xa-AC-13, 320), (xb+AC+13, -60, 440, 320), (440, -60, 480, 9), (440, 151, 480, 320), (460, 9, 480, 151), (-60, 275.6, PLAYA, 330), (PLAYA, 285.5, 480, 330), (-60, yb, xa-2, 330), (xb+4, yb, 480, 330)]
 
 # Calzada -----------------------------------------------------------------------------------
 plano('asfalto', xa, ya, xb, yb, 0, esc=22., paso=40); plano('adoquin', X[0]+HR, Y[0]+HR, X[2]+HR, Y[2]-HR, .005, (.70, .70, .74), 4.6, 20); plano('hierba', -160, -190, 560, -40, Z-.05, esc=8., paso=60); plano('hierba', -160, -40, -38, 258, Z-.05, esc=8., paso=60); plano('hierba', 455, -40, 560, 258, Z-.05, esc=8., paso=60)
@@ -597,8 +646,8 @@ o = ['-- Generado por ciudad.py: no editar a mano', 'return {', f'X={{{",".join(
      f'sol={{{",".join(f"{v:.4f}" for v in SOL)}}}, luz={{{OX},{OY},{LW},{LH}}},', 'quitaV={'+','.join(f'["{i},{j}"]=true' for i, j in sorted((i+1, j+1) for i, j in QUITA_V))+'}, quitaH={'+','.join(f'["{i},{j}"]=true' for i, j in sorted((i+1, j+1) for i, j in QUITA_H))+'},']
 o.append('manzanas={'); ni = len(TIPO)
 for k, (r, P) in enumerate(L):
-    o.append('{r={'+','.join(map(f2, r))+'},'+('calle=true,' if k < ni else '')+'p={'+','.join('{%d,%d%s%s}' % (a, c, ','+','.join(map(f2, b)) if b else '', ',h={%d,%d}' % h if h else '') for a, c, b, h in P)+'}},')
+    o.append('{r={'+','.join(map(f2, r))+'},'+('calle=true,' if k < ni else '')+('dentro=true,' if k in DENTRO else '')+'p={'+','.join('{%d,%d%s%s}' % (a, c, ','+','.join(map(f2, b)) if b else '', ',h={%d,%d}' % h if h else '') for a, c, b, h in P)+'}},')
 o.append('},'); o.append('cajas={'+','.join('{'+','.join(map(f2, c))+'}' for c in cajas)+'},'); o.append('circulos={'+','.join('{'+','.join(map(f2, c))+'}' for c in circ)+'},')
-o.append('aparcados={'+','.join('{'+','.join(map(f2, c))+'}' for c in aparca)+'},'); o.append('cosas={'+','.join('{"%s",%s,%s,%s}' % (t, f2(x), f2(y), f2(a)) for t, x, y, a in props)+'},'); o.append('fuente={'+f2(fuentes[0][0])+','+f2(fuentes[0][1])+'},'); o.append('focos={'+','.join('{'+','.join(map(f2, c))+'}' for c in focos)+'},'); o.append('}')
+o.append('interiores={'+','.join('{"%s",%s,%s}' % (t, f2(a), f2(b)) for t, a, b in interiores)+'}, puertas={'+','.join('{"%s",%s,%s,%s,%s}' % (t, f2(a), f2(b), f2(c), f2(d)) for t, a, b, c, d in puertas)+'},'); o.append('aparcados={'+','.join('{'+','.join(map(f2, c))+'}' for c in aparca)+'},'); o.append('cosas={'+','.join('{"%s",%s,%s,%s}' % (t, f2(x), f2(y), f2(a)) for t, x, y, a in props)+'},'); o.append('fuente={'+f2(fuentes[0][0])+','+f2(fuentes[0][1])+'},'); o.append('focos={'+','.join('{'+','.join(map(f2, c))+'}' for c in focos)+'},'); o.append('}')
 open(f'{D}/plano.lua', 'w').write('\n'.join(o)+'\n')
 print(len(focos), 'farolas', len(sombra_arboles), 'árboles');  print(len(edif), 'edificios', n//3, 'triángulos', n*28/1e6, 'MB', len(cajas), 'cajas', len(circ), 'círculos', len(aparca), 'aparcados', len(props), 'cosas')
