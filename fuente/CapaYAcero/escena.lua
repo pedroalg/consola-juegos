@@ -10,6 +10,7 @@
 --   {wait=1}, {snd={'bell', 0.7}}, {fn=function(G, E) ... end}
 local E = {seen={}, q={}, npcs={}, found={}, inkT=0}
 local S = require 'sfx'
+local V = require 'voces'
 local F = require 'figura'
 local K = require 'kit'
 local G, L
@@ -124,6 +125,7 @@ end
 -- voz: un murmullo con el tono de quien habla, o el grito del guardia, al salir cada globo
 local VOZ = {MONTIEL='vm', ['LA URRACA']='vu', BRACAMONTE='vb', IBARRA='vi'}
 function E.voice(who, txt)
+  if V.text(txt, who == 'GUARDIA' and E.gv or nil, 0.8) then return end   -- frases con grabación propia
   local n = VOZ[who]
   if who == 'GUARDIA' then n = (txt:find('Alto') and 'vg_alto') or (txt:find('rindo') and 'vg_yield') or (txt:find('Refuerzos') and 'vg_wave') or 'vg_go' end
   if n then S.play(n, who == 'GUARDIA' and 0.75 or 0.6, 0.96 + math.random()*0.08) end

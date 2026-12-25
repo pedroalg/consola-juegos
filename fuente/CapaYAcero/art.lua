@@ -1371,6 +1371,13 @@ function A.drawWorld(G, ui, t)
     end
   end
 
+  do -- lo que suelta el capitán
+    local p = G.p
+    if p.shout and (p.shoutT or 0) > 0 and not p.dead then
+      E.bubble(A, p.x+p.w/2, p.y-48, p.x+p.w/2, p.y-14, p.shout, {shout=true, a=clamp01(p.shoutT*4)})
+    end
+  end
+
   -- líneas de puntería de los ballesteros y virotes en vuelo
   for _, e in ipairs(G.enemies) do
     if e.kind == 'archer' and e.state == 'aim' then

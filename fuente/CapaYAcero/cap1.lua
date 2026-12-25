@@ -1,6 +1,7 @@
 -- Capítulo 1: Los tejados de Madrid. Guion, disparadores y sucesos sobre el nivel1 (ver escena.lua).
 -- Solo datos y pequeñas funciones: lo que se dice, dónde y cuándo.
 local S = require 'sfx'
+local V = require 'voces'
 local K = require 'kit'
 local C = {}
 local abs, min, max, sin, cos, floor = math.abs, math.min, math.max, math.sin, math.cos, math.floor
@@ -141,11 +142,18 @@ C.on = {
     if C.blocks % 4 == 3 then E.note('Párale la espada cuando grite y contraataca', 4.5) end
   end,
   parry = function(G, E, e) if e and e.boss then C.blocks = 0 end end,
-  yield = function(G, E, e) E.say('GUARDIA', '¡Me rindo! ¡Me rindo!') end,
+  kill = function(G, E, e)
+    -- la Urraca, si está cerca, celebra alguna estocada
+    local u = C.urraca2
+    if u and C.gi and not u.hidden and not E.line and not E.q[1] and math.abs(u.x - G.p.x) < 800 and math.random() < 0.45 then
+      E.say(U, (V.pick('vuk', 'cheer')))
+    end
+  end,
+  yield = function(G, E, e) E.say('GUARDIA', '¡Me rindo, cuartel!') end,
   remate = function(G, E, e) if e.how == 'edge' and E.once('remate') then E.say(M, 'Cuidado con el borde.') end end,
   wave = function(G, E, s)
     S.play('bell', 0.25, 1.6)
-    E.say('GUARDIA', '¡Refuerzos!')
+    E.gv = nil; E.say('GUARDIA', '¡A mí la guardia!')
   end,
   fase3 = function(G, E) E.q = {}; E.say(B, '¡Se acabaron las reglas!') end,
   bossdown = function(G, E)
@@ -245,7 +253,9 @@ function C.update(G, E, dt)
             local e = G.addEnemy({x=sx, y=sd.y, kind='guard', minX=sd.x+24, maxX=sd.x+sd.w-24})
             e.y = e.y - 520; e.ground = false; e.vy = 200; e.state = 'chase'; e.alert = 0.8; e.chaser = true
             C.chaseN = (C.chaseN or 0) + 1; C.chaseT = 0
-            if E.once('chase') then E.say('GUARDIA', '¡Que no escape!') end
+            -- avisa la Urraca si va contigo; si no, se oye al guardia
+            if C.gi and not E.line and not E.q[1] and math.random() < 0.6 then E.say(U, (V.pick('vuk', 'warn')))
+            elseif E.once('chase') then E.gv = e.voice; E.say('GUARDIA', '¡Favor al rey!') end
           end
           break
         end
@@ -283,7 +293,11 @@ function C.update(G, E, dt)
     local nx = GUIDE[gi+1]
     local d = (u.x + u.w/2) - (p.x + p.w/2)
     if gi > 1 or d < 900 then
-      if abs(d) > 220 and d > 0 then u.talkT = 0.25 end                       -- te hace señas mientras espera
+      if abs(d) > 220 and d > 0 then
+        u.talkT = 0.25                                                         -- te hace señas mientras espera
+        C.hereT = (C.hereT or 3) - dt
+        if C.hereT <= 0 and d < 1100 and not E.line and not E.q[1] then C.hereT = 7 + math.random()*4; E.say(U, (V.pick('vuk', 'here'))) end
+      end
     end
     if nx and d < 360 and (not nx.cond or nx.cond(G)) and not p.dead then
       local pts = {{u.x + u.w/2, u.y + u.h}}
@@ -322,7 +336,7 @@ function C.update(G, E, dt)
     C.spawnT = C.spawnT - dt
     if alive < 2 and C.spawnT <= 0 then
       C.climb[#C.climb+1] = {t=0}; C.spawnT = 3.6; alive = alive + 1   -- sube por la escalera; al llegar arriba, pelea
-      if E.once('suben') then E.say('GUARDIA', '¡A él! ¡Está arriba!') end
+      if E.once('suben') then E.gv = nil; E.say('GUARDIA', '¡A él!') end
     end
     -- tajos a la soga
     local a = p.atk

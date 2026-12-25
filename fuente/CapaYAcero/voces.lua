@@ -1,0 +1,65 @@
+-- Gritos con voz (2.16): cada frase tiene su grabación, así el globo y la voz dicen lo mismo.
+-- Los guardias tienen tres voces distintas (vg1, vg2, vg3) con las mismas frases; el capitán (vmk) y la Urraca (vuk), las suyas.
+local S = require 'sfx'
+local V = {last={}, byText={}}
+
+V.T = {
+  vg = {
+    alert = {'¡Alto a la justicia!', '¡Dese preso!', '¡Favor al rey!'},
+    atk   = {'¡A él!', '¡Voto a tal!', '¡Muera el bellaco!'},
+    wave  = {'¡A mí la guardia!'},
+    yield = {'¡Me rindo, cuartel!'},
+    die   = {'¡Confesión!', '¡Ay!'},
+  },
+  vmk = {
+    start = {'¡En guardia!'},
+    hit   = {'¡Tocado!', '¡A fe mía!'},
+    kill  = {'Uno menos.', 'Buenas noches, caballeros.'},
+    parry = {'¡Téngase, bellaco!'},
+    hurt  = {'¡Vive Dios!', '¡Pardiez!', '¡Agh!', '¡Agh!'},
+  },
+  vuk = {
+    here  = {'¡Por aquí, capitán!', '¡Date prisa!', '¡Corre!'},
+    warn  = {'¡Cuidado!', '¡Que vienen!'},
+    cheer = {'¡Menuda estocada!', '¡Bien hecho!', '¡Válgame el cielo!'},
+  },
+}
+for bank, kinds in pairs(V.T) do
+  for kind, list in pairs(kinds) do
+    for i, txt in ipairs(list) do if not V.byText[txt] then V.byText[txt] = {bank, kind, i} end end
+  end
+end
+
+-- elige una frase del tipo pedido sin repetir la anterior; devuelve el texto y el número de toma
+function V.pick(bank, kind)
+  local list = V.T[bank] and V.T[bank][kind]
+  if not list then return end
+  local i = math.random(#list)
+  local k = bank..kind
+  if i == V.last[k] then i = i % #list + 1 end
+  V.last[k] = i
+  return list[i], i
+end
+
+-- suena la toma i de esa frase; voice (1 a 3) solo cuenta para los guardias
+function V.play(bank, kind, i, voice, vol)
+  local name = (bank == 'vg' and ('vg'..(voice or math.random(3))) or bank)..'_'..kind
+  S.take(name, i, vol or 0.8, 0.97 + math.random()*0.06)
+end
+
+-- elige, suena y devuelve el texto para el globo
+function V.say(bank, kind, voice, vol)
+  local txt, i = V.pick(bank, kind)
+  if txt then V.play(bank, kind, i, voice, vol) end
+  return txt
+end
+
+-- si el texto de un globo es una de estas frases, suena su grabación (devuelve true)
+function V.text(txt, voice, vol)
+  local f = V.byText[txt]
+  if not f then return false end
+  V.play(f[1], f[2], f[3], voice, vol)
+  return true
+end
+
+return V

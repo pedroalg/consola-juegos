@@ -7,7 +7,12 @@ local TOMAS = {
   thunder=2, splash=2, wind=2, coin=1, check=1, fanfare=1, gate=1, rope=1, bell=1, rewind=1,
   -- voces (2.13): murmullos de Montiel, la Urraca, Bracamonte e Ibarra, y gritos de los guardias
   vm=4, vu=4, vb=3, vi=2, vg_go=2, vg_alto=1, vg_wave=1, vg_yield=1,
+  -- gritos con frase (2.16): el capitán y la Urraca; los de los guardias se añaden abajo, una tanda por voz
+  vmk_start=1, vmk_hit=2, vmk_kill=2, vmk_parry=1, vmk_hurt=4, vuk_here=3, vuk_warn=2, vuk_cheer=3,
 }
+for v = 1, 3 do
+  for kind, n in pairs{alert=3, atk=3, wave=1, yield=1, die=2} do TOMAS['vg'..v..'_'..kind] = n end
+end
 
 function S.init()
   if not love.audio then return end
@@ -28,6 +33,17 @@ function S.play(name, vol, pitch)
   local i = math.random(#t)
   if i == t.last then i = i % #t + 1 end
   t.last = i
+  local c = t[i]:clone()
+  c:setVolume(vol or 1); c:setPitch(pitch or 1)
+  c:play()
+  return c
+end
+
+-- una toma concreta (para que la voz diga lo mismo que el globo)
+function S.take(name, i, vol, pitch)
+  if not S.on or S.muted then return end
+  local t = S.src[name]
+  if not (t and t[i]) then return end
   local c = t[i]:clone()
   c:setVolume(vol or 1); c:setPitch(pitch or 1)
   c:play()

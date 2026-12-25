@@ -173,3 +173,11 @@ En el aire, pegado a un sólido macizo cuyo borde de arriba queda a la altura de
 agarra (`p.hang`, función `ledge` en game.lua). Empujar hacia el borde o saltar sube a pulso (`p.climb`, 0,26 s); saltar empujando
 hacia fuera es un salto de muro; abajo suelta. Vale en todos los actos y no cambia el nivel: solo perdona los saltos cortos.
 Poses `hang` y `climb` en art.lua. Cartel de ayuda `ledge` al principio del capítulo 1.
+
+## 2.16: más voces y expresiones de época
+
+- `voces.lua`: tabla de frases con grabación propia (`V.T`), para que el globo y la voz digan lo mismo. `V.say(banco, tipo, voz)` elige sin repetir la anterior, suena y devuelve el texto; `V.text(txt)` hace sonar la grabación si el texto de un globo es una de esas frases (lo usa `E.voice`).
+- Guardias: tres voces (`snd/vg1_*`, `vg2_*`, `vg3_*`; Ricky, Juanjo Energico y Antonio López) con las mismas frases: `alert` (¡Alto a la justicia!, ¡Dese preso!, ¡Favor al rey!), `atk` (¡A él!, ¡Voto a tal!, ¡Muera el bellaco!), `wave` (¡A mí la guardia!), `yield` (¡Me rindo, cuartel!), `die` (¡Confesión!, ¡Ay!). Cada enemigo recibe `e.voice` (1 a 3, por turno) en `newEnemy`. `bark(e, tipo)` en game.lua: al verte, al atacar (30 %) y al caer (55 %), con una pausa común de 2,4 s para que no hablen todos a la vez. Monjes y el alguacil no usan estos gritos.
+- Capitán (`vmk_*`): `pbark(tipo, probabilidad)`: ¡En guardia! al empezar una pelea, ¡Tocado!/¡A fe mía! al herir, Uno menos./Buenas noches, caballeros. al matar, ¡Téngase, bellaco! al parar, ¡Vive Dios!/¡Pardiez!/¡Agh! al recibir. Globo sobre su cabeza (`p.shout`, art.lua).
+- Urraca (`vuk_*`), en cap1.lua mientras guía: te llama cada pocos segundos si te quedas atrás, avisa de los perseguidores y celebra alguna estocada; solo si no hay otro globo en marcha.
+- Originales en `/mnt/project-files/capa-y-acero/sonidos-originales/voces/v216-*.mp3` (1.050 créditos). `S.take(nombre, i)` en sfx.lua toca una toma concreta.

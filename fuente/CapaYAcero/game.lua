@@ -1,6 +1,7 @@
 -- Lógica del juego: movimiento, esgrima, enemigos. Sin dibujo (se puede simular sin pantalla).
 local L = require 'level'
 local S = require 'sfx'
+local V = require 'voces'
 local E = require 'escena'
 
 local G = {st='title', W=1280, H=720, t=0}
@@ -170,12 +171,14 @@ local function newPlayer()
     dead=false, deadT=0, runPh=0, animT=0, landT=0, ghostT=0}
 end
 
+local gBark, voiceN = 0, 0   -- gritos con voz (ver bark, más abajo)
 local function newEnemy(d)
   local elite = d.kind == 'elite'
   local e = {kind=d.kind, w=28, h=elite and 97 or 90, vx=0, vy=0, face=-1, hp=elite and 9 or 3, state='patrol', t=0,
     home=d.x, zone=d.zone, animT=rnd()*3, runPh=0, flash=0, cool=0, chain=0, ground=true, alert=0, aimL=0}
   if d.kind == 'archer' or d.kind == 'sailor' then e.hp = 2; e.cool = 0.6 end
   if d.kind == 'halberd' then e.hp = 4 end
+  voiceN = voiceN + 1; e.voice = voiceN % 3 + 1
   e.gmax = ({guard=3, monk=4, elite=8})[d.kind] or 0   -- aguante de la guardia
   e.guard, e.gT, e.combo, e.comboT = e.gmax, 0, 0, 0
   e.maxhp = e.hp
@@ -255,6 +258,25 @@ end
 
 ---------------------------------------------------------------- daño
 local function setState(e, st) e.state = st; e.t = 0 end
+
+-- gritos con voz: cada guardia tiene una de tres voces; no hablan todos a la vez
+local function bark(e, kind, force)
+  if e.boss or e.kind == 'elite' or e.kind == 'monk' then return end
+  if not force and gBark > 0 then return end
+  local ln = E.line or (E.q and E.q[1])
+  if not force and ln and ln.who == 'GUARDIA' then return end   -- ya habla un guardia en un globo de la historia
+  local txt = V.say('vg', kind, e.voice)
+  if e.state ~= 'dead' then e.shout = txt; e.shoutT = 1.3 end
+  gBark = 2.4
+  local p = G.p
+  if kind == 'alert' and p and (p.barkCD or 0) <= 0 and not p.sayIn then p.sayIn = 0.9; p.sayKind = 'start' end
+end
+-- el capitán suelta alguna de vez en cuando
+local function pbark(kind, chance, cd)
+  local p = G.p
+  if (p.barkCD or 0) > 0 or p.dead or rnd() > (chance or 1) then return end
+  p.shout = V.say('vmk', kind, nil, 0.85); p.shoutT = 1.4; p.barkCD = cd or 3.5
+end
 
 local function hitEnemy(e, dmg, dir, heavy)
   local p = G.p
@@ -341,13 +363,15 @@ local function hitEnemy(e, dmg, dir, heavy)
     if alone then
       e.hp = 0; setState(e, 'dead'); e.yield = true; e.vx = dir*90; e.face = -dir; e.shout = nil
       fx{kind='blade', x=cx, y=e.y+30, vx=-dir*160, vy=-380, life=1.0, max=1.0, grav=1500, size=26, rot=rnd()*6, spin=10*dir}
-      E.event('kill', e); E.event('yield', e)
+      E.gv = e.voice; E.event('kill', e); E.event('yield', e)
       return
     end
   end
   if e.hp <= 0 then
     E.event('kill', e)
     setState(e, 'dead'); e.vx = dir*320; e.vy = -340; e.ground = false
+    if rnd() < 0.55 then bark(e, 'die', true) end
+    pbark('kill', 0.4)
     -- remate según el lugar: junto al borde sale volando del tejado; contra un muro, se estrella
     local sup = e.support
     if sup and not e.boss then
@@ -379,6 +403,7 @@ local function hitEnemy(e, dmg, dir, heavy)
   if e.state == 'stun' then e.vx = dir*120; return end
   if (e.kind == 'elite' or e.kind == 'halberd') and not heavy then e.vx = e.vx + dir*90; return end -- aguanta los tajos ligeros
   setState(e, 'hurt'); e.vx = dir*(heavy and 520 or 260); e.chain = 0
+  pbark('hit', 0.2)
 end
 
 local function hurtPlayer(dir)
@@ -388,6 +413,7 @@ local function hurtPlayer(dir)
   sparks(p.x+p.w/2, p.y+30, 8, dir)
   S.play('hurt', 0.7)
   E.event('hurt')
+  if p.hp > 0 then p.barkCD = 0; pbark('hurt', 0.75) end
   if p.hp <= 0 then
     p.dead = true; p.deadT = 1.3; p.vx = dir*300; p.vy = -420; p.ground = false
   else
@@ -477,6 +503,11 @@ local function updatePlayer(dt, I)
   -- datos para la animación: giro, frenada, tiempo en el aire, calma
   local face0, vx0 = p.face, p.vx
   p.turnT = max(0, (p.turnT or 0)-dt); p.rollT = max(0, (p.rollT or 0)-dt); p.killT = max(0, (p.killT or 0)-dt)
+  gBark = max(0, gBark-dt); p.barkCD = max(0, (p.barkCD or 0)-dt); p.shoutT = max(0, (p.shoutT or 0)-dt)
+  if p.sayIn then
+    p.sayIn = p.sayIn - dt
+    if p.sayIn <= 0 then p.sayIn = nil; pbark(p.sayKind, 0.6, 9) end
+  end
   p.airT = p.ground and 0 or (p.airT or 0) + dt
   p.braking = p.ground and mx == 0 and not p.atk and p.parryT <= 0
   p.calmT = (p.calmT or 0) + dt
@@ -771,7 +802,7 @@ local function updateEnemy(e, dt)
     end
   elseif st == 'still' then
     e.vx = 0
-    if not p.dead and abs(dx) < 62 and abs(dy) < 60 then setState(e, 'chase'); e.alert = 0.6 end
+    if not p.dead and abs(dx) < 62 and abs(dy) < 60 then setState(e, 'chase'); e.alert = 0.6; bark(e, 'alert') end
   elseif st == 'kneel' then
     e.vx = approach(e.vx, 0, 1200*dt)
   elseif st == 'wait' then
@@ -829,7 +860,7 @@ local function updateEnemy(e, dt)
   elseif st == 'patrol' then
     if abs(cx-e.home) > 130 then e.face = sign(e.home-cx) end
     e.vx = approach(e.vx, e.face*55, 600*dt)
-    if sees then setState(e, 'chase'); e.alert = 0.6 end
+    if sees then setState(e, 'chase'); e.alert = 0.6; bark(e, 'alert') end
   elseif st == 'chase' then
     if dx ~= 0 then e.face = sign(dx) end
     local hal, monk = e.kind == 'halberd', e.kind == 'monk'
@@ -882,6 +913,7 @@ local function updateEnemy(e, dt)
     elseif e.t >= e.wind then
       setState(e, 'strike'); e.vx = e.face*(elite and 560 or (e.kind == 'halberd' and 260 or 400)); e.struck = false
       S.play('swish', 0.4, 0.75)
+      if rnd() < 0.3 then bark(e, 'atk') end
     end
   elseif st == 'strike' then
     e.vx = approach(e.vx, 0, 1900*dt)
@@ -904,6 +936,7 @@ local function updateEnemy(e, dt)
           setState(e, 'stun'); e.vx = -e.face*220; e.chain = 0; e.guard = 0
           p.parryT = 0.16; p.parryCD = 0; p.parryOk = 0.5; p.face = -e.face
           E.event('parry', e)
+          pbark('parry', 0.5)
           sparks(pcx+p.face*26, p.y+26, 14, p.face)
           ring(pcx+p.face*26, p.y+26, 40)
           G.hitstop = 0.14; G.flash = 0.3; G.shake = max(G.shake, 8)
