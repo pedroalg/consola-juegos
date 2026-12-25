@@ -8,6 +8,8 @@ local abs, min, max, sin, cos, floor = math.abs, math.min, math.max, math.sin, m
 local rnd = math.random
 
 local M, U, VE, BL, GI = 'MONTIEL', 'LA URRACA', 'VELA', 'BLAS', 'GIL'
+local D = 2600        -- la sala está a la izquierda del origen (taberna.lua)
+local FLAMES = {{-170, 60}, {1430, 1680}}      -- fuego en el suelo de la taberna: se salta
 local function say(who, txt) return {who=who, txt=txt} end
 
 ---------------------------------------------------------------- nombres escondidos
@@ -72,20 +74,27 @@ local GUIDE = {
 
 ---------------------------------------------------------------- disparadores por lugar
 C.triggers = {
-  {id='vela1', x0=210, x1=700, y0=490, y1=510, say={
+  {id='vela1', x0=210-D, x1=700-D, y0=490, y1=510, say={
     {VE, 'Aquí no te busca nadie. ¿Qué traes en ese libro?'}, {M, 'No lo sé. Está escrito en clave.'},
     {VE, '¿Se sabe algo de la flota? Mi chico va en ella.'}}},
-  {id='asalto', x0=860, x1=2000, y0=420, y1=510, fn=function(G, E)
+  {id='asalto', x0=860-D, x1=2000-D, y0=420, y1=510, fn=function(G, E)
     C.wave = 1; C.waveT = 0
     C.spawnQ = {{t=0.9, d=THUG}, {t=2.1, d=THUG}}
     E.q = {}; E.say(U, '¡Vienen por la calle! ¡Son muchos!')
     E.setGoal('Defiende la taberna')
     S.play('gate', 0.5, 1.4)
   end},
+  {id='cocina', x0=-440, x1=200, y0=380, y1=510, say={{U, '¡Por la cocina! ¡Salta las llamas!'}}},
+  {id='humo', x0=80, x1=300, y0=490, y1=510, say={{U, 'El humo está arriba. ¡Agáchate!'}}},
+  {id='ventana', x0=560, x1=1200, y0=490, y1=510, fn=function(G, E)
+    enter(G, THUG, 1060, 500, 'fuego', 480, 1230); C.spawnQ2 = 1.3
+    E.say(U, '¡Entran por la ventana!')
+  end},
+  {id='sube', x0=2140, x1=2400, y0=380, y1=510, fn=function(G, E) E.setGoal('Sube al altillo', {x=2900, y=-300}, 'Altillo') end},
   {id='altillo', x0=2770, x1=3300, y0=-250, y1=-230, fn=function(G, E)
     C.alt = 1
     enter(G, THUG, 3200, -240, 'alt', 2775, 3320); enter(G, THUG, 3300, -240, 'alt', 2775, 3320)
-    E.say(U, '¡Entran por la ventana!')
+    E.say(U, '¡Más por arriba!')
     local v = C.vela
     v.x = 2250 - v.w/2; v.face = 1
   end},
@@ -112,13 +121,12 @@ C.on = {
     S.play('gate', 0.8, 0.8); G.shake = max(G.shake, 8)
     E.note('La compuerta cae y la corriente amaina', 3.5)
   end,
-  sand = function(G, E) if E.once('arena') then E.note('¡Arena a los ojos! Cúbrete con la guardia cuando levante la mano', 4.5) end end,
   turno = function() end,
   twindown = function(G, E, e)
     local o = (e == C.blas) and C.gil or C.blas
     if o.state ~= 'kneel' then
       o.rage = true; o.order = nil; o.cool = 1.3; o.shout = '¡Hermano!'; o.shoutT = 1.3
-      E.note('El que queda se enfurece: arena y tres golpes seguidos', 4.5)
+      E.note('El que queda se enfurece: tres golpes seguidos', 4.5)
     else
       C.fight = 'done'; C.confess = true
       S.play('fanfare', 0.5)
@@ -127,6 +135,7 @@ C.on = {
     end
   end,
   respawn = function(G, E, full)
+    if C.front then C.front = min(C.front, G.p.x - 700) end
     if not full or not C.blas then return end
     for _, e in ipairs{C.blas, C.gil} do
       e.rage = nil; e.order = nil
@@ -154,17 +163,18 @@ end
 function C.setup(G, E)
   G.night = false; E.goal = nil
   do local k, n = E.count(); if n > 0 and k == n then C.allNames(G, E) end end
-  C.vela = E.npc('ibarra', 330, 500, 'idle', -1); C.vela.tint = {0.5, 0.44, 0.36, 1}; C.vela.label = 'VELA'
-  C.urraca = E.npc('urraca', 250, 500, 'idle', 1)
+  C.vela = E.npc('ibarra', 330-D, 500, 'idle', -1); C.vela.tint = {0.5, 0.44, 0.36, 1}; C.vela.label = 'VELA'
+  C.urraca = E.npc('urraca', 250-D, 500, 'idle', 1)
   C.wave, C.waveT, C.spawnQ, C.alt, C.fire, C.fight, C.confess, C.gi, C.tn, C.tw = nil, 0, nil, nil, nil, nil, nil, nil, 0, 0
   C.hereT = 3
+  C.front, C.spawnQ2, C.burnT = nil, nil, 0
   C.blas, C.gil = nil, nil
   for _, e in ipairs(G.enemies) do if e.label == 'BLAS' then C.blas = e elseif e.label == 'GIL' then C.gil = e end end
   -- la lámpara de la sala: su soga baja hasta una argolla que se corta de un tajo
-  C.lamp = {x=1560, y=150, cx=1390, cy=432, st='up', vy=0}
+  C.lamp = {x=1560-D, y=150, cx=1390-D, cy=432, st='up', vy=0}
   -- derrumbes de la galería seca: no han caído todavía
-  C.r = {{s=solid(G, 'r1'), st='up', t=0}, {s=solid(G, 'r2'), st='up', t=0}}
-  for _, r in ipairs(C.r) do r.s.gone = true; r.y = 1090 end
+  C.r = {{s=solid(G, 'r1'), st='up', t=0, top=1090}, {s=solid(G, 'r2'), st='up', t=0, top=1090}, {s=solid(G, 'b1'), st='up', t=0, top=60}}
+  for _, r in ipairs(C.r) do r.s.gone = true; r.y = r.top end
   -- doblones dentro de las tinajas
   local function inside(name, n)
     local s = solid(G, name)
@@ -186,7 +196,7 @@ function C.update(G, E, dt)
     for i = #C.spawnQ, 1, -1 do
       local q = C.spawnQ[i]
       q.t = q.t - dt
-      if q.t <= 0 then table.remove(C.spawnQ, i); enter(G, q.d, 1990, 500, 'sala', 20, 2060) end
+      if q.t <= 0 then table.remove(C.spawnQ, i); enter(G, q.d, 1990-D, 500, 'sala', 20-D, 2060-D) end
     end
     if #C.spawnQ == 0 then C.spawnQ = nil end
   end
@@ -199,10 +209,14 @@ function C.update(G, E, dt)
         E.say(VE, '¡Mi taberna no se toca!')
         S.play('gate', 0.5, 1.4)
       elseif C.wave == 2 and C.waveT > 0.9 then
+        -- rechazado el asalto, prenden la taberna: el fuego nace en la puerta de la calle y avanza detrás de ti
         C.wave = nil
         G.flags.sala_ok = true
-        E.setGoal('Sube al altillo', {x=2900, y=-300}, 'Altillo')
-        E.walk(u, {{u.x + u.w/2, 500}, {2260, 500}}, 420)
+        C.front = -1500; C.fire = 0
+        S.play('wind', 0.5, 0.7); G.shake = max(G.shake, 6)
+        E.say{{VE, '¡Fuego! ¡Me queman la casa!'}, {VE, '¡Salid por la cocina! ¡Al altillo!'}}
+        E.setGoal('Cruza la taberna en llamas', {x=2100, y=440}, 'Altillo')
+        E.walk(u, {{u.x + u.w/2, 500}, {-560, 500}, {-255, 430, h=70}, {120, 500, h=90}, {2260, 500}}, 460)
       end
     else C.waveT = 0 end
   end
@@ -228,10 +242,8 @@ function C.update(G, E, dt)
 
   -- 2. el altillo: entran por la ventana; cuando caen, prenden la sala y Vela abre la trampilla
   if C.alt == 1 and zoneDead('alt')(G) then
-    C.alt = 2; C.fire = 0
+    C.alt = 2
     E.setGoal(nil)
-    E.say(VE, '¡Fuego! ¡Me queman la casa!')
-    S.play('wind', 0.5, 0.7)
     local v = C.vela
     E.walk(v, {{v.x + v.w/2, 500}, {2945, 500}}, 330, function()
       G.flags.trampilla = true
@@ -240,7 +252,25 @@ function C.update(G, E, dt)
       E.walk(u, {{u.x + u.w/2, 500}, {2985, 500}, {3055, 1300, h=24}, {GUIDE[1].x, 1300}}, 440, function() C.gi = 1 end)
     end)
   end
-  if C.fire then C.fire = min(1, C.fire + dt*0.12) end
+  -- el fuego: avanza por detrás (si te alcanza, quema y te empuja) y hay llamas fijas que se saltan
+  if C.spawnQ2 then
+    C.spawnQ2 = C.spawnQ2 - dt
+    if C.spawnQ2 <= 0 then C.spawnQ2 = nil; enter(G, THUG, 1060, 500, 'fuego', 480, 1230) end
+  end
+  if C.front then
+    C.front = min(2040, C.front + 62*dt)
+    C.burnT = max(0, C.burnT - dt)
+    if not p.dead and feet <= 500 and feet > 380 and pcx < 2100 and C.burnT <= 0 then
+      local burn
+      if pcx < C.front then burn = 1 end
+      if p.ground then for _, f in ipairs(FLAMES) do if pcx > f[1] and pcx < f[2] then burn = (pcx < (f[1]+f[2])/2) and -1 or 1 end end end
+      if burn then
+        C.burnT = 0.9
+        if p.inv <= 0 then G.hurt(burn) end
+        if E.once('quema') then E.note('El fuego quema: salta las llamas y no te quedes atrás', 4) end
+      end
+    end
+  end
 
   -- 3 a 5. la guía, con su farol
   u.lamp = (u.x > 5000)
@@ -268,22 +298,23 @@ function C.update(G, E, dt)
   for i, r in ipairs(C.r) do
     local s = r.s
     if r.st == 'up' then
-      if pcx > s.x - 300 and pcx < s.x + 200 and feet > 1200 and not p.dead then r.st = 'warn'; r.t = 0; S.play('crumble', 0.5, 0.7); G.shake = max(G.shake, 5) end
+      if pcx > s.x - 300 and pcx < s.x + 200 and abs(feet - (s.y+s.h)) < 110 and (r.top > 500 or C.front) and not p.dead then r.st = 'warn'; r.t = 0; S.play('crumble', 0.5, 0.7); G.shake = max(G.shake, 5) end
     elseif r.st == 'warn' then
       r.t = r.t + dt
-      if rnd() < dt*40 then G.fx[#G.fx+1] = {kind='dust', x=s.x+rnd()*s.w, y=1094, vx=(rnd()-0.5)*60, vy=120+rnd()*120, life=0.5, max=0.5, size=4+rnd()*4} end
-      if r.t > 0.3 then r.st = 'fall'; r.vy = 0; r.y = 1090 end
+      if rnd() < dt*40 then G.fx[#G.fx+1] = {kind='dust', x=s.x+rnd()*s.w, y=r.top+4, vx=(rnd()-0.5)*60, vy=120+rnd()*120, life=0.5, max=0.5, size=4+rnd()*4} end
+      if r.t > 0.3 then r.st = 'fall'; r.vy = 0; r.y = r.top end
     elseif r.st == 'fall' then
       r.vy = r.vy + 3000*dt; r.y = r.y + r.vy*dt
       if r.y >= s.y then
         r.st = 'done'; s.gone = false
         S.play('thud', 0.9, 0.6); S.play('crumble', 0.8); G.shake = max(G.shake, 12)
-        for k = 1, 10 do G.fx[#G.fx+1] = {kind='dust', x=s.x+rnd()*s.w, y=1290, vx=(rnd()-0.5)*260, vy=-40-rnd()*60, life=0.7, max=0.7, size=8+rnd()*6} end
+        for k = 1, 10 do G.fx[#G.fx+1] = {kind='dust', x=s.x+rnd()*s.w, y=s.y+s.h-10, vx=(rnd()-0.5)*260, vy=-40-rnd()*60, life=0.7, max=0.7, size=8+rnd()*6} end
         if p.x < s.x+s.w and p.x+p.w > s.x and feet > s.y then
           -- te ha pillado debajo: te hiere y te saca
           p.x = s.x - p.w - 2
           if not p.dead and p.inv <= 0 then G.hurt(-1) end
         end
+        if i == 3 and E.once('viga') then E.note('Una viga ardiendo. Ábrete paso con el golpe fuerte', 4) end
         if i == 1 and E.once('derrumbe') then E.note('Un derrumbe. Ábrete paso con el golpe fuerte', 4) end
       end
     end
@@ -361,13 +392,21 @@ function C.bot(G, I)
     botHold = 0
     -- el garrote no se para: carrera a su espalda
     if near.sub == 'club' and near.state == 'windup' and near.t > near.wind - 0.2 and abs(near.x-p.x) < 150 then I.mx = near.x > p.x and 1 or -1; I.dashP = true; return true end
-    -- la arena: en guardia
-    if near.state == 'sand' and abs(near.x-p.x) < 200 then I.mx = 0; I.parry = true; p.face = near.x > p.x and 1 or -1; return true end
     return false
   end
   -- la sala: esperar a que entren y acaben las tandas
-  if (C.wave or C.spawnQ) and feet == 500 and pcx > 1500 then I.mx = -1; return true end
+  if (C.wave or C.spawnQ) and feet == 500 and pcx > 1500-D then I.mx = -1; return true end
   if C.wave or C.spawnQ then I.mx = 0; I.jump = false; return true end
+  -- la taberna en llamas: saltar el fuego del suelo
+  if C.front and feet <= 500 and pcx < 2100 then
+    for _, f in ipairs(FLAMES) do
+      if pcx > f[1] - 60 and pcx < f[2] + 10 then
+        I.mx = 1; I.jump = true
+        if p.ground or (p.vy > 0 and p.jumps > 0 and pcx < f[2] - 40) then I.jumpP = true end
+        return true
+      end
+    end
+  end
   if not G.flags.trampilla then
     if p.hang or p.climb then I.mx = p.hang and p.hang.d or 1; I.jumpP = true; return true end
     if feet == 500 and pcx > 2120 and pcx < 2400 then return climbTo(G, I, 2400) end
@@ -387,16 +426,16 @@ function C.bot(G, I)
   elseif feet < 1290 and pcx > 2990 and pcx < 3120 then I.mx = 0; I.jump = false; return true
   end
   -- tablones y derrumbes: golpe fuerte
-  for _, name in ipairs{'tablones', 'r1', 'r2'} do
+  for _, name in ipairs{'tablones', 'r1', 'r2', 'b1'} do
     local s = solid(G, name)
-    if not s.gone and s.x > pcx and s.x - pcx < 260 and feet > 1250 then return heavyAt(G, I, s.x) end
+    if not s.gone and s.x > pcx and s.x - pcx < 260 and abs(feet - (s.y+s.h)) < 50 then return heavyAt(G, I, s.x) end
   end
   for _, r in ipairs(C.r) do
-    if (r.st == 'warn' or r.st == 'fall') and r.s.x > pcx and r.s.x - pcx < 320 then I.mx = 0; I.jump = false; return true end
+    if (r.st == 'warn' or r.st == 'fall') and r.s.x > pcx and r.s.x - pcx < 320 and abs(feet - (r.s.y+r.s.h)) < 110 then I.mx = 0; I.jump = false; return true end
   end
   -- pasos bajos: barrido
   for _, s in ipairs(G.L.solids) do
-    if s.crawl and feet == 1300 then
+    if s.crawl and p.ground and abs(feet - (s.y+s.h+46)) < 4 then
       if p.under then I.mx = 1; I.jump = false; return true end
       if s.x > pcx and s.x - pcx < 70 then I.mx = 1; I.down = true; I.dashP = true; I.jump = false; return true end
       if s.x > pcx and s.x - pcx < 200 then I.mx = 1; I.jump = false; return true end
@@ -424,7 +463,8 @@ end
 function C.back(G, E, t, A)
   local lg = love.graphics
   local function room(x, y, w, h, r, g, b) lg.setColor(r, g, b); lg.rectangle('fill', x, y, w, h) end
-  room(0, 60, 2100, 440, 0.21, 0.185, 0.165)           -- sala
+  room(-D, 60, 2100, 440, 0.21, 0.185, 0.165)          -- sala
+  room(-500, 60, 2600, 440, 0.2, 0.17, 0.155)          -- cocina y despensa
   room(2100, 380, 40, 120, 0.21, 0.185, 0.165)
   room(2140, -900, 1280, 1400, 0.19, 0.17, 0.16)       -- altillo
   room(3000, 500, 110, 400, 0.15, 0.14, 0.14)          -- trampilla
@@ -440,8 +480,9 @@ function C.back(G, E, t, A)
     lg.setColor(0.26 + 0.42*k, 0.27 + 0.3*k, 0.38 + 0.12*k); lg.rectangle('fill', 9400, -1100 + i*125, 2300, 126)
   end
   -- puerta de la calle y ventana del altillo
-  lg.setColor(0.1, 0.09, 0.09); lg.rectangle('fill', 1945, 360, 90, 140, 6, 6); lg.rectangle('fill', 3290, -390, 80, 110, 4, 4)
-  label(A, 'LA SALA', 1050, 90); label(A, 'puerta de la calle', 1990, 336, 0.4)
+  lg.setColor(0.1, 0.09, 0.09); lg.rectangle('fill', 1945-D, 360, 90, 140, 6, 6); lg.rectangle('fill', 1020, 250, 90, 110, 4, 4); lg.rectangle('fill', 3290, -390, 80, 110, 4, 4)
+  label(A, 'LA SALA', 1050-D, 90); label(A, 'puerta de la calle', 1990-D, 336, 0.4)
+  label(A, 'LA COCINA', 100, 90); label(A, 'LA DESPENSA', 1500, 90); label(A, 'ventana', 1065, 226, 0.4)
   label(A, 'EL ALTILLO', 2900, -860); label(A, 'ventana', 3330, -414, 0.4)
   label(A, 'LA CUEVA DE LAS TINAJAS', 4000, 920)
   label(A, 'GALERÍA SECA', 6100, 1100); label(A, 'GALERÍA INUNDADA', 8000, 1100)
@@ -452,7 +493,7 @@ function C.draw(G, E, t, A, x0, x1)
   local lg = love.graphics
   -- la lámpara de la sala y su soga
   local lp = C.lamp
-  if lp and x1 > 1300 and x0 < 1700 then
+  if lp and x1 > 1300-D and x0 < 1700-D then
     if lp.st == 'up' then
       lg.setColor(0.55, 0.45, 0.3); lg.setLineWidth(2.5)
       lg.line(lp.x, lp.y-10, lp.x, 60); lg.line(lp.x, 62, lp.cx, 62, lp.cx, lp.cy)
@@ -468,16 +509,28 @@ function C.draw(G, E, t, A, x0, x1)
       lg.setColor(0.3, 0.27, 0.24); lg.ellipse('fill', lp.x, 492, 52, 9)
     end
   end
-  -- el fuego que prenden en la sala
-  if C.fire and x0 < 2200 then
-    local k = C.fire
-    for i = 0, 26 do
-      local fx = 1980 - i*70*k - 20
-      if i*70 < 1900*k + 70 and fx > 20 then
-        local h = (60 + 70*abs(sin(i*2.3)))*(0.5 + 0.5*k)*(0.8 + 0.2*sin(t*11 + i*1.7))
-        lg.setColor(0.95, 0.4, 0.1, 0.75); lg.polygon('fill', fx-26, 500, fx+26, 500, fx + sin(t*7 + i)*8, 500-h)
-        lg.setColor(1, 0.8, 0.3, 0.8); lg.polygon('fill', fx-13, 500, fx+13, 500, fx + sin(t*9 + i)*5, 500-h*0.55)
-        lg.setBlendMode('add'); lg.setColor(1, 0.5, 0.15, 0.22); lg.draw(A.glow, fx-110, 500-h-70, 0, 220/64); lg.setBlendMode('alpha')
+  -- el fuego: lo que ya ha ardido por detrás, las llamas fijas y el humo bajo el techo
+  if C.front and x0 < 2200 then
+    local function flame(fx, i, k)
+      local h = (60 + 70*abs(sin(i*2.3)))*k*(0.8 + 0.2*sin(t*11 + i*1.7))
+      lg.setColor(0.95, 0.4, 0.1, 0.75); lg.polygon('fill', fx-26, 500, fx+26, 500, fx + sin(t*7 + i)*8, 500-h)
+      lg.setColor(1, 0.8, 0.3, 0.8); lg.polygon('fill', fx-13, 500, fx+13, 500, fx + sin(t*9 + i)*5, 500-h*0.55)
+      lg.setBlendMode('add'); lg.setColor(1, 0.5, 0.15, 0.2); lg.draw(A.glow, fx-110, 500-h-70, 0, 220/64); lg.setBlendMode('alpha')
+    end
+    local a = floor(max(x0, -D)/60)
+    for i = a, floor(min(x1, C.front)/60) do
+      local fx = i*60
+      flame(fx, i, min(1.5, 0.5 + (C.front - fx)/500))
+    end
+    for _, f in ipairs(FLAMES) do
+      if f[2] > x0 and f[1] < x1 then for fx = f[1] + 24, f[2] - 20, 46 do flame(fx, fx*0.11, 0.9) end end
+    end
+    -- humo
+    local sx1 = min(x1, 2100, C.front + 1500)
+    if sx1 > x0 then
+      lg.setColor(0.08, 0.075, 0.07, 0.5); lg.rectangle('fill', max(x0, -D), 60, sx1 - max(x0, -D), 110)
+      for i = floor(max(x0, -D)/90), floor(sx1/90) do
+        lg.setColor(0.08, 0.075, 0.07, 0.42); lg.circle('fill', i*90 + sin(t*0.7 + i)*30, 170 + sin(t*1.3 + i*2.1)*14, 52 + (i*13 % 20))
       end
     end
   end

@@ -214,3 +214,10 @@ Poses `hang` y `climb` en art.lua. Cartel de ayuda `ledge` al principio del cap�
 - Dibujo provisional en `art.lua`: `graySolid`, `grayDoor`, `darkness` (`L.dark`, luces) y siluetas de un color (`tint`, `label`).
 - `niveles.lua`: el capítulo 2 va segundo; los escenarios sueltos llevan el número de su capítulo (3, 6 y 9) y su ruta de pruebas en `ruta`.
 - Pruebas: `run.py` termina los cinco niveles. El capítulo 2 le dura 78 s al autómata (el 1, 144 s): es corto a propósito, hasta que Pedro apruebe el recorrido.
+
+## 2.22: capítulo 2 en gris, con la taberna en llamas y sin arena
+
+- Pedro (25-12): la arena en los ojos «no se entiende bien» → quitada (`e.sandCD` enorme salvo `L.sand`; el código sigue en `game.lua`).
+- Tramo nuevo entre la sala y el altillo, «la taberna en llamas» (x −500..2100). Para no mover el resto del nivel, la SALA pasó a x negativas (`D = 2600` en `taberna.lua` y `cap2.lua`; `L.camMinX`).
+- El fuego lo lleva `cap2.lua`: `C.front` avanza a 62 px/s desde que se rechaza el asalto (quema si te alcanza; al reaparecer retrocede), `FLAMES` son llamas fijas que se saltan, una viga cae ardiendo (`b1`, golpe fuerte), otra obliga al barrido, entran dos matones por la ventana y hay un garrote al final. El humo es solo dibujo.
+- Al autómata el capítulo le dura 87 s (antes 78 s; Pedro tardó 3:30 en la versión anterior).

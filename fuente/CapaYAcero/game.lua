@@ -188,7 +188,7 @@ local function newEnemy(d)
     e.sub, e.tint, e.label, e.side = d.sub, d.tint, d.label, d.side
     e.gmax = d.gmax or 0; e.guard = e.gmax
     if d.hp then e.hp = d.hp; e.maxhp = d.hp end
-    e.sandCD = d.sub == 'twin' and 3 or 0
+    e.sandCD = L.sand and (d.sub == 'twin' and 3 or 0) or 1e9   -- la arena a los ojos se quitó (no se entendía): solo si el nivel pone L.sand
     if d.sub == 'twin' then e.state = 'wait' end
   end
   e.lamp = d.lamp                                                      -- corchete con linterna
@@ -1168,7 +1168,7 @@ function G.step(dt, I)
     end
     for i = #G.ghosts, 1, -1 do local gh = G.ghosts[i]; gh.life = gh.life - dt; if gh.life <= 0 then table.remove(G.ghosts, i) end end
     local c = G.cam
-    c.x = max(0, min(L.width-G.W, c.x + (p.x+p.w/2-G.W/2-c.x)*min(1, dt*8)))
+    c.x = max(L.camMinX or 0, min(L.width-G.W, c.x + (p.x+p.w/2-G.W/2-c.x)*min(1, dt*8)))
     c.y = max(L.camMinY or -1500, min(L.camMaxY or 130, c.y + ((p.y+p.h)-(L.camFeet or 440)-c.y)*min(1, dt*8)))
     local s = r.last
     if #G.hist == 0 or r.n >= 130 or (r.auto and r.n >= 8 and s and s.ground) or (not r.auto and r.n >= 16 and not I.rew) then
@@ -1359,14 +1359,14 @@ function G.step(dt, I)
   local c = G.cam
   c.x = c.x + (tx-c.x)*min(1, dt*6)
   c.y = c.y + (ty-c.y)*min(1, dt*4.5)
-  c.x = max(0, min(L.width-G.W, c.x))
+  c.x = max(L.camMinX or 0, min(L.width-G.W, c.x))
   c.y = max(L.camMinY or -1500, min(L.camMaxY or 130, c.y))
   if G.st == 'play' then E.step(dt) end
 end
 
 function G.snapCamera()
   local p = G.p
-  G.cam.x = max(0, min(L.width-G.W, p.x+p.w/2-G.W/2))
+  G.cam.x = max(L.camMinX or 0, min(L.width-G.W, p.x+p.w/2-G.W/2))
   G.cam.y = max(L.camMinY or -1500, min(L.camMaxY or 130, (p.y+p.h)-(L.camFeet or 440)))
 end
 
