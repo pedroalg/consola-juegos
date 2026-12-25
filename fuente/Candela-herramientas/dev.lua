@@ -130,6 +130,18 @@ return function(J, aj, aplica)
     for i = 2, 3 do L[#L + 1] = function() teclas = {}; aj.camara = i; aplica(); local x, y = Q.choca(1051, 530, 1); apie(x, y); teclas.up = true; pasa(50); return 'p' .. i end end
     return serie(L)
   end
+  if modo == 'madrid' then                               -- Metro, borde en obras, placas y pasos de cebra, con la cámara de persecución
+    aj.camara = 3; aplica()
+    local L = {function() J.sigue(); pasa(5); return 'm0' end}
+    for i, k in ipairs{1, 3, 7} do L[#L + 1] = function() local m = Q.d.metro[k]; apie(m[1] - 9, m[2] + 3); G.yo.a = 0; Mu.cam.rumbo = -.3; pasa(3); return 'metro' .. i end end
+    L[#L + 1] = function() local m = Q.d.metro[1]; aj.camara = 1; aplica(); apie(m[1] - 5, m[2] + 4); pasa(30); return 'metro-arriba' end
+    local function coche() if not M.yo then J.sube(); if not M.yo then M.aparca(4, G.yo.x + 2, G.yo.y, 0); pasa(2); J.sube() end end end
+    for i, s in ipairs{{1040, 12}, {2060, 330}, {700, 1150}} do L[#L + 1] = function() aj.camara = 3; aplica(); coche(); local t, _, q = Q.tramoDe(s[1], s[2], true); local x, y, dx, dy = Q.punto(t, q)
+      local a = math.atan2(dy, dx); if (s[1] - x) * dx + (s[2] - y) * dy < 0 then a = a + math.pi end; pon(x - math.cos(a) * 14, y - math.sin(a) * 14, a); pasa(40); return 'borde' .. i end end
+    for i, s in ipairs{{1500, 330}, {800, 560}, {1150, 440}, {1420, 760}, {480, 1010}, {300, 150}} do L[#L + 1] = function() aj.camara = 3; aplica(); coche(); local t, _, q = Q.tramoDe(s[1], s[2], true); local x, y, dx, dy = Q.punto(t, q); pon(x, y, math.atan2(dy, dx)); pasa(40); return 'calle' .. i end end
+    for i, s in ipairs{{1500, 330}, {480, 1010}} do L[#L + 1] = function() aj.camara = 1; aplica(); local t, _, q = Q.tramoDe(s[1], s[2], true); local x, y, dx, dy = Q.punto(t, q); pon(x, y, math.atan2(dy, dx)); pasa(40); return 'alto' .. i end end
+    return serie(L)
+  end
   if modo == 'menus' then
     return serie{function() pasa(200); return 'm1' end, function() J.sel = 2; love.keypressed 'return'; pasa(3); return 'm2' end, function() love.keypressed 'escape'; J.sel = 1; love.keypressed 'return'; J.pad(true); pasa(40); return 'm3' end,
       function() pasa(20); J.pad(true); return 'm4' end, function() J.sube(); teclas.up = true; pasa(100); J.pad(true); return 'm5' end, function() love.keypressed 'p'; return 'm6' end}

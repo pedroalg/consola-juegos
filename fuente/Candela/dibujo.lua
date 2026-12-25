@@ -303,7 +303,7 @@ local HAZ = [[
 Mu.SHADERS = {SUELO, CIUDAD, '#define HUECO\n' .. CIUDAD, '#define HOJA\n' .. CIUDAD, '#define HOJA\n#define HUECO\n' .. CIUDAD, OBJETO, '#define ROPA\n' .. OBJETO, '#define COSA\n' .. OBJETO, SOMBRA, MAR, ACABADO, CRIBA, DIFUMINA, HALO, HAZ}
 
 local sG, sC, sH, sO, sS, sM, sA, tex, ciudad, suelos, modelos, mar, frenadas, loteP
-local sF, sFH, hojas, calcos, sR, sT                 -- hojas (con y sin hueco), ropa de la gente y cosas sueltas
+local sF, sFH, hojas, calcos, sR, sT, letreros                 -- hojas (con y sin hueco), ropa de la gente y cosas sueltas
 local sB, sD, sL, sZ, halos, haloCoche, haz, gaviota, destelloFaro
 local lienzo, fondo, lSombra, blanco, bri1, bri2
 local lw, lh, lms = 0, 0, 0
@@ -322,7 +322,12 @@ function Mu.carga()
   sB, sD, sL, sZ = lg.newShader(CRIBA), lg.newShader(DIFUMINA), lg.newShader(HALO), lg.newShader(HAZ)
   tex = {}
   for n, e in pairs{atlas = 'png', luz = 'png', polvo = 'png', grano = 'png', nubes = 'png', luces = 'jpg', ondas = 'png', asfalto = 'jpg', acera = 'jpg', hierba = 'jpg', arena = 'jpg', plaza = 'jpg', adoquin = 'jpg', paseo = 'jpg', reflejo = 'jpg', hojas = 'png', calcos = 'png', medallon = 'png', gente = 'jpg', mascara = 'png', cosas = 'png'} do
-    local i = lg.newImage('datos/' .. n .. '.' .. e, {mipmaps = n ~= 'luz'})
+    local i
+    if n == 'atlas' then                                  -- el atlas de siempre a la izquierda y las fachadas de Madrid a la derecha
+      local d = love.image.newImageData(4096, 4096); local a, f = love.image.newImageData('datos/atlas.png'), love.image.newImageData('datos/fachadas.jpg')
+      d:paste(a, 0, 0, 0, 0, 2048, 4096); d:paste(f, 2048, 0, 0, 0, 2048, 4096); a:release(); f:release()
+      i = lg.newImage(d, {mipmaps = true}); d:release()
+    else i = lg.newImage('datos/' .. n .. '.' .. e, {mipmaps = n ~= 'luz'}) end
     i:setFilter('linear', 'linear', 4)
     if n ~= 'atlas' and n ~= 'luz' and n ~= 'luces' and n ~= 'polvo' and n ~= 'hojas' and n ~= 'calcos' and n ~= 'medallon' and n ~= 'reflejo' and n ~= 'gente' and n ~= 'mascara' and n ~= 'cosas' then i:setWrap('repeat', 'repeat') end
     if n == 'atlas' then i:setMipmapFilter('linear', .4) end
@@ -334,6 +339,7 @@ function Mu.carga()
   suelos = {}
   for i, n in ipairs{'hierba', 'asfalto', 'adoquin', 'acera', 'plaza', 'paseo', 'arena', 'marcas'} do local m = malla('suelo_' .. n .. '.bin', F_CIU, 28); m:setTexture(tex[n]); suelos[i] = m end
   hojas = malla('hojas.bin', F_CIU, 28); hojas:setTexture(tex.hojas)
+  letreros = malla('letreros.bin', F_CIU, 28); local il = lg.newImage('datos/letreros.png', {mipmaps = true}); il:setFilter('linear', 'linear', 4); letreros:setTexture(il)   -- placas de las calles
   calcos = {}
   for i, n in ipairs{'medallon', 'calcos'} do local m = malla('suelo_' .. n .. '.bin', F_CIU, 28); m:setTexture(tex[n]); calcos[i] = m end
   modelos = {}
@@ -697,6 +703,7 @@ local ejeH = {0, 0, 0, 0}
 local function pintaHojas(ojo, t)
   lg.setShader(sF); sF:send('vp', vp); if sF:hasUniform 'ojo' then sF:send('ojo', ojo) end
   sF:send('viento', t % 1000)
+  if not Mu.interior then lg.draw(letreros) end
   for _, b in ipairs(Mu.bloques) do
     if b.ve and b.hn > 0 then
       local desde = b.ha

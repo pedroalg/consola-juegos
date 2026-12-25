@@ -79,3 +79,15 @@ Pedro, tras la 0.9: «Sigue sin parecerse […] podría ser cualquier sitio». L
 
 ## 0.11: seis cámaras
 Pedro: «Dame más opciones en ajustes de cámara, incluyendo la más parecida a GTA posible». `Mu.VISTAS` en dibujo.lua (gira, inclinación coche/pie, ancho coche/pie, altura de mira, adelanto): 1 Desde arriba, 2 Detrás (como antes, para no cambiar lo guardado), 3 Persecución (14°, pegada y a ras de calle), 4 Arriba y gira, 5 Cenital, 6 Inclinada. `Mu.gira` sustituye a `Mu.modo == 2`. Tecla C o pulsar la palanca derecha: pasa a la siguiente. `GZ=camaras` saca las seis.
+
+## 0.12: fachadas, comercios y mobiliario de Madrid
+Pedro: «El trazado es claramente el de Madrid. […] le fallan las fachadas y el comercio […] tipos de edificio por barrios, así como el mobiliario urbano», más Metro, placas de calle, relieve en fachadas y bordes «cortados por obras». 10 láminas (1.800 créditos) en `/mnt/project-files/candela/imagenes-originales/madrid2/` (con `prompts.txt`).
+- `madrid_tex.py`: ocho alzados de fachada de 4 vanos (austrias, castizo, salmon, burgues, crema, granvia, banco, bloque) cortados en filas (última planta con cornisa, medias, principal, bajo) y vanos, a `datos/fachadas.jpg` (120 celdas de 256 px). El juego junta `atlas.png` y `fachadas.jpg` en un atlas de 4096 × 4096 al cargar (dibujo.lua). Los límites de cada fila están a mano en `EST`. También mete las dos láminas de mobiliario en `hojas.png` (ahora 2048 × 2048; hojas arriba a la izquierda) y escribe `madrid_tex.json`. Orden: `python3 madrid_tex.py && python3 madrid.py`.
+- madrid.py: `estilo(e)` elige el tipo por barrio (piedra a 30 m de Gran Vía y Alcalá, bancos en el Prado y edificios oficiales, Austrias al suroeste, etc.); un portal por casa; cornisa que vuela 45 cm y balcones con vuelo (se repite delante el trozo de celda con la barandilla); tejado de pizarra en granvia/banco y plano en bloque.
+- `cartulina(nombre, x, y, ángulo)`: mueble pintado como una o dos cartulinas, en la malla de hojas. Farola fernandina en calles de menos de 13 m y en plazas; papeleras, bancos, buzones, parquímetros, fuentes, bolardos, contenedores, BiciMAD, columnas, quioscos, marquesinas, señales. `RADIO` dice cuáles chocan.
+- Bocas de Metro en 12 sitios reales (`METRO`, también en `plano.metro`), placas de calle (`letreros.png` + `letreros.bin`, 1.024 placas con 300 nombres, hechas con PIL) en la fachada más cercana a cada extremo de tramo.
+- Calzada: rayas blancas, carriles en avenidas, línea de detención y paso de cebra en los cruces con semáforo, bordillo de granito, acera con baldosa más pequeña.
+- Borde del plano: una fila de vallas amarillas y, en las calzadas, barreras, conos, señal de obras y maquinaria.
+- Pesa más: 1,58 M de triángulos (ciudad.bin 133 MB sin comprimir). Sin medir en aparatos.
+- Pruebas (25-12): prueba 15/15, poli 27/27, golpes 13/13, ritmo 0,18 ms; red 46 bien y 1 fallo que va y viene («la invitada ve las patrullas», depende de dónde salgan). `GZ=madrid` y `GZ=camaras` sacan fotos.
+- Pedido por Pedro para después: edificios y estatuas icónicas (puede usarse Blender) y Plaza Mayor recorrible por dentro.
