@@ -1,0 +1,41 @@
+# Candela: cómo está hecho
+
+Ciudad abierta vista desde arriba en 3D para LÖVE 11.5. La 0.1 es una prueba de fluidez y manejo: conducir, tráfico y bajarse a pie. Sin policía ni misiones.
+
+- `ciudad.lua`: calles, alturas, choques con edificios, semáforos y barrios. `coches.lua`: modelos (`M.MODELOS`, valores de manejo), tráfico, física y choques. `gente.lua`: peatones, trastos sueltos y el jugador a pie. `dibujo.lua`: sombreadores, cámara y dibujo. `sonido.lua`. `main.lua`: menús, controles y marcador.
+- El tráfico y la gente se reciclan alrededor del jugador, siempre fuera de la vista.
+- Si un edificio tapa al jugador se abre un agujero en él (`HUECO` en `dibujo.lua`).
+- `datos/` es todo generado: `texturas.py` (atlas y suelos), `ciudad.py` (edificios, árboles, luz y plano, unos 10 s) y `modelos.py` (los coches de `carrocerias.py`) y `gente.py` (los doce personajes y las cosas de la calle, sacados de cuatro láminas). Hacen falta numpy, scipy, pillow, ffmpeg y bpy (Blender, solo para calcular la sombra suave de cada vértice).
+- Orden para rehacerlo todo: `texturas.py`, `laminas.py <carpeta con las doce láminas>` (imágenes generadas con ElevenLabs, que no están en el repositorio; no se puede pasar dos veces seguidas sin repetir antes `texturas.py`), `luces.py` (lo que brilla de noche y las nubes), `ciudad.py`, `modelos.py`, `gente.py <carpeta con gente1.png, gente2.png, gente3.png y cosas.png>`. En las láminas de gente la camisa es verde y el pantalón azul: `mascara.png` guarda dónde va cada color.
+- `carrocerias.py`: cada coche es una piel continua sobre la que se recortan ventanillas, faros y juntas. `color.a` y `mat` significan lo mismo que en `modelos.py`.
+- `aire.lua`: la hora y sus colores (tabla `C`), cuánto dura cada tramo del día (`RITMO`) y las horas fijas de Ajustes. La hora sale de `Q.t`, que en red es el reloj de la anfitriona. La luz de las farolas va en el azul de `luz.png`; la de los faros, en el verde del lienzo de sombras; cada ventana lleva su turno de encendido sumado a `u` (`2·turno`).
+- `red.lua`: dos consolas con `consola.red`. Cada coche y cada peatón lo calcula una sola consola (`rem` = lo lleva la otra; `o` = veces que ha cambiado de dueña, manda el mayor y en empate la anfitriona). Si la otra calla 1,2 s, se adopta todo.
+- `sonidos.py <originales>` prepara `snd/`. Los originales de ElevenLabs no están en el repositorio.
+
+## Pruebas (LÖVE + xvfb)
+
+- `GZ=prueba sh probar.sh`: controles, subir y bajar, atropellos y pausa (dice «bien» o «MAL»).
+- `GZ=ritmo`: diez minutos de tráfico, mide atascos y tiempo de cálculo.
+- `GZ=fotos|accion|menus|caratula|modelos|gente`: capturas en `SAL` (por defecto /tmp). `RES=2048x1536`, `TACTIL=1`, `CAM=2`, `HORA=2|3|4` (mañana, atardecer, noche).
+- `SAL=/tmp/r PERDIDA=.15 RETARDO=.05 sh probar_red.sh`: dos copias con una red de mentira durante un minuto. Alguna vez un paso no se puede probar (no hay coche lento cerca) y lo dice.
+- Carátula: `RES=1024x1024 GZ=caratula`, luego `python3 caratula.py <k3.png>`. Lleva la versión de `version.lua`.
+
+Empaquetar: `cd fuente/Candela && zip -9 -r -X ../../juegos/Candela.love . -x '.*'`
+- Atlas: 2048×4096, celdas de 256 px (`CEL` en `texturas.py`); las filas 7 en adelante solo salen de las láminas. `luces.jpg` es su mitad. Quedan libres las filas 9 a 15.
+- Hojas: los prototipos de árbol, palmera, maceta y buganvilla son una `Planta`; lo macizo va en `ciudad.bin` y las cartulinas recortadas en `hojas.bin` (trozo `h` de cada pieza en `plano.lua`), que se dibuja con la variante `HOJA` del sombreador: solo ella descarta puntos y se mece.
+- Detalles del suelo: `calco(nombre, x, y, z, giro, ancho, color, alfa)` con los dibujos de `calcos.png`. El dibujo de la plaza es `medallon.png`.
+- `reflejo.jpg`: la calle vista hacia arriba; se refleja en la chapa y los cristales de los coches.
+- `Mu.dibuja` está al límite de 60 variables externas de LuaJIT: lo nuevo, en funciones locales aparte.
+
+## 0.5: policía y encargos
+- `policia.lua`: nivel de búsqueda (0 a 3) de cada jugador, calculado en su consola. Sube por atropellar (+1; a un guardia +2), quitarle el coche a alguien (1 si no te buscaban) y chocar fuerte con una patrulla (+1). Las patrullas (modelo 8, `c.poli`, mandos puestos aquí y física normal en `coches.lua`) van por las calles con un mapa de distancias al cruce del perseguido y de frente cuando te ven. A pie, se bajan guardias (`est = 'persigue'`, corren a 5,6 m/s; tú a 6,4). Te detienen si estás casi parado con una patrulla o un guardia encima 1,5 s: multa de 30 € por estrella. Te pierden si, después de haberte visto, ninguna te ve (a menos de 40 m sin nada en medio, o a menos de 22 m) durante 8, 10 o 12 s. En red la otra consola ve las patrullas como coches normales con sirena (bit 64).
+- `misiones.lua`: cuatro encargos (taxi, reparto, contrarreloj, fuga) que empiezan al parar junto a quien saluda. Los puntos salen de una semilla que se manda a la otra consola (`mis`, `mpaso`, `mfin`): el encargo es de los dos, vale el punto que alcance cualquiera y cobran los dos. El reloj lo lleva quien empezó. Dinero y veces hechas en `partida.txt`. El dinero aún no sirve para nada más que pagar multas.
+- Sirena y avisos de los encargos se generan con senos en `sonido.lua` (`S.inventa`).
+- `GZ=poli sh probar.sh`: persecuciones, detención en coche y a pie en cinco sitios, esquinazo y los cuatro encargos. `probar_red.sh` comprueba además un encargo compartido y que la otra consola ve las patrullas.
+
+## 0.6: taller y autobús
+
+- **Taller** (`Mi.TALLERES`, tres esquinas; cuadro azul en el mapa y aro azul en la calle, solo sin encargo en marcha). Parar encima abre el menú `taller` (se construye en `taller()` de main.lua). «Reparar y pintar» 40 €: `M.pinta(c, ropa)` y, si ninguna patrulla te está viendo (`not P.contacto or P.perdido > 0`), `P.limpia()`. Mejoras de una vez, en `Mi.PRECIOS` y guardadas en partida.txt: zapatillas 150 € (`G.zapas`, correr 7,4 en vez de 6,4), abogado 250 € (multas a la mitad en `Mi.multa`), motor 400 € (`M.truco`: velocidad ×1,12 y aceleración ×1,18 del coche que lleves).
+- El repintado viaja solo por la red: la cadena del coche ya lleva la pintura y `llegaCoche` llama a `M.pinta` si cambia.
+- **Encargo «Autobús»** (`bus = true`, posición fija con `pos`): cinco paradas con el autobús del muelle (modelo 7), 160 €.
+- Pruebas: `GZ=poli` (27 comprobaciones, con taller y autobús) y `probar_red.sh` (repintado visto por la invitada).
