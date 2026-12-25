@@ -221,3 +221,9 @@ Poses `hang` y `climb` en art.lua. Cartel de ayuda `ledge` al principio del cap�
 - Tramo nuevo entre la sala y el altillo, «la taberna en llamas» (x −500..2100). Para no mover el resto del nivel, la SALA pasó a x negativas (`D = 2600` en `taberna.lua` y `cap2.lua`; `L.camMinX`).
 - El fuego lo lleva `cap2.lua`: `C.front` avanza a 62 px/s desde que se rechaza el asalto (quema si te alcanza; al reaparecer retrocede), `FLAMES` son llamas fijas que se saltan, una viga cae ardiendo (`b1`, golpe fuerte), otra obliga al barrido, entran dos matones por la ventana y hay un garrote al final. El humo es solo dibujo.
 - Al autómata el capítulo le dura 87 s (antes 78 s; Pedro tardó 3:30 en la versión anterior).
+
+## 2.23: capítulo 2 en gris, más largo
+
+- Pedro lo terminó en 2:52 (2.22): «sigue siendo corto». Zona nueva en las minas, x 7000..10600: la cisterna (muro que se sube a pulso; arriba, la cadena `c0` que abre la reja), el paso de los corchetes (bajo, con barridos, derrumbe `r3`, linterna y garrote) y la emboscada (tres tandas, `C.emb`/`C.q3`; la reja `emb_ok` se abre al caer todos). Todo lo que estaba a la derecha de x=7000 se desplazó 3600 px.
+- Tercera tanda en la sala, dos matones más en la cueva de las tinajas, los Cordero con 12 de vida.
+- Al autómata le dura 120 s (78 s en la 2.21).

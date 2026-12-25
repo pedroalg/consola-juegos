@@ -16,7 +16,7 @@ local function say(who, txt) return {who=who, txt=txt} end
 C.names = {
   {id='c2_zarate', x=3390, y=-672, name='Lope de Zárate', role='Arcabucero.', txt='Uno de tus cuarenta y tres soldados muertos.'},
   {id='c2_olmedo', x=4445, y=1250, name='Hernando Olmedo', role='Furriel.', txt='Uno de tus cuarenta y tres soldados muertos.'},
-  {id='c2_roa', x=8850, y=1082, name='Baltasar Roa', role='Trompeta. Dieciséis años.', txt='Uno de tus cuarenta y tres soldados muertos.'},
+  {id='c2_roa', x=12450, y=1082, name='Baltasar Roa', role='Trompeta. Dieciséis años.', txt='Uno de tus cuarenta y tres soldados muertos.'},
 }
 
 ---------------------------------------------------------------- escenas (solo paran el juego la página del principio y el final)
@@ -66,10 +66,14 @@ local GUIDE = {
   {x=5900, y=1300, say='Guardias con linterna. También quieren el libro.'},
   {x=6420, y=1300, cond=zoneDead('lg1')},
   {x=6740, y=1300},
-  {x=7320, y=1300, cond=function(G) return zoneDead('lg2')(G) and solid(G, 'r2').gone and C.r[2].st == 'done' end, say='Cierra esa compuerta o no pasamos.'},
-  {x=8480, y=1300, cond=flag('c1')},
-  {x=8930, y=1300},
-  {x=9470, y=1300, cond=flag('c2'), last=true},
+  {x=7430, y=1300, say='Una cisterna. La reja se abre desde arriba.'},
+  {x=8300, y=1300, cond=flag('c0'), pts={{7650, 1000, h=150}, {7860, 1300, h=30}}},
+  {x=9560, y=1300, cond=function(G) return zoneDead('paso')(G) and C.r[4].st == 'done' and solid(G, 'r3').gone end},
+  {x=10500, y=1300, cond=flag('emb_ok')},
+  {x=10920, y=1300, cond=function(G) return zoneDead('lg2')(G) and solid(G, 'r2').gone and C.r[2].st == 'done' end, say='Cierra esa compuerta o no pasamos.'},
+  {x=12080, y=1300, cond=flag('c1')},
+  {x=12530, y=1300},
+  {x=13070, y=1300, cond=flag('c2'), last=true},
 }
 
 ---------------------------------------------------------------- disparadores por lugar
@@ -98,13 +102,18 @@ C.triggers = {
     local v = C.vela
     v.x = 2250 - v.w/2; v.face = 1
   end},
+  {id='emboscada', x0=9950, x1=10500, y0=1100, y1=1310, fn=function(G, E)
+    C.emb = 1; C.q3 = {{t=0.5, d=THUG}, {t=1.6, d=THUG}}
+    E.q = {}; E.say(U, '¡Es una trampa!')
+    S.play('gate', 0.5, 1.4)
+  end},
   {id='bodega', x0=3130, x1=5000, y0=1290, y1=1310, fn=function(G, E) E.setGoal('Sal por las minas del agua', {x=5120, y=1200}, 'Minas') end},
-  {id='cordero', x0=9580, x1=10300, y0=1290, y1=1310, fn=function(G, E)
+  {id='cordero', x0=13180, x1=13900, y0=1290, y1=1310, fn=function(G, E)
     C.fight = 'talk'
     E.q = {}; E.say{{BL, 'Venimos a por un libro…'}, {GI, '…y a por quien lo lleva.'}}
     E.setGoal('Vence a los Cordero')
   end},
-  {id='plaza', x0=10830, y0=390, y1=410, fn=function(G, E) E.setGoal('Cruza la Plaza Mayor', {x=G.L.door.x, y=G.L.door.y-60}, 'Salida') end},
+  {id='plaza', x0=14430, y0=390, y1=410, fn=function(G, E) E.setGoal('Cruza la Plaza Mayor', {x=G.L.door.x, y=G.L.door.y-60}, 'Salida') end},
 }
 
 ---------------------------------------------------------------- sucesos
@@ -118,6 +127,7 @@ C.on = {
   end,
   chain = function(G, E) if E.once('cadena') then E.note('La cadena es gruesa: hace falta el golpe fuerte', 4) end end,
   lever = function(G, E, lv)
+    if lv.id == 'c0' then S.play('gate', 0.8, 0.8); E.note('La reja de la cisterna se abre', 3.5); return end
     S.play('gate', 0.8, 0.8); G.shake = max(G.shake, 8)
     E.note('La compuerta cae y la corriente amaina', 3.5)
   end,
@@ -167,13 +177,13 @@ function C.setup(G, E)
   C.urraca = E.npc('urraca', 250-D, 500, 'idle', 1)
   C.wave, C.waveT, C.spawnQ, C.alt, C.fire, C.fight, C.confess, C.gi, C.tn, C.tw = nil, 0, nil, nil, nil, nil, nil, nil, 0, 0
   C.hereT = 3
-  C.front, C.spawnQ2, C.burnT = nil, nil, 0
+  C.front, C.spawnQ2, C.burnT, C.emb, C.q3 = nil, nil, 0, nil, nil
   C.blas, C.gil = nil, nil
   for _, e in ipairs(G.enemies) do if e.label == 'BLAS' then C.blas = e elseif e.label == 'GIL' then C.gil = e end end
   -- la lámpara de la sala: su soga baja hasta una argolla que se corta de un tajo
   C.lamp = {x=1560-D, y=150, cx=1390-D, cy=432, st='up', vy=0}
   -- derrumbes de la galería seca: no han caído todavía
-  C.r = {{s=solid(G, 'r1'), st='up', t=0, top=1090}, {s=solid(G, 'r2'), st='up', t=0, top=1090}, {s=solid(G, 'b1'), st='up', t=0, top=60}}
+  C.r = {{s=solid(G, 'r1'), st='up', t=0, top=1090}, {s=solid(G, 'r2'), st='up', t=0, top=1090}, {s=solid(G, 'b1'), st='up', t=0, top=60}, {s=solid(G, 'r3'), st='up', t=0, top=1090}}
   for _, r in ipairs(C.r) do r.s.gone = true; r.y = r.top end
   -- doblones dentro de las tinajas
   local function inside(name, n)
@@ -183,7 +193,7 @@ function C.setup(G, E)
       G.coins[#G.coins+1] = c; G.goldMax = G.goldMax + 1
     end
   end
-  inside('j0', 3); inside('j1', 3)
+  inside('j0', 3); inside('j1', 3); inside('j3', 3)
 end
 
 function C.update(G, E, dt)
@@ -208,7 +218,12 @@ function C.update(G, E, dt)
         C.spawnQ = {{t=0.5, d=THUG}, {t=1.6, d=CLUB}, {t=3.0, d=THUG}}
         E.say(VE, '¡Mi taberna no se toca!')
         S.play('gate', 0.5, 1.4)
-      elseif C.wave == 2 and C.waveT > 0.9 then
+      elseif C.wave == 2 and C.waveT > 1.1 then
+        C.wave = 3; C.waveT = 0
+        C.spawnQ = {{t=0.5, d=THUG}, {t=1.5, d=THUG}, {t=2.8, d=THUG}}
+        E.say(U, '¡Vienen más!')
+        S.play('gate', 0.5, 1.4)
+      elseif C.wave == 3 and C.waveT > 0.9 then
         -- rechazado el asalto, prenden la taberna: el fuego nace en la puerta de la calle y avanza detrás de ti
         C.wave = nil
         G.flags.sala_ok = true
@@ -272,6 +287,19 @@ function C.update(G, E, dt)
     end
   end
 
+  -- la emboscada de las minas: dos tandas, y la reja no se abre hasta que caen todos
+  if C.q3 then
+    for i = #C.q3, 1, -1 do
+      local q = C.q3[i]
+      q.t = q.t - dt
+      if q.t <= 0 then table.remove(C.q3, i); enter(G, q.d, 10500, 1300, 'emb', 9640, 10540) end
+    end
+    if #C.q3 == 0 then C.q3 = nil end
+  elseif C.emb and zoneDead('emb')(G) then
+    if C.emb == 1 then C.emb = 2; C.q3 = {{t=1.0, d=CLUB}, {t=2.2, d=THUG}}; S.play('gate', 0.5, 1.4)
+    elseif C.emb == 2 then C.emb = 3; C.q3 = {{t=1.0, d=THUG}, {t=1.9, d=THUG}, {t=3.2, d=THUG}}; S.play('gate', 0.5, 1.4)
+    else C.emb = nil; G.flags.emb_ok = true; E.note('La reja se abre', 3) end
+  end
   -- 3 a 5. la guía, con su farol
   u.lamp = (u.x > 5000)
   local gi = C.gi
@@ -346,8 +374,8 @@ function C.update(G, E, dt)
       -- han cantado: se abre la reja del pozo
       C.confess = nil
       G.flags.corderos = true; G.doorOpen = true
-      E.setGoal('Sube por el pozo', {x=10710, y=440}, 'Pozo')
-      E.walk(u, {{u.x + u.w/2, 1300}, {10560, 1300}}, 420)
+      E.setGoal('Sube por el pozo', {x=14310, y=440}, 'Pozo')
+      E.walk(u, {{u.x + u.w/2, 1300}, {14160, 1300}}, 420)
     end
   end
 end
@@ -425,8 +453,15 @@ function C.bot(G, I)
     I.jump = false; I.mx = pcx < 3042 and 1 or (pcx > 3068 and -1 or 0); return true
   elseif feet < 1290 and pcx > 2990 and pcx < 3120 then I.mx = 0; I.jump = false; return true
   end
+  -- la emboscada: esperar a que entren y caigan
+  if C.emb or C.q3 then I.mx = 0; I.jump = false; return true end
+  -- la cisterna: subir el muro a pulso
+  if not G.flags.c0 then
+    if (p.hang or p.climb) and pcx > 7300 and pcx < 7600 then I.mx = 1; I.jumpP = true; return true end
+    if pcx > 7160 and pcx < 7500 and feet > 1000 then return climbTo(G, I, 7500) end
+  end
   -- tablones y derrumbes: golpe fuerte
-  for _, name in ipairs{'tablones', 'r1', 'r2', 'b1'} do
+  for _, name in ipairs{'tablones', 'r1', 'r2', 'b1', 'r3'} do
     local s = solid(G, name)
     if not s.gone and s.x > pcx and s.x - pcx < 260 and abs(feet - (s.y+s.h)) < 50 then return heavyAt(G, I, s.x) end
   end
@@ -443,7 +478,7 @@ function C.bot(G, I)
   end
   -- cadenas de las compuertas
   for _, lv in ipairs(G.L.levers) do
-    if not G.flags[lv.id] and lv.x > pcx - 60 and lv.x - pcx < 400 and feet > 1250 then return heavyAt(G, I, lv.x + 20) end
+    if not G.flags[lv.id] and lv.x > pcx - 60 and lv.x - pcx < 400 and abs(feet - (lv.y+85)) < 8 then return heavyAt(G, I, lv.x + 20) end
     if G.flags[lv.id] then
       for _, z in ipairs(G.L.flows) do if z.id == lv.id and (z.k or 0) > 0.05 and pcx < z.x0 + 40 and pcx > z.x0 - 500 and feet > 1250 then I.mx = 0; I.jump = false; return true end end
     end
@@ -469,15 +504,16 @@ function C.back(G, E, t, A)
   room(2140, -900, 1280, 1400, 0.19, 0.17, 0.16)       -- altillo
   room(3000, 500, 110, 400, 0.15, 0.14, 0.14)          -- trampilla
   room(2900, 900, 2240, 400, 0.17, 0.165, 0.175)       -- cueva
-  room(5140, 1090, 4260, 210, 0.15, 0.155, 0.17)       -- galerías
-  room(8450, 940, 450, 150, 0.15, 0.155, 0.17)
-  room(9400, 800, 900, 500, 0.17, 0.16, 0.16)          -- arca
-  room(10300, 1100, 300, 200, 0.15, 0.15, 0.16)
-  room(10600, 400, 220, 900, 0.15, 0.15, 0.16)         -- pozo
+  room(5140, 1090, 7860, 210, 0.15, 0.155, 0.17)       -- galerías
+  room(7080, 900, 1280, 190, 0.16, 0.165, 0.18); room(9600, 900, 960, 190, 0.16, 0.165, 0.18)   -- cisterna y sala de la emboscada
+  room(12050, 940, 450, 150, 0.15, 0.155, 0.17)
+  room(13000, 800, 900, 500, 0.17, 0.16, 0.16)          -- arca
+  room(13900, 1100, 300, 200, 0.15, 0.15, 0.16)
+  room(14200, 400, 220, 900, 0.15, 0.15, 0.16)         -- pozo
   -- amanecer sobre la Plaza Mayor
   for i = 0, 11 do
     local k = i/11
-    lg.setColor(0.26 + 0.42*k, 0.27 + 0.3*k, 0.38 + 0.12*k); lg.rectangle('fill', 9400, -1100 + i*125, 2300, 126)
+    lg.setColor(0.26 + 0.42*k, 0.27 + 0.3*k, 0.38 + 0.12*k); lg.rectangle('fill', 13000, -1100 + i*125, 2300, 126)
   end
   -- puerta de la calle y ventana del altillo
   lg.setColor(0.1, 0.09, 0.09); lg.rectangle('fill', 1945-D, 360, 90, 140, 6, 6); lg.rectangle('fill', 1020, 250, 90, 110, 4, 4); lg.rectangle('fill', 3290, -390, 80, 110, 4, 4)
@@ -485,8 +521,8 @@ function C.back(G, E, t, A)
   label(A, 'LA COCINA', 100, 90); label(A, 'LA DESPENSA', 1500, 90); label(A, 'ventana', 1065, 226, 0.4)
   label(A, 'EL ALTILLO', 2900, -860); label(A, 'ventana', 3330, -414, 0.4)
   label(A, 'LA CUEVA DE LAS TINAJAS', 4000, 920)
-  label(A, 'GALERÍA SECA', 6100, 1100); label(A, 'GALERÍA INUNDADA', 8000, 1100)
-  label(A, 'EL ARCA', 9850, 820); label(A, 'EL POZO', 10710, 700); label(A, 'PLAZA MAYOR', 11200, 180)
+  label(A, 'GALERÍA SECA', 6100, 1100); label(A, 'LA CISTERNA', 7700, 912); label(A, 'EL PASO', 9000, 1100); label(A, 'LA EMBOSCADA', 10080, 912); label(A, 'GALERÍA INUNDADA', 11600, 1100)
+  label(A, 'EL ARCA', 13450, 820); label(A, 'EL POZO', 14310, 700); label(A, 'PLAZA MAYOR', 14800, 180)
 end
 
 function C.draw(G, E, t, A, x0, x1)
@@ -553,12 +589,17 @@ function C.draw(G, E, t, A, x0, x1)
         if z.strong then lg.setColor(0.3, 0.55, 0.8, 0.28*k); lg.rectangle('fill', z.x0, 1100, z.x1-z.x0, 200) end
       end
     end
-    lg.setColor(0.6, 0.8, 0.95, 0.45); lg.rectangle('fill', 8528, 1150, 32, 150)          -- lo que cae del caño
+    lg.setColor(0.6, 0.8, 0.95, 0.45); lg.rectangle('fill', 12128, 1150, 32, 150)          -- lo que cae del caño
   end
   -- cadenas y compuertas
   for _, lv in ipairs(G.L.levers) do
     if lv.x > x0-200 and lv.x < x1+200 then
       local cut = G.flags[lv.id]
+      if lv.id == 'c0' then
+        lg.setColor(0.7, 0.68, 0.6); lg.setLineWidth(3)
+        for yy = 908, cut and 930 or lv.y+30, 16 do lg.ellipse('line', lv.x, yy, 5, 8) end
+        if not cut then lg.setColor(1, 0.9, 0.5, 0.5 + 0.3*sin(t*5)); lg.circle('line', lv.x, lv.y, 16) end
+      else
       local gx = lv.x + 70
       lg.setColor(0.24, 0.24, 0.27); lg.rectangle('fill', gx, cut and 1100 or 1090, 26, cut and 200 or 60)   -- la compuerta, arriba o caída
       lg.setColor(0.7, 0.68, 0.6); lg.setLineWidth(3)
@@ -568,6 +609,7 @@ function C.draw(G, E, t, A, x0, x1)
         lg.setColor(1, 0.9, 0.5, 0.5 + 0.3*sin(t*5)); lg.circle('line', lv.x, lv.y, 16)
       else
         for yy = 1100, 1132, 16 do lg.ellipse('line', lv.x, yy, 5, 8) end
+      end
       end
     end
   end
