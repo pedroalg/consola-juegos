@@ -125,7 +125,7 @@ end
 -- voz: un murmullo con el tono de quien habla, o el grito del guardia, al salir cada globo
 local VOZ = {MONTIEL='vm', ['LA URRACA']='vu', BRACAMONTE='vb', IBARRA='vi'}
 function E.voice(who, txt)
-  if V.text(txt, who == 'GUARDIA' and E.gv or nil, 0.8) then return end   -- frases con grabación propia
+  if V.text(txt, who == 'GUARDIA' and E.gv or nil, 0.8, ({BLAS='vcb', GIL='vcg'})[who]) then return end   -- frases con grabación propia
   local n = VOZ[who]
   if who == 'GUARDIA' then n = (txt:find('Alto') and 'vg_alto') or (txt:find('rindo') and 'vg_yield') or (txt:find('Refuerzos') and 'vg_wave') or 'vg_go' end
   if n then S.voiceStop(); S.voiceSet(S.play(n, who == 'GUARDIA' and 0.75 or 0.6, 0.96 + math.random()*0.08)) end
@@ -498,8 +498,7 @@ function E.drawWorld(g, t, A, x0, x1)
   end
   for _, n in ipairs(E.npcs) do
     if not n.hidden and n.x > x0-80 and n.x < x1+80 then
-      if n.tint then A.fighter(n, 'flat', n.tint) else A.fighter(n) end   -- con tinte: figura provisional
-      if n.label then lg.setFont(A.fSmall); lg.setColor(0.9, 0.9, 0.95, 0.75); lg.printf(n.label, n.x+n.w/2-70, n.y-34, 140, 'center') end
+      A.fighter(n)
     end
   end
 end

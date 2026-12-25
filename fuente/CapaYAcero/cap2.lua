@@ -1,5 +1,4 @@
 -- Capítulo 2: La Sirena Tuerta. Guion, disparadores y sucesos sobre taberna.lua (ver escena.lua).
--- BORRADOR EN GRIS: todo lo que aquí se dibuja son formas lisas, a la espera del visto bueno para pintarlo.
 -- Reglas del capítulo (Instrucciones del documento): Montiel NO lee el libro; Vela pregunta por la flota y Montiel
 -- no le da importancia; los Cordero no mueren; no aparece Inés.
 local S = require 'sfx'
@@ -46,12 +45,12 @@ local function solid(G, name) for _, s in ipairs(G.L.solids) do if s.name == nam
 local function zoneDead(z) return function(G) for _, e in ipairs(G.enemies) do if e.zone == z and e.state ~= 'dead' then return false end end return true end end
 local function flag(id) return function(G) return G.flags[id] end end
 local function quiet(E) return not E.line and not E.q[1] end
-local THUG = {kind='guard', sub='thug', label='MATÓN'}
-local CLUB = {kind='halberd', sub='club', label='GARROTE', hp=4}
+local THUG = {kind='guard', sub='thug', skin='thug'}
+local CLUB = {kind='halberd', sub='club', skin='club', sc=1.06, hp=4}
 
 -- entra un matón por una puerta: sale de la sombra y va a por ti
 local function enter(G, d, x, y, zone, x0, x1)
-  local e = G.addEnemy{x=x, y=y, kind=d.kind, sub=d.sub, label=d.label, hp=d.hp, tint=G.L.tints[d.sub], zone=zone, minX=x0, maxX=x1}
+  local e = G.addEnemy{x=x, y=y, kind=d.kind, sub=d.sub, skin=d.skin, sc=d.sc, hp=d.hp, zone=zone, minX=x0, maxX=x1}
   e.state = 'chase'; e.alert = 0.8; e.cool = 0.5; e.hunt = true
   S.play('land', 0.4, 0.8)
   return e
@@ -173,7 +172,7 @@ end
 function C.setup(G, E)
   G.night = false; E.goal = nil
   do local k, n = E.count(); if n > 0 and k == n then C.allNames(G, E) end end
-  C.vela = E.npc('ibarra', 330-D, 500, 'idle', -1); C.vela.tint = {0.5, 0.44, 0.36, 1}; C.vela.label = 'VELA'
+  C.vela = E.npc('ibarra', 330-D, 500, 'idle', -1); C.vela.skin = 'vela'; C.vela.sc = 1.08
   C.urraca = E.npc('urraca', 250-D, 500, 'idle', 1)
   C.wave, C.waveT, C.spawnQ, C.alt, C.fire, C.fight, C.confess, C.gi, C.tn, C.tw = nil, 0, nil, nil, nil, nil, nil, nil, 0, 0
   C.hereT = 3
@@ -197,6 +196,12 @@ function C.setup(G, E)
 end
 
 function C.update(G, E, dt)
+  -- música y ambiente: la taberna, el fuego y, al bajar, las minas
+  local sc = (G.p.y > 880 or G.p.x > 13000) and 'minas/drip' or (C.front and 'taberna/fire' or 'taberna/')
+  if S.on and S.scene ~= sc then
+    S.setScene(sc:match('^(%a+)'), sc:match('/(%a+)$'))
+    S.setMusic(true)
+  end
   local p = G.p
   local pcx, feet = p.x + p.w/2, p.y + p.h
   local u = C.urraca
@@ -488,146 +493,209 @@ function C.bot(G, I)
   return false
 end
 
----------------------------------------------------------------- dibujo propio del capítulo (provisional)
-local function label(A, txt, x, y, a)
+---------------------------------------------------------------- dibujo propio del capítulo
+-- Las piezas del nivel las pinta kit_taberna.lua; aquí van las paredes de fondo de cada estancia, el decorado suelto
+-- y lo que se mueve con la historia (fuego, humo, agua, cadenas, derrumbes).
+local K = require 'kit'
+local function TB() return K.tb end
+local function glow(A, x, y, r, a, cr, cg, cb)
   local lg = love.graphics
-  lg.setFont(A.fSmall); lg.setColor(0.8, 0.8, 0.84, a or 0.5); lg.printf(txt, x-300, y, 600, 'center')
+  lg.setBlendMode('add'); lg.setColor(cr or 1, cg or 0.7, cb or 0.35, a); lg.draw(A.glow, x - r, y - r, 0, r*2/64); lg.setBlendMode('alpha')
 end
 
--- el fondo de cada estancia, liso
 function C.back(G, E, t, A)
   local lg = love.graphics
-  local function room(x, y, w, h, r, g, b) lg.setColor(r, g, b); lg.rectangle('fill', x, y, w, h) end
-  room(-D, 60, 2100, 440, 0.21, 0.185, 0.165)          -- sala
-  room(-500, 60, 2600, 440, 0.2, 0.17, 0.155)          -- cocina y despensa
-  room(2100, 380, 40, 120, 0.21, 0.185, 0.165)
-  room(2140, -900, 1280, 1400, 0.19, 0.17, 0.16)       -- altillo
-  room(3000, 500, 110, 400, 0.15, 0.14, 0.14)          -- trampilla
-  room(2900, 900, 2240, 400, 0.17, 0.165, 0.175)       -- cueva
-  room(5140, 1090, 7860, 210, 0.15, 0.155, 0.17)       -- galerías
-  room(7080, 900, 1280, 190, 0.16, 0.165, 0.18); room(9600, 900, 960, 190, 0.16, 0.165, 0.18)   -- cisterna y sala de la emboscada
-  room(12050, 940, 450, 150, 0.15, 0.155, 0.17)
-  room(13000, 800, 900, 500, 0.17, 0.16, 0.16)          -- arca
-  room(13900, 1100, 300, 200, 0.15, 0.15, 0.16)
-  room(14200, 400, 220, 900, 0.15, 0.15, 0.16)         -- pozo
-  -- amanecer sobre la Plaza Mayor
-  for i = 0, 11 do
-    local k = i/11
-    lg.setColor(0.26 + 0.42*k, 0.27 + 0.3*k, 0.38 + 0.12*k); lg.rectangle('fill', 13000, -1100 + i*125, 2300, 126)
+  local T = TB()
+  local v = K.view
+  local function on(x0, x1) return x1 > v.x0 and x0 < v.x1 end
+  local function dark(x, y, w, h, m) K.fill('rock', x, y, w, h, {0.2, 0.2, 0.22}, m or 0.55, 0, 0, 512) end
+  -- la taberna: sala, cocina y despensa
+  if on(-D, 2140) then
+    T.backdrop('fondo_taberna', -D, 2140, 60, 540, 0.78)
+    T.spr('doorC', 1990-D, 502, nil, 170, 0.5, 1, 0, 1, 0.75)                       -- la puerta de la calle
+    T.spr('sign', 1840-D, 150, 96, nil, 0.5, 0, 0, 1, 0.9)
+    T.spr('counter', 250-D, 500, 190, nil, 0.5, 1, 0, 1, 0.85); T.spr('shelf', 250-D, 300, 150, nil, 0.5, 1, 0, 1, 0.8)
+    T.spr('stool', 560-D, 500, 44, nil, 0.5, 1, 0, 1, 0.8); T.spr('stool', 1100-D, 500, 44, nil, 0.5, 1, 0, 1, 0.8)
+    T.spr('bench', 890-D, 500, 150, nil, 0.5, 1, 0, 1, 0.8); T.spr('cask', 1640-D, 500, 110, nil, 0.5, 1, 0, 1, 0.8)
+    T.spr('twindow', 1065, 370, 120, nil, 0.5, 1, 0, 1, 0.9)                        -- por aquí entran los de la despensa
+    T.spr('hams', 620, 250, 90, nil, 0.5, 1, 0, 1, 0.8); T.spr('cask', 880, 500, 120, nil, 0.5, 1, 0, 1, 0.8); T.spr('cask', 1900, 500, 120, nil, 0.5, 1, 0, 1, 0.8)
   end
-  -- puerta de la calle y ventana del altillo
-  lg.setColor(0.1, 0.09, 0.09); lg.rectangle('fill', 1945-D, 360, 90, 140, 6, 6); lg.rectangle('fill', 1020, 250, 90, 110, 4, 4); lg.rectangle('fill', 3290, -390, 80, 110, 4, 4)
-  label(A, 'LA SALA', 1050-D, 90); label(A, 'puerta de la calle', 1990-D, 336, 0.4)
-  label(A, 'LA COCINA', 100, 90); label(A, 'LA DESPENSA', 1500, 90); label(A, 'ventana', 1065, 226, 0.4)
-  label(A, 'EL ALTILLO', 2900, -860); label(A, 'ventana', 3330, -414, 0.4)
-  label(A, 'LA CUEVA DE LAS TINAJAS', 4000, 920)
-  label(A, 'GALERÍA SECA', 6100, 1100); label(A, 'LA CISTERNA', 7700, 912); label(A, 'EL PASO', 9000, 1100); label(A, 'LA EMBOSCADA', 10080, 912); label(A, 'GALERÍA INUNDADA', 11600, 1100)
-  label(A, 'EL ARCA', 13450, 820); label(A, 'EL POZO', 14310, 700); label(A, 'PLAZA MAYOR', 14800, 180)
+  -- el altillo: la misma pared abajo y, arriba, el desván bajo las vigas
+  if on(2140, 3420) then
+    K.fill('plaster', 2140, -900, 1280, 960, {0.3, 0.25, 0.2}, 0.62, 0, 0, 512)
+    for bx = 2300, 3400, 280 do K.fill('wood', bx, -900, 26, 960, {0.2, 0.14, 0.1}, 1.2, bx, 0, 256) end
+    K.fill('wood', 2140, -560, 1280, 22, {0.2, 0.14, 0.1}, 1.2, 0, -560, 256)
+    T.backdrop('fondo_taberna', 2700, 3420, -700, 540, 0.5)
+    T.backdrop('fondo_taberna', 2140, 3420, 60, 540, 0.7)
+    T.spr('twindow', 3300, -250, 110, nil, 0.5, 1, 0, 1, 0.9)
+    T.spr('cask', 2840, -240, 100, nil, 0.5, 1, 0, 1, 0.75)
+    T.spr('ladder', 3055, 900, 60, 400, 0.5, 1, 0, 1, 0.7)
+  end
+  if on(3000, 3110) then dark(3000, 500, 110, 400) end                              -- el hueco de la trampilla
+  -- la cueva de las tinajas y las minas del agua
+  if on(2900, 5140) then
+    T.backdrop('fondo_minas', 2900, 5140, 900, 500, 0.95)
+    T.spr('ladder', 3055, 1300, 64, 420, 0.5, 1, 0, 1, 0.8)
+    T.spr('cask', 3620, 1300, 130, nil, 0.5, 1, 0, 1, 0.6); T.spr('cask', 4260, 1300, 130, nil, 0.5, 1, 0, 1, 0.6); T.spr('cask', 4900, 1300, 130, nil, 0.5, 1, 0, 1, 0.6)
+    T.spr('shelf', 3940, 1120, 150, nil, 0.5, 1, 0, 1, 0.6)
+    for _, lx in ipairs{3300, 4200, 4950} do T.spr('wlamp', lx, 1120, 52, nil, 0.5, 1); glow(A, lx - 8, 1078, 120, 0.4) end
+  end
+  if on(5140, 13000) then
+    T.backdrop('fondo_minas', 5140, 13000, 1050, 320, 0.9)
+    if on(7080, 8360) then T.backdrop('fondo_minas', 7080, 8360, 900, 500, 0.9) end   -- cisterna
+    if on(9600, 10560) then T.backdrop('fondo_minas', 9600, 10560, 900, 500, 0.9) end -- sala de la emboscada
+    if on(12050, 12500) then dark(12050, 940, 450, 150, 0.7) end
+    for k = 0, 26 do
+      local x = 5300 + k*290 + (k*137 % 90)
+      if on(x - 120, x + 120) then
+        local n = k % 3
+        if n == 0 then T.spr('roots', x, 1088, 80, nil, 0.5, 0, 0, 0.8, 0.8)
+        elseif n == 1 and x < 10700 then T.spr('puddle', x, 1306, 120, nil, 0.5, 1, 0, 0.8, 0.9)
+        else T.spr('prop', x, 1300, 150, 214, 0.5, 1, 0, 1, 0.5) end
+      end
+    end
+    -- las compuertas van detrás del muro: suben y bajan por su ranura
+    for _, lv in ipairs(G.L.levers) do
+      if lv.id ~= 'c0' and on(lv.x - 100, lv.x + 200) then
+        lv.dk = (lv.dk or 0) + ((G.flags[lv.id] and 1 or 0) - (lv.dk or 0))*0.12
+        T.spr('sluice', lv.x + 83, 1150 + 152*lv.dk, 74, 214, 0.5, 1)
+      end
+    end
+  end
+  -- el arca de los Cordero, el pozo y la plaza
+  if on(13000, 14420) then
+    T.backdrop('fondo_minas', 13000, 13900, 800, 620, 0.95)
+    dark(13900, 1100, 300, 200, 0.6)
+    K.fill('brick', 14200, 400, 220, 900, {0.3, 0.2, 0.17}, 0.7, 14200, 0, 256)
+    love.graphics.setColor(0, 0, 0, 0.45); love.graphics.rectangle('fill', 14200, 400, 14, 900); love.graphics.rectangle('fill', 14406, 400, 14, 900)
+    T.spr('ladder', 14390, 1300, 50, 860, 0.5, 1, 0, 1, 0.7)
+    for _, lx in ipairs{13120, 13780} do T.spr('wlamp', lx, 1130, 56, nil, 0.5, 1); glow(A, lx - 8, 1086, 150, 0.45) end
+  end
+  if on(14000, 14700) then T.spr('well', 14310, 412, 250, nil, 0.5, 1, 0, 1, 0.95) end
+end
+
+local function flame(T, A, t, fx, y, i, k)
+  local lg = love.graphics
+  local fr = floor(t*9 + i*1.7) % 4 + 1
+  local w = (95 + 40*abs(sin(i*2.3)))*k
+  local flip = (floor(t*4.5 + i) % 2 == 0) and 1 or -1
+  T.spr('fl'..fr, fx, y + 8, w*flip, w*0.92*(0.92 + 0.08*sin(t*13 + i)), 0.5, 1)
+  glow(A, fx, y - w*0.45, w*1.5, 0.16 + 0.04*sin(t*11 + i), 1, 0.5, 0.15)
 end
 
 function C.draw(G, E, t, A, x0, x1)
   local lg = love.graphics
+  local T = TB()
   -- la lámpara de la sala y su soga
   local lp = C.lamp
   if lp and x1 > 1300-D and x0 < 1700-D then
     if lp.st == 'up' then
-      lg.setColor(0.55, 0.45, 0.3); lg.setLineWidth(2.5)
-      lg.line(lp.x, lp.y-10, lp.x, 60); lg.line(lp.x, 62, lp.cx, 62, lp.cx, lp.cy)
-      lg.setColor(0.75, 0.7, 0.6); lg.circle('line', lp.cx, lp.cy+6, 7)
+      if not K.ropeLine(lp.x, 60, lp.x, lp.y - 26, 6, 1) then lg.setColor(0.55, 0.45, 0.3); lg.setLineWidth(2.5); lg.line(lp.x, lp.y-10, lp.x, 60) end
+      K.ropeLine(lp.x, 64, lp.cx, 64, 6, 1); K.ropeLine(lp.cx, 64, lp.cx, lp.cy, 6, 1)
+      T.spr('chain', lp.cx, lp.cy - 4, nil, 26, 0.5, 0)                               -- la argolla donde se ata
     end
     if lp.st ~= 'done' then
-      lg.setColor(0.3, 0.27, 0.24); lg.ellipse('fill', lp.x, lp.y, 46, 12)
-      for k = -1, 1 do
-        lg.setColor(1, 0.8, 0.4); lg.ellipse('fill', lp.x + k*30, lp.y-14, 3, 6)
-        lg.setBlendMode('add'); lg.setColor(1, 0.7, 0.3, 0.35 + 0.08*sin(t*9 + k)); lg.draw(A.glow, lp.x + k*30 - 40, lp.y-54, 0, 80/64); lg.setBlendMode('alpha')
-      end
+      if not T.spr('chandelier', lp.x, lp.y, 116, 54, 0.5, 0.52) then lg.setColor(0.3, 0.27, 0.24); lg.ellipse('fill', lp.x, lp.y, 46, 12) end
+      for k = -1, 1 do glow(A, lp.x + k*34, lp.y - 16, 44, 0.35 + 0.08*sin(t*9 + k), 1, 0.7, 0.3) end
     else
-      lg.setColor(0.3, 0.27, 0.24); lg.ellipse('fill', lp.x, 492, 52, 9)
+      T.spr('chandelier', lp.x, 496, 122, 40, 0.5, 0.7, 0.06, 1, 0.75)
     end
+  end
+  -- tinajas rotas: quedan los cascos
+  for _, s in ipairs(G.L.solids) do
+    if s.gone and s.kind == 'jar' and s.x > x0 - 100 and s.x < x1 then T.spr('shards', s.x + s.w/2, s.y + s.h + 8, s.w + 50, nil, 0.5, 1) end
   end
   -- el fuego: lo que ya ha ardido por detrás, las llamas fijas y el humo bajo el techo
   if C.front and x0 < 2200 then
-    local function flame(fx, i, k)
-      local h = (60 + 70*abs(sin(i*2.3)))*k*(0.8 + 0.2*sin(t*11 + i*1.7))
-      lg.setColor(0.95, 0.4, 0.1, 0.75); lg.polygon('fill', fx-26, 500, fx+26, 500, fx + sin(t*7 + i)*8, 500-h)
-      lg.setColor(1, 0.8, 0.3, 0.8); lg.polygon('fill', fx-13, 500, fx+13, 500, fx + sin(t*9 + i)*5, 500-h*0.55)
-      lg.setBlendMode('add'); lg.setColor(1, 0.5, 0.15, 0.2); lg.draw(A.glow, fx-110, 500-h-70, 0, 220/64); lg.setBlendMode('alpha')
-    end
-    local a = floor(max(x0, -D)/60)
-    for i = a, floor(min(x1, C.front)/60) do
-      local fx = i*60
-      flame(fx, i, min(1.5, 0.5 + (C.front - fx)/500))
+    local a = floor(max(x0, -D)/70)
+    for i = a, floor(min(x1, C.front)/70) do
+      local fx = i*70
+      flame(T, A, t, fx, 500, i, min(1.7, 0.6 + (C.front - fx)/420))
     end
     for _, f in ipairs(FLAMES) do
-      if f[2] > x0 and f[1] < x1 then for fx = f[1] + 24, f[2] - 20, 46 do flame(fx, fx*0.11, 0.9) end end
+      if f[2] > x0 and f[1] < x1 then
+        T.spr('embers', (f[1] + f[2])/2, 508, f[2] - f[1] + 30, nil, 0.5, 1)
+        for fx = f[1] + 30, f[2] - 24, 58 do flame(T, A, t, fx, 500, fx*0.11, 1) end
+        T.spr('sparks', (f[1] + f[2])/2 + sin(t*1.3)*30, 400 - (t*60 % 90), 70, nil, 0.5, 1, 0, 1 - (t*60 % 90)/90)
+      end
     end
-    -- humo
+    -- humo: nubes que ruedan bajo las vigas
     local sx1 = min(x1, 2100, C.front + 1500)
-    if sx1 > x0 then
-      lg.setColor(0.08, 0.075, 0.07, 0.5); lg.rectangle('fill', max(x0, -D), 60, sx1 - max(x0, -D), 110)
-      for i = floor(max(x0, -D)/90), floor(sx1/90) do
-        lg.setColor(0.08, 0.075, 0.07, 0.42); lg.circle('fill', i*90 + sin(t*0.7 + i)*30, 170 + sin(t*1.3 + i*2.1)*14, 52 + (i*13 % 20))
+    local sx0 = max(x0, -D)
+    for i = floor(sx0/110) - 1, floor(sx1/110) + 1 do
+      local cx = i*110 + sin(t*0.6 + i*1.9)*34
+      if cx < sx1 + 60 then
+        T.spr(i % 2 == 0 and 'smoke2' or 'smoke1', cx, 128 + sin(t*0.9 + i*2.3)*12, 260, 160, 0.5, 0.5, sin(t*0.3 + i)*0.2, 0.7, 0.85)
+        T.spr(i % 2 == 0 and 'smoke1' or 'smoke2', cx + 55, 84 + sin(t*0.7 + i*1.1)*8, 240, 120, 0.5, 0.5, 0, 0.8, 0.6)
       end
     end
   end
-  -- agua de la galería inundada: lámina, rayas de corriente y el chorro del caño alto
+  -- la viga caída sigue ardiendo
+  for _, s in ipairs(G.L.solids) do
+    if s.name == 'b1' and not s.gone and s.x > x0 - 200 and s.x < x1 + 200 and C.front then flame(T, A, t, s.x + s.w/2, s.y + s.h - 60, 3, 0.7) end
+  end
+  -- agua de la galería inundada: lámina, corriente y el chorro del caño alto
   local wl = G.L.waterline
   if x1 > wl.x0 and x0 < wl.x1 then
-    lg.setColor(0.2, 0.42, 0.6, 0.42); lg.rectangle('fill', wl.x0, wl.y, wl.x1-wl.x0, 1300-wl.y)
-    lg.setColor(0.6, 0.8, 0.95, 0.5); lg.setLineWidth(1.5); lg.line(wl.x0, wl.y, wl.x1, wl.y)
+    T.spr('spout', 12128, 1090, nil, 214, 0.42, 0.06)
+    lg.setColor(0.13, 0.3, 0.42, 0.5); lg.rectangle('fill', wl.x0, wl.y, wl.x1-wl.x0, 1300-wl.y)
+    lg.setColor(0.7, 0.86, 0.95, 0.35); lg.rectangle('fill', wl.x0, wl.y, wl.x1-wl.x0, 2)
     for _, z in ipairs(G.L.flows) do
       local k = z.k or 1
       if k > 0.02 then
         local yb = min(z.y1, 1300)
-        for i = 0, 22 do
-          local len = 60 + (i*37 % 70)
+        if z.strong then lg.setColor(0.25, 0.48, 0.66, 0.16*k); lg.rectangle('fill', z.x0, wl.y, z.x1-z.x0, 1300-wl.y) end
+        for i = 0, 22 do                                                              -- espuma que arrastra la corriente
+          local len = 40 + (i*37 % 50)
           local sx = z.x1 - ((t*(-z.v)*1.1 + i*97) % (z.x1 - z.x0))
           local sy = yb - 8 - (i*53 % 150)*(z.strong and 1 or 0.3)
-          lg.setColor(0.75, 0.9, 1, (z.strong and 0.55 or 0.4)*k); lg.setLineWidth(z.strong and 3 or 2)
-          lg.line(max(z.x0, sx-len), sy, sx, sy)
+          local a0 = max(z.x0, sx-len)
+          lg.setColor(0.85, 0.94, 1, (z.strong and 0.34 or 0.26)*k)
+          lg.ellipse('fill', (a0 + sx)/2, sy, (sx - a0)/2, z.strong and 2.6 or 1.8)
         end
-        if z.strong then lg.setColor(0.3, 0.55, 0.8, 0.28*k); lg.rectangle('fill', z.x0, 1100, z.x1-z.x0, 200) end
       end
     end
-    lg.setColor(0.6, 0.8, 0.95, 0.45); lg.rectangle('fill', 12128, 1150, 32, 150)          -- lo que cae del caño
   end
-  -- cadenas y compuertas
+  -- cadenas: tensas hasta que el golpe fuerte las parte
   for _, lv in ipairs(G.L.levers) do
     if lv.x > x0-200 and lv.x < x1+200 then
       local cut = G.flags[lv.id]
-      if lv.id == 'c0' then
-        lg.setColor(0.7, 0.68, 0.6); lg.setLineWidth(3)
-        for yy = 908, cut and 930 or lv.y+30, 16 do lg.ellipse('line', lv.x, yy, 5, 8) end
-        if not cut then lg.setColor(1, 0.9, 0.5, 0.5 + 0.3*sin(t*5)); lg.circle('line', lv.x, lv.y, 16) end
-      else
-      local gx = lv.x + 70
-      lg.setColor(0.24, 0.24, 0.27); lg.rectangle('fill', gx, cut and 1100 or 1090, 26, cut and 200 or 60)   -- la compuerta, arriba o caída
-      lg.setColor(0.7, 0.68, 0.6); lg.setLineWidth(3)
-      if not cut then
-        for yy = 1100, lv.y+30, 16 do lg.ellipse('line', lv.x, yy, 5, 8) end
-        lg.line(lv.x, 1096, gx+13, 1096)
-        lg.setColor(1, 0.9, 0.5, 0.5 + 0.3*sin(t*5)); lg.circle('line', lv.x, lv.y, 16)
-      else
-        for yy = 1100, 1132, 16 do lg.ellipse('line', lv.x, yy, 5, 8) end
+      local top = lv.id == 'c0' and 900 or 1090
+      local len = cut and 44 or (lv.y + 34 - top)
+      local b = K.box.chain
+      if b then
+        local sx = 15/b[3]
+        local n = max(1, floor(len/(b[4]*sx) + 0.5))
+        lg.setColor(1, 1, 1)
+        for k = 0, n-1 do lg.draw(K.img.chain, K.oq.chain, lv.x, top + k*len/n, 0, sx, len/n/b[4], b[3]/2, 0) end
       end
-      end
+      if not cut then glow(A, lv.x, lv.y, 30, 0.3 + 0.2*sin(t*5), 1, 0.85, 0.5) end
     end
   end
   -- derrumbes cayendo
   for _, r in ipairs(C.r or {}) do
     if r.st == 'fall' then
       local s = r.s
-      lg.setColor(0.36, 0.34, 0.32)
-      for i = 0, 3 do lg.circle('fill', s.x + 14 + i*21, r.y + 20 + (i % 2)*26, 22 + (i*7 % 9)) end
+      if s.kind == 'beam' then T.spr('burnbeam', s.x + s.w/2, r.y + 60, 150, nil, 0.5, 0.5, -0.5 + r.y*0.004)
+      else T.spr('rubble', s.x + s.w/2, r.y + s.h, s.w + 60, nil, 0.5, 1) end
+    end
+  end
+  -- ratas que cruzan y murciélagos del techo
+  for k = 0, 5 do
+    local bx = 5600 + k*1150
+    if bx > x0 - 700 and bx < x1 + 700 and bx < 12900 then
+      local ph = (t*0.16 + k*0.37) % 1
+      local rx = bx + 380 - ph*760
+      if k % 2 == 0 then T.spr('rat', rx, 1301, 46, nil, 0.5, 1, 0, min(1, ph*8, (1 - ph)*8), 0.8)
+      else T.spr('bat', rx, 1125 + sin(t*5 + k)*14, 40, 26*(0.6 + 0.4*abs(sin(t*14 + k))), 0.5, 0.5, 0, min(1, ph*8, (1 - ph)*8), 0.7) end
     end
   end
   -- farol de la Urraca
   local u = C.urraca
   if u and u.lamp and not u.hidden then
     local lx, ly = u.x + u.w/2 + u.face*20, u.y + 44
-    lg.setColor(0.2, 0.17, 0.12); lg.rectangle('fill', lx-5, ly-8, 10, 16, 2, 2)
-    lg.setColor(1, 0.85, 0.45); lg.rectangle('fill', lx-3, ly-5, 6, 10)
-    lg.setBlendMode('add'); lg.setColor(1, 0.75, 0.35, 0.5); lg.draw(A.glow, lx-70, ly-70, 0, 140/64); lg.setBlendMode('alpha')
+    T.spr('handlamp', lx, ly + 16, nil, 42, 0.5, 1)
+    glow(A, lx, ly, 70, 0.5)
   end
 end
 

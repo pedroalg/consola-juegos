@@ -1,10 +1,9 @@
--- Capítulo 2: La Sirena Tuerta (el guion está en cap2.lua). BORRADOR EN GRIS: piezas lisas, sin imágenes nuevas,
--- para probar el recorrido y las mecánicas antes de pintar nada (ver las Instrucciones del documento del juego).
+-- Capítulo 2: La Sirena Tuerta (el guion está en cap2.lua; el dibujo, en kit_taberna.lua y cap2.lua).
 -- Recorrido: sala (-2600..-500) -> la taberna en llamas (-500..2100) -> altillo (2140..3420) -> trampilla -> cueva de las tinajas (2900..5100) ->
 -- galería seca (5140..7200) -> galería inundada (7200..9400) -> arca de los Cordero (9400..10300) -> pozo -> Plaza Mayor.
 local L = {}
-L.theme = 'alcazar'            -- solo por la música, de momento
-L.gray = true                  -- art.lua pinta el nivel con piezas lisas
+L.theme = 'taberna'
+L.kit = 'tb'                   -- las piezas las pinta kit_taberna.lua
 L.heavy = true                 -- golpe fuerte: ESPADA mantenida y soltar
 L.story = 'cap2'
 L.outro = 'Continuará en el capítulo 3: El Alcázar duerme'
@@ -12,10 +11,11 @@ L.bossName = 'LOS HERMANOS CORDERO'
 L.width = 15300
 L.killY = 2600
 L.camMaxY = 900
+L.camFeet = 520               -- los pies más abajo en pantalla: se ve la estancia entera y menos cimiento
 local D = 2600                 -- la sala queda a la izquierda del origen (se añadió después el tramo en llamas)
 L.camMinX = -D
 
--- kind (solo para el dibujo en gris): wall, floor, beam (madera), table, jar (tinaja), planks (tablones), gate, crawl, rubble.
+-- kind (lo dibuja kit_taberna.lua): wall, floor, beam (madera), table, jar (tinaja), planks (tablones), gate, crawl, rubble.
 -- brk = se rompe con el golpe fuerte.  crawl = techo bajo: solo se pasa con el barrido.
 L.solids = {
   {x=-D-300, y=-1100, w=300, h=3400, kind='wall'},                               -- límite izquierdo
@@ -124,23 +124,21 @@ L.checkpoints = {
   {x=13040,  y=1300},
   {x=14600, y=400},
 }
-local SAND, CLUB = {0.5, 0.36, 0.22, 1}, {0.33, 0.38, 0.24, 1}
-L.tints = {thug=SAND, club=CLUB}
 L.enemies = {
-  {x=1960, y=500, kind='halberd', sub='club', tint=CLUB, label='GARROTE', hp=4, minX=1860, maxX=2060},
-  {x=3940, y=1300, kind='guard', sub='thug', tint=SAND, label='MATÓN'},
-  {x=4290, y=1300, kind='guard', sub='thug', tint=SAND, label='MATÓN', minX=4175, maxX=4395},
-  {x=4620, y=1300, kind='guard', sub='thug', tint=SAND, label='MATÓN', minX=4500, maxX=5080},
-  {x=4780, y=1300, kind='halberd', sub='club', tint=CLUB, label='GARROTE', hp=4},
+  {x=1960, y=500, kind='halberd', sub='club', skin='club', sc=1.06, hp=4, minX=1860, maxX=2060},
+  {x=3940, y=1300, kind='guard', sub='thug', skin='thug'},
+  {x=4290, y=1300, kind='guard', sub='thug', skin='thug', minX=4175, maxX=4395},
+  {x=4620, y=1300, kind='guard', sub='thug', skin='thug', minX=4500, maxX=5080},
+  {x=4780, y=1300, kind='halberd', sub='club', skin='club', sc=1.06, hp=4},
   {x=6150, y=1300, kind='guard', lamp=true, zone='lg1'},
   {x=7330, y=1300, kind='guard', lamp=true, zone='cis', minX=7170, maxX=7480},
-  {x=8000, y=1300, kind='guard', sub='thug', tint=SAND, label='MATÓN', zone='cis', minX=7820, maxX=8340},
+  {x=8000, y=1300, kind='guard', sub='thug', skin='thug', zone='cis', minX=7820, maxX=8340},
   {x=8200, y=1300, kind='guard', lamp=true, zone='cis', minX=7820, maxX=8340},
   {x=9050, y=1300, kind='guard', lamp=true, zone='paso', minX=8990, maxX=9130},
-  {x=9480, y=1300, kind='halberd', sub='club', tint=CLUB, label='GARROTE', hp=4, zone='paso', minX=9370, maxX=9580},
+  {x=9480, y=1300, kind='halberd', sub='club', skin='club', sc=1.06, hp=4, zone='paso', minX=9370, maxX=9580},
   {x=10750, y=1300, kind='guard', lamp=true, zone='lg2'},
-  {x=13400, y=1300, kind='halberd', sub='twin', side=-1, hp=12, gmax=4, tint={0.27, 0.33, 0.5, 1}, label='BLAS', minX=13030, maxX=13850},
-  {x=13580, y=1300, kind='elite', sub='twin', side=1, hp=12, gmax=4, tint={0.52, 0.24, 0.22, 1}, label='GIL', minX=13030, maxX=13850},
+  {x=13400, y=1300, kind='halberd', sub='twin', side=-1, hp=12, gmax=4, skin='blas', sc=1.13, label='BLAS', minX=13030, maxX=13850},
+  {x=13580, y=1300, kind='elite', sub='twin', side=1, hp=12, gmax=4, skin='gil', sc=0.98, label='GIL', minX=13030, maxX=13850},
 }
 L.door = {x=14950, y=400}
 

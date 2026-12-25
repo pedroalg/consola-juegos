@@ -9,6 +9,7 @@ local E = require 'escena'
 require 'kit_puerto'
 require 'kit_palacio'
 require 'kit_sierra'
+require 'kit_taberna'
 local lg
 local sin, cos, pi, abs, min, max, floor, sqrt = math.sin, math.cos, math.pi, math.abs, math.min, math.max, math.floor, math.sqrt
 local atan2 = math.atan2
@@ -428,7 +429,7 @@ end
 
 function A.updateCape(e, dt, t)
   local P = A.pose(e)
-  local sc = e.kind == 'elite' and 1.08 or 1
+  local sc = e.sc or (e.kind == 'elite' and 1.08 or 1)
   local cx, feet = e.x+e.w/2, e.y+e.h
   -- el enganche sigue al hombro, pero sin los temblores de la postura ni el salto brusco al girar
   local lx, ly = capeLocal(e, P)
@@ -545,7 +546,7 @@ local function drawCape(e, pal, alpha)
     Lx[i], Ly[i] = X[i]+NX[i]*hw, Y[i]+NY[i]*hw
     Rx[i], Ry[i] = X[i]-NX[i]*hw, Y[i]-NY[i]*hw
   end
-  local sk = S.skin[e.kind]
+  local sk = S.skin[e.skin or e.kind]
   if sk and sk.box.cape then
     local shade = {}
     for i = 1, n do
@@ -650,7 +651,7 @@ local function body(e, P, pal, mode, flat)
   local reach = min(P.armL, 28.6)
   local hxx, hyy = fsx + cos(P.armA)*reach, fsy + sin(P.armA)*reach
   local e2x, e2y = ik(fsx, fsy, hxx, hyy, 15, 14, 1)
-  local sk = S.skin[e.kind]
+  local sk = S.skin[e.skin or e.kind]
   if sk then
     local J = {at=at, hdx=hdx, hdy=hdy, fsx=fsx, fsy=fsy, ex=e2x, ey=e2y, hx=hxx, hy=hyy}
     J.bsx, J.bsy = at(TORSO-2, -4 - tw*3)
@@ -673,11 +674,11 @@ local function body(e, P, pal, mode, flat)
         end
         if P.hide == 'sheath' then
           if mode then lg.setColor(flat) else lg.setColor(1, 1, 1) end
-          S.weapon(e.kind, sk, vx+px*7+ux*7, vy+py*7+uy*7, atan2(y2-vy, x2-vx))
+          S.weapon(e.skin or e.kind, sk, vx+px*7+ux*7, vy+py*7+uy*7, atan2(y2-vy, x2-vx))
         end
       end
     end
-    S.body(e.kind, sk, P, J, t, function(m) if mode then lg.setColor(flat) else lg.setColor(m, m, m) end end)
+    S.body(e.skin or e.kind, sk, P, J, t, function(m) if mode then lg.setColor(flat) else lg.setColor(m, m, m) end end)
     sk.J = J
   else
   -- brazo de atrás
@@ -900,6 +901,8 @@ local function body(e, P, pal, mode, flat)
 
   if P.hide or P.noW then
     -- sin arma en la mano: envainada o soltada
+  elseif e.skin == 'club' and sk then
+    if mode ~= 'rim' then paint(); S.weapon('club', sk, hxx, hyy, P.swA) end                 -- garrote: va entero en la mano
   elseif (halb or monk) and mode ~= 'rim' then
     -- asta larga: alabarda con hacha y pica, o el bastón del monje
     local dx, dy = cos(P.swA), sin(P.swA)
@@ -910,7 +913,7 @@ local function body(e, P, pal, mode, flat)
     if sk and detail then lg.setColor(0.62, 0.42, 0.26); lg.setLineWidth(1); lg.line(hxx-dx*b0+nx, hyy-dy*b0+ny, hxx+dx*b1+nx, hyy+dy*b1+ny) end
     if halb then
       local tx, ty = hxx+dx*98, hyy+dy*98
-      if sk then paint(); S.weapon(e.kind, sk, tx-dx*30, ty-dy*30, P.swA) else
+      if sk then paint(); S.weapon(e.skin or e.kind, sk, tx-dx*30, ty-dy*30, P.swA) else
       col(pal.steel)
       lg.polygon('fill', tx-dx*4+nx*2, ty-dy*4+ny*2, tx+dx*26, ty+dy*26, tx-dx*4-nx*2, ty-dy*4-ny*2)                     -- pica
       lg.polygon('fill', tx-dx*18, ty-dy*18, tx-dx*24-nx*20, ty-dy*24-ny*20, tx-dx*8-nx*24, ty-dy*8-ny*24, tx+dx*2-nx*16, ty+dy*2-ny*16, tx, ty)  -- hacha
@@ -937,7 +940,7 @@ local function body(e, P, pal, mode, flat)
     -- cuchillo de lanzar (lo lleva en la mano salvo cuando acaba de tirarlo)
     if e.state ~= 'reload' then
       local dx, dy = cos(P.swA), sin(P.swA)
-      if sk then paint(); S.weapon(e.kind, sk, hxx, hyy, P.swA) else
+      if sk then paint(); S.weapon(e.skin or e.kind, sk, hxx, hyy, P.swA) else
       col(pal.steel); lg.polygon('fill', hxx-dy*1.8, hyy+dx*1.8, hxx+dx*20, hyy+dy*20, hxx+dy*1.8, hyy-dx*1.8)
       col(pal.leather); lg.setLineWidth(3); lg.line(hxx-dx*5, hyy-dy*5, hxx, hyy)
       end
@@ -950,7 +953,7 @@ local function body(e, P, pal, mode, flat)
     -- ballesta: tablero, arco de acero, cuerda y virote montado
     local dx, dy = cos(P.swA), sin(P.swA)
     local nx, ny = -dy, dx
-    if sk then paint(); S.weapon(e.kind, sk, hxx, hyy, P.swA) else
+    if sk then paint(); S.weapon(e.skin or e.kind, sk, hxx, hyy, P.swA) else
     col(pal.leather, 1.1); lg.setLineWidth(3.4); lg.line(hxx-dx*12, hyy-dy*12, hxx+dx*24, hyy+dy*24)
     local bx, by = hxx+dx*20, hyy+dy*20
     col(pal.steel, 0.8); lg.setLineWidth(2.2)
@@ -981,7 +984,7 @@ local function body(e, P, pal, mode, flat)
       lg.setColor(1, 1, 1, 0.9); lg.setLineWidth(0.9); lg.line(gx+dx*4, gy+dy*4, tx-dx*6, ty-dy*6)
       lg.setColor(0.12, 0.08, 0.08); lg.setLineWidth(2.6); lg.line(gx, gy, qx, qy)        -- puño
     end
-    if sk then paint(); S.weapon(e.kind, sk, hxx, hyy, P.swA) else
+    if sk then paint(); S.weapon(e.skin or e.kind, sk, hxx, hyy, P.swA) else
     col(pal.gold)
     lg.arc('fill', 'pie', gx, gy, 5.4, P.swA+pi*0.5, P.swA+pi*1.5, 10)                    -- cazoleta
     lg.setLineWidth(1.6); lg.line(gx+nx*9, gy+ny*9, gx-nx*9, gy-ny*9)                    -- gavilanes
@@ -1038,7 +1041,7 @@ end
 function A.fighter(e, mode, flat, alpha)
   local pal = PAL[e.kind]
   local P = A.pose(e)
-  local sc = e.kind == 'elite' and 1.08 or 1
+  local sc = e.sc or (e.kind == 'elite' and 1.08 or 1)
   local cx, fy = e.x+e.w/2, e.y+e.h
   if e.ground and not mode then lg.setColor(0, 0, 0, 0.4); lg.ellipse('fill', cx, fy+1.5, 24*sc, 4.5) end
   if pal.cape and not mode then drawCape(e, pal, alpha or 1) end
@@ -1050,9 +1053,9 @@ function A.fighter(e, mode, flat, alpha)
     lg.scale(e.face*sc, sc)
     local pv = P.pv or 0
     lg.translate(0, -pv); lg.rotate(P.rot); lg.translate(0, pv)
-    if m and S.skin[e.kind] then lg.setShader(S.flat) end
+    if m and S.skin[e.skin or e.kind] then lg.setShader(S.flat) end
     body(e, P, pal, m or nil, m == 'rim' and RIM or flat)
-    if m and S.skin[e.kind] then lg.setShader() end
+    if m and S.skin[e.skin or e.kind] then lg.setShader() end
     lg.pop()
   end
 end
@@ -1269,68 +1272,7 @@ local function shadowText(font, text, x, y, w, align, r, g, b, a)
 end
 
 ---------------------------------------------------------------- escena
----------------------------------------------------------------- nivel en gris (borrador de un capítulo, antes de pintarlo)
-local graySolid, grayDoor, darkness
-local GRAY = {wall={0.29, 0.29, 0.32}, floor={0.34, 0.33, 0.34}, beam={0.45, 0.35, 0.25}, table={0.47, 0.37, 0.26}, jar={0.58, 0.42, 0.3},
-  planks={0.52, 0.42, 0.28}, gate={0.2, 0.2, 0.23}, crawl={0.29, 0.29, 0.32}, rubble={0.42, 0.4, 0.38}}
-graySolid = function(s, t)
-  local c = GRAY[s.kind] or GRAY.wall
-  local x, y, w, h = s.x, s.y, s.w, s.h
-  if s.kind == 'gate' then
-    local k = s.openT or 0
-    if s.flat then                                                    -- trampilla: se retira hacia un lado
-      lg.setColor(0.42, 0.32, 0.22); lg.rectangle('fill', x, y, w*(1-k), h)
-      lg.setColor(0.2, 0.15, 0.1); lg.setLineWidth(2); lg.rectangle('line', x, y, w*(1-k), h)
-      for bx = x+18, x+w*(1-k)-4, 22 do lg.line(bx, y, bx, y+h) end
-    else                                                              -- reja: sube
-      lg.setColor(c[1], c[2], c[3])
-      for bx = x+4, x+w-6, 10 do lg.rectangle('fill', bx, y, 4, h*(1-k)) end
-      lg.rectangle('fill', x, y, w, 6); lg.rectangle('fill', x, y+h*(1-k)-6, w, 6)
-    end
-    return
-  end
-  if s.kind == 'jar' then
-    lg.setColor(c[1], c[2], c[3]); lg.ellipse('fill', x+w/2, y+h*0.58, w/2, h*0.42); lg.rectangle('fill', x+w*0.26, y+4, w*0.48, h*0.3)
-    lg.setColor(c[1]*0.72, c[2]*0.72, c[3]*0.72); lg.rectangle('fill', x+w*0.16, y, w*0.68, 9, 3, 3)
-    lg.setColor(c[1]*1.2, c[2]*1.2, c[3]*1.2, 0.5); lg.ellipse('fill', x+w*0.34, y+h*0.5, w*0.09, h*0.2)
-    if s.brk then                                                     -- agrietada: se rompe con el golpe fuerte
-      lg.setColor(0.2, 0.13, 0.09); lg.setLineWidth(1.6)
-      lg.line(x+w*0.55, y+h*0.25, x+w*0.45, y+h*0.45, x+w*0.6, y+h*0.6, x+w*0.5, y+h*0.85)
-      lg.line(x+w*0.45, y+h*0.45, x+w*0.25, y+h*0.55)
-    end
-    if s.seal then lg.setColor(0.7, 0.1, 0.12); lg.circle('fill', x+w/2, y+4, 9) end
-    return
-  end
-  lg.setColor(c[1], c[2], c[3]); lg.rectangle('fill', x, y, w, h)
-  lg.setColor(c[1]+0.1, c[2]+0.1, c[3]+0.1); lg.rectangle('fill', x, y, w, min(4, h))
-  if s.kind == 'planks' then
-    lg.setColor(0.25, 0.19, 0.12); lg.setLineWidth(2)
-    for by = y+30, y+h-10, 42 do lg.line(x, by, x+w, by) end
-    lg.line(x, y+10, x+w, y+h-10); lg.line(x+w, y+10, x, y+h-10)
-  elseif s.kind == 'rubble' then
-    lg.setColor(c[1]*0.8, c[2]*0.8, c[3]*0.8)
-    for i = 0, 5 do lg.circle('fill', x + 12 + (i*31 % (w-20)), y + 14 + (i*47 % (h-24)), 13 + i % 3*3) end
-    lg.setColor(0.2, 0.19, 0.18); lg.setLineWidth(1.6); lg.line(x+w*0.3, y+6, x+w*0.5, y+h*0.4, x+w*0.35, y+h*0.8)
-  elseif s.kind == 'crawl' then
-    lg.setColor(0.2, 0.2, 0.22); lg.setLineWidth(2)
-    for bx = x+8, x+w-8, 18 do lg.line(bx, y+h-14, bx+10, y+h) end
-  elseif s.kind == 'table' then
-    lg.setColor(c[1]*0.75, c[2]*0.75, c[3]*0.75); lg.rectangle('fill', x+10, y+h, 8, 70-h); lg.rectangle('fill', x+w-18, y+h, 8, 70-h)
-  elseif s.kind == 'beam' then
-    lg.setColor(c[1]*0.8, c[2]*0.8, c[3]*0.8); lg.setLineWidth(1.5)
-    if w > h then for by = y+10, y+h-4, 12 do lg.line(x+6, by, x+w-6, by) end
-    else for bx = x+12, x+w-6, 16 do lg.line(bx, y+6, bx, y+h-6) end end
-  end
-end
-grayDoor = function(G, t)
-  local d = L.door
-  lg.setColor(0.16, 0.15, 0.17); lg.rectangle('fill', d.x-46, d.y-150, 92, 150, 40, 40); lg.rectangle('fill', d.x-46, d.y-60, 92, 60)
-  lg.setColor(0.07, 0.06, 0.08); lg.rectangle('fill', d.x-36, d.y-138, 72, 138, 32, 32); lg.rectangle('fill', d.x-36, d.y-50, 72, 50)
-  if G.doorOpen then
-    lg.setBlendMode('add'); lg.setColor(1, 0.75, 0.4, 0.5*G.doorT); lg.draw(A.glow, d.x-110, d.y-180, 0, 220/64); lg.setBlendMode('alpha')
-  end
-end
-
+local darkness
 -- oscuridad (L.dark): solo se ve lo que alumbran los faroles. Se pinta en un lienzo pequeño y se multiplica sobre la escena
 darkness = function(G, t, W, shx, shy)
   if not L.dark then return end
@@ -1369,7 +1311,7 @@ function A.drawWorld(G, ui, t)
   T = t
   K.t = t
   A.windNow = G.windNow or 0
-  if L.gray then lg.setColor(0.085, 0.085, 0.095); lg.rectangle('fill', 0, 0, W, 720) else F.draw(G, t) end
+  F.draw(G, t)
   if G.night then
     -- la noche cae de golpe: el mismo cielo, azulado, y la luna llena
     lg.setBlendMode('multiply', 'premultiplied'); lg.setColor(0.3, 0.36, 0.62); lg.rectangle('fill', 0, 0, W, 720); lg.setBlendMode('alpha')
@@ -1407,16 +1349,16 @@ function A.drawWorld(G, ui, t)
   for _, p in ipairs(L.props or {}) do if p.back then K.prop[p.kind](p) end end
   for i, s in ipairs(L.solids) do
     if s.x+s.w > x0-20 and s.x < x1+20 and (not s.gone or (s.kind == 'gate' and (s.openT or 1) < 1)) then
-      if L.gray then graySolid(s, t) else K.solid[s.kind](s, i) end
+      ((L.kit and K[L.kit][s.kind]) or K.solid[s.kind])(s, i)
     end
   end
   for _, p in ipairs(L.props or {}) do if not p.back then K.prop[p.kind](p) end end
   for _, h in ipairs(L.hazards or {}) do K.spikes(h.x, h.y, h.w, h.h, h.side) end
-  if not L.gray then for _, lv in ipairs(L.levers or {}) do K.lever(lv.x, lv.y, G.flags and G.flags[lv.id]) end end
+  if not L.kit then for _, lv in ipairs(L.levers or {}) do K.lever(lv.x, lv.y, G.flags and G.flags[lv.id]) end end
   for _, pl in ipairs(L.plates or {}) do K.plate(pl, G.flags and G.flags[pl.id]) end
   for _, tr in ipairs(L.traps or {}) do if tr.kind == 'pendulum' then K.pendulum(tr) else K.darts(tr) end end
   K.shade = 1
-  if L.gray then grayDoor(G, t) else drawDoor(G, t) end
+  drawDoor(G, t)
   for i, c in ipairs(L.checkpoints) do
     if i > 1 and c.x > x0 and c.x < x1 then
       local cc = c
@@ -1485,18 +1427,16 @@ function A.drawWorld(G, ui, t)
         A.fighter(e, 'flat', {0.08, 0.05, 0.12, clamp01(1-e.t/(e.fall and 2.2 or 0.9))})
       elseif e.flash > 0 then
         A.fighter(e, 'flat', {1, 1, 1, 1})
-      elseif e.tint then
-        A.fighter(e, 'flat', e.tint)                -- figura provisional: silueta de un color
       else
         A.fighter(e)
       end
-      if e.label and e.state ~= 'dead' and not (e.shout and (e.shoutT or 0) > 0) then
-        shadowText(A.fSmall, e.label, e.x+e.w/2-70, e.y-60, 140, 'center', 0.9, 0.9, 0.95, 0.75)
-      end
       if e.lamp and e.state ~= 'dead' then
         local lx, ly = e.x+e.w/2 - e.face*15, e.y+48
-        lg.setColor(0.2, 0.17, 0.12); lg.rectangle('fill', lx-5, ly-8, 10, 16, 2, 2)
-        lg.setColor(1, 0.85, 0.45); lg.rectangle('fill', lx-3, ly-5, 6, 10)
+        K.shade = 1
+        if not K.sprite('handlamp', lx, ly+14, nil, 40, 0.5, 1, 1) then
+          lg.setColor(0.2, 0.17, 0.12); lg.rectangle('fill', lx-5, ly-8, 10, 16, 2, 2)
+          lg.setColor(1, 0.85, 0.45); lg.rectangle('fill', lx-3, ly-5, 6, 10)
+        end
         lg.setBlendMode('add'); lg.setColor(1, 0.75, 0.35, 0.45); lg.draw(A.glow, lx-60, ly-60, 0, 120/64); lg.setBlendMode('alpha')
       end
       if e.state == 'sand' and e.t < 0.5 then
@@ -1624,7 +1564,7 @@ function A.drawWorld(G, ui, t)
   if L.water then K.water(x0, x1, L.water, t) end
   lg.pop()
 
-  if not L.gray then F.drawFront(G, t); F.particles(G, t) end
+  if not L.kit then F.drawFront(G, t); F.particles(G, t) end
   darkness(G, t, W, shx, shy)
   if (p.blindT or 0) > 0 then
     -- arena en los ojos: casi no se ve
@@ -1737,7 +1677,7 @@ function A.drawHud(G, ui, t)
       end
     end
   end
-  if G.doorOpen and G.st == 'play' and G.doorT < 1 and not L.gray then
+  if G.doorOpen and G.st == 'play' and G.doorT < 1 then
     shadowText(A.fText, 'La puerta está abierta', 0, 62, W, 'center', 1, 0.9, 0.7, 0.6+0.4*sin(t*4))
   end
 end

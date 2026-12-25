@@ -8,7 +8,8 @@ if not ok then BOX = {} end
 
 S.skin = {}
 -- centro de la cara dentro de la hoja
-local FACE = {hero={117, 95}, guard={127, 101}, archer={123, 84}, sailor={143, 76}, halberd={123, 92}, monk={128, 95}, elite={123, 95}, urraca={115, 92}, ibarra={105, 84}}
+local FACE = {hero={117, 95}, guard={127, 101}, archer={123, 84}, sailor={143, 76}, halberd={123, 92}, monk={128, 95}, elite={123, 95}, urraca={115, 92}, ibarra={105, 84},
+  vela={97, 86}, thug={92, 100}, blas={96, 100}, gil={96, 100}}
 local HEAD = 0.25                                         -- escala de la cabeza y del talle
 local FOOT = 0.80                                         -- altura del tobillo en la bota
 
@@ -16,7 +17,7 @@ function S.init()
   lg = love.graphics
   for kind in pairs(FACE) do
     local box = BOX['pj_'..kind]
-    if box and kind == 'ibarra' then box.feather = nil end  -- la pluma de ganso no va en el bonete
+    if box and (kind == 'ibarra' or kind == 'vela') then box.feather = nil end  -- la pluma de ganso no va en el bonete, ni el trapo en la cabeza
     local good, img = false, nil
     if box then good, img = pcall(lg.newImage, 'img/pj_'..kind..'.png', {mipmaps=true}) end
     if good then
@@ -35,6 +36,24 @@ function S.init()
       S.skin[kind] = sk
     end
   end
+  -- armas prestadas: el garrote sale de la hoja de la taberna y la ropera de Gil es la del espadachín de negro
+  local function lend(name, from, img, b)
+    local base = S.skin[from]
+    if not (base and img and b) then return end
+    local sk = {}
+    for k, v in pairs(base) do sk[k] = v end
+    sk.box, sk.q = {}, {}
+    for k, v in pairs(base.box) do sk.box[k] = v end
+    for k, v in pairs(base.q) do sk.q[k] = v end
+    local iw, ih = img:getDimensions()
+    sk.box.weapon = b; sk.q.weapon = lg.newQuad(b[1], b[2], b[3], b[4], iw, ih); sk.wimg = img; sk.mesh = nil
+    S.skin[name] = sk
+  end
+  if S.skin.thug and BOX.taberna then
+    local good, img = pcall(lg.newImage, 'img/taberna.png', {mipmaps=true})
+    if good then lend('club', 'thug', img, BOX.taberna.club) end
+  end
+  if S.skin.gil and S.skin.elite then lend('gil', 'gil', S.skin.elite.img, S.skin.elite.box.weapon) end
   if next(S.skin) then
     -- silueta de un solo color: contraluz, destellos y fantasmas
     S.flat = lg.newShader('vec4 effect(vec4 c, Image tex, vec2 tc, vec2 sc) { return vec4(c.rgb, c.a*Texel(tex, tc).a); }')
@@ -60,6 +79,7 @@ function S.body(kind, sk, P, J, t, tint)
   end
   local function leg(l)
     limb(sk, 'thigh', l.lx, l.ly, l.kx, l.ky, 0.1, 0.94, 0.2)
+    if l.peg and box.peg then limb(sk, 'peg', l.kx, l.ky, l.ax, l.ay+3, 0.06, 0.98, 0.17); return end   -- pata de palo
     limb(sk, 'boot', l.kx, l.ky, l.ax, l.ay, 0.08, FOOT, 0.19, 0.42, q.shaft)
     local b = box.boot
     local lean = atan2(l.ay-l.ky, l.ax-l.kx) - pi/2
@@ -68,7 +88,7 @@ function S.body(kind, sk, P, J, t, tint)
 
   tint(0.62); arm(J.bsx, J.bsy, J.bex, J.bey, J.box, J.boy)
   if J.scabbard then J.scabbard() end
-  tint(0.66); leg(J.leg2)
+  J.leg2.peg = true; tint(0.66); leg(J.leg2)
   tint(1); leg(J.leg1)
   if kind == 'monk' and box.cape then
     -- faldón del hábito, de la cintura a los tobillos
@@ -111,10 +131,11 @@ function S.swordArm(sk, J)
 end
 
 -- arma en la mano: px, py = punto de agarre dentro de la pieza
-local GRIP = {hero={0.36, 0.5, 0.15}, guard={0.33, 0.5, 0.15}, elite={0.36, 0.5, 0.155}, archer={0.4, 0.5, 0.26}, sailor={0.2, 0.5, 0.17}, halberd={0, 0.36, 0.3}}
+local GRIP = {hero={0.36, 0.5, 0.15}, guard={0.33, 0.5, 0.15}, elite={0.36, 0.5, 0.155}, archer={0.4, 0.5, 0.26}, sailor={0.2, 0.5, 0.17}, halberd={0, 0.36, 0.3},
+  thug={0.17, 0.5, 0.2}, club={0.1, 0.5, 0.22}, blas={0.22, 0.5, 0.5}, gil={0.36, 0.5, 0.155}}
 function S.weapon(kind, sk, x, y, a)
   local b, g = sk.box.weapon, GRIP[kind]
-  if b and g then lg.draw(sk.img, sk.q.weapon, x, y, a, g[3], g[3], b[3]*g[1], b[4]*g[2]) end
+  if b and g then lg.draw(sk.wimg or sk.img, sk.q.weapon, x, y, a, g[3], g[3], b[3]*g[1], b[4]*g[2]) end
 end
 
 -- capa: la hoja pintada se pega a la tela simulada (dos bordes y el centro, n puntos a lo largo)

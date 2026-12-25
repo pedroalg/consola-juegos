@@ -9,6 +9,8 @@ local TOMAS = {
   vm=4, vu=4, vb=3, vi=2, vg_go=2, vg_alto=1, vg_wave=1, vg_yield=1,
   -- gritos con frase (2.16): el capitán y la Urraca; los de los guardias se añaden abajo, una tanda por voz
   vmk_start=1, vmk_hit=2, vmk_kill=2, vmk_parry=1, vmk_hurt=4, vuk_here=3, vuk_warn=2, vuk_cheer=3, vfu_fin=3, vfm_fin=3, vdu_d=7, vdi_d=3, vdm_d=2, vdb_d=9,
+  -- capítulo 2 (2.24): Vela, la Urraca, Montiel, Blas, Gil y los gritos de los matones
+  vcv_d=7, vcu_d=12, vcm_d=4, vcb_d=6, vcg_d=6, vt_alert=3, vt_atk=2, vt_die=2,
 }
 for v = 1, 3 do
   for kind, n in pairs{alert=3, atk=3, wave=1, yield=1, die=2} do TOMAS['vg'..v..'_'..kind] = n end
@@ -66,6 +68,7 @@ local function loop(cache, file, vol)
 end
 function S.setScene(song, amb)
   if not S.on then return end
+  S.scene = (song or '')..'/'..(amb or '')
   if S.music then S.music:stop() end
   if S.amb then S.amb:stop() end
   S.music = song and loop(S.songs, 'mus_'..song, 0.5)
