@@ -160,13 +160,24 @@ local OBJETO = [[
   #endif
   #ifdef PIXEL
   uniform vec3 c1; uniform vec3 c2; uniform vec3 c3; uniform vec3 c4; uniform float persona; uniform float destello;
-  uniform sampler2D tLuz; uniform highp vec4 rLuz; uniform sampler2D tSombra; uniform highp vec4 zs; uniform float noche; uniform float faros; uniform sampler2D tReflejo;
+  uniform sampler2D tLuz; uniform highp vec4 rLuz; uniform sampler2D tSombra; uniform highp vec4 zs; uniform float noche; uniform float faros; uniform sampler2D tReflejo; uniform sampler2D tMascara;
   ]] .. LUZ .. [[
   vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) {
+  #ifdef ROPA
+    // la lámina va en gris donde manda el color de cada uno; la máscara dice dónde: camisa, pantalón, piel y pelo
+    vec4 vm = texture2D(tMascara, tc);
+    vec3 a = min(texture2D(tx, tc).rgb * 1.25, vec3(1.0)) * mix(vec3(1.0), c1, vm.r) * mix(vec3(1.0), c2, vm.g) * mix(vec3(1.0), c3, vm.b) * mix(vec3(1.0), c4, vm.a);
+  #else
     vec3 a = col.rgb * mix(vec3(1.0), c1, vM.r) * mix(vec3(1.0), c2, vM.g);
-    if (persona > 0.5) a *= mix(vec3(1.0), c3, vM.b) * mix(vec3(1.0), c4, vM.a);
+  #ifdef COSA
+    if (tc.x > -0.5) { vec4 t4 = texture2D(tx, tc); if (t4.a < 0.42) discard; a *= t4.rgb; }
+  #endif
+  #endif
     a *= a;
     vec3 n = normalize(vN.xyz), v = normalize(vec3(ojo - vP));
+  #ifdef COSA
+    if (tc.y > 0.25 || tc.x < -0.5)                          // las hojas no se giran: su luz es la de la mata entera
+  #endif
     if (dot(n, v) < 0.0) n = -n;
     vec2 lu = texture2D(tLuz, (vP.xy - rLuz.xy) * rLuz.zw).rb;
     float som = (vP.z > 9.0 ? 1.0 : smoothstep(0.15, 0.85, lu.r)) * claro(vP.xy);
@@ -289,10 +300,10 @@ local HAZ = [[
   }
   #endif
 ]]
-Mu.SHADERS = {SUELO, CIUDAD, '#define HUECO\n' .. CIUDAD, '#define HOJA\n' .. CIUDAD, '#define HOJA\n#define HUECO\n' .. CIUDAD, OBJETO, SOMBRA, MAR, ACABADO, CRIBA, DIFUMINA, HALO, HAZ}
+Mu.SHADERS = {SUELO, CIUDAD, '#define HUECO\n' .. CIUDAD, '#define HOJA\n' .. CIUDAD, '#define HOJA\n#define HUECO\n' .. CIUDAD, OBJETO, '#define ROPA\n' .. OBJETO, '#define COSA\n' .. OBJETO, SOMBRA, MAR, ACABADO, CRIBA, DIFUMINA, HALO, HAZ}
 
 local sG, sC, sH, sO, sS, sM, sA, tex, ciudad, suelos, modelos, mar, frenadas, loteP
-local sF, sFH, hojas, calcos
+local sF, sFH, hojas, calcos, sR, sT                 -- hojas (con y sin hueco), ropa de la gente y cosas sueltas
 local sB, sD, sL, sZ, halos, haloCoche, haz, gaviota, destelloFaro
 local lienzo, fondo, lSombra, blanco, bri1, bri2
 local lw, lh, lms = 0, 0, 0
@@ -307,12 +318,13 @@ local A = require 'aire'
 function Mu.carga()
   sG, sC, sH, sO, sS, sM, sA = lg.newShader(SUELO), lg.newShader(CIUDAD), lg.newShader('#define HUECO\n' .. CIUDAD), lg.newShader(OBJETO), lg.newShader(SOMBRA), lg.newShader(MAR), lg.newShader(ACABADO)
   sF, sFH = lg.newShader('#define HOJA\n' .. CIUDAD), lg.newShader('#define HOJA\n#define HUECO\n' .. CIUDAD)
+  sR, sT = lg.newShader('#define ROPA\n' .. OBJETO), lg.newShader('#define COSA\n' .. OBJETO)
   sB, sD, sL, sZ = lg.newShader(CRIBA), lg.newShader(DIFUMINA), lg.newShader(HALO), lg.newShader(HAZ)
   tex = {}
-  for n, e in pairs{atlas = 'png', luz = 'png', polvo = 'png', grano = 'png', nubes = 'png', luces = 'jpg', ondas = 'png', asfalto = 'jpg', acera = 'jpg', hierba = 'jpg', arena = 'jpg', plaza = 'jpg', adoquin = 'jpg', paseo = 'jpg', reflejo = 'jpg', hojas = 'png', calcos = 'png', medallon = 'png'} do
+  for n, e in pairs{atlas = 'png', luz = 'png', polvo = 'png', grano = 'png', nubes = 'png', luces = 'jpg', ondas = 'png', asfalto = 'jpg', acera = 'jpg', hierba = 'jpg', arena = 'jpg', plaza = 'jpg', adoquin = 'jpg', paseo = 'jpg', reflejo = 'jpg', hojas = 'png', calcos = 'png', medallon = 'png', gente = 'jpg', mascara = 'png', cosas = 'png'} do
     local i = lg.newImage('datos/' .. n .. '.' .. e, {mipmaps = n ~= 'luz'})
     i:setFilter('linear', 'linear', 4)
-    if n ~= 'atlas' and n ~= 'luz' and n ~= 'luces' and n ~= 'polvo' and n ~= 'hojas' and n ~= 'calcos' and n ~= 'medallon' and n ~= 'reflejo' then i:setWrap('repeat', 'repeat') end
+    if n ~= 'atlas' and n ~= 'luz' and n ~= 'luces' and n ~= 'polvo' and n ~= 'hojas' and n ~= 'calcos' and n ~= 'medallon' and n ~= 'reflejo' and n ~= 'gente' and n ~= 'mascara' and n ~= 'cosas' then i:setWrap('repeat', 'repeat') end
     if n == 'atlas' then i:setMipmapFilter('linear', .4) end
     tex[n] = i
   end
@@ -326,7 +338,8 @@ function Mu.carga()
   for i, n in ipairs{'medallon', 'calcos'} do local m = malla('suelo_' .. n .. '.bin', F_CIU, 28); m:setTexture(tex[n]); calcos[i] = m end
   modelos = {}
   for _, m in ipairs(M.MODELOS) do modelos[m.id] = malla('m_' .. m.id .. '.bin', F_OBJ, 32) end
-  for _, n in ipairs{'chico', 'mujer', 'vestido', 'senor', 'heroe', 'caja', 'cubo', 'maceta', 'mesa', 'fruta', 'luz'} do modelos[n] = malla('m_' .. n .. '.bin', F_OBJ, 32) end
+  for _, n in ipairs(G.TODOS) do modelos[n] = malla('m_' .. n .. '.bin', F_OBJ, 32); modelos[n]:setTexture(tex.gente) end
+  for _, n in ipairs{'caja', 'cubo', 'maceta', 'maceta2', 'maceta3', 'maceta4', 'mesa', 'fruta', 'fruta2', 'fruta3', 'luz'} do modelos[n] = malla('m_' .. n .. '.bin', F_OBJ, 32); modelos[n]:setTexture(tex.cosas) end
   local v = {}
   for i = 0, 11 do                                      -- el mar, en franjas para que el reparto de vértices sea fino
     local x0, x1 = -160 + i * 60, -100 + i * 60
@@ -338,10 +351,10 @@ function Mu.carga()
   frenadas = lg.newMesh(F_CIU, v, 'triangles', 'dynamic'); frenadas:setTexture(blanco)
   lSombra = lg.newCanvas(RS, RS, {dpiscale = 1})
   loteP = lg.newSpriteBatch(tex.polvo, 500, 'stream')
-  for _, s in ipairs{sG, sC, sH, sF, sFH, sO, sM} do
+  for _, s in ipairs{sG, sC, sH, sF, sFH, sO, sR, sT, sM} do
     s:send('sol', P.sol); if s:hasUniform 'tNubes' then s:send('tNubes', tex.nubes) end
   end
-  sO:send('tReflejo', tex.reflejo); sC:send('tLuces', tex.luces); sH:send('tLuces', tex.luces)
+  sO:send('tReflejo', tex.reflejo); sT:send('tReflejo', tex.reflejo); if sR:hasUniform 'tReflejo' then sR:send('tReflejo', tex.reflejo) end; sR:send('tMascara', tex.mascara); sC:send('tLuces', tex.luces); sH:send('tLuces', tex.luces)
   -- halos: uno por farola; y por coche, dos faros blancos y dos pilotos rojos
   local function cuadro(v, x, y, z, r, cr, cg, cb)
     for _, q in ipairs{{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}} do v[#v + 1] = {x, y, z, r / 10, 0, 0, 1, cr, cg, cb, 1, q[1], q[2]} end
@@ -377,7 +390,7 @@ function Mu.carga()
   tri({.60, 0, .04}, {.44, .04, .05}, {.44, -.04, .05}, .8)
   gaviota = lg.newMesh(F_OBJ, v, 'triangles', 'static')
   local r = {P.luz[1], P.luz[2], 1 / P.luz[3], 1 / P.luz[4]}
-  for _, s in ipairs{sG, sO, sC, sH, sF, sFH} do s:send('rLuz', r); s:send('tLuz', tex.luz) end
+  for _, s in ipairs{sG, sO, sR, sT, sC, sH, sF, sFH} do s:send('rLuz', r); s:send('tLuz', tex.luz) end
   sG:send('tGrano', tex.grano); sM:send('tOndas', tex.ondas); sM:send('playa', P.playa)
   -- cada manzana, con su esfera para saber si se ve; las piezas sueltas (edificios, árboles) van aparte para poder abrirlas
   Mu.bloques = {}
@@ -494,7 +507,7 @@ local function pintaCosa(o, s)
   local z = o.z + h * max(.75, abs(mt[11]))
   mt[4], mt[8], mt[12] = o.x - mt[3] * h, o.y - mt[7] * h, z - mt[11] * h
   s:send('modelo', mt)
-  lg.draw(modelos[o.t])
+  lg.draw(modelos[o.m])
 end
 
 -- Marcas de los frenazos ----------------------------------------------------------
@@ -657,7 +670,7 @@ local function pintaHaces(sx, sy, lado)                  -- los faros alumbran e
   lg.setBlendMode('replace')
 end
 local function mandaLuz()
-  for _, s in ipairs{sG, sC, sH, sF, sFH, sO, sM} do
+  for _, s in ipairs{sG, sC, sH, sF, sFH, sO, sR, sT, sM} do
     for k, x in pairs{cSol = A.sol, cSuelo = A.suelo, cCielo = A.cielo, cFarola = A.farola, bruma = A.bruma, nube = A.nube, noche = A.noche, prende = A.prende, lejos = cam.dist * .92} do if s:hasUniform(k) then s:send(k, x) end end
   end
 end
@@ -718,6 +731,22 @@ local function preparaLienzo(pw, ph, ms)
     lienzo = lg.newCanvas(pw, ph, {dpiscale = 1, msaa = ms})
     fondo = lg.newCanvas(pw, ph, {dpiscale = 1, msaa = ms, format = prof, readable = false})
   end
+end
+-- cosas sueltas y gente, cada una con su lámina
+local function pintaPeaton(ojo, zs, quien, encoche)
+  local antes = lg.getShader()
+  for i, s in ipairs{sT, sR} do
+    lg.setShader(s); s:send('vp', vp); s:send('ojo', ojo); s:send('persona', i - 1); s:send('tipo', i == 1 and 0 or 2)
+    if s:hasUniform 'zs' then s:send('zs', zs); s:send('tSombra', lSombra) end
+    if i == 1 then
+      s:send('c1', {1, 1, 1}); s:send('c2', {1, 1, 1}); if s:hasUniform 'destello' then s:send('destello', 0) end; if s:hasUniform 'faros' then s:send('faros', 0) end
+      for _, o in ipairs(G.cerca) do if visible(o.x, o.y, .5, 1) then pintaCosa(o, s) end end
+    else
+      for _, p in ipairs(G.lista) do if visible(p.x, p.y, 1, 1.2) then pintaPersona(p, s) end end
+      if not encoche then pintaPersona(quien, s) end
+    end
+  end
+  lg.setShader(antes)
 end
 local function pintaSemaforos()
   for i = 1, #P.X do for j = 1, #P.Y do
@@ -820,11 +849,9 @@ function Mu.dibuja(t, quien, encoche, dt)
   for _, c in ipairs(M.cerca) do if visible(c.x, c.y, .8, c.m.larg + .5) then sO:send('faros', luces(c) and A.noche or 0); pintaCoche(c, sO) end end
   sO:send('faros', 0)
   sO:send('tipo', 0); sO:send('c1', {1, 1, 1}); sO:send('c2', {1, 1, 1}); sO:send('destello', 0)
-  for _, o in ipairs(G.cerca) do if visible(o.x, o.y, .5, 1) then pintaCosa(o, sO) end end
+  pintaPeaton(ojo, {sx, sy, 1 / lado, 0}, quien, encoche)
   pintaSemaforos()
-  sO:send('persona', 1); sO:send('tipo', 2); sO:send('destello', 0)
-  for _, p in ipairs(G.lista) do if visible(p.x, p.y, 1, 1.2) then pintaPersona(p, sO) end end
-  if not encoche then pintaPersona(quien, sO) end
+  sO:send('destello', 0)
   if VUELAN then
     sO:send('persona', 0); sO:send('tipo', 3); sO:send('c1', {1, 1, 1}); sO:send('c2', {1, 1, 1})
     gaviotas(t, function(x, y, z, a, al)

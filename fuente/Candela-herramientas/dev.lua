@@ -1,4 +1,5 @@
 -- Pruebas (no se empaqueta). GZ=fotos | menus | prueba | ritmo | libre;  SAL carpeta de las capturas; CAM=2; TACTIL=1
+io.stdout:setvbuf 'no'
 local modo = os.getenv 'GZ' or 'fotos'
 local Q, M, G, Mu = require 'ciudad', require 'coches', require 'gente', require 'dibujo'
 for i, s in ipairs(Mu.SHADERS) do local ok, e = love.graphics.validateShader(true, s); if not ok then print('SHADER GLES', i, e) end end
@@ -40,6 +41,22 @@ return function(J, aj, aplica)
       for i = 1, #M.MODELOS do local c = M.crea(i, 200 + ((i - 1) % 3) * 6.6, 174 + math.floor((i - 1) / 3) * 4.6, giro, 100 + i, i * 2 - 1); c.quieto = true; M.cerca[#M.cerca + 1] = c end
       for i = 1, 6 do local p = G.crea(i); p.x, p.y, p.a, p.est, p.quieto = 206.4 + i * 1.1, 184.4, math.pi / 2, 'anda', 1e9 end; G.yo.x, G.yo.y = 207, 182.6; Mu.sigue({x = 207, y = 179, z = 0}, false, 0, true); J.dibuja = function() Mu.dibuja(J.t, G.yo, false, 1 / 60) end end
     return serie{function() fila(0); return 'p1' end, function() fila(math.pi); return 'p2' end, function() fila(.7); Mu.modo = 2; Mu.cam.rumbo = -2.4; Mu.sigue({x = 206, y = 178, z = 0, a = -2.2}, false, 0, true); return 'p3' end}
+  end
+  if modo == 'gente' then                                -- los doce personajes y las cosas, muy de cerca
+    local NC = {'caja', 'cubo', 'maceta', 'maceta2', 'maceta3', 'maceta4', 'mesa', 'fruta', 'fruta2', 'fruta3'}
+    local function fila(giro, corre, cerca) J.sigue(); apie(208, 178); aj.zoom = 9; aplica(); M.lista, M.cerca, M.por = {}, {}, {}; G.lista = {}; G.cosas = {}
+      for i, t in ipairs(G.TODOS) do local p = G.crea(i); p.tipo = t; p.x, p.y, p.a, p.est, p.quieto = 204.2 + ((i - 1) % 6) * 1.15, i > 6 and 180.4 or 178.6, giro, 'anda', 1e9; if corre then p.fase, p.amp, p.corre = i * .9, 1, 1 end; if i == 1 then G.viste(p, true) end end
+      for i, t in ipairs(NC) do G.cosas[i] = {t = t:gsub('%d', ''), m = t, x = 203 + i * 1.05 + (i > 7 and .3 or i == 7 and .1 or 0), y = 182.6, z = Q.altura(205, 180), a = 0, cab = 0, ala = 0, r = .3} end
+      G.yo.x, G.yo.y = 190, 160; G.refresca(207, 180); if cerca then Mu.modo = 2; Mu.cam.rumbo = giro + math.pi end; Mu.sigue({x = 207, y = 179.5, z = 0, a = -math.pi / 2}, false, 0, true); J.dibuja = function() Mu.dibuja(J.t, G.yo, false, 1 / 60) end end
+    return serie{function() fila(math.pi / 2); return 'g1' end, function() fila(-math.pi / 2); return 'g2' end, function() fila(.3); return 'g3' end, function() fila(math.pi / 2, true, true); return 'g4' end, function() fila(-.6, true, true); return 'g5' end}
+  end
+  if modo == 'calle' then
+    local function esc(x, y, t) J.sigue(); apie(x, y); aj.zoom = 9; aplica(); G.lista = {}; for i = 1, 10 do local p = G.crea(i); p.x, p.y, p.a, p.est, p.quieto = x - 4.6 + i * .95 + (i % 3) * .3, y + ((i * 7) % 5) * .75 - 2.2, i * 2.1, 'anda', 1e9 end
+      G.yo.x, G.yo.y, G.yo.a = x, y + 1.4, 1.4; local m
+      for _, c in ipairs(G.cosas) do if c.t == t and (not m or (c.x - x)^2 + (c.y - y)^2 < (m.x - x)^2 + (m.y - y)^2) then m = c end end
+      Mu.sigue({x = x, y = y, z = 0}, false, 0, true); J.dibuja = function() Mu.dibuja(J.t, G.yo, false, 1 / 60) end end
+    local function busca(t, k) local n = 0; for _, c in ipairs(G.cosas) do if c.t == t then n = n + 1; if n == k then return c end end end end
+    return serie{function() esc(207, 180); return 'q1' end, function() local c = busca('mesa', 2); esc(c.x, c.y); return 'q2' end, function() local c = busca('fruta', 2); esc(c.x, c.y); return 'q3' end, function() local c = busca('mesa', 5); esc(c.x, c.y); return 'q4' end}
   end
   if modo == 'caratula' then                             -- RES=1024x1024; luego caratula.py pone el título
     return serie{function() J.sigue(); if not M.yo then G.yo.x, G.yo.y = 213, 190.9; M.refresca(213, 190); pasa(2); J.sube() end; J.prueba = M.yo; J.dibuja = function() Mu.dibuja(J.t, M.yo, true, 1 / 60) end

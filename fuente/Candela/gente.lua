@@ -7,11 +7,12 @@ local X, Y, HR, DIR = Q.d.X, Q.d.Y, Q.d.media, Q.DIR
 local function avisa(t, c, v, x, y) local a = M.avisos; a[#a + 1] = {t = t, c = c, v = v or 0, x = x or c.x, y = y or c.y} end
 local function elige(l) return l[rnd(#l)] end
 
-local TIPOS = {'chico', 'mujer', 'vestido', 'senor'}
+local TIPOS = {'chico', 'mujer', 'vestido', 'senor', 'traje', 'abuela', 'rizos', 'camarero', 'turista', 'corredora', 'guardia'}
+G.TODOS = {'heroe', unpack(TIPOS)}
 local ROPA = {{.85, .20, .18}, {.95, .93, .88}, {.18, .42, .70}, {.95, .72, .20}, {.22, .55, .42}, {.60, .25, .50}, {.92, .50, .22}, {.30, .32, .38}, {.55, .75, .85}, {.90, .55, .62}}
 local PANT = {{.18, .24, .40}, {.25, .25, .28}, {.55, .45, .32}, {.36, .30, .26}, {.80, .76, .66}}
 local PIEL = {{.96, .78, .64}, {.88, .66, .50}, {.70, .48, .34}, {.46, .30, .21}, {.98, .82, .70}}
-local PELO = {{.12, .09, .08}, {.32, .20, .12}, {.62, .42, .20}, {.78, .74, .70}, {.50, .18, .10}}
+local PELO = {{.12, .09, .08}, {.32, .20, .12}, {.54, .37, .20}, {.80, .66, .42}, {.50, .18, .10}}
 G.FRASES = {
   susto = {'¡Ay, ay, ay!', '¡Cuidado!', '¡Que me matas!', '¡Socorro!', '¡Madre mía!', '¡Loco!'},
   caida = {'¡Mi cadera!', '¡Vaya porrazo!', '¡He tomado tu matrícula!', '¡Conductor de domingo!', '¡Bruto!'},
@@ -27,11 +28,11 @@ local idp, salto = 0, 1
 -- num y ropa llegan de la otra consola; si no, al azar
 local function persona(tipo, num, ropa)
   if not num then idp = idp + salto; num = idp end
-  if not ropa then ropa = rnd(4) * 10000 + rnd(10) * 1000 - 1000 + rnd(5) * 100 + rnd(5) * 10 + rnd(5) end
+  if not ropa then ropa = min(11, rnd(44) <= 1 and 11 or rnd(10)) * 10000 + rnd(10) * 1000 - 1000 + rnd(5) * 100 + rnd(5) * 10 + rnd(5) end
   tipo = tipo or TIPOS[floor(ropa / 10000)] or 'chico'
   local function de(l, k) return l[floor(ropa / k) % 10] or l[1] end
   return {id = num, o = 0, ropa = ropa, tipo = tipo, x = 0, y = 0, z = 0, a = 0, vx = 0, vy = 0, vz = 0, fase = rnd() * 6, amp = 0, corre = 0, brazos = 0, cab = 0, giro = 0, e = .94 + rnd() * .12, est = 'anda', t = 0,
-    c1 = ROPA[floor(ropa / 1000) % 10 + 1], c2 = de(PANT, 100), c3 = de(PIEL, 10), c4 = de(PELO, 1), paso = 1.15 + rnd() * .5}
+    c1 = ROPA[floor(ropa / 1000) % 10 + 1], c2 = de(PANT, 100), c3 = de(PIEL, 10), c4 = tipo == 'rizos' and PELO[ropa % 2 + 1] or de(PELO, 1), paso = 1.15 + rnd() * .5}
 end
 
 -- Por dónde se anda: cada cruce tiene cuatro esquinas (sx, sy = ±1); se va de esquina a esquina por la acera o por el paso de cebra
@@ -99,7 +100,8 @@ function G.nueva(px, py)
   G.lista, G.por, G.otro = {}, {}, nil
   idp, salto = M.turno or 0, M.turno and 2 or 1
   G.cosas = {}
-  for _, c in ipairs(Q.d.cosas) do G.cosas[#G.cosas + 1] = {t = c[1], x = c[2], y = c[3], a = c[4], z = Q.altura(c[2], c[3]), ox = c[2], oy = c[3], oa = c[4], cab = 0, ala = 0, r = c[1] == 'mesa' and .85 or c[1] == 'fruta' and .5 or .32} end
+  local vari = {maceta = 4, fruta = 3}
+  for i, c in ipairs(Q.d.cosas) do local v = vari[c[1]] and i % vari[c[1]] or 0; G.cosas[i] = {t = c[1], m = c[1] .. (v > 0 and v + 1 or ''), x = c[2], y = c[3], a = c[4], z = Q.altura(c[2], c[3]), ox = c[2], oy = c[3], oa = c[4], cab = 0, ala = 0, r = c[1] == 'mesa' and .85 or c[1] == 'fruta' and .5 or .32} end
   local yo = persona('heroe', 0)
   yo.jugador, yo.x, yo.y, yo.e = true, px, py, 1.04
   G.viste(yo, not M.turno or M.turno % 2 == 0)

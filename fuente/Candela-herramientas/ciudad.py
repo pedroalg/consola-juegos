@@ -464,7 +464,7 @@ def azotea(T, e, x0, y0, x1, y1, z, est):
             while x < a+3.1: ww = u(.4, .9); hh = u(.6, 1.1); T.quad([(x, b+.8, z+1.72), (x+ww, b+.8, z+1.72), (x+ww, b+.95, z+1.72-hh), (x, b+.95, z+1.72-hh)], 'ropa', elige(['#ffffff', '#e8584a', '#4a90c8', '#f2c84a', '#f4f0e6', '#7ab87a', '#e8a0b8']), (0, .8, .6), ao=1.); x += ww+.1
         elif o == 'mesa': T.pon(SO[R.integers(4)], a+1.3, b+1.0, z, 0, .85)
         elif o == 'maceta': T.caja(a, b, z, a+.7, b+.7, z+.45, '#b8643c'); T.pon(MATA, a+.35, b+.35, z+.45)
-m = Malla(); [m.tri(ico(1)*r_+np.array(c), '#4f7f34') for r_, c in ((.36, (0, 0, .25)), (.25, (.2, .1, .4)), (.24, (-.18, -.1, .42)))]; _q = np.random.default_rng(7); MATA = Planta(proto(m, None, 80), np.concatenate([naipe((_q.normal(0, .14), _q.normal(0, .14), .28+_q.uniform(0, .25)), np.array([np.cos(i*1.3), np.sin(i*1.3), .35])*.36, np.array([-np.sin(i*1.3), np.cos(i*1.3), 0])*.36, (np.cos(i), np.sin(i), 1.6), 3 if i % 3 else 1, (1.05,)*3, .9) for i in range(8)]))
+m = Malla(); [m.tri(ico(1)*r_+np.array(c), '#4f7f34') for r_, c in ((.24, (0, 0, .12)),)]; _q = np.random.default_rng(7); MATA = Planta(proto(m, None, 80), np.concatenate([naipe((_q.normal(0, .14), _q.normal(0, .14), .28+_q.uniform(0, .25)), np.array([np.cos(i*1.3), np.sin(i*1.3), .35])*.30, np.array([-np.sin(i*1.3), np.cos(i*1.3), 0])*.30, (np.cos(i), np.sin(i), 1.6), 3 if i % 5 in (0, 2) else 1, (1.05,)*3, .9) for i in range(15)]))
 
 alt = []                                                       # (x0,y0,x1,y1,z o función) para sombras
 for e in edif:
