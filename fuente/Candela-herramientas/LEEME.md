@@ -131,3 +131,26 @@ Pedro: «añade edificios y estatuas icónicas. La Plaza Mayor también debería
 ## 0.17
 
 - El mapa se ajusta al ancho de la pantalla (`MAPA.w = W - 382`): en el iPad (4:3, W = 1000) la lista se montaba sobre el mapa. Probar con `RES=1366x1024 GZ=mapa`.
+
+## 0.18: animación con esqueleto
+
+Pedro: el movimiento era «malísimo, con los brazos que se salen del cuerpo». Hasta la 0.17 las personas eran piezas rígidas (cuerpo, dos antebrazos, dos piernas) giradas en el sombreador. Ahora llevan esqueleto y animaciones grabadas.
+
+- Animaciones: «Universal Animation Library» de Quaternius (CC0), subida por Pedro; copia en `/mnt/project-files/candela/animaciones/` (también su «Universal Base Characters», bajado de iCloud y aún sin usar: son cuerpos base sin ropa de calle).
+- `esqueleto.py` lee el glb, reduce el maniquí a 23 huesos (los dedos van con la mano) y guarda cada imagen de cada animación (30 por segundo) como matrices de piel ya listas: `datos/anim.bin` (682 poses × 23 huesos × 3 filas) y `anim.lua` (índice: primera imagen, cuántas, bucle, velocidad a la que avanza). Pose de partida: la T del maniquí con los brazos bajados, que es como están pintados nuestros muñecos. La pose quieta va a medias con la de partida (el maniquí espera con las piernas muy abiertas). «manos» = codos pegados y antebrazos arriba (las mangas del muñeco no dan para levantar el brazo entero).
+- `piel.py` da a cada vértice de los doce muñecos hasta cuatro huesos y pesos, por cercanía a los huesos escalados a su talla. Lee los modelos rígidos de `/mnt/project-files/candela/modelos-rigidos/` (lo que saca `gente.py`): **después de gente.py hay que copiar ahí los m_*.bin y pasar piel.py**. Los huesos van en `Mat` y los pesos en `VertexColor`, que la ropa no usaba: mismo formato de vértice.
+- Juego: `huesos.lua` elige animación por velocidad (quieto, anda < 2,7 m/s, trota < 5,9, corre), acompasa el ritmo a la velocidad real, mezcla 0,18 s al cambiar y mezcla los brazos de «manos» según `p.brazos`. `dibujo.lua`: variante `PIEL` del sombreador (`hueso[69]`, `talla`), también para la sombra (`sSP`). La animación avanza al dibujar, una vez por imagen, así que vale igual para la otra consola en red.
+- Pendiente: caídas y golpes siguen siendo el cuerpo entero inclinado (la librería trae Death, Hit, Punch, Interact, sentado, baile…, ya convertidos en anim.bin y sin usar). Pruebas: `GZ=piel` (los doce en cada animación) y `GZ=cine` (tira del héroe).
+
+## 0.19: el paso va con la velocidad
+
+Pedro sobre la 0.18: «sale como corriendo lento en lugar de andando, y luego no corre bien tampoco». Causa: se elegía UNA animación por tramos de velocidad y se estiraba; las grabadas avanzan a 0,97 (andar), 5,1 (trote) y 8,25 m/s (carrera), así que entre 2,7 y 5 m/s salía un trote a cámara lenta y andar a 2,2 iba al doble de ritmo.
+- `huesos.lua`: andar, trotar y correr son una sola marcha. Hasta 1,7 m/s se anda (ritmo entre 0,55 y 1,75); de ahí al trote y del trote a la carrera se mezclan las dos animaciones vecinas a la misma altura del paso (desfases 0,04 y 0,15) y el ciclo dura lo que pide la zancada mezclada, para que el pie no patine. Parado ↔ marcha se mezcla en 0,22 s. El protagonista además mezcla entre imágenes (30 por segundo se notaba a 120 fps).
+- A pie, la palanca a medias anda a 1,6 m/s (antes 2,2) y a fondo trota a 5 (antes 4,8); Correr sigue en 6,9.
+
+## 0.20: por defecto se anda
+
+Pedro sobre la 0.19: «no ha cambiado el movimiento». Lo que veía (interpretación de Claude, pendiente de que lo confirme): con la palanca a fondo el protagonista trotaba a 5 m/s, y eso es «correr lento en vez de andar»; y Correr (6,9) caía a medias entre trote y carrera.
+- A pie: palanca a medias 1,3 m/s, a fondo 1,85 (andar); Correr 6,4 (trote vivo); con zapatillas 8,2 (carrera). Guardias 5,3 (antes 5,6), gente que huye 5,0.
+- `huesos.lua`: las velocidades de continuo caen en una animación pura (andar ≤ 1,8; trote entre su velocidad y 1,2 veces; carrera desde 0,92 de la suya); las mezclas solo se cruzan al arrancar y frenar.
+- `GZ=cine` saca 100 fotos seguidas (30 por segundo) para montar un GIF y ver el ritmo.
