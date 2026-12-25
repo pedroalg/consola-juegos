@@ -1,5 +1,5 @@
 local A = require("app")
-local Bd = require("board")
+local Arte = require("arte")
 local L = require("lessons")
 local P = require("puzzles")
 
@@ -7,7 +7,26 @@ local M = {}
 local focus = 1
 local cards = {}
 local COLS = 4
-M.back = { x = 1052, y = 44, w = 160, h = 58, label = "Volver", action = "b", size = 24 }
+M.back = { x = 1052, y = 32, w = 160, h = 58, label = "Volver", action = "b", size = 24 }
+
+local SUAVE = { 0.84, 0.86, 0.91 }
+
+-- Degradado oscuro con las esquinas inferiores redondeadas
+local mallaVelo
+local function velo(w, h, r)
+  if mallaVelo then return mallaVelo end
+  local v = {}
+  local function fila(y, a)
+    local dx = 0
+    if y > h - r then dx = r - math.sqrt(math.max(0, r * r - (y - h + r) ^ 2)) end
+    v[#v + 1] = { dx, y, 0, 0, 0.02, 0.03, 0.07, a }
+    v[#v + 1] = { w - dx, y, 0, 0, 0.02, 0.03, 0.07, a }
+  end
+  fila(h * 0.40, 0); fila(h * 0.60, 0.74); fila(h - r, 0.90)
+  for i = 1, 8 do fila(h - r + r * i / 8, 0.90) end
+  mallaVelo = love.graphics.newMesh(v, "strip", "static")
+  return mallaVelo
+end
 
 function M.byTheme(id)
   local list = {}
@@ -19,7 +38,7 @@ end
 
 function M.enter()
   cards = {}
-  local x0, y0, w, h, gap = 68, 138, 275, 168, 15
+  local x0, y0, w, h, gap = 68, 112, 277, 184, 12
   for i, th in ipairs(L) do
     local list = M.byTheme(th.id)
     local done, stars = 0, 0
@@ -42,40 +61,43 @@ local function open(c)
 end
 
 function M.draw()
-  love.graphics.setColor(A.col.bg)
-  love.graphics.rectangle("fill", -2000, -2000, 6000, 6000)
-  A.text("Academia de tácticas", 112, 34, 52, A.col.gold)
+  Arte.fondo("menu", 0.62)
+  A.title("Academia de tácticas", 112, 26, 52)
   A.drawButton(M.back)
   for i, c in ipairs(cards) do
     local foc = A.mode ~= "touch" and i == focus
     local complete = c.n and c.n > 0 and c.done == c.n
-    A.rrect(c.x, c.y + 4, c.w, c.h, 18, { 0, 0, 0 }, 0.25)
-    A.rrect(c.x, c.y, c.w, c.h, 18, c.mixed and A.col.panel2 or A.col.panel)
+    Arte.sombra(c.x, c.y, c.w, c.h, 18)
+    Arte.tema(i, c.x, c.y, c.w, c.h, 18)
+    -- velo inferior para que se lea el texto
+    love.graphics.setColor(1, 1, 1)
+    love.graphics.draw(velo(c.w, c.h, 18), c.x, c.y)
+    Arte.borde(c.x + 1, c.y + 1, c.w - 2, c.h - 2, 17, c.mixed and 1 or 0.65, 2)
     if foc then
       love.graphics.setLineWidth(4)
       love.graphics.setColor(1, 1, 1)
       love.graphics.rectangle("line", c.x - 3, c.y - 3, c.w + 6, c.h + 6, 20, 20)
     end
+    local tx, abajo = c.x + 18, c.y + c.h
     if c.mixed then
-      Bd.drawPiece(6, c.x + 44, c.y + 48, 62)
-      A.text("Mezcla", c.x + 84, c.y + 26, 30, A.col.gold)
-      A.text("Ejercicios de todos los temas, al azar y sin decirte cuál es.", c.x + 20, c.y + 86, 17, A.col.dim, "left", c.w - 40)
+      A.text("Mezcla", tx, abajo - 74, 27, A.col.gold)
+      A.text("Todos los temas, al azar", tx, abajo - 38, 16, SUAVE)
     else
-      Bd.drawPiece(c.th.icon, c.x + 44, c.y + 48, 62)
-      local title = i .. ". " .. c.th.title
-      local one = A.font(24):getWidth(title) <= c.w - 96
-      A.text(title, c.x + 84, c.y + (one and 30 or 18), one and 24 or 21, A.col.text, "left", c.w - 96)
-      A.text(c.th.tag, c.x + 20, c.y + 86, 17, A.col.dim, "left", c.w - 90)
+      local title, size = i .. ". " .. c.th.title, 23
+      while size > 17 and A.font(size):getWidth(title) > c.w - 32 do size = size - 1 end
+      A.text(title, tx, abajo - 80 + (23 - size) * 0.8, size, A.col.text)
+      A.text(c.th.tag, tx, abajo - 49, 16, SUAVE)
       -- barra de progreso
-      local bw = c.w - 40
-      A.rrect(c.x + 20, c.y + c.h - 30, bw, 10, 5, A.col.bg)
+      local bw = c.w - 84
+      A.rrect(tx, abajo - 20, bw, 8, 4, { 1, 1, 1 }, 0.18)
       if c.n > 0 and c.done > 0 then
-        A.rrect(c.x + 20, c.y + c.h - 30, bw * c.done / c.n, 10, 5, complete and A.col.good or A.col.gold)
+        A.rrect(tx, abajo - 20, math.max(8, bw * c.done / c.n), 8, 4, complete and A.col.good or A.col.gold)
       end
-      A.text(c.done .. "/" .. c.n, c.x + c.w - 20, c.y + c.h - 60, 18, complete and A.col.good or A.col.dim, "right")
+      A.text(c.done .. "/" .. c.n, c.x + c.w - 16, abajo - 28, 17, complete and A.col.good or A.col.text, "right")
       if c.stars > 0 then
-        A.star(c.x + 30, c.y + c.h - 47, 9, true)
-        A.text(tostring(c.stars), c.x + 44, c.y + c.h - 60, 18, A.col.gold)
+        A.rrect(c.x + 10, c.y + 10, 62, 28, 14, { 0.03, 0.04, 0.08 }, 0.7)
+        A.star(c.x + 26, c.y + 24, 9, true)
+        A.text(tostring(c.stars), c.x + 40, c.y + 12, 18, A.col.gold)
       end
     end
   end

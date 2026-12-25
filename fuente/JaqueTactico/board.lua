@@ -1,13 +1,10 @@
 -- Tablero: dibujo, selección de piezas, animación y flechas.
 local A = require("app")
-local C = require("chess")
+local Arte = require("arte")
 local floor, abs = math.floor, math.abs
 
 local Bd = {}
 Bd.__index = Bd
-
-local SOLID = { "♟", "♞", "♝", "♜", "♛", "♚" }
-local OUTLINE = { "♙", "♘", "♗", "♖", "♕", "♔" }
 
 function Bd.new(x, y, sq)
   return setmetatable({ x = x, y = y, sq = sq, flip = false, cursor = 28, sel = nil, targets = {}, moves = nil,
@@ -34,29 +31,7 @@ function Bd:sqAt(px, py)
 end
 
 -- Dibuja una pieza centrada en (cx, cy). p con signo: >0 blancas.
-function Bd.drawPiece(p, cx, cy, size, alpha)
-  local t = abs(p)
-  local f = A.pieceFont(floor(size))
-  love.graphics.setFont(f)
-  local g = SOLID[t]
-  local w, h = f:getWidth(g), f:getHeight()
-  local x, y = cx - w / 2, cy - h / 2 + size * 0.02
-  alpha = alpha or 1
-  -- sombra
-  love.graphics.setColor(0, 0, 0, 0.22 * alpha)
-  love.graphics.print(g, x + size * 0.03, y + size * 0.05)
-  if p > 0 then
-    love.graphics.setColor(0.99, 0.97, 0.92, alpha)
-    love.graphics.print(g, x, y)
-    love.graphics.setColor(0.17, 0.16, 0.2, alpha)
-    love.graphics.print(OUTLINE[t], x, y)
-  else
-    love.graphics.setColor(0.13, 0.13, 0.17, alpha)
-    love.graphics.print(g, x, y)
-    love.graphics.setColor(0.45, 0.47, 0.55, alpha * 0.55)
-    love.graphics.print(OUTLINE[t], x, y)
-  end
-end
+Bd.drawPiece = Arte.pieza
 
 local ARROW = { good = { 0.25, 0.75, 0.45 }, bad = { 0.92, 0.33, 0.33 }, gold = { 0.97, 0.72, 0.2 }, blue = { 0.3, 0.58, 0.97 } }
 
@@ -72,31 +47,29 @@ function Bd:arrow(from, to, kind, alpha)
   local sx, sy = x1 + ux * s * 0.28, y1 + uy * s * 0.28
   local ex, ey = x2 - ux * (head * 0.95), y2 - uy * (head * 0.95)
   local c = ARROW[kind or "good"] or ARROW.good
-  love.graphics.setColor(c[1], c[2], c[3], alpha or 0.82)
-  love.graphics.setLineWidth(s * 0.17)
-  love.graphics.line(sx, sy, ex, ey)
   local px, py = -uy, ux
   local tipx, tipy = x2 - ux * s * 0.08, y2 - uy * s * 0.08
-  love.graphics.polygon("fill", tipx, tipy, ex + px * head * 0.55, ey + py * head * 0.55, ex - px * head * 0.55, ey - py * head * 0.55)
+  local hw, w = head * 0.55, s * 0.085
+  -- dos pasadas: contorno oscuro y color
+  for pass = 1, 2 do
+    local g = pass == 1 and s * 0.035 or 0
+    if pass == 1 then love.graphics.setColor(0.05, 0.05, 0.08, 0.55) else love.graphics.setColor(c[1], c[2], c[3], alpha or 0.9) end
+    love.graphics.polygon("fill", sx + px * (w + g) - ux * g, sy + py * (w + g) - uy * g, ex + px * (w + g), ey + py * (w + g),
+      ex - px * (w + g), ey - py * (w + g), sx - px * (w + g) - ux * g, sy - py * (w + g) - uy * g)
+    love.graphics.polygon("fill", tipx + ux * g * 1.6, tipy + uy * g * 1.6, ex + px * (hw + g * 1.6) - ux * g, ey + py * (hw + g * 1.6) - uy * g,
+      ex - px * (hw + g * 1.6) - ux * g, ey - py * (hw + g * 1.6) - uy * g)
+  end
 end
 
 function Bd:draw(pos)
   local s = self.sq
   local col = A.col
-  -- marco
-  A.rrect(self.x - 10, self.y - 10, s * 8 + 20, s * 8 + 20, 14, { 0.07, 0.09, 0.13 })
-  for sq = 0, 63 do
-    local x, y = self:xy(sq)
-    local f, r = sq % 8, floor(sq / 8)
-    local darkSq = (f + r) % 2 == 0
-    A.setColor(darkSq and col.dark or col.light)
-    love.graphics.rectangle("fill", x, y, s, s)
-  end
+  Arte.tablero(self.x, self.y, s)
   -- última jugada
   if self.last then
     for _, sq in ipairs(self.last) do
       local x, y = self:xy(sq)
-      love.graphics.setColor(0.98, 0.85, 0.25, 0.42)
+      love.graphics.setColor(1, 0.84, 0.18, 0.52)
       love.graphics.rectangle("fill", x, y, s, s)
     end
   end
@@ -116,17 +89,18 @@ function Bd:draw(pos)
     love.graphics.setColor(0.95, 0.2, 0.2, 0.55)
     love.graphics.circle("fill", cx, cy, s * 0.48)
   end
-  -- coordenadas
-  love.graphics.setFont(A.font(15))
+  -- coordenadas, en el marco de madera
+  local fs = s > 70 and 15 or 12
+  local fo = A.font(fs)
+  local fh = fo:getHeight()
+  love.graphics.setFont(fo)
+  love.graphics.setColor(0.95, 0.80, 0.52, 0.95)
   for i = 0, 7 do
     local f = self.flip and (7 - i) or i
     local r = self.flip and i or (7 - i)
-    local dk = i % 2 == 0
-    A.setColor(dk and col.light or col.dark, 0.95)
-    love.graphics.print(string.char(97 + f), self.x + i * s + s - 13, self.y + 8 * s - 21)
-    dk = (i % 2 == 1)
-    A.setColor(dk and col.light or col.dark, 0.95)
-    love.graphics.print(tostring(r + 1), self.x + 4, self.y + i * s + 1)
+    local l, n = string.char(97 + f), tostring(r + 1)
+    love.graphics.print(l, self.x + (i + 0.5) * s - fo:getWidth(l) / 2, self.y + 8 * s + s * 0.175 - fh / 2)
+    love.graphics.print(n, self.x - s * 0.175 - fo:getWidth(n) / 2, self.y + (i + 0.5) * s - fh / 2)
   end
   -- marcas (círculos)
   if self.marks then
@@ -145,7 +119,7 @@ function Bd:draw(pos)
     local p = pos.b[sq]
     if p ~= 0 and not (an and an.to == sq) and sq ~= dragSq then
       local cx, cy = self:center(sq)
-      Bd.drawPiece(p, cx, cy, s * 0.86)
+      Bd.drawPiece(p, cx, cy - s * 0.02, s * 0.96)
     end
   end
   -- casillas destino
@@ -181,10 +155,10 @@ function Bd:draw(pos)
     k = k * k * (3 - 2 * k)
     local x1, y1 = self:center(an.from)
     local x2, y2 = self:center(an.to)
-    Bd.drawPiece(an.piece, x1 + (x2 - x1) * k, y1 + (y2 - y1) * k, s * 0.9)
+    Bd.drawPiece(an.piece, x1 + (x2 - x1) * k, y1 + (y2 - y1) * k - s * 0.02 - math.sin(k * math.pi) * s * 0.06, s * (0.96 + 0.06 * math.sin(k * math.pi)))
   end
   if dragSq then
-    Bd.drawPiece(pos.b[dragSq], self.drag.x, self.drag.y - s * 0.25, s * 1.15)
+    Bd.drawPiece(pos.b[dragSq], self.drag.x, self.drag.y - s * 0.25, s * 1.2, 1, true)
   end
   -- cursor de teclado / mando
   if A.mode ~= "touch" and self.cursor and self.showCursor then

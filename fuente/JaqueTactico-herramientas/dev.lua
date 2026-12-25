@@ -30,57 +30,6 @@ elseif script == "all" then
       go("lesson", { theme = th, page = p }); wait(0.2 + (th.pages[p].play and (#th.pages[p].play + 0.6) or 0)); shot(string.format("L%02d-%d", i, p))
     end
   end
-elseif script == "cover" then
-  fn(function()
-    local Bd = require("board")
-    local cv = love.graphics.newCanvas(512, 512, { msaa = 8 })
-    love.graphics.setCanvas(cv)
-    love.graphics.origin()
-    -- fondo en damero verde
-    for r = 0, 3 do
-      for c = 0, 3 do
-        local dk = (r + c) % 2 == 0
-        local k = 1 - r * 0.07
-        if dk then love.graphics.setColor(0.16 * k, 0.50 * k, 0.40 * k) else love.graphics.setColor(0.24 * k, 0.62 * k, 0.48 * k) end
-        love.graphics.rectangle("fill", c * 128, r * 128, 128, 128)
-      end
-    end
-    -- franja del título
-    love.graphics.setColor(0.07, 0.10, 0.17, 0.92)
-    love.graphics.rectangle("fill", 0, 0, 512, 104)
-    love.graphics.setColor(0.96, 0.73, 0.26)
-    love.graphics.rectangle("fill", 0, 104, 512, 6)
-    local f = love.graphics.newFont("font/baloo2-bold.ttf", 66)
-    love.graphics.setFont(f)
-    local title = "Jaque Táctico"
-    love.graphics.setColor(0, 0, 0, 0.5)
-    love.graphics.print(title, 256 - f:getWidth(title) / 2 + 3, 4 + 4)
-    love.graphics.setColor(0.98, 0.76, 0.27)
-    love.graphics.print(title, 256 - f:getWidth(title) / 2, 4)
-    -- objetivos: rey y dama negros
-    love.graphics.setColor(0.95, 0.25, 0.25, 0.75)
-    love.graphics.circle("fill", 96, 186, 62)
-    local function arrow(x1, y1, x2, y2)
-      local dx, dy = x2 - x1, y2 - y1
-      local len = math.sqrt(dx * dx + dy * dy)
-      local ux, uy = dx / len, dy / len
-      local ex, ey = x2 - ux * 44, y2 - uy * 44
-      for pass = 1, 2 do
-        if pass == 1 then love.graphics.setColor(0, 0, 0, 0.35); love.graphics.translate(3, 5) else love.graphics.setColor(1.0, 0.80, 0.22); love.graphics.origin() end
-        love.graphics.setLineWidth(22)
-        love.graphics.line(x1, y1, ex, ey)
-        love.graphics.polygon("fill", x2, y2, ex - uy * 30, ey + ux * 30, ex + uy * 30, ey - ux * 30)
-      end
-      love.graphics.origin()
-    end
-    arrow(226, 268, 150, 214)
-    arrow(296, 268, 372, 214)
-    Bd.drawPiece(-6, 96, 186, 118)
-    Bd.drawPiece(-5, 418, 186, 118)
-    Bd.drawPiece(2, 258, 286, 236)
-    love.graphics.setCanvas()
-    cv:newImageData():encode("png", "cover.png")
-  end)
 elseif script == "solve" then
   -- resuelve con toques: primero un error, luego la solución
   local C = require("chess")
