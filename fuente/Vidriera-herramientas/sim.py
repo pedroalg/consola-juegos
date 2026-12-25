@@ -2,7 +2,8 @@
 import math, os, sys, random
 import cairocffi as cairo
 from lupa import luajit21 as lupa
-G = "/home/claude/vidriera/"
+AQUI = os.path.dirname(os.path.abspath(__file__))
+G = os.path.join(AQUI, "..", "Vidriera") + "/"
 
 class Sim:
     def __init__(s, w=1280, h=720, osname="OS X", safe=None):
@@ -46,7 +47,8 @@ class Sim:
             s.c.new_path(); s.c.move_to(p[0],p[1])
             for i in range(2,len(p),2): s.c.line_to(p[i],p[i+1])
             paint("line")
-        def newfont(size,h,d):
+        def newfont(path,size,h,d):
+            assert os.path.exists(G+path), path
             t = L.table(); t.size = size; t.getHeight = lambda *_: size*1.164; return t
         def setfont(f): s.font = f.size
         def printf(txt,x,y,w,al="left"):
@@ -61,6 +63,13 @@ class Sim:
             scale=lambda a,b=None: s.c.scale(a, a if b is None else b),
             setLineWidth=lambda v: setattr(s,"lw",v), getDimensions=lambda: (s.w,s.h), getDPIScale=lambda: 2,
             clear=lambda r,g,b: (s.c.set_source_rgb(r,g,b), s.c.paint()))
+        # las imagenes solo se comprueban; para verlas, probar.sh usa LÖVE de verdad
+        def image(path, *_):
+            assert os.path.exists(G+path), path
+            t = L.table(); t.setFilter = lambda *_: None; t.getDimensions = lambda *_: (144, 144); return t
+        def mesh(*_): t = L.table(); t.setTexture = lambda *_: None; return t
+        put(lv.graphics, newImage=image, newMesh=mesh, newQuad=lambda *_: L.table(),
+            draw=lambda d, *a: None if d is not None else 1/0, setBlendMode=lambda *_: None)
         rng = random.Random(3); s.rng = rng
         put(lv.math, random=lambda n=None: rng.random() if n is None else rng.randint(1,int(n)))
         put(lv.system, getOS=lambda: osname)
