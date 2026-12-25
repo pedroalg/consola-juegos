@@ -501,6 +501,7 @@ local MAPA = {x = 24, y = 92, w = 900}
 local function pintaMapa()
   if not planoMini then planoMini = lg.newImage('datos/minimapa.png') end
   local mw, mh = planoMini:getDimensions()
+  MAPA.w = W - 382                                         -- el ancho que deja la lista de la derecha: en el iPad la pantalla es más cuadrada
   local e = MAPA.w / mw
   MAPA.e, MAPA.h = e, mh * e
   local x0, y0 = MAPA.x, MAPA.y
@@ -539,7 +540,7 @@ local function pintaMapa()
   y = y + 6; texto('Alquileres: ' .. Mi.renta() .. ' € cada 2 min', x, y, 19, GRIS, nil, .1)
   texto(floor(Mi.dinero) .. ' €', W - 22, 50, 38, AMAR, 'd', .07)
   texto('Madrid', x0, 50, 56, BLANCO, nil, .05)
-  texto(tactil and 'Toca el mapa para marcar a dónde ir' or 'Izquierda y derecha: marcar a dónde ir', x0 + 190, 56, 22, GRIS, nil, .09)
+  texto(tactil and 'Toca el mapa para marcar a dónde ir' or 'Izquierda y derecha: marcar a dónde ir', x0, y0 + MAPA.h + 30, 22, GRIS, nil, .09)
   pintaMenu(x, H - 138, W - 22 - x, 52, 8, 20)
 end
 local function tocaMapa(lx, ly)                           -- marca el sitio más cercano al dedo, o el punto tal cual

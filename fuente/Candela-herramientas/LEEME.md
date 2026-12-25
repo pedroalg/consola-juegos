@@ -127,3 +127,7 @@ Pedro: «añade edificios y estatuas icónicas. La Plaza Mayor también debería
 - **Interiores**: `sala()` en `madrid.py` (8 salas, una por clase) y `madrid_dentro.py` (pared del fondo en `dentro.jpg`/`dentro.bin`, muebles como láminas en el hueco de abajo de `iconos.png`). `dentro_tex.py` monta las texturas: pasarlo después de `iconos_tex.py`. Dentro la cámara es `DENTRO_V` (`dibujo.lua`). Originales en `imagenes-originales/dentro` (775 créditos).
 - **Patrulla**: rótulo lateral mayor, POLICÍA en el capó (se lee desde arriba) y bandera. Robar es R (X era correr).
 - Pruebas: `GZ=mapa` (mapa, Metro, piso), `golpes` saca una foto de cada sala. `poli` sigue fallando a ratos en «esquinazo» (carrera de la prueba).
+
+## 0.17
+
+- El mapa se ajusta al ancho de la pantalla (`MAPA.w = W - 382`): en el iPad (4:3, W = 1000) la lista se montaba sobre el mapa. Probar con `RES=1366x1024 GZ=mapa`.
