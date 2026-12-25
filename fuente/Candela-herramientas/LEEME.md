@@ -147,3 +147,10 @@ Pedro: el movimiento era «malísimo, con los brazos que se salen del cuerpo». 
 Pedro sobre la 0.18: «sale como corriendo lento en lugar de andando, y luego no corre bien tampoco». Causa: se elegía UNA animación por tramos de velocidad y se estiraba; las grabadas avanzan a 0,97 (andar), 5,1 (trote) y 8,25 m/s (carrera), así que entre 2,7 y 5 m/s salía un trote a cámara lenta y andar a 2,2 iba al doble de ritmo.
 - `huesos.lua`: andar, trotar y correr son una sola marcha. Hasta 1,7 m/s se anda (ritmo entre 0,55 y 1,75); de ahí al trote y del trote a la carrera se mezclan las dos animaciones vecinas a la misma altura del paso (desfases 0,04 y 0,15) y el ciclo dura lo que pide la zancada mezclada, para que el pie no patine. Parado ↔ marcha se mezcla en 0,22 s. El protagonista además mezcla entre imágenes (30 por segundo se notaba a 120 fps).
 - A pie, la palanca a medias anda a 1,6 m/s (antes 2,2) y a fondo trota a 5 (antes 4,8); Correr sigue en 6,9.
+
+## 0.20: por defecto se anda
+
+Pedro sobre la 0.19: «no ha cambiado el movimiento». Lo que veía (interpretación de Claude, pendiente de que lo confirme): con la palanca a fondo el protagonista trotaba a 5 m/s, y eso es «correr lento en vez de andar»; y Correr (6,9) caía a medias entre trote y carrera.
+- A pie: palanca a medias 1,3 m/s, a fondo 1,85 (andar); Correr 6,4 (trote vivo); con zapatillas 8,2 (carrera). Guardias 5,3 (antes 5,6), gente que huye 5,0.
+- `huesos.lua`: las velocidades de continuo caen en una animación pura (andar ≤ 1,8; trote entre su velocidad y 1,2 veces; carrera desde 0,92 de la suya); las mezclas solo se cruzan al arrancar y frenar.
+- `GZ=cine` saca 100 fotos seguidas (30 por segundo) para montar un GIF y ver el ritmo.

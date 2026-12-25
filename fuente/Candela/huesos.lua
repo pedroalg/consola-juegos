@@ -47,24 +47,24 @@ end
 -- dura lo que toca para que el pie no patine.  (Estirar una sola animación a cualquier velocidad daba un trote a cámara lenta.)
 local PASO = {{'anda', 0}, {'trota', .04}, {'corre', .15}}      -- animación y desfase para que el mismo pie caiga a la vez
 for _, q in ipairs(PASO) do local c = A[q[1]]; q.d = c[2] / A.fps; q.v = c[4]; q.l = q.v * q.d end   -- duración del ciclo, velocidad y largo de la zancada doble
-local V_ANDA = 1.7                                         -- hasta aquí se anda (solo más deprisa); de aquí al trote se mezcla
+local V_ANDA = 1.8                                         -- hasta aquí se anda (solo más deprisa)
 local function nueva() local t = {}; for i = 1, H.N do t[i] = {0, 0, 0, 0} end return t end
 local t1, t2 = nueva(), nueva()
+-- Tramos (para talla 1): andar hasta 1,8; mezcla hasta el trote (solo se pasa por ella al arrancar); trote puro, algo más vivo, hasta 1,2 veces
+-- su velocidad; mezcla corta hasta la carrera, y carrera.  Las velocidades a las que se va de continuo caen en un tramo puro.
 local function marcha(p, dt, v, talla, fino)
-  local a, b, w
-  local va, vt, vc = V_ANDA * talla, PASO[2].v * talla, PASO[3].v * talla
-  if v <= va then a, w = PASO[1], 0
-  elseif v < vt then a, b, w = PASO[1], PASO[2], (v - va) / (vt - va)
-  elseif v < vc then a, b, w = PASO[2], PASO[3], (v - vt) / (vc - vt)
-  else a, w = PASO[3], 0 end
-  local l = a.l
-  if b then l = l + (b.l - l) * w end
-  if a == PASO[1] and b then local l0 = va * a.d / 1.75; l = l0 + (b.l * talla - l0) * w else l = l * talla end
-  local ciclos = v / l
-  if a == PASO[1] and not b then ciclos = max(.55 / a.d, min(1.75 / a.d, ciclos)) end
+  local A1, A2, A3 = PASO[1], PASO[2], PASO[3]
+  local va, vt, x1, x2 = V_ANDA * talla, A2.v * talla, A2.v * talla * 1.2, A3.v * talla * .92
+  local a, b, w, ciclos
+  if v <= va then a = A1; ciclos = max(.55, min(1.75, v / (A1.v * talla))) / A1.d
+  elseif v < vt then a, b, w = A1, A2, (v - va) / (vt - va); ciclos = 1.75 / A1.d + (1 / A2.d - 1.75 / A1.d) * w
+  elseif v <= x1 then a = A2; ciclos = v / (A2.l * talla)
+  elseif v < x2 then a, b, w = A2, A3, (v - x1) / (x2 - x1); ciclos = 1.2 / A2.d + (.92 / A3.d - 1.2 / A2.d) * w
+  else a = A3; ciclos = v / (A3.l * talla) end
   p.af = ((p.af or 0) + dt * ciclos) % 1
   if not b or w < .02 then return muestra(t1, a[1], (p.af + a[2]) % 1, fino) end
   p.propia = p.propia or nueva()
+  w = w * w * (3 - 2 * w)
   mezcla(p.propia, muestra(t1, a[1], (p.af + a[2]) % 1, fino), muestra(t2, b[1], (p.af + b[2]) % 1, fino), w, 1, H.N)
   return p.propia
 end

@@ -56,7 +56,7 @@ return function(J, aj, aplica)
   end
   if modo == 'cine' then                                 -- tira de fotos del héroe andando y corriendo, con la cámara de persecución y la de arriba
     local q = Mi.PISOS[1]; local pasos = {function() J.sigue(); apie(q.x, q.y + 6); aj.camara = tonumber(os.getenv 'CAM' or 3); aplica(); pasa(30) end}
-    for i = 1, 150 do pasos[#pasos + 1] = function() teclas.right = i > 8; teclas.down = i > 100; teclas.z = i > 50 and i <= 100; pasa(1); if i % 6 == 0 then return 'f' .. string.format('%02d', i / 6) end end end
+    for i = 1, 200 do pasos[#pasos + 1] = function() teclas.right = i > 8 and i < 185; teclas.z = i > 90 and i <= 160; pasa(1); if i % 2 == 0 then return 'f' .. string.format('%03d', i / 2) end end end
     return serie(pasos)
   end
   if modo == 'piel' then                                 -- animación con esqueleto: los doce, en cada animación y a varias alturas del paso
@@ -197,7 +197,7 @@ return function(J, aj, aplica)
   if modo == 'prueba' then
     return serie{function()
       love.keypressed 'return'; di('empieza a pie', J.pantalla == 'juego' and not M.yo)
-      local x0 = G.yo.x; teclas.right = true; pasa(60); teclas.right = nil; di('andar', G.yo.x > x0 + 2, G.yo.x - x0)
+      local x0 = G.yo.x; teclas.right = true; pasa(60); teclas.right = nil; di('andar', G.yo.x > x0 + 1.2, G.yo.x - x0)
       G.yo.x, G.yo.y = Q.d.inicio[1] + 5, Q.d.inicio[2] + 1; pasa(2); di('coche al lado', J.cercano() ~= nil); love.keypressed 'return'; di('subir', M.yo ~= nil)
       teclas.up = true; pasa(120); di('acelera', M.yo.vf > 8, M.yo.vf); teclas.up = nil; love.keypressed 'return'; pasa(90); di('frena y baja', M.yo == nil)
       pasa(5); love.keypressed 'return'; di('vuelve a subir', M.yo ~= nil)
