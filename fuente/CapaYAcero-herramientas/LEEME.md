@@ -227,3 +227,16 @@ Poses `hang` y `climb` en art.lua. Cartel de ayuda `ledge` al principio del cap�
 - Pedro lo terminó en 2:52 (2.22): «sigue siendo corto». Zona nueva en las minas, x 7000..10600: la cisterna (muro que se sube a pulso; arriba, la cadena `c0` que abre la reja), el paso de los corchetes (bajo, con barridos, derrumbe `r3`, linterna y garrote) y la emboscada (tres tandas, `C.emb`/`C.q3`; la reja `emb_ok` se abre al caer todos). Todo lo que estaba a la derecha de x=7000 se desplazó 3600 px.
 - Tercera tanda en la sala, dos matones más en la cueva de las tinajas, los Cordero con 12 de vida.
 - Al autómata le dura 120 s (78 s en la 2.21).
+
+## 2.24: el capítulo 2, pintado
+
+Pedro dio por bueno el recorrido en gris («pasa a la estética definitiva»). Se acabó `L.gray`: el nivel usa `L.theme = 'taberna'` y `L.kit = 'tb'`.
+
+- **Imágenes** (ElevenLabs, flujo de siempre; originales en `/mnt/project-files/capa-y-acero/imagenes-originales/`): fondos `fondo_taberna`, `fondo_minas`, `fondo_plaza` (3:1), hojas `taberna`, `minas`, `fuego` (recuadros en `piezas.py`) y personajes `vela`, `thug`, `blas`, `gil` (editados con la hoja del héroe de referencia).
+- **`kit_taberna.lua`** (`K.tb`): dibuja cada `kind` de `taberna.lua` (wall, floor, beam, crawl, table, jar, planks, rubble, gate). `art.lua` busca en `K[L.kit]` antes que en `K.solid`. `T.spr` pinta una pieza sin la luz del tema; `T.backdrop` repite en espejo una pared de fondo.
+- **`cap2.lua`**: `C.back` pinta las paredes de cada estancia y el decorado; `C.draw`, el fuego (cuatro llamas que se alternan), el humo, el agua, las cadenas, los derrumbes, ratas y murciélagos. Las compuertas se pintan en `C.back` para que el techo las tape al subir.
+- **Personajes**: `e.skin` (hoja distinta de la de su `kind`) y `e.sc` (escala). Los matones son `guard` con la hoja `thug`; el del garrote, `halberd` con la hoja `club` (la del matón con el garrote de `taberna.png`, ver `lend` en `figura.lua`); Blas es `halberd` y Gil `elite` (con la ropera del espadachín de negro, porque la suya salió cortada). Vela es el NPC `ibarra` con la hoja `vela` y pata de palo (pieza `peg` en la pierna de atrás).
+- **Voces**: bancos `vcv`, `vcu`, `vcm`, `vcb`, `vcg` (diálogos, texto idéntico al de `cap2.lua`) y `vt` (gritos de matón). «¡Hermano!» lo dicen los dos Cordero: `V.text` recibe el banco del que habla. Originales en `sonidos-originales/voces/v224-*.mp3`; se cortaron por los silencios, sin poder oírlas.
+- **Música y ambiente**: `mus_taberna`, `mus_minas`, `amb_fire`, `amb_drip`; `lazo.py` funde la cola con el principio para que el lazo no se note. `C.update` cambia de escena con `S.setScene` (taberna, taberna con fuego, minas).
+- `L.camFeet = 520`: los pies más abajo en pantalla para ver la estancia entera.
+- Coste: 5.571 créditos (imágenes 3.886, voces 898, música 750, ambientes 37).

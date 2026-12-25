@@ -35,6 +35,9 @@ def hoja(src, dst, names, n, size):
 s = '-- Recuadros (x, y, ancho, alto) de las piezas pintadas dentro de img/*.png. Lo escribe piezas.py.\nreturn {\n'
 for k in 'hero', 'guard', 'archer', 'sailor', 'halberd', 'monk', 'elite', 'urraca', 'ibarra':
     if os.path.exists(f'{D}/{k}.png'): s += hoja(k, 'pj_'+k, PJ, 3, 512)
+# capítulo 2: Vela (su novena pieza es la pata de palo), el matón y los hermanos Cordero
+for k in 'vela', 'thug', 'blas', 'gil':
+    if os.path.exists(f'{D}/{k}.png'): s += hoja(k, 'pj_'+k, PJ[:8] + ['peg' if k == 'vela' else 'weapon'], 3, 512)
 if os.path.exists(f'{D}/arboles.png'): s += hoja('arboles', 'arboles', ['fir1', 'fir2', 'cypress', 'umbrella'], 2, 1024)
 s += hoja('objetos', 'objetos', OBJ, 4, 1024)
 # reposteros azul y verde: el mismo dibujo con el rojo cambiado de tono, en una franja nueva bajo la hoja
@@ -86,4 +89,10 @@ names = {'head': pick(cy), 'initial': pick(lambda q: abs(cy(q)-510)+cx(q)), 'emb
 assert len({id(v) for v in names.values()}) == 5
 Image.fromarray(a).save(f'{J}/img/grabados.png')
 s += '  grabados = {%s},\n' % ', '.join('%s={%d, %d, %d, %d}' % (n, q[1].start, q[0].start, q[1].stop-q[1].start, q[0].stop-q[0].start) for n, q in names.items())
+# capítulo 2 (2.24): piezas de la taberna, de las minas del agua y el fuego
+s += hoja('taberna', 'taberna', ['table', 'bench', 'jar', 'jarSeal', 'shards', 'hatch', 'counter', 'shelf', 'twindow', 'sign', 'hams', 'hearth',
+          'club', 'stool', 'cask', 'burnbeam'], 4, 1024)
+s += hoja('minas', 'minas', ['rubble', 'planks', 'sluice', 'chain', 'grate', 'vault', 'spout', 'handlamp', 'well', 'roots', 'prop', 'puddle',
+          'rat', 'bat', 'wlamp', 'ladder'], 4, 1024)
+s += hoja('fuego', 'fuego', ['fl1', 'fl2', 'fl3', 'fl4', 'smoke1', 'smoke2', 'brand', 'sparks', 'embers'], 3, 1024)
 open(f'{J}/piezas.lua', 'w').write(s+'}\n')

@@ -89,4 +89,12 @@ return {
        veil={0.3, 0.36, 0.48, 0.25}, fog={0.6, 0.66, 0.8, 0.3}, glow=0.8},
     },
   },
+  -- La Sirena Tuerta (capítulo 2): interiores. Las paredes de cada estancia las pinta cap2.lua; el cielo solo se ve en la Plaza Mayor
+  taberna = {
+    painting = 'fondo_plaza', sheets = {'taberna', 'minas', 'fuego'},
+    sky = {{0, 0.22, 0.25, 0.42}, {0.6, 0.62, 0.5, 0.5}, {1, 0.95, 0.75, 0.55}},
+    stars = false, birds = false, cloud = false,
+    rim = {1, 0.72, 0.42}, shade = 0.8, music = 'taberna',
+    layers = {},
+  },
 }

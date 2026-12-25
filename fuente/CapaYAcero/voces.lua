@@ -34,6 +34,17 @@ V.T = {
   vfu = {fin = {'¡Lo has conseguido! ¿Qué pone en ese libro?', '¿Quién?', 'Pues voy contigo.'}},
   vfm = {fin = {'Casi todo son signos raros. Pero aquí firma un soldado mío. Y lleva tres años muerto.', 'Nuño, mi alférez. Han cerrado las puertas de Madrid. Conozco una taberna donde esconderme.',
     'Y tengo cuatro nombres. Uno de ellos me dirá quién paga.'}},
+  -- capítulo 2 (2.24): matones de la taberna y los diálogos, dichos enteros; el texto debe ser idéntico al de cap2.lua
+  vt = {
+    alert = {'¡A por él!', '¡El libro, capitán!', '¡Ese es! ¡Que no escape!'},
+    atk   = {'¡Toma!', '¡Te voy a abrir en canal!'},
+    die   = {'¡Ay, madre!', '¡Me ha dado!'},
+  },
+  vcv = {d = {'Aquí no te busca nadie. ¿Qué traes en ese libro?', '¿Se sabe algo de la flota? Mi chico va en ella.', '¡Mi taberna no se toca!', '¡Fuego! ¡Me queman la casa!', '¡Salid por la cocina! ¡Al altillo!', '¡Por la bodega! Las minas del agua salen a la Plaza Mayor.', 'Yo apago esto. ¡Corre!'}},
+  vcu = {d = {'¡Vienen por la calle! ¡Son muchos!', '¡Vienen más!', '¡Por la cocina! ¡Salta las llamas!', 'El humo está arriba. ¡Agáchate!', '¡Entran por la ventana!', '¡Más por arriba!', 'No te separes del farol.', 'Guardias con linterna. También quieren el libro.', 'Una cisterna. La reja se abre desde arriba.', '¡Es una trampa!', 'Cierra esa compuerta o no pasamos.', '¿El Alcázar? Ahí vive el rey.'}},
+  vcm = {d = {'No lo sé. Está escrito en clave.', '¿Y tú?', '¿Quién os paga?', 'Pues habrá que entrar de noche.'}},
+  vcb = {d = {'Venimos a por un libro…', 'Muérase voacé…', 'Esto no es…', 'A la de una…', '¡Hermano!', 'Allí guardan la clave de ese libro. Eso nos dijo.'}},
+  vcg = {d = {'…y a por quien lo lleva.', '…si es servido.', '…nada personal.', '…y a la de dos.', '¡Hermano!', 'Un escribiente del Alcázar. Paga bien y no da su nombre.'}},
 }
 for bank, kinds in pairs(V.T) do
   for kind, list in pairs(kinds) do
@@ -67,7 +78,10 @@ function V.say(bank, kind, voice, vol)
 end
 
 -- si el texto de un globo es una de estas frases, suena su grabación (devuelve true)
-function V.text(txt, voice, vol)
+function V.text(txt, voice, vol, bank)
+  if bank and V.T[bank] then                                -- dos personajes pueden decir lo mismo: manda el banco del que habla
+    for i, s in ipairs(V.T[bank].d) do if s == txt then V.play(bank, 'd', i, nil, vol); return true end end
+  end
   local f = V.byText[txt]
   if not f then return false end
   V.play(f[1], f[2], f[3], voice, vol)
