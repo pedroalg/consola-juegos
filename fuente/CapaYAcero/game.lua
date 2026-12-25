@@ -138,7 +138,7 @@ local function updatePlatforms(dt)
         -- refuerzos: caen al tejado cuando cae el último de la primera tanda, y la reja sigue cerrada
         s.waved = true; alive = true
         for _, d in ipairs(s.wave) do
-          local e = G.addEnemy({x=d.x, y=d.y, kind=d.kind, zone=s.zone, minX=d.minX or s.x-460, maxX=d.maxX or s.x-30})
+          local e = G.addEnemy({x=d.x, y=d.y, kind=d.kind, zone=s.zone, sub=d.sub, gmax=d.gmax, tag=d.tag, minX=d.minX or s.x-460, maxX=d.maxX or s.x-30})
           e.y = e.y - 520; e.ground = false; e.vy = 200; e.state = 'chase'; e.alert = 0.8
         end
         E.event('wave', s)
@@ -254,7 +254,7 @@ function G.respawn(full)
   p.x = c.x - p.w/2; p.y = c.y - p.h; p.vx, p.vy = 0, 0
   D.reset()
   p.dead = false; p.inv = 1.5; p.hurtT = 0; p.atk = nil; p.dashT = 0; p.parryT = 0; p.ground = true
-  p.jumps = 1; p.airDash = true; p.cape = nil; p.capeO = nil; p.P = nil; p.face = 1; p.rope = nil; p.splashed = nil; p.hang = nil; p.climb = nil
+  p.jumps = 1; p.airDash = true; p.cape = nil; p.capeO = nil; p.P = nil; p.face = 1; p.rope = nil; p.swing = nil; p.splashed = nil; p.hang = nil; p.climb = nil
   p.hold = 0; p.charged = false; p.blindT = 0; p.slideT = 0
   if c.ride then for _, s in ipairs(L.solids) do if s.name == c.ride then p.y = c.y + (s.y-s.by) - p.h end end end
   G.fade = 1
@@ -329,6 +329,34 @@ local function hitEnemy(e, dmg, dir, heavy)
     S.play('clang', 0.5, 1.8); E.event('lampout', e)
   end
   local big = heavy == 'big'
+  if e.sub == 'lujan' then
+    -- el examen de Luján, en tres lecciones: 1) solo se le hiere tras pararle; 2) solo cede al golpe fuerte;
+    -- 3) no ve por la izquierda: solo le entra lo que llega por la espalda
+    local n = e.hp > 10 and 1 or (e.hp > 5 and 2 or 3)
+    local ok = (n == 1 and e.state == 'stun') or (n == 2 and heavy) or (n == 3 and dir == e.face)
+    if not ok then
+      e.flash = 0.05
+      sparks(e.x+e.w/2-dir*14, e.y+34, 6, -dir)
+      G.hitstop = max(G.hitstop, 0.05); G.shake = max(G.shake, 3)
+      if p.ground then p.vx = -dir*300 end
+      S.play('block', 0.7, 0.9+rnd()*0.2)
+      E.event('lesson', e, n)
+      return
+    end
+    -- un acierto vale una herida, sin doblar: cada lección son cinco aciertos
+    e.hp = e.hp - 1; e.flash = 0.14; e.hurtDir = dir
+    sparks(e.x+e.w/2, e.y+e.h*0.4, 10, dir); G.hitstop = max(G.hitstop, 0.09); G.shake = max(G.shake, 7)
+    S.play('hit', 0.7, 0.9+rnd()*0.2)
+    if e.hp <= 0 then
+      e.hp = 0; setState(e, 'kneel'); e.vx = dir*120; e.shout = nil
+      G.flash = 0.3; S.play('fanfare', 0.5); E.event('down', e)
+    else
+      local m = e.hp > 10 and 1 or (e.hp > 5 and 2 or 3)
+      if m ~= n then setState(e, 'recover'); e.t = -0.6; e.vx = dir*420; e.guard = e.gmax; E.event('lesson_up', e, m)
+      elseif e.state ~= 'stun' then setState(e, 'hurt'); e.vx = dir*240 end
+    end
+    return
+  end
   if e.boss and (e.phase or 1) >= 2 and e.state ~= 'stun' and not (e.phase == 3 and e.state == 'recover') then
     -- al alguacil no se le entra a golpes: lo desvía todo hasta que le paras la espada (o, ya furioso, cuando falla una carga)
     e.flash = 0.05
@@ -345,6 +373,7 @@ local function hitEnemy(e, dmg, dir, heavy)
   local ready = st == 'chase' or st == 'patrol' or st == 'block' or st == 'hurt' or st == 'feint'
   if e.gmax > 0 and e.guard > 0 and st ~= 'stun' and st ~= 'dead' and (monk or (dir ~= e.face and ready)) then
     local chance = e.kind == 'elite' and (e.combo >= 1 and 0.85 or 0.35) or (e.combo >= 1 and 0.65 or 0)
+    if e.sub == 'alumno' then chance = e.combo >= 1 and 0.9 or 0.6 end                 -- los alumnos de la escuela paran casi todo
     if big or monk or st == 'block' or rnd() < chance then
       e.guard = big and 0 or e.guard - (heavy and 2 or 1); e.gT = 0
       e.flash = 0.05; e.vx = dir*150; e.face = -dir
@@ -475,7 +504,7 @@ local function startRewind(auto)
   G.rewN = G.rewN - 1
   G.rew = {n=0, acc=0, auto=auto}
   local p = G.p
-  p.dead = false; p.atk = nil; p.dashT = 0; p.parryT = 0; p.rope = nil; p.hurtT = 0; p.sliding = false; p.splashed = nil; p.hang = nil; p.climb = nil
+  p.dead = false; p.atk = nil; p.dashT = 0; p.parryT = 0; p.rope = nil; p.swing = nil; p.hurtT = 0; p.sliding = false; p.splashed = nil; p.hang = nil; p.climb = nil
   G.rew.snd = S.play('rewind', 0.6)
   E.event('rewind', auto)
   return true
@@ -541,6 +570,61 @@ local function updatePlayer(dt, I)
       if blocked then p.x = p.x - r.dir*6; p.vx = 0 end
     else
       if rnd() < dt*20 then fx{kind='spark', x=px, y=py, vx=-r.dir*120, vy=-40, life=0.2, max=0.2, grav=300, size=1.5} end
+      return
+    end
+  end
+
+  -- el garfio de la Urraca (capítulo 4): saltando cerca de una argolla (L.hooks), la soga se engancha y Montiel se balancea
+  -- como un péndulo. Se suelta solo al subir por el otro lado, o antes con SALTO.
+  p.swingCD = max(0, (p.swingCD or 0)-dt)
+  if p.swing then
+    local w = p.swing
+    w.t = w.t + dt
+    w.om = w.om - (2200/w.len)*math.sin(w.a)*dt
+    w.a = w.a + w.om*dt
+    local hx, hy = w.x + math.sin(w.a)*w.len, w.y + math.cos(w.a)*w.len
+    p.x = hx - p.w/2; p.y = hy - 6
+    p.face = w.dir; p.ground = false; p.support = nil; p.atk = nil; p.sliding = false; p.dashT = 0
+    p.vx = w.len*w.om*math.cos(w.a); p.vy = -w.len*w.om*math.sin(w.a)
+    local blocked = false
+    for _, s in ipairs(L.solids) do
+      if not s.oneway and not s.gone and overlap(p.x, p.y, p.w, p.h, s.x, s.y, s.w, s.h) then blocked = true; break end
+    end
+    local auto = w.a*w.dir > 0.85 or (w.a*w.dir > 0.1 and w.om*w.dir <= 0)
+    if blocked or auto or (w.t > 0.12 and (I.jumpP or I.dashP)) then
+      p.swing = nil; p.swingCD = 0.3; p.buf = 0; p.jumps = 1; p.airDash = true
+      if blocked then p.x = p.x - w.dir*8; p.vx = 0; p.vy = 0
+      else
+        -- sale despedido hacia delante y arriba, con brío de sobra para llegar a la argolla siguiente
+        local sp = max(760, sqrt(p.vx*p.vx + p.vy*p.vy))
+        local ang = max(0.45, min(0.95, w.a*w.dir))
+        p.vx = w.dir*math.cos(ang)*sp; p.vy = -math.sin(ang)*sp
+        p.lockT = 0.12
+        S.play('jump', 0.4, 1.2)
+      end
+      E.event('unhook', w)
+    else
+      return
+    end
+  elseif L.hooks and I.jumpP and not p.ground and p.coyote <= 0 and p.wallT <= 0 and p.swingCD <= 0 and not p.hang and not p.climb and p.hurtT <= 0 then
+    local hx, hy = p.x+p.w/2, p.y+6
+    local best, bd
+    for _, h in ipairs(L.hooks) do
+      local dx, dy = h.x-hx, h.y-hy
+      local d = sqrt(dx*dx+dy*dy)
+      if d < 340 and dy < -40 and (not bd or d < bd) then best, bd = h, d end
+    end
+    if best then
+      local len = max(130, bd)
+      local a0 = math.atan2(hx-best.x, hy-best.y)
+      local dir = (abs(p.vx) > 60 and sign(p.vx)) or p.face
+      -- brío mínimo para subir por el otro lado, venga como venga
+      local need = sqrt(max(0, 2*(2200/len)*(math.cos(a0) - math.cos(1.1)))) + 0.35
+      local om = (p.vx*math.cos(a0) - p.vy*math.sin(a0))/len
+      p.swing = {x=best.x, y=best.y, len=len, a=a0, om=dir*max(abs(om), need), dir=dir, t=0, hook=best}
+      p.atk = nil; p.dashT = 0; p.parryT = 0; p.buf = 0; p.hold = 0; p.charged = false
+      S.play('rope', 0.7, 1.2)
+      E.event('hook', best)
       return
     end
   end
@@ -1308,6 +1392,16 @@ function G.step(dt, I)
       tr.a = a; tr.tx = tr.x + math.sin(a)*tr.len; tr.ty = tr.y + math.cos(a)*tr.len
       if not p.dead and p.inv <= 0 and overlap(p.x+3, p.y+4, p.w-6, p.h-6, tr.tx-19, tr.ty-19, 38, 38) then
         hurtPlayer(pcx < tr.tx and -1 or 1)
+      end
+    elseif tr.kind == 'hammer' then
+      -- martinete de la forja: sube despacio y cae de golpe. hy = lo que ha bajado la maza (0 arriba, drop abajo)
+      local u = (G.t/tr.T + (tr.ph or 0)) % 1
+      local was = tr.hy or 0
+      tr.hy = u < 0.55 and 0 or (u < 0.63 and tr.drop*(u-0.55)/0.08 or (u < 0.75 and tr.drop or tr.drop*(1-(u-0.75)/0.25)))
+      tr.fall = u >= 0.55 and u < 0.75
+      if was < tr.drop and tr.hy >= tr.drop and abs(tr.x-p.x) < 900 then S.play('thud', 0.5, 0.7); G.shake = max(G.shake, 3) end
+      if tr.fall and not p.dead and p.inv <= 0 and overlap(p.x+3, p.y+4, p.w-6, p.h-6, tr.x-tr.w/2, tr.y+tr.hy-60, tr.w, 60) then
+        hurtPlayer(pcx < tr.x and -1 or 1)
       end
     elseif tr.kind == 'darts' then
       local k = math.floor(G.t/tr.T + (tr.ph or 0))
