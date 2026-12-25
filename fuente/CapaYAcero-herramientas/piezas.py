@@ -109,6 +109,21 @@ s += hoja('cocinas', 'cocinas', ['fireplace', 'ktable', 'coppers', 'barrels3', '
 # capítulo 4 (2.30): Luján y el alumno de la escuela; la calle del Corpus, la forja, el patio y la tarasca (tres piezas sueltas en una lámina 3:1)
 for k in 'lujan', 'alumno':
     if os.path.exists(f'{D}/{k}.png'): s += hoja(k, 'pj_'+k, PJ, 3, 512)
+# los alumnos no son todos iguales: dos variantes de la misma hoja con otro pelo y otro color de faja, calzas y capa
+def variante(dst, tono, sat, pelo):
+    im = Image.open(f'{J}/img/pj_alumno.png'); a = np.asarray(im).copy()
+    hsv = np.asarray(im.convert('RGB').convert('HSV')).astype(float)
+    azul = (hsv[..., 0] > 140) & (hsv[..., 0] < 185) & (hsv[..., 1] > 70)
+    hsv[..., 0][azul] = tono; hsv[..., 1][azul] *= sat
+    rgb = np.asarray(Image.fromarray(hsv.clip(0, 255).astype('u1'), 'HSV').convert('RGB')).astype(float)
+    cab = np.zeros(azul.shape, bool); cab[:160, :160] = True                      # la casilla de la cabeza
+    osc = cab & (rgb.max(2) < 95) & ~azul                                         # el pelo y el bigote, que son lo oscuro
+    lum = rgb[osc].mean(1, keepdims=True)/95
+    rgb[osc] = np.array(pelo)*(0.35 + lum*0.9)
+    a[..., :3] = rgb.clip(0, 255).astype('u1'); Image.fromarray(a).save(f'{J}/img/{dst}.png')
+    return s[s.index('  pj_alumno = '):].split('\n')[0].replace('pj_alumno', dst) + '\n'
+s += variante('pj_alumno2', 75, 0.8, (196, 150, 84))      # rubio, de verde
+s += variante('pj_alumno3', 12, 0.9, (150, 78, 44))       # pelirrojo, de granate
 s += hoja('toldos', 'toldos', ['awning', 'awningOld', 'ring', 'grapple', 'balcloth', 'garland', 'flowers', 'altar', 'crowd', 'drummers', 'crucifer', 'acolytes',
           'giant', 'canopy', 'thyme', 'barrier'], 4, 1024)
 s += hoja('forja', 'forja', ['mace', 'mbeam', 'anvil', 'grind', 'trestle', 'quench', 'forge', 'bellows', 'blades', 'crates3', 'crate1', 'bars',

@@ -348,6 +348,15 @@ function C.back(G, E, t, A)
     P('coal', 15850, y, nil, 66)
     for _, tr in ipairs(G.L.traps) do if tr.kind == 'hammer' then P('anvil', tr.x, y, 124, 46, 0.8) end end
     for _, x in ipairs{13560, 14520, 15360, 15900} do T.spr('hlamp', x, 330, nil, 96, 0.5, 0, 0, 1, 1) end
+    -- los hastiales: la forja es un edificio, y se entra y se sale por un portón bajo su muro de piedra
+    for _, ex in ipairs{13400, 16300} do
+      if on(ex - 90, ex + 90) then
+        K.wall(ex - 70, -400, 140, 944, 'stone', 7); K.shadeDown(ex - 70, -400, 140, 944)
+        K.fill('wood', ex - 84, 540, 168, 26, WOOD, 0.8, ex - 84, 540, 256)
+        lg.setColor(0, 0, 0, 0.4); lg.rectangle('fill', ex - 84, 562, 168, 5)
+        K.cornice(ex - 70, 534, 140)
+      end
+    end
   end
   -- 6 y 7. el patio de la escuela
   if on(18810, 21900) then

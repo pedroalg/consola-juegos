@@ -188,7 +188,8 @@ local function newEnemy(d)
   -- variantes (capítulo 2): sub = 'thug' (matón: arena y pincha), 'club' (garrote que no se para), 'twin' (los Cordero)
   if d.sub then
     e.sub, e.skin, e.sc, e.label, e.side = d.sub, d.skin, d.sc, d.label, d.side
-    if d.sub == 'lujan' or d.sub == 'alumno' then e.skin = d.sub end   -- capítulo 4: el maestro y sus alumnos tienen figura propia
+    if d.sub == 'lujan' then e.skin = 'lujan' end                       -- capítulo 4: el maestro y sus alumnos tienen figura propia
+    if d.sub == 'alumno' then e.skin = ({'alumno', 'alumno2', 'alumno3'})[e.voice]; e.sc = ({1, 1.06, 0.95})[e.voice] end   -- tres alumnos distintos, cada uno con su voz
     e.gmax = d.gmax or 0; e.guard = e.gmax
     if d.hp then e.hp = d.hp; e.maxhp = d.hp end
     e.sandCD = L.sand and (d.sub == 'twin' and 3 or 0) or 1e9   -- la arena a los ojos se quitó (no se entendía): solo si el nivel pone L.sand
