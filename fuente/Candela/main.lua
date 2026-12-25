@@ -9,7 +9,7 @@ local J = {pantalla = 'portada', t = 0}
 
 -- Ajustes ----------------------------------------------------------------------
 local FABRICA = {hora = 1, camara = 1, zoom = 5, trafico = 2, gente = 2, calidad = 3, sonido = 1, fluidez = 1}
-local LIM = {hora = {1, 4}, camara = {1, 2}, zoom = {1, 9}, trafico = {1, 3}, gente = {1, 3}, calidad = {1, 3}, sonido = {0, 1}, fluidez = {0, 1}}
+local LIM = {hora = {1, 4}, camara = {1, 6}, zoom = {1, 9}, trafico = {1, 3}, gente = {1, 3}, calidad = {1, 3}, sonido = {0, 1}, fluidez = {0, 1}}
 local aj = {}
 local function aplica()
   Mu.modo, Mu.zoom, Mu.calidad = J.pantalla == 'portada' and 1 or aj.camara, aj.zoom, aj.calidad
@@ -61,7 +61,7 @@ local carteles = {}
 local function anuncia(s, n) carteles[1] = {s = s, t = 0, n = n or 40} end
 local zona, zonaT = nil, 0
 local cercano                                            -- coche al que se puede subir
-local INICIO = {Q.d.X[4] - 37, Q.d.Y[4] - 7.7}            -- al sur de la Puerta del Sol
+local INICIO = Q.d.inicio                               -- en la Puerta del Sol
 local function foco() return M.yo or M.con or G.yo end
 local function enCalle() return Go.dentro and Go.proxy or foco() end      -- dentro de un local, para la ciudad sigo en su puerta
 -- semilla: solo a dobles; con la misma, los coches aparcados salen iguales en las dos consolas
@@ -358,7 +358,7 @@ J.menus = {
     {n = 'Volver a la plaza', a = function() if R.dentro then planta(INICIO[1], INICIO[2]) else empieza(); sigue(); Mu.sigue(foco(), false, 0, true) end end}, {n = 'Salir', a = function() R.sal(true); empieza(); abre 'portada' end}},
   ajustes = {
     lista('Hora', 'hora', {'Pasa el día', 'Mañana', 'Atardecer', 'Noche'}, 'Pasa el día: un día entero dura 14 minutos'),
-    lista('Cámara', 'camara', {'Desde arriba', 'Detrás'}, 'Desde arriba, siempre mirando al norte; o baja y detrás de ti'),
+    lista('Cámara', 'camara', {'Desde arriba', 'Detrás', 'Persecución', 'Arriba y gira', 'Cenital', 'Inclinada'}, 'Persecución: baja y pegada a ti, a ras de calle. Desde arriba, Cenital e Inclinada miran siempre al norte'),
     {n = 'Zoom', barra = true, ayuda = 'Más alto: la cámara se acerca', v = function() return aj.zoom end, c = function(d) aj.zoom = max(1, min(9, aj.zoom + d)) end},
     lista('Tráfico', 'trafico', {'Poco', 'Normal', 'Mucho'}, 'Coches en marcha a tu alrededor'),
     lista('Gente', 'gente', {'Poca', 'Normal', 'Mucha'}, 'Personas paseando a tu alrededor'),
@@ -401,23 +401,15 @@ local function minimapa(x, y, l)
   local r, D = l / 2, Q.d
   local esc = l / 170                                    -- 170 m de lado
   if not planoMini then
-    planoMini = lg.newCanvas((D.lim[3] - D.lim[1]) * 2, (D.lim[4] - D.lim[2]) * 2, {dpiscale = 1})
-    lg.push('all'); lg.reset(); lg.setCanvas(planoMini); lg.clear(.80, .76, .66)
-    lg.scale(2); lg.translate(40, 44)
-    lg.setColor(.62, .76, .50); lg.rectangle('fill', -40, D.costa, 900, 200); lg.setColor(.30, .62, .74); lg.rectangle('fill', -40, D.costa + 16, 900, 34)
-    lg.setColor(.97, .96, .93); lg.rectangle('fill', D.X[1] - 6, D.Y[1] - 6, D.X[#D.X] - D.X[1] + 12, D.Y[#D.Y] - D.Y[1] + 12)
-    for k, m in ipairs(D.manzanas) do if m.calle then lg.setColor(VERDES[k] and {.62, .76, .50} or {.80, .76, .66}); lg.rectangle('fill', m.r[1], m.r[2], m.r[3] - m.r[1], m.r[4] - m.r[2], 3) end end
-    lg.setColor(.66, .60, .52)
-    for _, c in ipairs(D.cajas) do local w, h = c[3] - c[1], c[4] - c[2]; if w > 5 and h > 5 and w < 60 and h < 60 then lg.rectangle('fill', c[1], c[2], w, h) end end
-    lg.pop()
+    planoMini = lg.newImage('datos/minimapa.png')
   end
   local o = enCalle()
   lg.push(); lg.translate(x + r, y + r)
   lg.stencil(function() lg.circle('fill', 0, 0, r) end, 'replace', 1); lg.setStencilTest('greater', 0)
   lg.push()
-  if Mu.modo == 2 then lg.rotate(-Mu.cam.rumbo - pi / 2) end
+  if Mu.gira then lg.rotate(-Mu.cam.rumbo - pi / 2) end
   lg.scale(esc); lg.translate(-o.x, -o.y)
-  lg.setColor(1, 1, 1, .92); lg.draw(planoMini, -40, -44, 0, .5)
+  lg.setColor(1, 1, 1, .92); lg.draw(planoMini, 0, 0)
   for _, c in ipairs(M.cerca) do
     if c.sirena then lg.setColor(1, 1, 1); lg.circle('fill', c.x, c.y, 5.2); if J.t % .5 < .25 then lg.setColor(.15, .35, 1) else lg.setColor(1, .15, .12) end; lg.circle('fill', c.x, c.y, 3.8)
     elseif c.ia then lg.setColor(.25, .30, .36); lg.circle('fill', c.x, c.y, 2.6) end
@@ -436,7 +428,7 @@ local function minimapa(x, y, l)
     local dx, dy = otro.x - o.x, otro.y - o.y
     local d = (dx * dx + dy * dy) ^ .5
     if d * esc > r - 4 then
-      local a = math.atan2(dy, dx) - (Mu.modo == 2 and Mu.cam.rumbo + pi / 2 or 0)
+      local a = math.atan2(dy, dx) - (Mu.gira and Mu.cam.rumbo + pi / 2 or 0)
       lg.setColor(MAR); lg.circle('fill', cos(a) * r, sin(a) * r, 11); lg.setColor(AMAR); lg.circle('fill', cos(a) * r, sin(a) * r, 8)
     end
   end
@@ -447,7 +439,7 @@ local function minimapa(x, y, l)
   if mx then                                               -- el destino, en el borde si cae fuera
     local dx, dy = mx - o.x, my - o.y
     if (dx * dx + dy * dy) ^ .5 * esc > r - 4 then
-      local a = math.atan2(dy, dx) - (Mu.modo == 2 and Mu.cam.rumbo + pi / 2 or 0)
+      local a = math.atan2(dy, dx) - (Mu.gira and Mu.cam.rumbo + pi / 2 or 0)
       lg.setColor(MAR); lg.circle('fill', cos(a) * r, sin(a) * r, 11); lg.setColor(CORAL); lg.circle('fill', cos(a) * r, sin(a) * r, 8)
     end
   end
@@ -690,7 +682,7 @@ function love.keypressed(k)
     if k == 'return' or k == 'kpenter' or k == 'e' or k == 'f' then J.puerta()
     elseif k == 'escape' or k == 'p' then pausa()
     elseif k == 'h' then J.claxon()
-    elseif k == 'c' then aj.camara = 3 - aj.camara; tocado() end
+    elseif k == 'c' then aj.camara = aj.camara % 6 + 1; tocado() end
     return
   end
   if k == 'up' or k == 'w' then menuMueve(-1) elseif k == 'down' or k == 's' then menuMueve(1)
@@ -704,7 +696,7 @@ function love.gamepadpressed(j, b)
     if b == 'y' then J.puerta()
     elseif b == 'start' and not j:isGamepadDown 'back' then pausa()
     elseif b == 'leftshoulder' then J.claxon()
-    elseif b == 'rightstick' then aj.camara = 3 - aj.camara; tocado() end
+    elseif b == 'rightstick' then aj.camara = aj.camara % 6 + 1; tocado() end
     return
   end
   if b == 'dpup' then menuMueve(-1) elseif b == 'dpdown' then menuMueve(1) elseif b == 'dpleft' then menuCambia(-1) elseif b == 'dpright' then menuCambia(1)

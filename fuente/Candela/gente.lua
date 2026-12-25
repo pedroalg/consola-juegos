@@ -3,7 +3,6 @@ local Q, M = require 'ciudad', require 'coches'
 local min, max, abs, sqrt, sin, cos, atan2, floor, pi, exp = math.min, math.max, math.abs, math.sqrt, math.sin, math.cos, math.atan2, math.floor, math.pi, math.exp
 local rnd = love.math.random
 local G = {por = {}, lista = {}, cuantos = 34, cosas = {}, cerca = {}}
-local X, Y, HR, DIR = Q.d.X, Q.d.Y, Q.d.media, Q.DIR
 local function avisa(t, c, v, x, y) local a = M.avisos; a[#a + 1] = {t = t, c = c, v = v or 0, x = x or c.x, y = y or c.y} end
 local function elige(l) return l[rnd(#l)] end
 
@@ -39,34 +38,51 @@ local function persona(tipo, num, ropa)
     c1 = ROPA[floor(ropa / 1000) % 10 + 1], c2 = de(PANT, 100), c3 = de(PIEL, 10), c4 = tipo == 'rizos' and PELO[ropa % 2 + 1] or de(PELO, 1), paso = 1.15 + rnd() * .5}
 end
 
--- Por dónde se anda: cada cruce tiene cuatro esquinas (sx, sy = ±1); se va de esquina a esquina por la acera o por el paso de cebra
-local function esquina(p, i, j, sx, sy) local d = HR + p.sep; return X[i] + sx * d, Y[j] + sy * d end
-local function siguiente(p)
-  local i, j, sx, sy = p.i, p.j, p.sx, p.sy
-  local op = {}
-  local function pon(ni, nj, nsx, nsy, cruza, peso)
-    if ni == p.pi and nj == p.pj and nsx == p.psx and nsy == p.psy then peso = .08 end
-    op[#op + 1] = {ni, nj, nsx, nsy, cruza, peso}
-  end
-  local dx, dy = sx > 0 and 1 or 3, sy > 0 and 2 or 4
-  if Q.calles[i][j][dx] then pon(i + sx, j, -sx, sy, nil, 1) end
-  if Q.calles[i][j][dy] then pon(i, j + sy, sx, -sy, nil, 1) end
-  pon(i, j, -sx, sy, Q.calles[i][j][dy] and dy or nil, .55)          -- cruza la calle vertical de su lado
-  pon(i, j, sx, -sy, Q.calles[i][j][dx] and dx or nil, .55)
-  local s = 0
-  for _, o in ipairs(op) do s = s + o[6] end
-  s = s * rnd()
-  local e = op[#op]
-  for _, o in ipairs(op) do s = s - o[6]; if s <= 0 then e = o break end end
-  p.pi, p.pj, p.psx, p.psy = i, j, sx, sy
-  p.i, p.j, p.sx, p.sy, p.cruza = e[1], e[2], e[3], e[4], e[5]
-  p.mx, p.my = esquina(p, p.i, p.j, p.sx, p.sy)
+-- Por dónde se anda: por la acera de un tramo de calle, de punta a punta (por el medio si la calle es peatonal);
+-- al llegar al cruce se sigue por otra calle o se cruza a la acera de enfrente
+local function orilla(t, s, lado, sep)
+  local x, y, dx, dy = Q.punto(t, s)
+  local d = t.clase == 0 and sep * 1.3 - 1 or t.media + sep
+  x, y = Q.choca(x - dy * d * lado, y + dx * d * lado, .45)
+  return {x, y}
 end
-local function coloca(p, i, j, sx, sy)
-  p.sep = 1.35 + rnd() * 1.35
-  p.i, p.j, p.sx, p.sy, p.pi = i, j, sx, sy, nil
-  p.x, p.y = esquina(p, i, j, sx, sy)
-  repeat siguiente(p) until not p.cruza
+local function camino(p, t, sen, lado)
+  local rec = min(t.L * .3, t.clase == 0 and 1 or t.media + 1.5)
+  local ss = {rec}
+  for i = 2, #t.p - 1 do if t.ac[i] > rec + 1 and t.ac[i] < t.L - rec - 1 then ss[#ss + 1] = t.ac[i] end end
+  ss[#ss + 1] = t.L - rec
+  local cam = {}
+  for i = 1, #ss do cam[i] = orilla(t, ss[sen > 0 and i or #ss + 1 - i], lado, p.sep) end
+  return cam
+end
+local function toma(p, t, sen, lado, cam)
+  p.tr, p.sen, p.lado, p.cam = t, sen, lado, cam
+  local q = table.remove(cam, 1)
+  p.mx, p.my = q[1], q[2]
+end
+local function siguiente(p)
+  if p.cam and #p.cam > 0 then local q = table.remove(p.cam, 1); p.mx, p.my, p.cruza = q[1], q[2], nil; return end
+  local t = p.tr
+  local op = {}
+  for _, s in ipairs(Q.anda[Q.fin(t, p.sen)]) do if s.t ~= t then op[#op + 1] = s end end
+  if #op == 0 or rnd() < .16 then                          -- cruza y vuelve por la acera de enfrente
+    toma(p, t, -p.sen, -p.lado, camino(p, t, -p.sen, -p.lado)); p.cruza = t.clase > 0
+    return
+  end
+  local s = op[rnd(#op)]
+  local a, b = camino(p, s.t, s.s, 1), camino(p, s.t, s.s, -1)
+  local da, db = (a[1][1] - p.x) ^ 2 + (a[1][2] - p.y) ^ 2, (b[1][1] - p.x) ^ 2 + (b[1][2] - p.y) ^ 2
+  local lado = (da < db) == (rnd() < .85) and 1 or -1
+  toma(p, s.t, s.s, lado, lado > 0 and a or b)
+  p.cruza = min(da, db) > 30 or (lado > 0 and da or db) > 30
+end
+local function coloca(p, t)
+  p.sep = .8 + rnd() * 1.3
+  local sen, lado = rnd(2) * 2 - 3, rnd(2) * 2 - 3
+  local cam = camino(p, t, sen, lado)
+  p.x, p.y = cam[1][1], cam[1][2]
+  toma(p, t, sen, lado, cam); if #cam > 0 then siguiente(p) end
+  p.cruza = nil
   local f = rnd()
   p.x, p.y = p.x + (p.mx - p.x) * f, p.y + (p.my - p.y) * f
   p.est, p.t, p.cab, p.giro, p.vz, p.brazos, p.dice = 'anda', 0, 0, 0, 0, 0, nil
@@ -74,13 +90,15 @@ local function coloca(p, i, j, sx, sy)
 end
 -- para quien baja de un coche o ha salido corriendo: vuelve a la esquina más cercana
 local function reengancha(p)
-  local bi, bj, b = 1, 1, 1e9
-  for i = 1, #X do local d = abs(X[i] - p.x); if d < b then b, bi = d, i end end
-  b = 1e9
-  for j = 1, #Y do local d = abs(Y[j] - p.y); if d < b then b, bj = d, j end end
-  p.sep = p.sep or 2
-  p.i, p.j, p.sx, p.sy, p.pi, p.cruza = bi, bj, p.x > X[bi] and 1 or -1, p.y > Y[bj] and 1 or -1, nil, nil
-  p.mx, p.my = esquina(p, p.i, p.j, p.sx, p.sy); p.est = 'anda'
+  p.sep = p.sep or 1.5
+  local t, _, _, lado = Q.tramoDe(p.x, p.y)
+  if not t then p.mx, p.my, p.cam, p.est = p.x, p.y, nil, 'anda'; return end
+  local sen = rnd(2) * 2 - 3
+  local cam = camino(p, t, sen, lado)
+  local bk, bd = 1, 1e9
+  for k, q in ipairs(cam) do local d = (q[1] - p.x) ^ 2 + (q[2] - p.y) ^ 2; if d < bd then bk, bd = k, d end end
+  for _ = 1, min(bk, #cam - 1) - 1 do table.remove(cam, 1) end
+  toma(p, t, sen, lado, cam); p.cruza, p.est = nil, 'anda'
 end
 G.reengancha = reengancha
 function G.dice(p, k, t) if not p.dice or p.dice.t < .2 then local i = rnd(#G.FRASES[k]); p.dice = {s = G.FRASES[k][i], t = t or 2.2, k = k, i = i} end end
@@ -133,10 +151,11 @@ function G.repuebla(px, py, vista, ya)
   end
   for _ = 1, ya and 200 or 5 do
     if #G.lista >= G.cuantos then break end
-    local i, j = rnd(#X), rnd(#Y)
-    if abs(X[i] - px) < 110 and abs(Y[j] - py) < 95 then
+    local l = Q.cercanos(px, py)
+    local t = l[rnd(max(1, #l))]
+    if t and t.L > 8 then
       local p = persona()
-      coloca(p, i, j, rnd(2) * 2 - 3, rnd(2) * 2 - 3)
+      coloca(p, t)
       if (p.x - px) ^ 2 + (p.y - py) ^ 2 < radio ^ 2 and (ya or not vista(p.x, p.y, 2)) then G.pon(p) end
     end
   end
@@ -196,13 +215,7 @@ local function paseante(p, dt)
   if p.est == 'anda' then
     local dx, dy = p.mx - p.x, p.my - p.y
     local d = sqrt(dx * dx + dy * dy)
-    if d < .3 then siguiente(p); return end
-    if p.cruza and not p.cruzando then
-      -- espera a que la calle que cruza tenga el semáforo en rojo
-      local op = (p.cruza + 1) % 4 + 1                   -- los coches que llegan por ese brazo circulan en sentido contrario
-      if Q.semaforo(p.i, p.j, op) ~= 'r' then mueve(p, 0, 0, dt); return end
-      p.cruzando = true
-    elseif not p.cruza then p.cruzando = false end
+    if d < .3 then if p.tr then siguiente(p) else mueve(p, 0, 0, dt) end return end
     local v = p.paso * (p.cruza and 1.35 or 1)
     mueve(p, dx / d * v, dy / d * v, dt)
   elseif p.est == 'salta' then                          -- se aparta de un salto

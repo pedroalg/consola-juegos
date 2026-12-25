@@ -408,11 +408,15 @@ local vp = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
 local ex, ey, ez = 0, 0, 0
 local Fx, Fy, Fz, Rx, Ry, Ux, Uy, Uz, kx, ky = 0, 0, -1, 1, 0, 0, 0, 0, 1, 1
 -- o: a quién sigue; encoche: si va conduciendo
+-- vistas: gira con el jugador, inclinación en coche y a pie, metros de ancho en coche y a pie, altura a la que mira
+Mu.VISTAS = {{false, 66, 62, 62, 34, .8}, {true, 30, 34, 24, 15, .8}, {true, 14, 16, 11.5, 7, 1.3, .08}, {true, 60, 58, 54, 32, .8}, {false, 86, 86, 74, 42, .8}, {false, 47, 46, 56, 32, .8}}
 function Mu.sigue(o, encoche, dt, ya)
+  local V = Mu.VISTAS[Mu.modo] or Mu.VISTAS[1]
+  Mu.gira = V[1]
   local vx, vy = o.vx or 0, o.vy or 0
   local v = sqrt(vx * vx + vy * vy)
-  local detras = Mu.modo == 2
-  local ade = encoche and (detras and .3 or .55) or .25
+  local detras = V[1]
+  local ade = V[7] or encoche and (detras and .3 or .55) or .25
   if v > 1 then ade = min(ade, (detras and 6 or 10) / v) end
   local ox, oy = o.x + vx * ade, o.y + vy * ade
   local s = ya and 1 or 1 - exp(-dt * 3.2)
@@ -427,12 +431,13 @@ function Mu.sigue(o, encoche, dt, ya)
   local dr = (rumbo - cam.rumbo + pi) % (2 * pi) - pi
   if detras and encoche and abs(dr) > 2.6 and (o.vf or 0) < 3 then dr = 0 end
   cam.rumbo = cam.rumbo + dr * (ya and 1 or 1 - exp(-dt * (detras and 2.4 or 5)))
-  local incl = math.rad(detras and (encoche and 30 or 34) or encoche and 58 or 54)
+  local incl = math.rad(encoche and V[2] or V[3])
   local sc = ya and 1 or 1 - exp(-dt * 2.4)
   cam.incl = cam.incl + (incl - cam.incl) * sc
   local w, h = lg.getDimensions()
-  local ancho = (encoche and (detras and 22 or 42) or (detras and 15 or 24)) * (1 - (Mu.zoom - 5) * .075) * (1 + min(1, v / 34) * (encoche and .26 or .05)) * min(1.08, max(.78, (w / h) / 1.78))
+  local ancho = (encoche and V[4] or V[5]) * (1 - (Mu.zoom - 5) * .075) * (1 + min(1, v / 34) * (encoche and .26 or .05)) * min(1.08, max(.78, (w / h) / 1.78))
   cam.dist = cam.dist + (ancho / 2 / tan(FOV / 2) - cam.dist) * (ya and 1 or 1 - exp(-dt * 1.8))
+  cam.alto = (cam.alto or .8) + (V[6] - (cam.alto or .8)) * sc
   cam.temblor = max(0, (cam.temblor or 0) - dt * 2.4)
 end
 function Mu.tiembla(v) cam.temblor = min(1, max(cam.temblor or 0, v)) end
@@ -445,7 +450,7 @@ local function camara(w, h)
   local q = (cam.temblor or 0) ^ 2 * .5
   local t = love.timer.getTime()
   local tx, ty = cam.x + sin(t * 61) * q, cam.y + sin(t * 47 + 1) * q
-  ex, ey, ez = tx - Fx * cam.dist, ty - Fy * cam.dist, cam.z + .8 - Fz * cam.dist
+  ex, ey, ez = tx - Fx * cam.dist, ty - Fy * cam.dist, cam.z + (cam.alto or .8) - Fz * cam.dist
   kx = 1 / tan(FOV / 2); ky = kx * w / h
   local a, b = (FAR + NEAR) / (FAR - NEAR), -2 * FAR * NEAR / (FAR - NEAR)
   local dR, dU, dF = Rx * ex + Ry * ey, Ux * ex + Uy * ey + Uz * ez, Fx * ex + Fy * ey + Fz * ez
@@ -750,13 +755,12 @@ local function pintaPeaton(ojo, zs, quien, encoche)
   lg.setShader(antes)
 end
 local function pintaSemaforos()
-  for i = 1, #P.X do for j = 1, #P.Y do
-    if Q.grado[i][j] > 2 and visible(P.X[i], P.Y[j], 3, 12) then
-      for d = 1, 4 do
-        if Q.calles[i][j][(d + 1) % 4 + 1] then
-          local q = Q.DIR[d]
-          local f = Q.semaforo(i, j, d)
-          local x, y = P.X[i] + q[1] * 6.80 - q[2] * 7, P.Y[j] + q[2] * 6.80 + q[1] * 7
+  for _, q in ipairs(Q.semaforos) do
+    if visible(q[1], q[2], 3, 6) then
+      do
+        do
+          local f = Q.semaforo(q[4], q[3])
+          local x, y = q[1] - cos(q[3]) * .2, q[2] - sin(q[3]) * .2
           for n, l in ipairs(FASE) do
             local on = l == f
             local cl = CLUZ[l]
@@ -766,7 +770,7 @@ local function pintaSemaforos()
         end
       end
     end
-  end end
+  end
 end
 local function pintaSombras(t, quien, encoche, sx, sy, lado, VUELAN)
   local S = P.sol
@@ -805,8 +809,8 @@ function Mu.dibuja(t, quien, encoche, dt)
   camara(pw, ph)
   lg.push('all'); lg.origin(); lg.setColor(1, 1, 1)
   -- sombras de coches, gente y cosas
-  local lado = Mu.modo == 2 and 76 or cam.dist * 1.15
-  local sx, sy = cam.x + cos(cam.rumbo) * (Mu.modo == 2 and 22 or 3), cam.y + sin(cam.rumbo) * (Mu.modo == 2 and 22 or 3)
+  local lado = Mu.gira and 76 or cam.dist * 1.15
+  local sx, sy = cam.x + cos(cam.rumbo) * (Mu.gira and 22 or 3), cam.y + sin(cam.rumbo) * (Mu.gira and 22 or 3)
   local VUELAN = Mu.calidad > 1 and A.noche < .7 and not DEN
   pintaSombras(t, quien, encoche, sx, sy, lado, VUELAN)
   if NOCHE then pintaHaces(sx, sy, lado) end

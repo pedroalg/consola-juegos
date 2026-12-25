@@ -4,8 +4,6 @@ local min, max, abs, sqrt, sin, cos, atan2, floor, pi, exp = math.min, math.max,
 local rnd = love.math.random
 -- En red cada coche en marcha lo calcula una sola consola: c.rem = lo lleva la otra; c.o = veces que ha cambiado de dueña (manda el mayor); c.hum = lo conduce el otro jugador
 local M = {lista = {}, cerca = {}, avisos = {}, trafico = 20, por = {}}
-local X, Y, HR, DIR = Q.d.X, Q.d.Y, Q.d.media, Q.DIR
-local CARRIL, PARA = 2.0, HR + 5.3                      -- eje del carril y línea de detención, desde el centro del cruce
 
 -- l: separación de los círculos de choque al centro; r: su radio; m: masa
 M.MODELOS = {
@@ -40,51 +38,58 @@ end
 M.crea = nuevo
 function M.pinta(c, ropa) c.ropa, c.c1, c.c2 = ropa, PINTURA[floor(ropa / 10)] or PINTURA[1], C2[ropa % 10] or C2[1] end
 
--- Tráfico: cada coche sigue una lista de puntos que se alarga en cada cruce ------------------
-local function carril(i, j, d, s) local q = DIR[d]; return X[i] + q[1] * s - q[2] * CARRIL, Y[j] + q[2] * s + q[1] * CARRIL end
-local function siguiente(i, j, d)
-  local op, n = {}, 0
-  for k = 1, 4 do
-    if k ~= (d + 1) % 4 + 1 and Q.calles[i][j][k] then local p = k == d and 3 or 2; for _ = 1, p do n = n + 1; op[n] = k end end
-  end
-  return op[rnd(n)]
+-- Tráfico: cada coche sigue una lista de puntos que se alarga en cada cruce. Las calles son las de verdad:
+-- tramos entre nudos (ciudad.lua), muchos de sentido único
+local function siguiente(n, t)                           -- por dónde sale del nudo n quien llega por el tramo t
+  local op, k = {}, 0
+  for _, s in ipairs(Q.sale[n]) do if s.t ~= t then k = k + 1; op[k] = s end end
+  if k == 0 then for _, s in ipairs(Q.sale[n]) do k = k + 1; op[k] = s end end
+  if k > 0 then return op[rnd(k)] end
 end
-local function largo(i, j, d) return d % 2 == 1 and abs(X[i + DIR[d][1]] - X[i]) or abs(Y[j + DIR[d][2]] - Y[j]) end
--- el coche va del cruce (i, j) al siguiente en la dirección d; prepara la recta y el giro que viene después
-local function encamina(c, i, j, d)
-  local L = largo(i, j, d)
-  local ni, nj = i + DIR[d][1], j + DIR[d][2]
-  local nd = siguiente(ni, nj, d)
-  c.i, c.j, c.d, c.L, c.ni, c.nj, c.nd = i, j, d, L, ni, nj, nd
+-- el coche recorre el tramo t en el sentido sen; prepara su carril y la curva hacia el tramo siguiente
+local function encamina(c, t, sen)
+  local ca = Q.carril(t, sen)
+  local n = Q.fin(t, sen)
+  local sig = siguiente(n, t)
+  c.t, c.sen, c.n, c.sig = t, sen, n, sig
   local r = c.ruta
-  r[#r + 1] = {carril(i, j, d, HR + .5)}
-  local ax, ay = carril(i, j, d, L - HR - .5)
-  r[#r + 1] = {ax, ay}
-  if nd ~= d then
-    local bx, by = carril(ni, nj, nd, HR + .5)
-    local cx, cy = ax, by                             -- esquina del giro: donde se cortan los dos carriles
-    if DIR[d][2] == 0 then cx, cy = bx, ay end
-    for k = 1, 4 do local t = k / 5; local u = 1 - t; r[#r + 1] = {u * u * ax + 2 * u * t * cx + t * t * bx, u * u * ay + 2 * u * t * cy + t * t * by} end
+  for i = 1, #ca do r[#r + 1] = ca[i] end
+  local f, a = ca[#ca], ca[#ca - 1]
+  local dx, dy = f[1] - a[1], f[2] - a[2]
+  local l = max(1e-6, sqrt(dx * dx + dy * dy))
+  c.lx, c.ly, c.ldx, c.ldy, c.gira = f[1], f[2], dx / l, dy / l, false
+  if sig then
+    local cb = Q.carril(sig.t, sig.s)
+    local b, b2 = cb[1], cb[2]
+    local ux, uy = b2[1] - b[1], b2[2] - b[2]
+    local lu = max(1e-6, sqrt(ux * ux + uy * uy)); ux, uy = ux / lu, uy / lu
+    local den = c.ldx * uy - c.ldy * ux
+    c.gira = abs(den) > .35
+    local cx, cy = (f[1] + b[1]) / 2, (f[2] + b[2]) / 2
+    if abs(den) > .2 then                                -- esquina del giro: donde se cortan los dos carriles
+      local q = ((b[1] - f[1]) * uy - (b[2] - f[2]) * ux) / den
+      if q > 0 and q < 40 then cx, cy = f[1] + c.ldx * q, f[2] + c.ldy * q end
+    end
+    for k = 1, 4 do local q = k / 5; local u = 1 - q; r[#r + 1] = {u * u * f[1] + 2 * u * q * cx + q * q * b[1], u * u * f[2] + 2 * u * q * cy + q * q * b[2]} end
   end
 end
 -- vuelve a la circulación desde donde esté (coche que me pasa la otra consola)
 local function encarrila(c)
-  local mejor, bi, bj, bd = 1e9
-  for d = 1, 4 do
-    local q = DIR[d]
-    local g = abs((atan2(q[2], q[1]) - c.a + pi) % (2 * pi) - pi)
-    for i = 1, #X do for j = 1, #Y do
-      if Q.calles[i][j][d] then
-        local s = (c.x - X[i]) * q[1] + (c.y - Y[j]) * q[2]
-        local lat = abs(-(c.x - X[i]) * q[2] + (c.y - Y[j]) * q[1] - CARRIL)
-        local e = g * 5 + lat + max(0, -HR - s) * 2 + max(0, s - largo(i, j, d) + HR) * 2
-        if e < mejor then mejor, bi, bj, bd = e, i, j, d end
-      end
-    end end
+  local t, _, s = Q.tramoDe(c.x, c.y, true)
+  if not t then c.ia = false; return end
+  local sen = 1
+  if not t.unico then
+    local _, _, dx, dy = Q.punto(t, s)
+    if dx * cos(c.a) + dy * sin(c.a) < 0 then sen = -1 end
   end
+  if not (t.ok and t.ok[sen]) then c.ia = false; return end
   c.ruta, c.k = {{c.x, c.y}}, 1
-  encamina(c, bi, bj, bd)
-  if (c.x - X[bi]) * DIR[bd][1] + (c.y - Y[bj]) * DIR[bd][2] > HR + .5 then table.remove(c.ruta, 2) end
+  encamina(c, t, sen)
+  local n = #Q.carril(t, sen)
+  for _ = 1, n - 1 do                                    -- quita los puntos del carril que ya ha dejado atrás
+    local p, q = c.ruta[2], c.ruta[3]
+    if q and (p[1] - c.x) * (q[1] - p[1]) + (p[2] - c.y) * (q[2] - p[2]) < 0 then table.remove(c.ruta, 2) else break end
+  end
   c.espera, c.rodea, c.lado, c.pita, c.atras, c.crucero = 0, 0, 0, 0, 0, 7.5 + rnd() * 3
   c.v = max(0, c.vx * cos(c.a) + c.vy * sin(c.a))
 end
@@ -94,15 +99,18 @@ function M.toma(c)
   c.o = c.o + 1
   if c.rem then c.rem, c.hum = nil, nil; c.golpe = c.golpe or 0; if c.ia then encarrila(c) end end
 end
-local function enTrafico(c, i, j, d, s)
+local function enTrafico(c, t, sen, i, f)
   c.ruta, c.k = {}, 1
-  encamina(c, i, j, d)
-  c.x, c.y = carril(i, j, d, s)
-  c.ruta[1] = {c.x, c.y}
-  c.a = atan2(DIR[d][2], DIR[d][1]); c.z = 0
+  encamina(c, t, sen)
+  local r = c.ruta
+  local a, b = r[i], r[i + 1]
+  c.x, c.y = a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f
+  c.a = atan2(b[2] - a[2], b[1] - a[1]); c.z = 0
+  for _ = 1, i do table.remove(r, 1) end
+  table.insert(r, 1, {c.x, c.y})
   c.v = 6; c.vx, c.vy = cos(c.a) * c.v, sin(c.a) * c.v
   c.ia, c.quieto, c.golpe, c.w, c.dir, c.espera, c.rodea, c.lado, c.pita = true, false, 0, 0, 0, 0, 0, 0, 0
-  c.crucero = 7.5 + rnd() * 3; c.desl, c.cab, c.ala = 0, 0, 0; c.atras = 0
+  c.crucero = (t.media >= 5 and 8.5 or 6) + rnd() * 2.5; c.desl, c.cab, c.ala = 0, 0, 0; c.atras = 0
 end
 local function libre(x, y, r)
   for _, o in ipairs(M.cerca) do if (o.x - x) ^ 2 + (o.y - y) ^ 2 < r * r then return false end end
@@ -110,16 +118,18 @@ local function libre(x, y, r)
 end
 -- busca un hueco en algún carril a una distancia de (px, py), fuera de la vista
 local function sitio(px, py, d0, d1, vista)
+  local l = Q.cercanos(px, py)
+  if #l == 0 then return end
   for _ = 1, 24 do
-    local i, j, d = rnd(#X), rnd(#Y), rnd(4)
-    if Q.calles[i][j][d] then
-      local L = largo(i, j, d)
-      if L > 2 * PARA + 4 then
-        local s = PARA + rnd() * (L - 2 * PARA)
-        local x, y = carril(i, j, d, s)
-        local q = sqrt((x - px) ^ 2 + (y - py) ^ 2)
-        if q > d0 and q < d1 and not vista(x, y, 4) and libre(x, y, 11) then return i, j, d, s end
-      end
+    local t = l[rnd(#l)]
+    local sen = (t.unico or rnd() < .5) and 1 or -1
+    if t.L > 16 and t.ok and t.ok[sen] then
+      local ca = Q.carril(t, sen)
+      local i, f = rnd(#ca - 1), rnd()
+      local a, b = ca[i], ca[i + 1]
+      local x, y = a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f
+      local q = sqrt((x - px) ^ 2 + (y - py) ^ 2)
+      if q > d0 and q < d1 and not vista(x, y, 4) and libre(x, y, 11) then return t, sen, i, f end
     end
   end
 end
@@ -138,9 +148,9 @@ function M.nueva(px, py)
   id, idt, salto = 0, M.turno or 1000, M.turno and 2 or 1
   M.lista, M.avisos, M.por, M.cerca, M.yo, M.con = {}, {}, {}, {}, nil, nil
   for _, p in ipairs(Q.d.aparcados) do
-    if not (abs(p[1] - Q.d.bus[1]) < 9 and abs(p[2] - Q.d.bus[2]) < 16) then nuevo(REPARTO[rnd(#REPARTO)], p[1], p[2], p[3] + (rnd() - .5) * .05) end
+    nuevo(REPARTO[rnd(#REPARTO)], p[1], p[2], p[3] + (rnd() - .5) * .05)
   end
-  nuevo(7, Q.d.bus[1], Q.d.bus[2], pi)                  -- el autobús, en las cocheras de Atocha
+  if Q.d.bus then nuevo(7, Q.d.bus[1], Q.d.bus[2], Q.d.bus[3] or pi) end      -- el autobús, en su parada
   M.refresca(px, py)
 end
 function M.aparca(mod, x, y, a, ropa) local c = nuevo(mod, x, y, a, nil, ropa); M.cerca[#M.cerca + 1] = c; return c end
@@ -163,11 +173,11 @@ function M.repuebla(px, py, vista, ya)
   for _, c in ipairs(M.lista) do
     if c.ia then
       n = n + 1
-      local lejos = (c.x - px) ^ 2 + (c.y - py) ^ 2 > 105 ^ 2
+      local lejos = (c.x - px) ^ 2 + (c.y - py) ^ 2 > 175 ^ 2
       if c.rem then
       elseif n > M.trafico and not vista(c.x, c.y, 5) then c.sobra = true
       elseif (lejos or (c.espera or 0) > 16) and not vista(c.x, c.y, 5) then
-        local i, j, d, s = sitio(px, py, 34, 95, vista)
+        local i, j, d, s = sitio(px, py, 40, 160, vista)
         if i and not M.turno then enTrafico(c, i, j, d, s); c.danio = 0
         elseif M.turno then c.sobra = true end               -- en red se quita y entra otro nuevo: el mismo número no puede saltar de sitio
       end
@@ -176,7 +186,7 @@ function M.repuebla(px, py, vista, ya)
   for k = #M.lista, 1, -1 do if M.lista[k].sobra then M.quita(k) end end
   for _ = 1, ya and M.trafico or 1 do
     if n < M.trafico then
-      local i, j, d, s = sitio(px, py, ya and 14 or 34, 95, ya and function() return false end or vista)
+      local i, j, d, s = sitio(px, py, ya and 14 or 40, 160, ya and function() return false end or vista)
       if i then idt = idt + salto; local c = nuevo(REPARTO[rnd(#REPARTO)], 0, 0, 0, idt); if M.turno then c.o = 1 end; enTrafico(c, i, j, d, s); M.cerca[#M.cerca + 1] = c; n = n + 1 end
     end
   end
@@ -220,19 +230,14 @@ local function conduce(c, dt)
   -- velocidad que quiere llevar
   local vm = c.crucero
   if abs(e) > .12 then vm = min(vm, 4.6 + max(0, .5 - abs(e)) * 6) end
-  if c.nd ~= c.d then
-    local q = DIR[c.d]
-    local falta = c.L - HR - ((c.x - X[c.i]) * q[1] + (c.y - Y[c.j]) * q[2])
-    if falta < 14 then vm = min(vm, 4.8 + max(0, falta) * .35) end
-  end
-  -- semáforo
-  local q = DIR[c.d]
-  local s = (c.x - X[c.i]) * q[1] + (c.y - Y[c.j]) * q[2]
-  local hasta = c.L - PARA - .4 - c.m.larg - s
+  local falta = (c.lx - c.x) * c.ldx + (c.ly - c.y) * c.ldy          -- lo que queda hasta el final del carril, donde empieza el cruce
+  if c.gira and falta < 14 then vm = min(vm, 4.4 + max(0, falta) * .35) end
+  -- semáforo (o calle sin salida)
+  local hasta = falta - .4 - c.m.larg
   local parado
   if hasta > -1.2 and hasta < 30 then
-    local luz = Q.semaforo(c.ni, c.nj, c.d)
-    if luz == 'r' or luz == 'a' and hasta > c.v * c.v / 14 then vm = min(vm, hasta < .25 and 0 or sqrt(2 * 5 * hasta)); parado = hasta < 1.5 end
+    local luz = c.sig and Q.semaforo(c.n, atan2(c.ldy, c.ldx)) or 'r'
+    if luz == 'r' or luz == 'a' and hasta > c.v * c.v / 14 then vm = min(vm, hasta < .25 and 0 or sqrt(2 * 5 * hasta)); parado = hasta < 1.5 and c.sig end
   end
   -- lo que tiene delante
   local alc = 5 + c.v * 1.1
@@ -282,7 +287,7 @@ local function conduce(c, dt)
   c.vx, c.vy, c.vf, c.desl = cos(c.a) * c.v, sin(c.a) * c.v, c.v, 0
   c.x, c.y = c.x + c.vx * dt, c.y + c.vy * dt
   -- ¿ha entrado en el cruce? prepara el siguiente tramo
-  if s > c.L - HR - 1 then encamina(c, c.ni, c.nj, c.nd) end
+  if falta < 1 and c.sig then encamina(c, c.sig.t, c.sig.s) end
 end
 
 -- Física completa: la del jugador y la de cualquier coche que acaba de recibir un golpe --------------

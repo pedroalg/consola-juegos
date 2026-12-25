@@ -2,59 +2,84 @@
 -- A dobles el encargo es de los dos: cualquiera puede llegar al punto y los dos cobran. El reloj lo lleva quien lo empezó.
 local Q, M, G, R, P = require 'ciudad', require 'coches', require 'gente', require 'red', require 'policia'
 local min, max, abs, sqrt, floor = math.min, math.max, math.abs, math.sqrt, math.floor
-local X, Y, HR = Q.d.X, Q.d.Y, Q.d.media
 local Mi = {dinero = 0, mejoras = {}, hechos = {}, mejor = nil, act = nil, fuera = true, cartel = function() end, suena = function() end, taller = function() end}
+local S = Q.d.sitios
 
-local function esquina(i, j, sx, sy) local x, y = Q.choca(X[i] + sx * (HR + 2.3), Y[j] + sy * (HR + 2.3), .6); return {x, y, 3.6, true} end
-local function cruce(i, j) return {X[i], Y[j], 8, false} end
-local function lejos(g, i, j, n)                         -- un cruce a n calles o más
-  for _ = 1, 60 do local a, b = g:random(#X), g:random(#Y); if abs(a - i) + abs(b - j) >= n then return a, b end end
-  return i > 3 and 1 or #X, j
+-- el nudo con coches más cercano a un punto
+local function nudoDe(x, y)
+  local b, bn = 1e12, 1
+  for n, q in ipairs(Q.nudos) do if #Q.sale[n] > 0 then local d = (q[1] - x) ^ 2 + (q[2] - y) ^ 2; if d < b then b, bn = d, n end end end
+  return bn
+end
+-- un sitio en la acera junto al nudo n (para parar al lado) y el propio cruce (para pasar por él)
+local function esquina(n, g)
+  local l = Q.sale[n]
+  local s = l[g and g:random(#l) or 1]
+  local t = s.t
+  local x, y, dx, dy = Q.punto(t, s.s > 0 and Q.recorte(t) or t.L - Q.recorte(t))
+  local lado = g and g:random(2) * 2 - 3 or 1
+  x, y = Q.choca(x - dy * (t.media + 1.7) * lado, y + dx * (t.media + 1.7) * lado, .6)
+  return {x, y, 3.6, true}
+end
+local function cruce(n) return {Q.nudos[n][1], Q.nudos[n][2], 8, false} end
+local function lejos(g, n, d0, d1)                       -- un nudo a entre d0 y d1 metros
+  local a = Q.nudos[n]
+  for _ = 1, 200 do
+    local m = g:random(#Q.nudos)
+    local b = Q.nudos[m]
+    local d = sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2)
+    if #Q.sale[m] > 1 and d >= d0 and d <= d1 then return m end
+  end
+  return n
+end
+-- un paseo por las calles, respetando los sentidos y sin volver atrás: avanza unos `tanto` metros y devuelve el nudo
+local function pasea(g, n, tanto, de)
+  local hecho = 0
+  for _ = 1, 30 do
+    local op = {}
+    for _, s in ipairs(Q.sale[n]) do if s.t ~= de then op[#op + 1] = s end end
+    if #op == 0 then break end
+    local s = op[g:random(#op)]
+    n, de, hecho = Q.fin(s.t, s.s), s.t, hecho + s.t.L
+    if hecho >= tanto then break end
+  end
+  return n, de
 end
 local function largo(l, x, y) local s = 0; for _, p in ipairs(l) do s = s + abs(p[1] - x) + abs(p[2] - y); x, y = p[1], p[2] end return s end
--- {clave, nombre, quién lo da, cruce y esquina donde espera, hacia dónde mira}
+local N = {}
+for k, q in pairs(S) do N[k] = nudoDe(q[1], q[2]) end
+-- {clave, nombre, quién lo da, nudo donde espera}
 Mi.LISTA = {
-  {k = 'taxi', nombre = 'Taxi', tipo = 'traje', en = {4, 4, -1, -1}, pide = 'Llévame en coche',
-    haz = function(g, m) local i, j = lejos(g, 4, 4, 3); local p = esquina(i, j, g:random(2) * 2 - 3, g:random(2) * 2 - 3); m.puntos = {p}; m.t = largo(m.puntos, m.x, m.y) / 8 + 16; m.premio = 40; m.que = 'Lleva al cliente' end},
-  {k = 'reparto', nombre = 'Reparto', tipo = 'senor', en = {2, 3, 1, 1}, pide = 'Reparte la fruta',
+  {k = 'taxi', nombre = 'Taxi', tipo = 'traje', en = N.taxi, pide = 'Llévame en coche',
+    haz = function(g, m) local p = esquina(lejos(g, N.taxi, 350, 800), g); m.puntos = {p}; m.t = largo(m.puntos, m.x, m.y) / 7 + 20; m.premio = 40; m.que = 'Lleva al cliente' end},
+  {k = 'reparto', nombre = 'Reparto', tipo = 'senor', en = N.reparto, pide = 'Reparte la fruta',
     haz = function(g, m)
-      local i, j = 2, 3; m.puntos = {}
-      for n = 1, 3 do i, j = lejos(g, i, j, 2); m.puntos[n] = esquina(i, j, g:random(2) * 2 - 3, g:random(2) * 2 - 3) end
-      m.t = largo(m.puntos, m.x, m.y) / 8 + 34; m.premio = 90; m.que = 'Entrega'
+      local n = N.reparto; m.puntos = {}
+      for k = 1, 3 do n = lejos(g, n, 200, 450); m.puntos[k] = esquina(n, g) end
+      m.t = largo(m.puntos, m.x, m.y) / 7 + 40; m.premio = 90; m.que = 'Entrega'
     end},
-  {k = 'carrera', nombre = 'Contrarreloj', tipo = 'corredora', en = {4, 2, 1, 1}, pide = 'Da la vuelta a tiempo',
+  {k = 'carrera', nombre = 'Contrarreloj', tipo = 'corredora', en = N.carrera, pide = 'Da la vuelta a tiempo',
     haz = function(g, m)                                 -- un paseo por las calles sin volver atrás, y regreso
-      local i, j, pd = 4, 2, 0; m.puntos = {}
-      for n = 1, 7 do
-        local op = {}
-        for d = 1, 4 do if Q.calles[i][j][d] and d ~= (pd + 1) % 4 + 1 then op[#op + 1] = d end end
-        local d = op[g:random(#op)]; i, j, pd = i + Q.DIR[d][1], j + Q.DIR[d][2], d
-        m.puntos[n] = cruce(i, j)
-      end
-      m.puntos[8] = cruce(4, 2); m.t = largo(m.puntos, m.x, m.y) / 10.5 + 14; m.premio = 70; m.que = 'Control'; m.cuenta = true
+      local n, de = N.carrera, nil; m.puntos = {}
+      for k = 1, 7 do n, de = pasea(g, n, 110, de); m.puntos[k] = cruce(n) end
+      m.puntos[8] = cruce(N.carrera); m.t = largo(m.puntos, m.x, m.y) / 9 + 20; m.premio = 70; m.que = 'Control'; m.cuenta = true
     end},
-  {k = 'fuga', nombre = 'Fuga', tipo = 'rizos', en = {5, 3, -1, 1}, pide = 'Despista a la policía',
+  {k = 'fuga', nombre = 'Fuga', tipo = 'rizos', en = N.fuga, pide = 'Despista a la policía',
     haz = function(g, m) m.puntos = {}; m.t = 150; m.premio = 120; m.que = 'Despista a la policía'; m.fuga = true end},
-  {k = 'bus', nombre = 'Autobús', tipo = 'abuela', pos = {Q.d.bus[1] - 8, Q.d.bus[2] + 10}, bus = true, pide = 'Haz la línea con el autobús',
+  {k = 'bus', nombre = 'Autobús', tipo = 'abuela', pos = {Q.d.bus[1] + Q.d.bus[4] * 3.2, Q.d.bus[2] + Q.d.bus[5] * 3.2}, bus = true, pide = 'Haz la línea con el autobús',
     haz = function(g, m)
-      local i, j, pd = 5, 5, 0; m.puntos = {}
-      for n = 1, 5 do
-        for _ = 1, 2 do
-          local op = {}
-          for d = 1, 4 do if Q.calles[i][j][d] and d ~= (pd + 1) % 4 + 1 then op[#op + 1] = d end end
-          local d = op[g:random(#op)]; i, j, pd = i + Q.DIR[d][1], j + Q.DIR[d][2], d
-        end
-        m.puntos[n] = esquina(i, j, g:random(2) * 2 - 3, g:random(2) * 2 - 3)
-      end
-      m.t = largo(m.puntos, m.x, m.y) / 6.5 + 70; m.premio = 160; m.que = 'Parada'
+      local n, de = N.bus, nil; m.puntos = {}
+      for k = 1, 5 do n, de = pasea(g, n, 220, de); m.puntos[k] = esquina(n, g) end
+      m.t = largo(m.puntos, m.x, m.y) / 5.5 + 80; m.premio = 160; m.que = 'Parada'
     end},
 }
 -- talleres: aquí se gasta el dinero
-Mi.TALLERES = {esquina(3, 2, -1, 1), esquina(5, 4, 1, -1), esquina(2, 5, 1, -1), esquina(7, 4, 1, 1)}
+Mi.TALLERES = {esquina(N.taller1), esquina(N.taller2), esquina(N.taller3), esquina(N.taller4)}
 Mi.PRECIOS = {{k = 'zapas', n = 'Zapatillas de correr', p = 150, ayuda = 'Corres más que los guardias, de sobra'}, {k = 'abogado', n = 'Un buen abogado', p = 250, ayuda = 'Las multas te salen a mitad de precio'}, {k = 'motor', n = 'Motor trucado', p = 400, ayuda = 'Cualquier coche que conduzcas corre y acelera más'}}
 for n, l in ipairs(Mi.LISTA) do
-  local p = l.pos and {Q.choca(l.pos[1], l.pos[2], .6)} or esquina(unpack(l.en)); l.x, l.y, l.n = p[1], p[2], n
-  l.a = l.pos and -math.pi / 2 or math.atan2(Y[l.en[2]] - l.y, X[l.en[1]] - l.x)
+  local p = l.pos and {Q.choca(l.pos[1], l.pos[2], .6)} or esquina(l.en); l.x, l.y, l.n = p[1], p[2], n
+  local c = l.pos and Q.d.bus or Q.nudos[l.en]
+  l.a = math.atan2(c[2] - l.y, c[1] - l.x)
 end
 
 -- Guardado ----------------------------------------------------------------------------

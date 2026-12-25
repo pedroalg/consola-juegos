@@ -22,12 +22,12 @@ return function(J, aj, aplica)
   local teclas = {}
   love.keyboard.isDown = function(...) for _, k in ipairs{...} do if teclas[k] then return true end end return false end
   if modo == 'fotos' then
-    local sitios = {{'sol', 198, 119}, {'plazamayor', 129, 210}, {'palacio', 70, 121}, {'alcala', 395, 56}, {'retiro', 372, 110}, {'granvia', 200, 30}, {'prado', 336, 131}, {'atocha', 270, 270}, {'rio', 200, 324}, {'rastro', 129, 270}, {'borde', 32, 32}, {'esquina', 508, 322}}
+    local sitios = {{'sol', 1040, 560}, {'plazamayor', 729, 668}, {'oriente', 330, 330}, {'opera', 568, 366}, {'callao', 864, 170}, {'granvia', 1280, 215}, {'cibeles', 1920, 250}, {'neptuno', 1856, 690}, {'latina', 480, 1010}, {'letras', 1420, 760}, {'mayor', 800, 560}, {'alcala', 1500, 330}}
     local L = {function() pasa(30); love.keypressed 'return'; pasa(60); return 'a-inicio' end}
     for i, s in ipairs(sitios) do L[#L + 1] = function()
-      if not M.yo then J.sube(); if not M.yo then G.yo.x, G.yo.y = 201, 202.9; pasa(2); J.sube() end end
-      pon(s[2], s[3], 0); pasa(50); return string.format('b%02d-%s', i, s[1]) end end
-    for i, s in ipairs{{129, 190}, {405, 78}, {198, 170}, {250, 346}, {336, 180}, {75, 122}, {405, 150}} do L[#L + 1] = function() apie(s[1], s[2]); pasa(40); return 'c' .. i end end
+      if not M.yo then J.sube(); if not M.yo then local c = M.aparca(4, G.yo.x + 2, G.yo.y, 0); pasa(2); J.sube() end end
+      local t, _, q = Q.tramoDe(s[2], s[3], true); local x, y, dx, dy = Q.punto(t, q); pon(x, y, math.atan2(dy, dx)); pasa(50); return string.format('b%02d-%s', i, s[1]) end end
+    for i, s in ipairs{{1051, 530}, {729, 690}, {864, 180}} do L[#L + 1] = function() local x, y = Q.choca(s[1], s[2], 1); apie(x, y); pasa(40); return 'c' .. i end end
     return serie(L)
   end
   if modo == 'accion' then                               -- escenas: edificios que tapan, derrape, atropello, trastos y cámara de detrás
@@ -78,58 +78,68 @@ return function(J, aj, aplica)
       function() pasa(240); di('banco: tres estrellas', Go.hecho and P.nivel == 3, P.nivel); Go.sale(); pasa(5); di('fuera me buscan con tres estrellas', P.nivel == 3 and not Go.dentro); pasa(420); di('llegan las patrullas', #P.patrullas > 0 or P.preso > 0, #P.patrullas); return 'g8' end}
   end
   if modo == 'poli' then                                 -- persecuciones, detención, fuga y los cuatro encargos
+    local function K(x, y) local t, _, s = Q.tramoDe(x, y, true); local a, b = Q.punto(t, s); return a, b end
+    local AX, AY = K(1100, 420); local BX, BY = K(300, 900); local CX, CY = K(1800, 300); local IX, IY = Q.d.inicio[1], Q.d.inicio[2]
     local function di(n, ok, x) print((ok and 'bien  ' or 'MAL   ') .. n .. (x and '  ' .. x or '')) end
     local function hasta(seg, f) for i = 1, seg * 60 do pasa(1); if f() then return i / 60 end end end
     local function alcoche(x, y) if M.yo then pon(x, y, 0) return end; M.con = nil; local c = M.crea(4, x, y, 0); c.quieto = false; M.yo = c; M.cerca[#M.cerca + 1] = c; G.yo.est = 'pie'; pon(x, y, 0) end
     local function cerca() local d = 1e9; local o = M.yo or G.yo; for _, c in ipairs(P.patrullas) do d = math.min(d, ((c.x - o.x) ^ 2 + (c.y - o.y) ^ 2) ^ .5) end return d end
-    return serie{function() J.sigue(); G.yo.x, G.yo.y = 201, 202.9; M.refresca(213, 190); pasa(2); J.sube(); di('en el coche', M.yo ~= nil)
+    return serie{function() J.sigue(); G.yo.x, G.yo.y = IX + 5, IY + 1; M.refresca(IX, IY); pasa(2); J.sube(); di('en el coche', M.yo ~= nil)
+        P.delito(1); if os.getenv 'DEP' then for k = 1, 12 do pasa(300); local o = M.yo; io.write(string.format('yo %.0f,%.0f ', o.x, o.y)); for _, c in ipairs(P.patrullas) do io.write(string.format('| %.0f,%.0f v%.1f a%.2f sdf%.1f ', c.x, c.y, c.vf or 0, c.a, Q.sdf(c.x, c.y))) end print(#P.patrullas) end end
         P.delito(1); local t = hasta(60, function() return cerca() < 22 end); di('llega una patrulla', t ~= nil, t and t .. ' s'); return 'o1' end,
       function() local t = hasta(40, function() return P.preso > 0 end); di('me detiene parado en el coche', t ~= nil and not M.yo, tostring(t)); pasa(20); return 'o2' end,
       function() pasa(200); di('libre otra vez', P.preso <= 0 and P.nivel == 0 and #P.patrullas == 0)
-        apie(282, 153); pasa(5); P.delito(2); local t = hasta(70, function() return P.preso > 0 end); di('me detienen a pie', t ~= nil, tostring(t) .. ' s, guardias ' .. (function() local n = 0; for _, p in ipairs(G.lista) do if p.tipo == 'guardia' then n = n + 1 end end return n end)()); return 'o3' end,
-      function() pasa(200); for _, lugar in ipairs{{200, 177}, {282, 346}, {92, 98}, {132, 268}} do apie(lugar[1], lugar[2]); pasa(5); P.delito(3); local t = hasta(80, function() return P.preso > 0 end); di('tres estrellas en ' .. lugar[1] .. ',' .. lugar[2], t ~= nil, tostring(t) .. ' nivel ' .. P.nivel .. (function() local t = {}; for _, c in ipairs(P.patrullas) do t[#t + 1] = string.format(' (%.0f,%.0f v%.1f %s)', c.x, c.y, c.vf, tostring(c.visto)) end return table.concat(t) end)()); P.limpia(); pasa(200) end
-        P.limpia(); alcoche(200, 208); pasa(3); P.delito(1); hasta(30, function() return P.contacto end); local n = #P.patrullas; pon(40, 40, 0); local t = hasta(14, function() return P.nivel == 0 end); di('esquinazo', t ~= nil and n > 0 and M.yo ~= nil and P.preso <= 0, tostring(t) .. ' ' .. J.pantalla .. ' n' .. n .. ' ' .. tostring(M.yo) .. ' ' .. P.preso .. ' niv ' .. P.nivel .. ' con ' .. tostring(P.contacto) .. ' per ' .. P.perdido) end,
+        apie(IX, IY + 20); pasa(5); P.delito(2); local t = hasta(70, function() return P.preso > 0 end); di('me detienen a pie', t ~= nil, tostring(t) .. ' s, guardias ' .. (function() local n = 0; for _, p in ipairs(G.lista) do if p.tipo == 'guardia' then n = n + 1 end end return n end)()); return 'o3' end,
+      function() pasa(200); for _, lugar in ipairs{{K(1051, 512)}, {K(729, 668)}, {K(864, 170)}, {K(1500, 330)}} do apie(lugar[1], lugar[2]); pasa(5); P.delito(3); local t = hasta(80, function() return P.preso > 0 end); di('tres estrellas en ' .. math.floor(lugar[1]) .. ',' .. math.floor(lugar[2]), t ~= nil, tostring(t) .. ' nivel ' .. P.nivel .. (function() local t = {}; for _, c in ipairs(P.patrullas) do t[#t + 1] = string.format(' (%.0f,%.0f v%.1f %s)', c.x, c.y, c.vf, tostring(c.visto)) end return table.concat(t) end)()); P.limpia(); pasa(200) end
+        P.limpia(); alcoche(AX, AY); pasa(3); P.delito(1); hasta(30, function() return P.contacto end); local n = #P.patrullas; pon(BX, BY, 0); local t = hasta(14, function() return P.nivel == 0 end); di('esquinazo', t ~= nil and n > 0 and M.yo ~= nil and P.preso <= 0, tostring(t) .. ' ' .. J.pantalla .. ' n' .. n .. ' ' .. tostring(M.yo) .. ' ' .. P.preso .. ' niv ' .. P.nivel .. ' con ' .. tostring(P.contacto) .. ' per ' .. P.perdido) end,
       function()                                           -- encargos: saltando de punto a punto
         local d0 = Mi.dinero
         for _, l in ipairs(Mi.LISTA) do
-          P.limpia(); alcoche(192, 106); pasa(20); if l.bus then for _, q in ipairs(M.lista) do if q.mod == 7 then M.yo.quieto = true; M.yo = q; q.quieto = false end end end; local c = M.yo; pon(l.x, l.y + 0, 0); c.x, c.y = l.x, l.y; pasa(3); local m = Mi.act
+          P.limpia(); alcoche(AX, AY); pasa(20); if l.bus then for _, q in ipairs(M.lista) do if q.mod == 7 then M.yo.quieto = true; M.yo = q; q.quieto = false end end end; local c = M.yo; pon(l.x, l.y + 0, 0); c.x, c.y = l.x, l.y; pasa(3); local m = Mi.act
           di('empieza ' .. l.nombre, m ~= nil and m.l == l, m and string.format('%d puntos, %.0f s, %d €', #m.puntos, m.t, m.premio))
-          if m and m.fuga then di('fuga: dos estrellas', P.nivel == 2); hasta(30, function() return P.contacto end); for k = 1, 20 do if k % 2 == 1 then pon(40, 40, 0) else pon(362, 258, 0) end; if hasta(2, function() return not Mi.act end) then break end end
+          if m and m.fuga then di('fuga: dos estrellas', P.nivel == 2); hasta(30, function() return P.contacto end); for k = 1, 20 do if k % 2 == 1 then pon(BX, BY, 0) else pon(CX, CY, 0) end; if hasta(2, function() return not Mi.act end) then break end end
           elseif m then for _, q in ipairs(m.puntos) do c.x, c.y, c.vx, c.vy = q[1], q[2], 0, 0; pasa(3) end end
-          di('  cobrado', Mi.act == nil and Mi.dinero > d0, Mi.dinero - d0 .. ' €'); d0 = Mi.dinero; pon(192, 106, 0); pasa(10)
+          di('  cobrado', Mi.act == nil and Mi.dinero > d0, Mi.dinero - d0 .. ' €'); d0 = Mi.dinero; pon(AX, AY, 0); pasa(10)
         end
         local l = Mi.LISTA[2]; pon(l.x, l.y, 0); M.yo.x, M.yo.y = l.x, l.y; pasa(3); local m = Mi.act; m.t = 1; pasa(90); di('se acaba el tiempo', Mi.act == nil and Mi.dinero == d0)
       end,
       function() local l = Mi.LISTA[5]; pon(l.x + 6, l.y - 8, 0); pasa(30); return 'o8' end,
       function()                                           -- taller
-        M.yo = nil; alcoche(192, 106); local q, c = Mi.TALLERES[1], M.yo; c.danio = .8; local r = c.ropa; Mi.dinero = 1000; Mi.mejoras = {}; Mi.aplica()
+        M.yo = nil; alcoche(AX, AY); local q, c = Mi.TALLERES[1], M.yo; c.danio = .8; local r = c.ropa; Mi.dinero = 1000; Mi.mejoras = {}; Mi.aplica()
         pon(q[1] + 3, q[2] - 15, 0); pasa(20); J.dibuja(); foto 'o9'; pon(q[1], q[2], 0); c.x, c.y = q[1], q[2]; pasa(3); di('se abre el taller', J.pantalla == 'taller', J.pantalla)
         for k = 1, 3 do J.sel = 1 + k; love.keypressed 'return' end; di('tres mejoras', M.truco and G.zapas and Mi.mejoras.abogado and Mi.dinero == 200, Mi.dinero)
         P.delito(1); return 'o10' end,
       function() J.sel = 1; love.keypressed 'return'; local c = M.yo; di('reparado, repintado y sin estrellas', c.danio == 0 and J.pantalla == 'juego' and P.nivel == 0 and Mi.dinero == 160, Mi.dinero)
-        pasa(60); apie(Mi.TALLERES[1][1] + 7, Mi.TALLERES[1][2]); pasa(10); G.yo.x, G.yo.y = Mi.TALLERES[1][1], Mi.TALLERES[1][2]; pasa(3); di('a pie también', J.pantalla == 'taller' and #J.menu == 4); love.keypressed 'escape'; di('salir', J.pantalla == 'juego'); alcoche(192, 106) end,
+        pasa(60); apie(Mi.TALLERES[1][1] + 7, Mi.TALLERES[1][2]); pasa(10); G.yo.x, G.yo.y = Mi.TALLERES[1][1], Mi.TALLERES[1][2]; pasa(3); di('a pie también', J.pantalla == 'taller' and #J.menu == 4); love.keypressed 'escape'; di('salir', J.pantalla == 'juego'); alcoche(AX, AY) end,
       function() local l = Mi.LISTA[1]; pon(l.x + 9, l.y + 5, 0); pasa(30); return 'o4' end,
       function() local l = Mi.LISTA[2]; apie(l.x - 2, l.y + 3); pasa(30); G.yo.x, G.yo.y = l.x, l.y; pasa(5); local m = Mi.act; apie(m.puntos[1][1] - 9, m.puntos[1][2] + 6); pasa(30); return 'o5' end,
-      function() Mi.falla(); pasa(200); alcoche(200, 208); pasa(3); P.delito(2); hasta(40, function() return cerca() < 16 end); return 'o6' end,
+      function() Mi.falla(); pasa(200); alcoche(AX, AY); pasa(3); P.delito(2); hasta(40, function() return cerca() < 16 end); return 'o6' end,
       function() teclas.up = true; pasa(150); return 'o7' end}
   end
   if modo == 'caratula' then                             -- RES=1024x1024; luego caratula.py pone el título
-    return serie{function() J.sigue(); if not M.yo then G.yo.x, G.yo.y = 201, 202.9; M.refresca(213, 190); pasa(2); J.sube() end; J.prueba = M.yo; J.dibuja = function() Mu.dibuja(J.t, M.yo, true, 1 / 60) end
-        aj.camara = 2; aj.zoom = 7; aplica(); pon(270, 272, 0); teclas.up = true; pasa(50); return 'k1' end,
-      function() pon(236, 130, math.pi / 2); pasa(60); return 'k2' end, function() pon(96, 106, -math.pi / 2); pasa(70); return 'k3' end,
-      function() aj.camara = 1; aplica(); pon(88, 84, 0); M.yo.vx = 14; pasa(8); teclas.right = true; teclas.space = true; pasa(22); return 'k4' end,
-      function() teclas = {}; pon(264, 265, 0); M.yo.vx = 16; teclas.up = true; pasa(8); teclas.left = true; teclas.space = true; pasa(18); return 'k5' end}
+    local function en(x, y) local t, _, q = Q.tramoDe(x, y, true); local px, py, dx, dy = Q.punto(t, q); pon(px, py, math.atan2(dy, dx)) end
+    return serie{function() J.sigue(); if not M.yo then J.sube(); if not M.yo then M.aparca(4, G.yo.x + 2, G.yo.y, 0); pasa(2); J.sube() end end; J.prueba = M.yo; J.dibuja = function() Mu.dibuja(J.t, M.yo, true, 1 / 60) end
+        aj.camara = 2; aj.zoom = 7; aplica(); en(1500, 330); teclas.up = true; pasa(50); return 'k1' end,
+      function() en(1280, 215); pasa(60); return 'k2' end, function() en(800, 560); pasa(70); return 'k3' end,
+      function() en(1700, 380); pasa(60); return 'k4' end, function() en(1150, 440); pasa(60); return 'k5' end,
+      function() aj.camara = 1; aplica(); en(1500, 330); pasa(40); return 'k6' end}
+  end
+  if modo == 'camaras' then                              -- las seis vistas en el mismo sitio, en coche y a pie
+    local L = {function() J.sigue(); if not M.yo then J.sube(); if not M.yo then M.aparca(4, G.yo.x + 2, G.yo.y, 0); pasa(2); J.sube() end end; pasa(5); return 'v0' end}
+    for i = 1, 6 do L[#L + 1] = function() aj.camara = i; aplica(); local t, _, q = Q.tramoDe(1280, 215, true); local x, y, dx, dy = Q.punto(t, q); pon(x, y, math.atan2(dy, dx)); teclas.up = true; pasa(70); return 'v' .. i end end
+    for i = 2, 3 do L[#L + 1] = function() teclas = {}; aj.camara = i; aplica(); local x, y = Q.choca(1051, 530, 1); apie(x, y); teclas.up = true; pasa(50); return 'p' .. i end end
+    return serie(L)
   end
   if modo == 'menus' then
     return serie{function() pasa(200); return 'm1' end, function() J.sel = 2; love.keypressed 'return'; pasa(3); return 'm2' end, function() love.keypressed 'escape'; J.sel = 1; love.keypressed 'return'; J.pad(true); pasa(40); return 'm3' end,
-      function() G.yo.x, G.yo.y = 201, 202.9; pasa(20); J.pad(true); return 'm4' end, function() J.sube(); teclas.up = true; pasa(100); J.pad(true); return 'm5' end, function() love.keypressed 'p'; return 'm6' end}
+      function() pasa(20); J.pad(true); return 'm4' end, function() J.sube(); teclas.up = true; pasa(100); J.pad(true); return 'm5' end, function() love.keypressed 'p'; return 'm6' end}
   end
   local function di(n, ok, x) print((ok and 'bien  ' or 'MAL   ') .. n .. (x and '  ' .. x or '')) end
   if modo == 'prueba' then
     return serie{function()
       love.keypressed 'return'; di('empieza a pie', J.pantalla == 'juego' and not M.yo)
       local x0 = G.yo.x; teclas.right = true; pasa(60); teclas.right = nil; di('andar', G.yo.x > x0 + 2, G.yo.x - x0)
-      G.yo.x, G.yo.y = 201, 202.9; pasa(2); di('coche al lado', J.cercano() ~= nil); love.keypressed 'return'; di('subir', M.yo ~= nil)
+      G.yo.x, G.yo.y = Q.d.inicio[1] + 5, Q.d.inicio[2] + 1; pasa(2); di('coche al lado', J.cercano() ~= nil); love.keypressed 'return'; di('subir', M.yo ~= nil)
       teclas.up = true; pasa(120); di('acelera', M.yo.vf > 8, M.yo.vf); teclas.up = nil; love.keypressed 'return'; pasa(90); di('frena y baja', M.yo == nil)
       pasa(5); love.keypressed 'return'; di('vuelve a subir', M.yo ~= nil)
       for i = 1, 300 do pasa(1); if J.cercano() then break end end
@@ -149,13 +159,14 @@ return function(J, aj, aplica)
   if modo == 'ritmo' then                                -- tráfico diez minutos: atascos y tiempo de cálculo
     J.sigue(); if jit then jit.off() end
     return serie{function()
-      apie(200, 202)
-      local t0, golpes, quietos, n, saltos = os.clock(), 0, 0, 0, 0
+      apie(Q.d.inicio[1], Q.d.inicio[2])
+      local t0, golpes, quietos, n, saltos = os.clock(), 0, 0, 0, 0; local sinsal, rojo = 0, 0
       local av = {}
       for s = 1, 600 do
         for _ = 1, 60 do local a = #M.avisos; pasa(1) end
-        for _, c in ipairs(M.lista) do if c.ia then n = n + 1; if c.v < .3 then quietos = quietos + 1 end; if c.espera > 8 then saltos = saltos + 1 end; if c.golpe > 0 then golpes = golpes + 1 end end end
+        for _, c in ipairs(M.lista) do if c.ia then n = n + 1; if c.v < .3 then quietos = quietos + 1 end; if c.espera > 8 then saltos = saltos + 1 end; if c.golpe > 0 then golpes = golpes + 1 end; if c.v < .3 and not c.sig then sinsal = sinsal + 1 end; if c.v < .3 and c.sig and Q.luz[c.n] then rojo = rojo + 1 end end end
       end
+      print('sin salida', sinsal / n * 100, 'en semáforo', rojo / n * 100, 'coches', n / 600)
       print(string.format('cálculo sin JIT %.2f ms por imagen; parados %.0f%%; esperando >8 s %.1f%%; golpeados %.2f%%', (os.clock() - t0) / 36000 * 1000, quietos / n * 100, saltos / n * 100, golpes / n * 100))
     end}
   end
