@@ -499,6 +499,7 @@ function E.drawWorld(g, t, A, x0, x1)
   for _, n in ipairs(E.npcs) do
     if not n.hidden and n.x > x0-80 and n.x < x1+80 then
       A.fighter(n)
+      if n.tag then lg.setFont(A.fSmall); lg.setColor(0.9, 0.9, 0.95, 0.7); lg.printf(n.tag, n.x+n.w/2-70, n.y-34, 140, 'center') end   -- figura provisional
     end
   end
 end
