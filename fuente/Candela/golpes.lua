@@ -9,15 +9,20 @@ local TIPO = {
   joyeria = {nombre = 'Joyería', botin = {220, 340}, t = 5, nivel = 2, caja = {7, 1.5}, punto = {7, 4.4}, quien = 'traje'},
   banco = {nombre = 'Banco', botin = {450, 700}, t = 7, nivel = 3, caja = {5, 1.6}, punto = {5, 4.5}, quien = 'senor'},
 }
+-- lo que hay en cada clase de local: botín, segundos aguantando y estrellas (el interior es el de su tipo)
+local CLASE = {bar = {{40, 90}, 3, 1}, tienda = {{50, 110}, 3, 1}, farmacia = {{60, 120}, 3, 1}, estanco = {{80, 150}, 3.5, 2}, sucursal = {{300, 450}, 6, 3}}
 for n, v in ipairs(Q.d.puertas or {}) do
   local t = TIPO[v[1]]
-  local l = {n = n, k = v[1], nombre = t.nombre, t = t, px = v[2], py = v[3], nx = v[4], ny = v[5], cerrado = 0}
-  for _, q in ipairs(Q.d.interiores) do if q[1] == v[1] then l.x0, l.y0 = q[2], q[3] end end
+  local c = CLASE[v[6]]
+  if c then t = {nombre = v[7], botin = c[1], t = c[2], nivel = c[3], caja = t.caja, punto = t.punto, quien = t.quien} end
+  local l = {n = n, k = v[6] or v[1], nombre = v[7] or t.nombre, t = t, px = v[2], py = v[3], nx = v[4], ny = v[5], cerrado = 0}
+  for _, q in ipairs(Q.d.interiores) do if q[1] == (v[6] or v[1]) then l.x0, l.y0 = q[2], q[3] end end
   Go.locales[n] = l
 end
 function Go.nueva()
   Go.dentro, Go.victima, Go.fuera, Go.atraco, Go.hecho, Go.pista = nil, nil, true, 0, false, nil
-  for _, l in ipairs(Go.locales) do l.cerrado = 0; l.p = G.fija(-30 - l.n, l.t.quien, l.x0 + l.t.caja[1], l.y0 + l.t.caja[2], pi / 2) end
+  local quien = {}                                         -- un dependiente por interior: lo comparten los locales del mismo tipo
+  for _, l in ipairs(Go.locales) do l.cerrado = 0; quien[l.k] = quien[l.k] or G.fija(-30 - l.n, l.t.quien, l.x0 + l.t.caja[1], l.y0 + l.t.caja[2], pi / 2); l.p = quien[l.k] end
 end
 -- la cartera de quien pasa
 function Go.roba()
@@ -29,7 +34,7 @@ function Go.roba()
   p.vx, p.vy, p.est, p.t, p.robado, p.dice = dx / d * 3, dy / d * 3, 'salta', 0, true, nil
   G.dice(p, 'atraco')
   local n = p.tipo == 'guardia' and 5 or p.tipo == 'traje' and 30 + rnd(40) or 6 + rnd(28)
-  Mi.dinero = Mi.dinero + n; Mi.guarda(); Go.suena 'ding'
+  Mi.dinero = Mi.dinero + n; Go.robos = (Go.robos or 0) + 1; Mi.guarda(); Go.suena 'ding'
   Go.aviso('Le quitas ' .. n .. ' €')
   if p.tipo == 'guardia' then P.delito(2) elseif P.nivel < 2 then P.delito(1) end
   Go.victima = nil

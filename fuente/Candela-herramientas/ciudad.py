@@ -104,7 +104,7 @@ def farola():
     m = Malla(); m.tri(tubo((0, 0, 0), (0, 0, .5), .13, 8), '#2c3a3c'); m.tri(tubo((0, 0, .5), (0, 0, 5.2), .065, 7), '#2c3a3c'); m.tri(tubo((0, 0, 5.1), (1.3, 0, 5.45), .05, 6), '#2c3a3c')
     m.tri(caja(1.45, 0, 5.42, .7, .26, .13, .05), '#2c3a3c'); m.tri(caja(1.45, 0, 5.34, .5, .18, .06), '#fff6da'); return proto(m)
 def semaforo():                                                # mira hacia -x (a quien llega yendo hacia +x)
-    m = Malla(); m.tri(tubo((0, 0, 0), (0, 0, 2.6), .07, 7), '#3a3d42'); m.tri(caja(0, 0, 3.1, .30, .40, 1.15, .06), '#1d1f23'); m.tri(caja(.0, 0, 3.70, .36, .46, .06), '#f2c230'); return proto(m)
+    m = Malla(); m.tri(tubo((0, 0, 0), (0, 0, 2.6), .07, 7), '#1f2a25'); m.tri(caja(0, 0, 3.1, .30, .40, 1.15, .06), '#16181b'); m.tri(caja(.0, 0, 3.70, .36, .46, .06), '#16181b'); return proto(m)
 def banco():
     m = Malla()
     for y in (-.18, 0, .18): m.tri(caja(0, y, .45, 1.8, .13, .05), '#a4703f')

@@ -79,3 +79,55 @@ Pedro, tras la 0.9: «Sigue sin parecerse […] podría ser cualquier sitio». L
 
 ## 0.11: seis cámaras
 Pedro: «Dame más opciones en ajustes de cámara, incluyendo la más parecida a GTA posible». `Mu.VISTAS` en dibujo.lua (gira, inclinación coche/pie, ancho coche/pie, altura de mira, adelanto): 1 Desde arriba, 2 Detrás (como antes, para no cambiar lo guardado), 3 Persecución (14°, pegada y a ras de calle), 4 Arriba y gira, 5 Cenital, 6 Inclinada. `Mu.gira` sustituye a `Mu.modo == 2`. Tecla C o pulsar la palanca derecha: pasa a la siguiente. `GZ=camaras` saca las seis.
+
+## 0.12: fachadas, comercios y mobiliario de Madrid
+Pedro: «El trazado es claramente el de Madrid. […] le fallan las fachadas y el comercio […] tipos de edificio por barrios, así como el mobiliario urbano», más Metro, placas de calle, relieve en fachadas y bordes «cortados por obras». 10 láminas (1.800 créditos) en `/mnt/project-files/candela/imagenes-originales/madrid2/` (con `prompts.txt`).
+- `madrid_tex.py`: ocho alzados de fachada de 4 vanos (austrias, castizo, salmon, burgues, crema, granvia, banco, bloque) cortados en filas (última planta con cornisa, medias, principal, bajo) y vanos, a `datos/fachadas.jpg` (120 celdas de 256 px). El juego junta `atlas.png` y `fachadas.jpg` en un atlas de 4096 × 4096 al cargar (dibujo.lua). Los límites de cada fila están a mano en `EST`. También mete las dos láminas de mobiliario en `hojas.png` (ahora 2048 × 2048; hojas arriba a la izquierda) y escribe `madrid_tex.json`. Orden: `python3 madrid_tex.py && python3 madrid.py`.
+- madrid.py: `estilo(e)` elige el tipo por barrio (piedra a 30 m de Gran Vía y Alcalá, bancos en el Prado y edificios oficiales, Austrias al suroeste, etc.); un portal por casa; cornisa que vuela 45 cm y balcones con vuelo (se repite delante el trozo de celda con la barandilla); tejado de pizarra en granvia/banco y plano en bloque.
+- `cartulina(nombre, x, y, ángulo)`: mueble pintado como una o dos cartulinas, en la malla de hojas. Farola fernandina en calles de menos de 13 m y en plazas; papeleras, bancos, buzones, parquímetros, fuentes, bolardos, contenedores, BiciMAD, columnas, quioscos, marquesinas, señales. `RADIO` dice cuáles chocan.
+- Bocas de Metro en 12 sitios reales (`METRO`, también en `plano.metro`), placas de calle (`letreros.png` + `letreros.bin`, 1.024 placas con 300 nombres, hechas con PIL) en la fachada más cercana a cada extremo de tramo.
+- Calzada: rayas blancas, carriles en avenidas, línea de detención y paso de cebra en los cruces con semáforo, bordillo de granito, acera con baldosa más pequeña.
+- Borde del plano: una fila de vallas amarillas y, en las calzadas, barreras, conos, señal de obras y maquinaria.
+- Pesa más: 1,58 M de triángulos (ciudad.bin 133 MB sin comprimir). Sin medir en aparatos.
+- Pruebas (25-12): prueba 15/15, poli 27/27, golpes 13/13, ritmo 0,18 ms; red 46 bien y 1 fallo que va y viene («la invitada ve las patrullas», depende de dónde salgan). `GZ=madrid` y `GZ=camaras` sacan fotos.
+- Pedido por Pedro para después: edificios y estatuas icónicas (puede usarse Blender) y Plaza Mayor recorrible por dentro.
+
+## 0.13: Plaza Mayor por dentro, monumentos y estatuas
+Pedro: «añade edificios y estatuas icónicas. La Plaza Mayor también debería poderse recorrer por dentro. Usa Blender si es necesario». No hizo falta Blender: 15 láminas con fondo transparente (2.700 créditos) en `/mnt/project-files/candela/imagenes-originales/madrid3/`.
+- `iconos_tex.py`: recorta cada alzado por su alfa, los empaqueta en `datos/iconos.png` (4096 × 2048) y escribe `iconos.json` (u0, v0, u1, v1, ancho/alto). La lámina de estatuas es de 4 × 4 (`EST`). A la fachada de la Plaza Mayor le abre lo oscuro de entre los pilares.
+- `madrid_iconos.py` (lo ejecuta madrid.py tras las bocas de Metro): `icono(nombre, centro, hacia, ancho, alto)` pone una lámina de pie y `estatua(...)` dos en cruz; van en `iconos.bin`, que dibujo.lua pinta con el sombreador de las hojas (sin viento).
+- Plaza Mayor: los pasos que el plano marca como túnel (`pasos`) se abren en las casas (`CORTE`) y se añaden a la red de peatones; las casas del anillo (`anillo`) pasan a tres plantas con tejado de pizarra y su choque se retira 3,4 m (`gs`) para que se ande bajo el soportal; fachada pintada por vanos a lo largo de `PMI`, sin planta baja donde hay arco; galería con techo y tiendas; Casa de la Panadería, chapiteles de la Carnicería, Felipe III y cuatro farolas.
+- `MONU`: edificio del plano → (lámina, lados N/S/E/O o «?» para iglesias, altura de la lámina, plantas del cuerpo, estilo del resto de fachadas). La lámina va en el lado del rectángulo envolvente que mira a ese rumbo.
+- Estatuas en su sitio por longitud y latitud (`sitio()` busca hueco libre); Cibeles, Neptuno y Apolo, sobre su fuente del plano.
+- Cámara 7 «A ras de calle» (`Mu.VISTAS[7]`): es con la que se ven las torres; las demás miran demasiado al suelo.
+- Arreglo: en la 0.12 la línea del césped quedó dentro de un comentario y los parques salían azules.
+- `GZ=iconos CAM=7 sh probar.sh` saca fotos de cada sitio. Pruebas (25-12): prueba 15/15, poli 27/27, golpes 13/13, red 48 bien y ningún fallo. Con la máquina cargada alguna comprobación de tiempos falla y al repetir pasa.
+- Limitaciones: las láminas son planas (desde arriba se ven de canto), no se abren cuando tapan al jugador y de noche no encienden ventanas.
+
+## 0.14: Policía Nacional, taxis de Madrid, EMT, postales
+
+- **Vehículos** (`carrocerias.py`, `coches.lua`): patrulla azul marino con POLICÍA en blanco en los costados (letras cortadas en la malla con `pinta`, una caja por trazo), franja blanca en el capó y puente de dos luces azules; los destellos de `main.lua` son los dos azules. Taxi blanco con franja roja en diagonal en las puertas de delante, piloto blanco y luz verde. Autobús azul con el techo blanco (P2 por encima de z 2,36). `ropa`: taxi 132, autobús 171, patrulla 141.
+- **Agente**: `policia_nacional.py` retoca `datos/gente.jpg` en su sitio (uniforme azul marino y POLICÍA en la espalda). Hay que pasarlo una vez después de `gente.py`.
+- **Monumentos de noche**: uniforme `brillo` en el sombreador HOJA (0,55 para `iconos`, 0 para lo demás).
+- **Monumentos por todas sus caras**: `MONU` lleva los cuatro lados en los edificios exentos.
+- **Postales de Madrid** (`misiones.lua`): `plano.lua` trae `postales` (34 sitios, `madrid_iconos.py`); a menos de 13 m se cobra 100 € (2.100 la última). Se guardan en `partida.txt` (`postales=0101…`), cada consola las suyas. Puntos crema en el minimapa y aro con el nombre a menos de 80 m.
+- Pruebas: `prueba` 15/15, `golpes` sin fallos. `poli` falla a veces en «esquinazo» (la patrulla detiene antes del salto de la prueba) y en red «la invitada ve las patrullas con sirena» falla si a los 4 s las patrullas siguen a más de la distancia de envío (salen a 55-210 m): son carreras de la prueba, no del juego.
+
+## 0.15: muchos más locales y robar más a mano
+
+- `madrid.py` (`mas_locales`): 31 puertas más repartidas en una rejilla de 8 × 4 (fachadas que miran al sur, con acera libre), que comparten los tres interiores. `puertas` lleva ahora clase y nombre (inventados): bar, tienda, farmacia, estanco, joyería y sucursal. Botín, segundos y estrellas por clase en `CLASE` (`golpes.lua`); un solo dependiente por interior.
+- Robar: tecla R o X (X en el mando) y botón táctil propio, porque junto a un coche aparcado «puerta» es subir y el robo quedaba tapado. Aro y «Robar» sobre la persona a tiro; aviso al ir a pie.
+- Pruebas: `golpes` entra y sale de los 31 locales nuevos; `prueba` 15/15; red 49 bien.
+
+## 0.16: mapa, dinero, movimiento a pie, interiores pintados
+
+- **Mapa** (`main.lua`, `pintaMapa`, pantalla `mapa`): tecla M o Tab, Atrás en el mando, tocar el minimapa o «Mapa y encargos» en la pausa. Dibuja `minimapa.png` entero con encargos, locales, pisos, Metro, talleres y postales, y a la derecha lo hecho y lo pendiente. Tocar (o izquierda/derecha) pone `J.marca`: punto morado en el minimapa, en su borde si cae fuera, y aro en el suelo; se quita al llegar.
+- **Dinero** (`misiones.lua`): `pisos` de `plano.lua` (8 portales de toldo verde, `pon_pisos` en `madrid.py`), precios en `PRECIO`; cada piso da el 2 % cada 120 s y «Volver a casa» en la pausa. Metro: en una boca, a pie y sin estrellas, menú con las demás bocas a 2 €. Se guardan en `partida.txt` (`pisos=0100…`).
+- **A pie** (`gente.lua`, `jugador`): palanca a medias 2,2 m/s, a fondo 4,8, con Correr 6,9 (8 con zapatillas); arranca con peso y clava en la media vuelta. El cuerpo se inclina al correr (sombreador, `pose.z`).
+- **Interiores**: `sala()` en `madrid.py` (8 salas, una por clase) y `madrid_dentro.py` (pared del fondo en `dentro.jpg`/`dentro.bin`, muebles como láminas en el hueco de abajo de `iconos.png`). `dentro_tex.py` monta las texturas: pasarlo después de `iconos_tex.py`. Dentro la cámara es `DENTRO_V` (`dibujo.lua`). Originales en `imagenes-originales/dentro` (775 créditos).
+- **Patrulla**: rótulo lateral mayor, POLICÍA en el capó (se lee desde arriba) y bandera. Robar es R (X era correr).
+- Pruebas: `GZ=mapa` (mapa, Metro, piso), `golpes` saca una foto de cada sala. `poli` sigue fallando a ratos en «esquinazo» (carrera de la prueba).
+
+## 0.17
+
+- El mapa se ajusta al ancho de la pantalla (`MAPA.w = W - 382`): en el iPad (4:3, W = 1000) la lista se montaba sobre el mapa. Probar con `RES=1366x1024 GZ=mapa`.

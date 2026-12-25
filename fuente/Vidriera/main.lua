@@ -17,7 +17,7 @@ local newRecord = false
 local muteMusic, muteFx = false, false
 local sfx, music = {}, nil
 local parts, pops = {}, {}
-local shake, flash, clock, lit = 0, 0, 0, 0
+local shake, flash, clock, lit, glory = 0, 0, 0, 0, 0 -- glory: el rosetón entero encendido
 local overT = 0
 
 -- ---------------------------------------------------------------- guardado
@@ -59,8 +59,10 @@ local function layout()
   scale = math.min(w / W, h / H)
   ox, oy = (w - W * scale) / 2, (h - H * scale) / 2
   local dpi = math.max(1, scale * lg.getDPIScale())
-  for name, size in pairs({ s = 18, m = 24, l = 36, xl = 104 }) do
-    fonts[name] = lg.newFont(size, "normal", dpi)
+  -- s y l: rotulos goticos; m y n: Baloo, porque las cifras de la gotica se leen mal
+  local fell, baloo = "font/IMFeENrm28P.ttf", "font/baloo2-bold.ttf"
+  for name, f in pairs({ s = { fell, 21 }, l = { fell, 39 }, m = { baloo, 23 }, n = { baloo, 34 } }) do
+    fonts[name] = lg.newFont(f[1], f[2], "normal", dpi)
   end
 end
 
@@ -71,7 +73,7 @@ end
 
 local function start()
   game = J.new(startLevel, love.math.random)
-  parts, pops, shake, flash, lit, newRecord = {}, {}, 0, 0, 0, false
+  parts, pops, shake, flash, lit, glory, newRecord = {}, {}, 0, 0, 0, 0, false
   save()
   setState("jugando")
   play("nivel", 0.4)
@@ -92,7 +94,7 @@ local function menuItems()
         function(d) startLevel = (startLevel - 1 + d) % 10 + 1 end },
       { "Música: " .. onOff(muteMusic), function() muteMusic = not muteMusic refreshMusic() save() end },
       { "Efectos: " .. onOff(muteFx), function() muteFx = not muteFx save() end },
-    }, 372
+    }, 336
   elseif state == "pausa" then
     return {
       { "Seguir", function() setState("jugando") end },
@@ -345,12 +347,14 @@ local function handle(ev)
     shatter(d.rows, d.n)
     shake = 3 + d.n * 2.5
     flash = d.n == 4 and 0.5 or 0.12 * d.n
+    glory = math.max(glory, d.n * 0.25)
     local _, y = cellXY(1, d.rows[1])
     local text = NAMES[d.n]
     if d.combo > 0 then text = text .. (text ~= "" and "  " or "") .. "x" .. (d.combo + 1) end
     pops[#pops + 1] = { text = text, pts = "+" .. d.pts, y = math.max(BY + 50, y), t = 0 }
   elseif n == "nivel" then
     play("nivel", 0.7)
+    glory = 1
     pops[#pops + 1] = { text = "NIVEL " .. d, pts = "", y = BY + BH * 0.4, t = 0 }
   elseif n == "fin" then
     play("fin", 0.7)
@@ -366,6 +370,7 @@ end
 -- ---------------------------------------------------------------- bucle
 function love.load()
   load()
+  A.load()
   layout()
   for _, n in ipairs({ "mover", "girar", "fijar", "caer", "guardar", "linea", "vitral", "nivel", "fin", "menu" }) do
     sfx[n] = love.audio.newSource("sonido/" .. n .. ".wav", "static")
@@ -396,6 +401,7 @@ function love.update(dt)
   end
   shake = math.max(0, shake - dt * 40)
   flash = math.max(0, flash - dt * 1.4)
+  glory = math.max(0, glory - dt * 0.8)
   for i = #parts, 1, -1 do
     local q = parts[i]
     q.t = q.t + dt
@@ -421,11 +427,9 @@ local function text(s, font, x, y, w, align, r, g, b, a)
 end
 
 local function panel(x, y, w, h)
-  lg.setColor(0.04, 0.04, 0.10, 0.80)
-  lg.rectangle("fill", x, y, w, h, 12)
-  lg.setColor(0.62, 0.55, 0.42, 0.7)
-  lg.setLineWidth(2)
-  lg.rectangle("line", x, y, w, h, 12)
+  lg.setColor(0.035, 0.03, 0.08, 0.88)
+  lg.rectangle("fill", x + 4, y + 4, w - 8, h - 8)
+  A.frame("panel", x, y, w, h, 0.27)
 end
 
 local function pieceIn(p, cx, cy, s, alpha)
@@ -445,12 +449,12 @@ local function fmt(n)
 end
 
 local function drawBoard()
-  -- marco
-  lg.setColor(0.62, 0.55, 0.42)
-  lg.rectangle("fill", BX - 9, BY - 9, BW + 18, BH + 18, 10)
-  lg.setColor(0.25, 0.21, 0.17)
-  lg.rectangle("fill", BX - 4, BY - 4, BW + 8, BH + 8, 5)
-  lg.setColor(0.035, 0.04, 0.09)
+  lg.setColor(0.025, 0.025, 0.065, 0.94)
+  lg.rectangle("fill", BX - 6, BY - 6, BW + 12, BH + 12)
+  local t = 14.5 -- la moldura rodea justo el tablero
+  A.frame("board", BX - t, BY - t, BW + 2 * t, BH + 2 * t, 0.38)
+  -- las esquinas asoman un poco dentro: se apagan para no confundirlas con piezas
+  lg.setColor(0.025, 0.025, 0.065, 0.72)
   lg.rectangle("fill", BX, BY, BW, BH)
   lg.setLineWidth(1)
   lg.setColor(0.5, 0.55, 0.85, 0.13)
@@ -466,9 +470,8 @@ local function drawBoard()
         local px, py = cellXY(x, y)
         if clearing[y] then
           local k = game.clearing.t / J.CLEAR_TIME
-          A.glass(px, py, CELL, p, 1 - k, 0.5)
-          lg.setColor(1, 1, 1, (1 - k) * 0.8)
-          lg.rectangle("fill", px, py, CELL, CELL)
+          A.glass(px, py, CELL, p, 1 - k, 0.8)
+          A.glass(px, py, CELL, A.WHITE, (1 - k) * 0.85, 0.6)
         else
           A.glass(px, py, CELL, p, 1)
           if state == "fin" and y > J.ROWS - overT * 30 then
@@ -487,8 +490,7 @@ local function drawBoard()
     for _, q in ipairs(J.SHAPES[a.p][a.r]) do
       if gy + q[2] > J.HIDDEN then
         local px, py = cellXY(a.x + q[1], gy + q[2])
-        lg.setColor(c[1], c[2], c[3], 0.16)
-        lg.rectangle("fill", px + 2, py + 2, CELL - 4, CELL - 4, 3)
+        A.glass(px, py, CELL, a.p, 0.22)
         lg.setColor(c[1], c[2], c[3], 0.75)
         lg.setLineWidth(2)
         lg.rectangle("line", px + 3, py + 3, CELL - 6, CELL - 6, 3)
@@ -497,7 +499,7 @@ local function drawBoard()
     for _, q in ipairs(J.SHAPES[a.p][a.r]) do
       if a.y + q[2] > J.HIDDEN then
         local px, py = cellXY(a.x + q[1], a.y + q[2])
-        A.glass(px, py, CELL, a.p, 1, 0.08)
+        A.glass(px, py, CELL, a.p, 1, 0.22)
       end
     end
   end
@@ -506,19 +508,19 @@ end
 local function drawSides()
   local lx, rx, w = BX - 214, BX + BW + 24, 190
   panel(lx, BY, w, 126)
-  text("GUARDADA", "s", lx, BY + 10, w, "center", 0.85, 0.78, 0.62)
+  text("GUARDADA", "s", lx, BY + 12, w, "center", 0.85, 0.78, 0.62)
   if game.held then pieceIn(game.held, lx + w / 2, BY + 78, 30, game.swapped and 0.35 or 1) end
 
   panel(lx, BY + 140, w, 186)
   local rows = { { "PUNTOS", fmt(game.score) }, { "LÍNEAS", game.lines }, { "NIVEL", game.level } }
   for i, r in ipairs(rows) do
-    local y = BY + 150 + (i - 1) * 58
-    text(r[1], "s", lx + 16, y, w - 32, "left", 0.85, 0.78, 0.62)
-    text(r[2], "m", lx + 16, y + 20, w - 32, "left")
+    local y = BY + 150 + (i - 1) * 55
+    text(r[1], "s", lx, y, w, "center", 0.85, 0.78, 0.62)
+    text(r[2], "m", lx, y + 17, w, "center")
   end
 
   panel(rx, BY, w, 326)
-  text("SIGUIENTES", "s", rx, BY + 10, w, "center", 0.85, 0.78, 0.62)
+  text("SIGUIENTES", "s", rx, BY + 12, w, "center", 0.85, 0.78, 0.62)
   pieceIn(game.queue[1], rx + w / 2, BY + 88, 34)
   pieceIn(game.queue[2], rx + w / 2, BY + 184, 26, 0.85)
   pieceIn(game.queue[3], rx + w / 2, BY + 268, 26, 0.7)
@@ -530,11 +532,13 @@ local function drawMenu()
   for i, it in ipairs(items) do
     local x, y = W / 2 - ITEM_W / 2, top + (i - 1) * (ITEM_H + ITEM_GAP)
     local sel = i == menuSel
-    if sel then lg.setColor(0.93, 0.70, 0.25, 0.95) else lg.setColor(0.08, 0.08, 0.18, 0.88) end
-    lg.rectangle("fill", x, y, ITEM_W, ITEM_H, 12)
-    lg.setColor(0.93, 0.80, 0.50, sel and 1 or 0.35)
-    lg.setLineWidth(2)
-    lg.rectangle("line", x, y, ITEM_W, ITEM_H, 12)
+    if sel then lg.setColor(0.90, 0.64, 0.20, 0.97) else lg.setColor(0.05, 0.045, 0.12, 0.90) end
+    lg.rectangle("fill", x + 2, y + 2, ITEM_W - 4, ITEM_H - 4)
+    if sel then
+      lg.setColor(1, 0.86, 0.50, 0.55)
+      lg.rectangle("fill", x + 2, y + 2, ITEM_W - 4, ITEM_H * 0.45)
+    end
+    A.frame("panel", x, y, ITEM_W, ITEM_H, 0.13, sel and 1 or 0.75)
     lg.setFont(fonts.m)
     if sel then lg.setColor(0.08, 0.06, 0.12) else lg.setColor(1, 1, 1) end
     lg.printf(it[1], x, y + ITEM_H / 2 - fonts.m:getHeight() / 2, ITEM_W, "center")
@@ -598,22 +602,28 @@ function love.draw()
   lg.clear(0.055, 0.05, 0.12)
   -- el fondo ocupa toda la pantalla, tambien fuera del area de juego
   local title = state == "titulo"
-  A.rose(w / 2, h / 2, math.max(w, h) * 0.56, title and 10 or lit, clock, title and 0.75 or 0.8)
+  A.cathedral(w, h, title and 0.85 or 0.22, clock)
+  if title then A.dust(w, h, clock)
+  else A.rose(w / 2, h / 2, math.max(w * 0.47, h * 0.62), lit, clock, glory) end
 
   lg.push()
   lg.translate(ox, oy)
   lg.scale(scale)
   if title then
-    lg.setColor(0.03, 0.03, 0.08, 0.6)
-    lg.rectangle("fill", W / 2 - 430, 40, 860, 650, 28)
-    for i = 1, 7 do A.glass(W / 2 - 7 * 23 + (i - 1) * 46, 82 + math.sin(clock * 2 + i * 0.7) * 5, 46, i) end
-    text("VIDRIERA", "xl", 0, 146, W, "center", 1, 0.93, 0.78)
-    text("Completa filas de cristal para romperlas", "m", 0, 282, W, "center", 0.86, 0.86, 0.95)
-    text("Récord  " .. fmt(best.score), "m", 0, 322, W, "center", 0.98, 0.82, 0.30)
+    local iw, _ = A.logo:getDimensions()
+    local lw = 760
+    lg.setColor(1, 1, 1)
+    lg.draw(A.logo, W / 2 - lw / 2, 34, 0, lw / iw)
+    lg.setBlendMode("add")
+    lg.setColor(1, 1, 1, 0.12 + 0.10 * math.sin(clock * 1.6))
+    lg.draw(A.logo, W / 2 - lw / 2, 34, 0, lw / iw)
+    lg.setBlendMode("alpha")
+    text("Completa filas de cristal para romperlas", "m", 0, 240, W, "center", 0.92, 0.90, 0.98)
+    text("Récord  " .. fmt(best.score), "m", 0, 278, W, "center", 0.98, 0.82, 0.30)
     drawMenu()
     text(touchMode and "Toca Jugar para empezar" or
       "Pulsa Intro o A   ·   Mover: flechas   ·   Girar: espacio   ·   Soltar: arriba   ·   Guardar: C",
-      "s", W / 2 - 480, 648, 960, "center", 0.86, 0.86, 0.95, 0.9)
+      "s", W / 2 - 480, 640, 960, "center", 0.92, 0.90, 0.98)
   else
     lg.push()
     if shake > 0 and state ~= "pausa" then
@@ -622,18 +632,12 @@ function love.draw()
     drawBoard()
     drawSides()
     for _, q in ipairs(parts) do
-      local c, k = A.COLORS[q.p], 1 - q.t / q.life
-      lg.push()
-      lg.translate(q.x, q.y)
-      lg.rotate(q.r)
-      lg.setColor(c[1] * 0.7 + 0.3, c[2] * 0.7 + 0.3, c[3] * 0.7 + 0.3, k)
-      lg.polygon("fill", q.s, 0, -q.s * 0.7, q.s * 0.6, -q.s * 0.4, -q.s * 0.8)
-      lg.pop()
+      A.shard(q.x, q.y, q.s * 1.3, q.r, q.p, 1 - q.t / q.life)
     end
     for _, q in ipairs(pops) do
       local a = math.min(1, (1.2 - q.t) * 2.5)
       local y = q.y - q.t * 45
-      text(q.text, "l", BX - 60, y - 42, BW + 120, "center", 1, 0.95, 0.75, a)
+      text(q.text, q.text:find("%d") and "n" or "l", BX - 60, y - 42, BW + 120, "center", 1, 0.95, 0.75, a)
       text(q.pts, "m", BX - 60, y, BW + 120, "center", 1, 1, 1, a)
     end
     lg.pop()
@@ -643,13 +647,13 @@ function love.draw()
     end
     if state == "pausa" or state == "fin" then
       -- en pausa el tablero se tapa del todo
-      lg.setColor(0.04, 0.04, 0.10, state == "pausa" and 0.96 or 0.72)
-      lg.rectangle("fill", BX - 9, BY - 9, BW + 18, BH + 18, 10)
+      lg.setColor(0.03, 0.03, 0.08, state == "pausa" and 0.97 or 0.74)
+      lg.rectangle("fill", BX, BY, BW, BH)
       if state == "pausa" then
         text("PAUSA", "l", 0, 170, W, "center", 1, 0.93, 0.78)
       else
         text("FIN DE PARTIDA", "l", 0, 170, W, "center", 1, 0.93, 0.78)
-        text(fmt(game.score) .. " puntos", "l", 0, 240, W, "center")
+        text(fmt(game.score) .. " puntos", "n", 0, 240, W, "center")
         text(game.lines .. " líneas  ·  nivel " .. game.level, "m", 0, 296, W, "center", 0.86, 0.86, 0.95)
         text(newRecord and "¡Nuevo récord!" or ("Récord  " .. fmt(best.score)), "m", 0, 344, W, "center", 0.98, 0.82, 0.30)
       end

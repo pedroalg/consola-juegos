@@ -77,6 +77,9 @@ local CIUDAD = [[
   #ifdef HUECO
   uniform highp vec4 eje; uniform float abre;
   #endif
+  #ifdef HOJA
+  uniform float brillo;
+  #endif
   ]] .. LUZ .. [[
   vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) {
   #ifdef HUECO
@@ -108,6 +111,8 @@ local CIUDAD = [[
       if (vP.z < 9.0) c += a * cFarola * texture2D(tLuz, (vP.xy + n.xy * 1.2 - rLuz.xy) * rLuz.zw).b * (0.75 - 0.35 * n.z) * (1.0 - smoothstep(3.0, 9.0, vP.z));
   #ifndef HOJA
       if (tc.x > -0.5) { vec3 e = texture2D(tLuces, tc).rgb; c += e * e * vE * noche * 1.7; }
+  #else
+      c += a * vec3(1.0, 0.80, 0.52) * brillo * noche;      // los monumentos, iluminados de noche
   #endif
     }
     return vec4(revela(aire(c, vP)), 1.0);
@@ -136,7 +141,8 @@ local MUEVE = [[
         if (p.z < 1.15) gira(p, n, 1.15, 0.18 + 1.25 * pose.z + 0.25 * am);
         gira(p, n, 1.42, am * t * 0.85 + pose.w * 2.7);
       }
-      p.z += (abs(cos(f)) - 0.6) * 0.06 * am;
+      if (p.z > 0.9) gira(p, n, 0.9, -(0.05 + 0.24 * pose.z) * am);      // el cuerpo se echa adelante al correr
+      p.z += (abs(cos(f)) - 0.6) * (0.06 + 0.05 * pose.z) * am;
     } else if (tipo > 0.5 && pieza < 0.9) {
       vec2 e = vec2(pose.y, p.y > 0.0 ? pose.z : -pose.z);
       vec2 q = p.xy - e; float c = cos(pose.x), s = sin(pose.x);
@@ -303,7 +309,7 @@ local HAZ = [[
 Mu.SHADERS = {SUELO, CIUDAD, '#define HUECO\n' .. CIUDAD, '#define HOJA\n' .. CIUDAD, '#define HOJA\n#define HUECO\n' .. CIUDAD, OBJETO, '#define ROPA\n' .. OBJETO, '#define COSA\n' .. OBJETO, SOMBRA, MAR, ACABADO, CRIBA, DIFUMINA, HALO, HAZ}
 
 local sG, sC, sH, sO, sS, sM, sA, tex, ciudad, suelos, modelos, mar, frenadas, loteP
-local sF, sFH, hojas, calcos, sR, sT                 -- hojas (con y sin hueco), ropa de la gente y cosas sueltas
+local sF, sFH, hojas, calcos, sR, sT, letreros, iconos, dentro                 -- hojas (con y sin hueco), ropa de la gente y cosas sueltas
 local sB, sD, sL, sZ, halos, haloCoche, haz, gaviota, destelloFaro
 local lienzo, fondo, lSombra, blanco, bri1, bri2
 local lw, lh, lms = 0, 0, 0
@@ -322,7 +328,12 @@ function Mu.carga()
   sB, sD, sL, sZ = lg.newShader(CRIBA), lg.newShader(DIFUMINA), lg.newShader(HALO), lg.newShader(HAZ)
   tex = {}
   for n, e in pairs{atlas = 'png', luz = 'png', polvo = 'png', grano = 'png', nubes = 'png', luces = 'jpg', ondas = 'png', asfalto = 'jpg', acera = 'jpg', hierba = 'jpg', arena = 'jpg', plaza = 'jpg', adoquin = 'jpg', paseo = 'jpg', reflejo = 'jpg', hojas = 'png', calcos = 'png', medallon = 'png', gente = 'jpg', mascara = 'png', cosas = 'png'} do
-    local i = lg.newImage('datos/' .. n .. '.' .. e, {mipmaps = n ~= 'luz'})
+    local i
+    if n == 'atlas' then                                  -- el atlas de siempre a la izquierda y las fachadas de Madrid a la derecha
+      local d = love.image.newImageData(4096, 4096); local a, f = love.image.newImageData('datos/atlas.png'), love.image.newImageData('datos/fachadas.jpg')
+      d:paste(a, 0, 0, 0, 0, 2048, 4096); d:paste(f, 2048, 0, 0, 0, 2048, 4096); a:release(); f:release()
+      i = lg.newImage(d, {mipmaps = true}); d:release()
+    else i = lg.newImage('datos/' .. n .. '.' .. e, {mipmaps = n ~= 'luz'}) end
     i:setFilter('linear', 'linear', 4)
     if n ~= 'atlas' and n ~= 'luz' and n ~= 'luces' and n ~= 'polvo' and n ~= 'hojas' and n ~= 'calcos' and n ~= 'medallon' and n ~= 'reflejo' and n ~= 'gente' and n ~= 'mascara' and n ~= 'cosas' then i:setWrap('repeat', 'repeat') end
     if n == 'atlas' then i:setMipmapFilter('linear', .4) end
@@ -334,6 +345,8 @@ function Mu.carga()
   suelos = {}
   for i, n in ipairs{'hierba', 'asfalto', 'adoquin', 'acera', 'plaza', 'paseo', 'arena', 'marcas'} do local m = malla('suelo_' .. n .. '.bin', F_CIU, 28); m:setTexture(tex[n]); suelos[i] = m end
   hojas = malla('hojas.bin', F_CIU, 28); hojas:setTexture(tex.hojas)
+  letreros = malla('letreros.bin', F_CIU, 28); local il = lg.newImage('datos/letreros.png', {mipmaps = true}); il:setFilter('linear', 'linear', 4); letreros:setTexture(il)
+  iconos = malla('iconos.bin', F_CIU, 28); local ii = lg.newImage('datos/iconos.png', {mipmaps = true}); ii:setFilter('linear', 'linear', 4); iconos:setTexture(ii); dentro = malla('dentro.bin', F_CIU, 28); local id = lg.newImage('datos/dentro.jpg', {mipmaps = true}); id:setFilter('linear', 'linear', 4); dentro:setTexture(id)      -- paredes pintadas de los locales   -- monumentos y estatuas   -- placas de las calles
   calcos = {}
   for i, n in ipairs{'medallon', 'calcos'} do local m = malla('suelo_' .. n .. '.bin', F_CIU, 28); m:setTexture(tex[n]); calcos[i] = m end
   modelos = {}
@@ -409,9 +422,10 @@ local ex, ey, ez = 0, 0, 0
 local Fx, Fy, Fz, Rx, Ry, Ux, Uy, Uz, kx, ky = 0, 0, -1, 1, 0, 0, 0, 0, 1, 1
 -- o: a quién sigue; encoche: si va conduciendo
 -- vistas: gira con el jugador, inclinación en coche y a pie, metros de ancho en coche y a pie, altura a la que mira
-Mu.VISTAS = {{false, 66, 62, 62, 34, .8}, {true, 30, 34, 24, 15, .8}, {true, 14, 16, 11.5, 7, 1.3, .08}, {true, 60, 58, 54, 32, .8}, {false, 86, 86, 74, 42, .8}, {false, 47, 46, 56, 32, .8}}
+Mu.VISTAS = {{false, 66, 62, 62, 34, .8}, {true, 30, 34, 24, 15, .8}, {true, 14, 16, 11.5, 7, 1.3, .08}, {true, 60, 58, 54, 32, .8}, {false, 86, 86, 74, 42, .8}, {false, 47, 46, 56, 32, .8}, {true, 5, 6, 10, 7, 2.6, .08}}
+local DENTRO_V = {false, 38, 38, 17, 17, 1.5, 0}
 function Mu.sigue(o, encoche, dt, ya)
-  local V = Mu.VISTAS[Mu.modo] or Mu.VISTAS[1]
+  local V = Mu.interior and DENTRO_V or Mu.VISTAS[Mu.modo] or Mu.VISTAS[1]      -- dentro de un local: cerca, baja y mirando a la pared del fondo
   Mu.gira = V[1]
   local vx, vy = o.vx or 0, o.vy or 0
   local v = sqrt(vx * vx + vy * vy)
@@ -696,6 +710,8 @@ end
 local ejeH = {0, 0, 0, 0}
 local function pintaHojas(ojo, t)
   lg.setShader(sF); sF:send('vp', vp); if sF:hasUniform 'ojo' then sF:send('ojo', ojo) end
+  sF:send('viento', 0)
+  if Mu.interior then lg.draw(dentro); lg.draw(iconos) else lg.draw(letreros); sF:send('brillo', .55); lg.draw(iconos); sF:send('brillo', 0) end
   sF:send('viento', t % 1000)
   for _, b in ipairs(Mu.bloques) do
     if b.ve and b.hn > 0 then

@@ -9,7 +9,7 @@ local J = {pantalla = 'portada', t = 0}
 
 -- Ajustes ----------------------------------------------------------------------
 local FABRICA = {hora = 1, camara = 1, zoom = 5, trafico = 2, gente = 2, calidad = 3, sonido = 1, fluidez = 1}
-local LIM = {hora = {1, 4}, camara = {1, 6}, zoom = {1, 9}, trafico = {1, 3}, gente = {1, 3}, calidad = {1, 3}, sonido = {0, 1}, fluidez = {0, 1}}
+local LIM = {hora = {1, 4}, camara = {1, 7}, zoom = {1, 9}, trafico = {1, 3}, gente = {1, 3}, calidad = {1, 3}, sonido = {0, 1}, fluidez = {0, 1}}
 local aj = {}
 local function aplica()
   Mu.modo, Mu.zoom, Mu.calidad = J.pantalla == 'portada' and 1 or aj.camara, aj.zoom, aj.calidad
@@ -117,6 +117,7 @@ function J.baja()
   anuncia('No hay sitio para bajar', 30)
 end
 function J.puerta() if M.yo or M.con then J.baja() elseif cercano then J.sube() else Go.roba() end end
+function J.roba() if not (M.yo or M.con) then Go.roba() end end      -- robar tiene además su tecla (R, X en el mando) y su botón: junto a un coche aparcado «puerta» es subir
 function J.claxon()
   local c = M.yo
   if not c then return end
@@ -150,8 +151,8 @@ local function colocaPad()
       {id = 'mano', s = 'Derrape', x = x - 35 * u, y = y - 32 * u, r = 7.5 * u, c = {.90, .62, .12}}, {id = 'puerta', s = 'Bajar', x = x - 13 * u, y = y - 40 * u, r = 7.5 * u, c = {.14, .46, .70}}}
   else
     botones = {{id = 'gas', s = 'Correr', x = x - 16 * u, y = y - 17 * u, r = 10 * u, c = {.16, .62, .38}}}
-    if cercano then botones[2] = {id = 'puerta', s = 'Subir', x = x - 13 * u, y = y - 40 * u, r = 8.5 * u, c = {.14, .46, .70}}
-    elseif Go.victima then botones[2] = {id = 'puerta', s = 'Robar', x = x - 13 * u, y = y - 40 * u, r = 8.5 * u, c = CORAL} end
+    if cercano then botones[2] = {id = 'puerta', s = 'Subir', x = x - 13 * u, y = y - 40 * u, r = 8.5 * u, c = {.14, .46, .70}} end
+    if Go.victima then botones[#botones + 1] = {id = 'roba', s = 'Robar', x = x - 37 * u, y = y - 14 * u, r = 8.5 * u, c = CORAL} end
   end
 end
 local pulsa = {}
@@ -161,9 +162,9 @@ local function repasaDedos()
     if d.tipo == 'boton' then
       local mejor, q = 1.5, nil
       for _, b in ipairs(botones) do local k = ((d.x - b.x) ^ 2 + (d.y - b.y) ^ 2) ^ .5 / b.r; if k < mejor then mejor, q = k, b end end
-      if q and q.id == 'puerta' and d.ido then q = nil end
+      if q and (q.id == 'puerta' or q.id == 'roba') and d.ido then q = nil end
       if q then
-        if q.id == 'puerta' then d.ido = true; J.puerta(); d.gastado = true elseif not d.gastado then n[q.id] = true end
+        if q.id == 'puerta' then d.ido = true; J.puerta(); d.gastado = true elseif q.id == 'roba' then d.ido = true; J.roba(); d.gastado = true elseif not d.gastado then n[q.id] = true end
       end
     end
   end
@@ -284,7 +285,7 @@ end
 local function lista(n, k, l, ayuda) local b = LIM[k][1]; return {n = n, ayuda = ayuda, v = function() return l[aj[k] - b + 1] end, c = function(d) aj[k] = (aj[k] - b + d) % #l + b end} end
 local function filtra(p)                                  -- las filas de dos consolas solo salen cuando sirven
   local t = {}
-  for _, f in ipairs(J.menus[p]) do if (not f.red or R.listo() and not R.dentro) and (not f.doble or R.dentro) then t[#t + 1] = f end end
+  for _, f in ipairs(J.menus[p]) do if (not f.red or R.listo() and not R.dentro) and (not f.doble or R.dentro) and (not f.si or f.si()) then t[#t + 1] = f end end
   return t
 end
 local function abre(p, s) J.pantalla = p; J.menu = filtra(p); J.sel = min(s or 1, #J.menu) end
@@ -352,13 +353,51 @@ local function taller()
   J.menus.taller = t; J.pantalla = 'taller'; J.menu = t; J.sel = min(s, #t); S.calla()
 end
 Mi.taller = taller
+-- Metro: de boca a boca por 2 €.  Piso: se compra en el portal.  Mapa: todo Madrid, con lo que hay que hacer.
+local function metro(i)
+  local t = {}
+  for j, q in ipairs(Mi.METRO) do
+    if j ~= i then t[#t + 1] = {n = q[3] .. ' · 2 €', a = function()
+      if Mi.dinero < 2 then anuncia('No te llega para el billete', 32); S.toca('fallo', .5); sigue() return end
+      Mi.dinero = Mi.dinero - 2; Mi.guarda(); planta(q[1] + 2.6, q[2] + 2.6); Mi.fuera = false; anuncia('Metro: ' .. q[3]); S.toca('ding', .5) end} end
+  end
+  t[#t + 1] = {n = 'Salir', a = sigue}
+  J.menus.metro = t; J.pantalla = 'metro'; J.menu = t; J.sel = 1; J.titulo = 'Metro ' .. Mi.METRO[i][3]; S.calla()
+end
+local function piso(i)
+  local q, t = Mi.PISOS[i], {}
+  if Mi.mios[i] then t[1] = {n = 'Es tuyo', ayuda = 'Te da ' .. floor(q.p * .02) .. ' € de alquiler cada dos minutos. Desde la pausa puedes volver a casa', a = sigue}
+  else t[1] = {n = 'Comprar · ' .. q.p .. ' €', ayuda = 'Da ' .. floor(q.p * .02) .. ' € de alquiler cada dos minutos, y desde la pausa podrás volver a casa', a = function()
+    if Mi.dinero < q.p then anuncia('No te llega el dinero', 32); S.toca('fallo', .5); sigue() return end
+    Mi.dinero = Mi.dinero - q.p; Mi.mios[i] = true; Mi.guarda(); S.toca('logro', .5); anuncia('¡' .. q.n .. ' es tuyo!'); sigue() end} end
+  t[2] = {n = 'Salir', a = sigue}
+  J.menus.piso = t; J.pantalla = 'piso'; J.menu = t; J.sel = 1; J.titulo = q.n; S.calla()
+end
+Mi.metro, Mi.piso = metro, piso
+local function sitiosMapa()                                -- lo que se puede marcar en el mapa
+  local t = {}
+  for _, l in ipairs(Mi.LISTA) do t[#t + 1] = {x = l.x, y = l.y, n = 'Encargo: ' .. l.nombre} end
+  for i, q in ipairs(Mi.TALLERES) do t[#t + 1] = {x = q[1], y = q[2], n = 'Taller'} end
+  for i, q in ipairs(Mi.PISOS) do t[#t + 1] = {x = q.x, y = q.y, n = q.n .. (Mi.mios[i] and ' (tuyo)' or ' · ' .. q.p .. ' €')} end
+  for _, q in ipairs(Mi.METRO) do t[#t + 1] = {x = q[1], y = q[2], n = 'Metro ' .. q[3]} end
+  for _, l in ipairs(Go.locales) do t[#t + 1] = {x = l.px, y = l.py, n = l.nombre} end
+  for i, q in ipairs(Mi.POSTALES) do if not Mi.vistas[i] then t[#t + 1] = {x = q[1], y = q[2], n = 'Postal: ' .. q[3]} end end
+  return t
+end
+local function mapa()
+  if J.pantalla ~= 'juego' and J.pantalla ~= 'pausa' then return end
+  local st, k = sitiosMapa(), 0
+  local t = {{n = 'Marcar', v = function() return J.marca and J.marca.n or 'nada' end, c = function(d) k = (k + d) % (#st + 1); J.marca = st[k] end}, {n = 'Volver al juego', a = sigue}}
+  J.menus.mapa = t; J.pantalla = 'mapa'; J.menu = t; J.sel = 2; J.sitios = st; S.calla()
+end
+J.mapa = mapa
 J.menus = {
   portada = {{n = 'Jugar juntos', red = true, a = invita}, {n = 'Jugar', a = function() sigue(); Mu.sigue(foco(), false, 0, true) end}, {n = 'Ajustes', a = ajustes}},
-  pausa = {{n = 'Seguir', a = sigue}, {n = 'Jugar juntos', red = true, a = invita}, {n = 'Ir con el otro', doble = true, a = conElOtro}, {n = 'Ajustes', a = ajustes},
+  pausa = {{n = 'Seguir', a = sigue}, {n = 'Mapa y encargos', a = function() mapa() end}, {n = 'Volver a casa', si = function() return Mi.casa() ~= nil end, a = function() local c = Mi.casa(); planta(c.x, c.y + 1.2); Mi.fuera = false end}, {n = 'Jugar juntos', red = true, a = invita}, {n = 'Ir con el otro', doble = true, a = conElOtro}, {n = 'Ajustes', a = ajustes},
     {n = 'Volver a la plaza', a = function() if R.dentro then planta(INICIO[1], INICIO[2]) else empieza(); sigue(); Mu.sigue(foco(), false, 0, true) end end}, {n = 'Salir', a = function() R.sal(true); empieza(); abre 'portada' end}},
   ajustes = {
     lista('Hora', 'hora', {'Pasa el día', 'Mañana', 'Atardecer', 'Noche'}, 'Pasa el día: un día entero dura 14 minutos'),
-    lista('Cámara', 'camara', {'Desde arriba', 'Detrás', 'Persecución', 'Arriba y gira', 'Cenital', 'Inclinada'}, 'Persecución: baja y pegada a ti, a ras de calle. Desde arriba, Cenital e Inclinada miran siempre al norte'),
+    lista('Cámara', 'camara', {'Desde arriba', 'Detrás', 'Persecución', 'Arriba y gira', 'Cenital', 'Inclinada', 'A ras de calle'}, 'Persecución: baja y pegada a ti, a ras de calle. Desde arriba, Cenital e Inclinada miran siempre al norte'),
     {n = 'Zoom', barra = true, ayuda = 'Más alto: la cámara se acerca', v = function() return aj.zoom end, c = function(d) aj.zoom = max(1, min(9, aj.zoom + d)) end},
     lista('Tráfico', 'trafico', {'Poco', 'Normal', 'Mucho'}, 'Coches en marcha a tu alrededor'),
     lista('Gente', 'gente', {'Poca', 'Normal', 'Mucha'}, 'Personas paseando a tu alrededor'),
@@ -373,7 +412,7 @@ local function tocado() guarda(); aplica() end
 local function menuMueve(d) J.sel = (J.sel - 1 + d) % #J.menu + 1; S.toca('menu', .5) end
 local function menuCambia(d) local f = J.menu[J.sel]; if f.c then f.c(d); S.toca('menu', .5, 1.2); tocado() end end
 local function menuOk() local f = J.menu[J.sel]; if f.a then S.toca('ok', .6); f.a() else f.c(1); S.toca('menu', .5, 1.2) end tocado() end
-local function menuAtras() if J.pantalla == 'pausa' or J.pantalla == 'taller' then sigue() elseif J.pantalla == 'ajustes' then abre(volverA, 2) end tocado() end
+local function menuAtras() if J.pantalla == 'pausa' or J.pantalla == 'taller' or J.pantalla == 'mapa' or J.pantalla == 'metro' or J.pantalla == 'piso' then sigue() elseif J.pantalla == 'ajustes' then abre(volverA, 2) end tocado() end
 local function pintaMenu(x, y, w, alto, hueco, n)
   for i, f in ipairs(J.menu) do
     local yy = y + (i - 1) * (alto + hueco)
@@ -411,12 +450,17 @@ local function minimapa(x, y, l)
   lg.scale(esc); lg.translate(-o.x, -o.y)
   lg.setColor(1, 1, 1, .92); lg.draw(planoMini, 0, 0)
   for _, c in ipairs(M.cerca) do
-    if c.sirena then lg.setColor(1, 1, 1); lg.circle('fill', c.x, c.y, 5.2); if J.t % .5 < .25 then lg.setColor(.15, .35, 1) else lg.setColor(1, .15, .12) end; lg.circle('fill', c.x, c.y, 3.8)
+    if c.sirena then lg.setColor(1, 1, 1); lg.circle('fill', c.x, c.y, 5.2); if J.t % .5 < .25 then lg.setColor(.15, .35, 1) else lg.setColor(.55, .75, 1) end; lg.circle('fill', c.x, c.y, 3.8)
     elseif c.ia then lg.setColor(.25, .30, .36); lg.circle('fill', c.x, c.y, 2.6) end
   end
   if not Mi.act then for _, l in ipairs(Mi.LISTA) do lg.setColor(MAR); lg.rectangle('fill', l.x - 5.5, l.y - 5.5, 11, 11, 2); lg.setColor(CORAL); lg.rectangle('fill', l.x - 3.8, l.y - 3.8, 7.6, 7.6, 1.5) end end
   for _, l in ipairs(Go.locales) do lg.setColor(MAR); lg.rectangle('fill', l.px - 5.5, l.py - 5.5, 11, 11, 2); lg.setColor(l.cerrado > 0 and GRIS or AMAR); lg.rectangle('fill', l.px - 3.8, l.py - 3.8, 7.6, 7.6, 1.5) end
   if not Mi.act then for _, q in ipairs(Mi.TALLERES) do lg.setColor(MAR); lg.rectangle('fill', q[1] - 5.5, q[2] - 5.5, 11, 11, 2); lg.setColor(.25, .60, .95); lg.rectangle('fill', q[1] - 3.8, q[2] - 3.8, 7.6, 7.6, 1.5) end end
+  for i, q in ipairs(Mi.POSTALES) do if not Mi.vistas[i] then lg.setColor(MAR); lg.circle('fill', q[1], q[2], 4.6); lg.setColor(.98, .93, .78); lg.circle('fill', q[1], q[2], 3.1) end end
+  for i, q in ipairs(Mi.PISOS) do lg.setColor(MAR); lg.rectangle('fill', q.x - 5.5, q.y - 5.5, 11, 11, 2); lg.setColor(Mi.mios[i] and {.35, .85, .45} or {.62, .70, .64}); lg.rectangle('fill', q.x - 3.8, q.y - 3.8, 7.6, 7.6, 1.5) end
+  for _, q in ipairs(Mi.METRO) do lg.setColor(1, 1, 1); lg.circle('fill', q[1], q[2], 5); lg.setColor(.85, .12, .15); lg.circle('fill', q[1], q[2], 3.9); lg.setColor(.10, .25, .62); lg.rectangle('fill', q[1] - 4.6, q[2] - 1.3, 9.2, 2.6) end
+  local ma = J.marca
+  if ma then lg.setColor(MAR); lg.circle('fill', ma.x, ma.y, 8); lg.setColor(1, 1, 1); lg.circle('fill', ma.x, ma.y, 6); lg.setColor(.55, .20, .85); lg.circle('fill', ma.x, ma.y, 3.6 + sin(J.t * 5)) end
   local mx, my = Mi.destino()
   if mx then local r = 6 + sin(J.t * 6) * 1.5; lg.setColor(MAR); lg.circle('fill', mx, my, r + 2); lg.setColor(CORAL); lg.circle('fill', mx, my, r); lg.setColor(1, 1, 1); lg.circle('fill', mx, my, r * .4) end
   local otro = R.donde()
@@ -432,7 +476,13 @@ local function minimapa(x, y, l)
       lg.setColor(MAR); lg.circle('fill', cos(a) * r, sin(a) * r, 11); lg.setColor(AMAR); lg.circle('fill', cos(a) * r, sin(a) * r, 8)
     end
   end
-  if not mx then                                           -- sin encargo: el más cercano de los que hay
+  if ma then
+    local dx, dy = ma.x - o.x, ma.y - o.y
+    local d = (dx * dx + dy * dy) ^ .5
+    if d < 12 then anuncia('Has llegado: ' .. ma.n, 32); J.marca = nil
+    elseif d * esc > r - 4 then local a = math.atan2(dy, dx) - (Mu.gira and Mu.cam.rumbo + pi / 2 or 0); lg.setColor(MAR); lg.circle('fill', cos(a) * r, sin(a) * r, 11); lg.setColor(.62, .30, .92); lg.circle('fill', cos(a) * r, sin(a) * r, 8) end
+  end
+  if not mx and not ma then                                -- sin encargo ni marca: el más cercano de los que hay
     local b = 1e9
     for _, l in ipairs(Mi.LISTA) do local d = (l.x - o.x) ^ 2 + (l.y - o.y) ^ 2; if d < b then b, mx, my = d, l.x, l.y end end
   end
@@ -447,6 +497,61 @@ local function minimapa(x, y, l)
   lg.pop()
 end
 -- En la calle: aros en el suelo, flecha al destino, luces de las patrullas -------------------------------
+local MAPA = {x = 24, y = 92, w = 900}
+local function pintaMapa()
+  if not planoMini then planoMini = lg.newImage('datos/minimapa.png') end
+  local mw, mh = planoMini:getDimensions()
+  MAPA.w = W - 382                                         -- el ancho que deja la lista de la derecha: en el iPad la pantalla es más cuadrada
+  local e = MAPA.w / mw
+  MAPA.e, MAPA.h = e, mh * e
+  local x0, y0 = MAPA.x, MAPA.y
+  lg.setColor(MAR); lg.rectangle('fill', x0 - 5, y0 - 5, MAPA.w + 10, MAPA.h + 10, 8)
+  lg.setColor(1, 1, 1); lg.draw(planoMini, x0, y0, 0, e)
+  local function cuadro(x, y, c, r) r = r or 6; lg.setColor(MAR); lg.rectangle('fill', x0 + x * e - r - 1.5, y0 + y * e - r - 1.5, r * 2 + 3, r * 2 + 3, 3); lg.setColor(c); lg.rectangle('fill', x0 + x * e - r, y0 + y * e - r, r * 2, r * 2, 2) end
+  local function punto(x, y, c, r) r = r or 4; lg.setColor(MAR); lg.circle('fill', x0 + x * e, y0 + y * e, r + 1.5); lg.setColor(c); lg.circle('fill', x0 + x * e, y0 + y * e, r) end
+  local CREMA, AZUL, VERDE, GRISV = {.98, .93, .78}, {.25, .60, .95}, {.35, .85, .45}, {.62, .70, .64}
+  for i, q in ipairs(Mi.POSTALES) do if not Mi.vistas[i] then punto(q[1], q[2], CREMA, 3.2) end end
+  for _, l in ipairs(Go.locales) do cuadro(l.px, l.py, l.cerrado > 0 and GRIS or AMAR, 4) end
+  for _, q in ipairs(Mi.METRO) do punto(q[1], q[2], {.85, .12, .15}, 5); lg.setColor(.10, .25, .62); lg.rectangle('fill', x0 + q[1] * e - 6, y0 + q[2] * e - 1.6, 12, 3.2) end
+  for i, q in ipairs(Mi.PISOS) do cuadro(q.x, q.y, Mi.mios[i] and VERDE or GRISV, 6) end
+  for _, q in ipairs(Mi.TALLERES) do cuadro(q[1], q[2], AZUL, 6) end
+  for _, l in ipairs(Mi.LISTA) do cuadro(l.x, l.y, CORAL, 7); texto(l.nombre, x0 + l.x * e, y0 + l.y * e - 18, 17, BLANCO, 'c', .1) end
+  local mx, my = Mi.destino()
+  if mx then punto(mx, my, CORAL, 8 + sin(J.t * 6) * 2); punto(mx, my, BLANCO, 3) end
+  local ma = J.marca
+  if ma then punto(ma.x, ma.y, BLANCO, 9); punto(ma.x, ma.y, {.62, .30, .92}, 5 + sin(J.t * 5)); texto(ma.n, max(x0 + 90, min(x0 + MAPA.w - 90, x0 + ma.x * e)), y0 + ma.y * e + 22, 19, BLANCO, 'c', .1) end
+  local otro = R.donde()
+  if otro then punto(otro.x, otro.y, AMAR, 7) end
+  local o = enCalle()
+  lg.push(); lg.translate(x0 + o.x * e, y0 + o.y * e); lg.rotate(o.a or 0); lg.setColor(MAR); lg.polygon('fill', 15, 0, -10, -10, -5, 0, -10, 10); lg.setColor(CORAL); lg.polygon('fill', 11, 0, -7, -7, -3, 0, -7, 7); lg.pop()
+  -- a la derecha: qué hay que hacer
+  local x, y = x0 + MAPA.w + 24, y0 + 8
+  local function fila(c, s, d, redondo) if redondo then lg.setColor(c); lg.circle('fill', x + 8, y, 7) else lg.setColor(c); lg.rectangle('fill', x + 1, y - 7, 14, 14, 3) end; texto(s, x + 26, y, 21, BLANCO, nil, .1); if d then texto(d, W - 22, y, 21, AMAR, 'd', .1) end; y = y + 27 end
+  texto('Encargos', x, y, 26, AMAR, nil, .09); y = y + 32
+  for _, l in ipairs(Mi.LISTA) do fila(CORAL, l.nombre, (Mi.hechos[l.k] or 0) > 0 and 'hecho ' .. Mi.hechos[l.k] or 'por hacer') end
+  y = y + 10; texto('Por la ciudad', x, y, 26, AMAR, nil, .09); y = y + 32
+  local pn, pt = Mi.postales()
+  fila(CREMA, 'Postales', pn .. ' de ' .. pt, true)
+  fila(AMAR, 'Locales con caja', #Go.locales .. '')
+  local np = 0; for i in ipairs(Mi.PISOS) do if Mi.mios[i] then np = np + 1 end end
+  fila(VERDE, 'Pisos en venta', np .. ' de ' .. #Mi.PISOS)
+  fila({.85, .12, .15}, 'Metro, 2 €', #Mi.METRO .. ' bocas', true)
+  fila(AZUL, 'Talleres', #Mi.TALLERES .. '')
+  y = y + 6; texto('Alquileres: ' .. Mi.renta() .. ' € cada 2 min', x, y, 19, GRIS, nil, .1)
+  texto(floor(Mi.dinero) .. ' €', W - 22, 50, 38, AMAR, 'd', .07)
+  texto('Madrid', x0, 50, 56, BLANCO, nil, .05)
+  texto(tactil and 'Toca el mapa para marcar a dónde ir' or 'Izquierda y derecha: marcar a dónde ir', x0, y0 + MAPA.h + 30, 22, GRIS, nil, .09)
+  pintaMenu(x, H - 138, W - 22 - x, 52, 8, 20)
+end
+local function tocaMapa(lx, ly)                           -- marca el sitio más cercano al dedo, o el punto tal cual
+  if not MAPA.e or lx < MAPA.x or lx > MAPA.x + MAPA.w or ly < MAPA.y or ly > MAPA.y + MAPA.h then return end
+  local x, y = (lx - MAPA.x) / MAPA.e, (ly - MAPA.y) / MAPA.e
+  if J.marca and (J.marca.x - x) ^ 2 + (J.marca.y - y) ^ 2 < (16 / MAPA.e) ^ 2 then J.marca = nil; S.toca('menu', .5) return true end
+  local b, m = (22 / MAPA.e) ^ 2, {x = x, y = y, n = 'tu marca'}
+  for _, q in ipairs(J.sitios or {}) do local d = (q.x - x) ^ 2 + (q.y - y) ^ 2; if d < b then b, m = d, q end end
+  J.marca = m; S.toca('ok', .5); return true
+end
+J.tocaMapa = tocaMapa
 local function aSuelo(x, y, z) local w, h = lg.getDimensions(); local px, py = Mu.proyecta(x, y, z); if px then return (px * w - OX) / E, (py * h - OY) / E end end
 local function aro(x, y, r, col, a)
   local t, z = {}, Q.altura(x, y) + .08
@@ -463,7 +568,7 @@ local function estrella(x, y, r, llena)
   for _, q in ipairs(tri) do lg.polygon('fill', q) end
 end
 local function enLaCalle()
-  lg.setBlendMode('add')                                  -- destellos azul y rojo sobre las patrullas
+  lg.setBlendMode('add')                                  -- destellos azules sobre las patrullas
   for _, c in ipairs(M.cerca) do
     if c.sirena then
       local f = (J.t * 2.6 + c.id * .37) % 1
@@ -472,7 +577,7 @@ local function enLaCalle()
         local on = (s < 0) == (f < .5)
         if x and on then
           local k = 1 - abs((f % .5) * 4 - 1) * .5
-          local q = s > 0 and {.2, .4, 1} or {1, .15, .1}
+          local q = {.2, .4, 1}                              -- la policía española lleva las dos luces azules
           for i = 1, 3 do lg.setColor(q[1], q[2], q[3], (.10 + .12 * i) * k * (.6 + .4 * A.noche)); lg.circle('fill', x, y, (34 - i * 9) * (.7 + .5 * A.noche)) end
         end
       end
@@ -488,10 +593,32 @@ local function enLaCalle()
       if x and y > 30 then texto(l.cerrado > 0 and l.nombre .. ' (cerrado)' or l.nombre, x, y - 14, 26, c, 'c', .09) end
     end
   end
+  local p = Go.victima                                     -- a quién se le puede quitar la cartera ahora mismo
+  if p and not M.yo and not M.con then
+    aro(p.x, p.y, .75, CORAL, .8 + .2 * sin(J.t * 8))
+    local x, y = aSuelo(p.x, p.y, 2.25)
+    if x and y > 30 then texto('Robar', x, y - 12, 22, CORAL, 'c', .09) end
+  end
   if Go.dentro and Go.atraco > 0 and not Go.hecho then    -- cuánto falta para llevarse la caja
     local f = min(1, Go.atraco / Go.dentro.t.t)
     lg.setColor(MAR); lg.rectangle('fill', W / 2 - 164, 96, 328, 30, 12); lg.setColor(AMAR); lg.rectangle('fill', W / 2 - 158, 102, 316 * f, 18, 7)
   end
+  for i, q in ipairs(Mi.POSTALES) do
+    if not Mi.vistas[i] and (q[1] - o.x) ^ 2 + (q[2] - o.y) ^ 2 < 80 ^ 2 then
+      aro(q[1], q[2], 2.2, {1, .95, .80}, .65 + .2 * sin(J.t * 4))
+      local x, y = aSuelo(q[1], q[2], 2.4)
+      if x and y > 30 then texto(q[3], x, y - 14, 22, {1, .95, .80}, 'c', .09) end
+    end
+  end
+  for i, q in ipairs(Mi.PISOS) do
+    if (q.x - o.x) ^ 2 + (q.y - o.y) ^ 2 < 60 ^ 2 then
+      local c = Mi.mios[i] and {.45, .95, .55} or {.75, .90, .78}
+      aro(q.x, q.y, 1.2, c, .75 + .2 * sin(J.t * 4))
+      local x, y = aSuelo(q.x, q.y, 2.4)
+      if x and y > 30 then texto(Mi.mios[i] and 'Tu piso' or 'Se vende piso · ' .. q.p .. ' €', x, y - 14, 24, c, 'c', .09) end
+    end
+  end
+  if J.marca and (J.marca.x - o.x) ^ 2 + (J.marca.y - o.y) ^ 2 < 120 ^ 2 then aro(J.marca.x, J.marca.y, 3, {.72, .45, 1}, .8) end
   if not Mi.act then
     for _, q in ipairs(Mi.TALLERES) do
       if (q[1] - o.x) ^ 2 + (q[2] - o.y) ^ 2 < 70 ^ 2 then
@@ -571,7 +698,7 @@ local function marcador()
     texto(s, W / 2 - w / 2, 34, 28, BLANCO, nil, .08)
     texto(reloj(m.t), W / 2 + w / 2, 34, 28, m.t < 10 and J.t % .5 < .25 and CORAL or AMAR, 'd', .08)
   end
-  minimapa(20, yM, 170)
+  minimapa(20, yM, 170); J.miniY = yM
   texto(zona or '', 105, yM + 190, 24, BLANCO, 'c', .08)
   local nc = not Go.dentro and Q.nombreCalle(enCalle().x, enCalle().y)
   if nc then texto(nc, 105, yM + 216, 18, GRIS, 'c', .09) end
@@ -586,10 +713,11 @@ local function marcador()
     texto(v, W / 2 - 4, H - 40, 46, BLANCO, 'd', .06); texto('km/h', W / 2 + 4, H - 35, 24, GRIS, nil, .08)
   elseif M.con then if J.t - (J.tc or 0) < 6 then ayuda = tactil and 'Para bajar, pulsa Bajar' or 'Intro: bajar' end
   elseif cercano then ayuda = (tactil and 'Pulsa Subir' or 'Intro (o Y en el mando): subir') .. (cercano.hum and ' con ' .. R.nombre() or ' al coche')
-  elseif Go.victima then ayuda = tactil and 'Pulsa Robar' or 'Intro (o Y en el mando): robarle la cartera'
-  elseif not J.subido then ayuda = 'Acércate a un coche para conducirlo' end
+  elseif not J.subido then ayuda = 'Acércate a un coche para conducirlo'
+  elseif zonaT > 3 and zonaT < 12 and not Go.robos then ayuda = 'A pie puedes robar carteras y entrar en los locales con toldo (cuadros amarillos del mapa)' end
   if not ayuda and not Mi.act and not M.con and J.subido and Mi.total() == 0 and zonaT > 3 then ayuda = 'Los cuadros rojos del mapa son encargos: para junto a quien te saluda' end
   if Mi.pista then ayuda = Mi.pista end
+  if Go.victima and not M.yo and not M.con then ayuda = tactil and 'Pulsa Robar' or 'R (o X en el mando): robarle la cartera' end
   if Go.pista then ayuda = Go.pista end
   if ayuda then texto(ayuda, W / 2, M.yo and H - 86 or H - 40, 26, BLANCO, 'c', .08) end
   if aj.fluidez == 1 then texto(floor(fps + .5) .. ' fps', W - (tactil and 60 * max(1, pad.u / 5.4 / E) or 0) - 22, 28, 22, fps > 52 and {.6, 1, .7} or fps > 28 and AMAR or CORAL, 'd', .09) end
@@ -638,6 +766,10 @@ function J.dibuja()
     if Mi.dinero > 0 then texto(floor(Mi.dinero) .. ' €', W - 24, 40, 34, AMAR, 'd', .07) end
   elseif p == 'pausa' then
     texto('Pausa', W / 2, 150, 84, BLANCO, 'c', .04); pintaMenu(W / 2 - 200, 226, 400, 66, 12, 32)
+  elseif p == 'mapa' then pintaMapa()
+  elseif p == 'metro' or p == 'piso' then
+    texto(J.titulo or '', W / 2, p == 'metro' and 56 or 150, p == 'metro' and 52 or 64, BLANCO, 'c', .05); texto('Tienes ' .. floor(Mi.dinero) .. ' €', W / 2, p == 'metro' and 100 or 206, 28, AMAR, 'c', .07)
+    if p == 'metro' then pintaMenu(W / 2 - 230, 128, 460, 40, 6, 24) else pintaMenu(W / 2 - 270, 262, 540, 62, 10, 29); texto(J.menu[J.sel].ayuda or '', W / 2, H - 50, 25, BLANCO, 'c', .08) end
   elseif p == 'taller' then
     texto('Taller', W / 2, 120, 76, BLANCO, 'c', .04); texto('Tienes ' .. floor(Mi.dinero) .. ' €', W / 2, 186, 32, AMAR, 'c', .07)
     pintaMenu(W / 2 - 270, 232, 540, 62, 10, 29)
@@ -682,7 +814,9 @@ function love.keypressed(k)
     if k == 'return' or k == 'kpenter' or k == 'e' or k == 'f' then J.puerta()
     elseif k == 'escape' or k == 'p' then pausa()
     elseif k == 'h' then J.claxon()
-    elseif k == 'c' then aj.camara = aj.camara % 6 + 1; tocado() end
+    elseif k == 'r' then J.roba()
+    elseif k == 'm' or k == 'tab' then J.mapa()
+    elseif k == 'c' then aj.camara = aj.camara % 7 + 1; tocado() end
     return
   end
   if k == 'up' or k == 'w' then menuMueve(-1) elseif k == 'down' or k == 's' then menuMueve(1)
@@ -694,9 +828,11 @@ function love.gamepadpressed(j, b)
   tactil = false
   if J.pantalla == 'juego' then
     if b == 'y' then J.puerta()
+    elseif b == 'x' then J.roba()
+    elseif b == 'back' then J.mapa()
     elseif b == 'start' and not j:isGamepadDown 'back' then pausa()
     elseif b == 'leftshoulder' then J.claxon()
-    elseif b == 'rightstick' then aj.camara = aj.camara % 6 + 1; tocado() end
+    elseif b == 'rightstick' then aj.camara = aj.camara % 7 + 1; tocado() end
     return
   end
   if b == 'dpup' then menuMueve(-1) elseif b == 'dpdown' then menuMueve(1) elseif b == 'dpleft' then menuCambia(-1) elseif b == 'dpright' then menuCambia(1)
@@ -715,6 +851,7 @@ local function mueveStick(x, y)
 end
 local function pulsaMenu(x, y)
   local lx, ly = (x - OX) / E, (y - OY) / E
+  if J.pantalla == 'mapa' and J.tocaMapa(lx, ly) then return end
   for i, f in ipairs(J.menu) do
     if f.x and lx >= f.x and lx <= f.x + f.w and ly >= f.y - 4 and ly <= f.y + f.h + 4 then
       J.sel = i
@@ -727,6 +864,7 @@ function love.touchpressed(id, x, y)
   tactil = true
   if J.pantalla ~= 'juego' then pulsaMenu(x, y) return end
   if (x - pad.px) ^ 2 + (y - pad.py) ^ 2 < (pad.pr * 1.6) ^ 2 then pausa() return end
+  do local lx, ly = (x - OX) / E, (y - OY) / E; if J.miniY and lx > 10 and lx < 200 and ly > J.miniY - 10 and ly < J.miniY + 180 then J.mapa() return end end      -- tocar el minimapa abre el mapa entero
   if x < lg.getWidth() * .5 then
     for _, d in pairs(dedos) do if d.tipo == 'stick' then return end end
     pad.ox, pad.oy = x, max(pad.sy - pad.sr, min(pad.sy + pad.sr * .4, y))      -- la palanca nace donde cae el pulgar
