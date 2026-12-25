@@ -228,7 +228,7 @@ local function paseante(p, dt)
   elseif p.est == 'huye' then
     p.t = p.t + dt
     p.brazos = p.t < 1.6 and .8 or max(0, p.brazos - dt * 3)
-    local v = 5.0
+    local v = 4.6
     local x, y = p.x, p.y
     mueve(p, cos(p.ha or p.a) * v, sin(p.ha or p.a) * v, dt)
     local qx, qy, nx = Q.choca(p.x, p.y, .35)
@@ -240,7 +240,7 @@ local function paseante(p, dt)
     if not o or p.t > 30 then p.brazos = 0; reengancha(p) return end
     local dx, dy = o.x - p.x, o.y - p.y
     local d = sqrt(dx * dx + dy * dy)
-    local v = d > .7 and 5.3 or 0
+    local v = d > .7 and 5.6 or 0
     mueve(p, dx / max(d, .01) * v, dy / max(d, .01) * v, dt)
     local qx, qy, nx = Q.choca(p.x, p.y, .35)
     if nx then p.x, p.y = qx, qy end
@@ -360,7 +360,7 @@ local function jugador(p, dt, mx, my, corre)
   local l = sqrt(mx * mx + my * my)
   -- palanca a medias: paseo; a fondo: trote; con Correr: carrera. Arranca y frena con algo de peso y gira sin patinar.
   local f = min(1, l)
-  local v = corre and (G.zapas and 8.2 or 6.4) or (f < .55 and 1.3 or 1.3 + (f - .55) / .45 * .55)
+  local v = corre and (G.zapas and 8.0 or 6.9) or (f < .55 and 2.2 or 2.2 + (f - .55) / .45 * 2.6)
   local tx, ty = 0, 0
   if l > .12 then tx, ty = mx / l * v, my / l * v end
   local va = sqrt(p.vx * p.vx + p.vy * p.vy)

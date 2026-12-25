@@ -166,3 +166,7 @@ Pedro sobre la 0.20: «la postura es rara, como echados hacia delante», la carr
 ## 0.22: vuelven los muñecos pintados
 
 Pedro sobre la 0.21: «Están fatal, vuelve a poner los que hiciste tú». `fuente/Candela` vuelve a ser la de la 0.20 (los doce muñecos pintados con esqueleto por cercanía, `piel.py`, `anim.bin`). `cuerpos.py` se queda en herramientas, descartado: NO pasarlo (pisa gente.jpg, mascara.png y los m_<persona>.bin). El apartado 0.21 de este archivo describe algo que ya no está en el juego.
+
+## 0.23: fuera el esqueleto de internet
+
+Pedro (25-12, 23:42): «Quiero realmente los personajes que hiciste tú enteros, con tu esqueleto, no el que bajamos de internet». `fuente/Candela` vuelve a ser la de la 0.17: muñecos pintados de piezas rígidas movidas en el sombreador (`MUEVE` en dibujo.lua) y las velocidades a pie de entonces. Los apartados 0.18 a 0.22 describen cosas que YA NO están en el juego; `esqueleto.py`, `piel.py` y `cuerpos.py` quedan en herramientas sin usar (no pasarlos: pisan los m_<persona>.bin).
