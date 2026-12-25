@@ -11,7 +11,11 @@ oficina chapa porton ladrillo ladrillov hormigon piedra seto
 teja baldosa grava tejachapa solar claraboya toldo tablones
 r0 r1 r2 r3 r4 r5 r6 r7
 r8 r9 r10 r11 r12 r13 r14 r15
-piscina contenedor pista cartel cartel2 ropa puertacasa ventanuco""".split())}
+piscina contenedor pista cartel cartel2 ropa puertacasa ventanuco
+flores pescaderia libros barberia moda heladeria fruteria taberna
+vceleste vreja volivo vbalcon pverde proja vcristal porton2
+pared2 hiedra cartel3 cartel4""".split())}
+NUEVAS = 64-8                                                  # desde esta celda, solo hay imagen generada: las pone laminas.py
 ROTULOS = [('PANADERÍA LOLA', '#8a3b1c', '#ffe9c4'), ('BAR EL ANCLA', '#143a5a', '#ffffff'), ('TALLER PACO', '#c9a21a', '#1c1c1c'), ('ULTRAMARINOS', '#1f5a3a', '#f7e7b0'),
            ('HOTEL CANDELA', '#7a1f3a', '#ffe3a0'), ('FARMACIA', '#0e8a4a', '#ffffff'), ('CINE MIRAMAR', '#b3261e', '#fff2c0'), ('PELUQUERÍA', '#d86a94', '#ffffff'),
            ('LIBRERÍA', '#3c3a6a', '#ffe9c4'), ('PESCADOS', '#1c6f8f', '#ffffff'), ('HELADOS', '#f08a9a', '#ffffff'), ('DISCOS', '#1a1a1f', '#ffcf3a'),
@@ -178,9 +182,9 @@ def pinta(n):
     raise KeyError(n)
 
 def atlas():
-    A = Image.new('RGBA', (N*8, N*8))
+    A = Image.new('RGBA', (N*8, N*16))
     for n, i in CEL.items():
-        if n[0] == 'r' and n[1:].isdigit(): continue
+        if n[0] == 'r' and n[1:].isdigit() or i >= NUEVAS: continue
         c = pinta(n); im = c.im.resize((N, N), Image.LANCZOS).convert('RGBA'); im.putalpha(c.t.resize((N, N), Image.BOX)); A.paste(im, (i % 8*N, i//8*N))   # color y alfa por separado: si no, se pierde el color donde alfa = 0
     for k, (t, fondo, tinta) in enumerate(ROTULOS):            # rótulos 4:1 en las filas 4 y 5: 512x128 cada uno
         im = Image.new('RGB', (1024, 256), fondo); d = ImageDraw.Draw(im); d.rectangle([14, 14, 1009, 241], outline=tinta, width=6); s = 190

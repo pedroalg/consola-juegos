@@ -67,7 +67,7 @@ local function empieza(semilla)
   M.turno = semilla and (R.manda() and 1000 or 1001) or nil
   love.math.setRandomSeed(semilla or os.time())
   M.nueva(INICIO[1], INICIO[2])
-  for k = #M.lista, 1, -1 do local c = M.lista[k]; if c.quieto and abs(c.x - 206) < 14 and abs(c.y - 193) < 3 then M.quita(k) end end
+  for k = #M.lista, 1, -1 do local c = M.lista[k]; if c.quieto and abs(c.x - 194) < 26 and abs(c.y - 193) < 3 then M.quita(k) end end
   M.aparca(4, 214, 193.02, pi, 151)
   if semilla then M.aparca(6, 202, 193.02, pi, 161) end
   G.nueva(INICIO[1] - (semilla and not R.manda() and 3 or 0), INICIO[2]); G.yo.a = pi / 2

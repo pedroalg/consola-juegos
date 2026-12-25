@@ -1,5 +1,5 @@
 """Pone en el atlas y en los suelos las láminas generadas con ElevenLabs. Uso, siempre después de texturas.py:
-python3 laminas.py <carpeta con fachadas.png, materiales.png y suelos.png>"""
+python3 laminas.py <carpeta con las doce láminas: fachadas, fachadas2, materiales, materiales2, suelos, suelos2, rotulos, carteles, hojas, calcos, medallon, reflejo>"""
 import sys, numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage
@@ -55,7 +55,57 @@ coloca('tienda', pieza(8), .02, .12, .98, 1); coloca('cafe', pieza(9), .02, .12,
 coloca('bajo', pieza(12), .24, .18, .76, .80, zocalo=True); coloca('tienda2', pieza(13), .02, .12, .98, 1); coloca('portal2', cristal(pieza(14)), .13, .12, .87, 1); coloca('puertacasa', pieza(15), .23, .13, .77, 1)
 coloca('ventanuco', pieza(2), .36, .26, .64, .61); coloca('ladrillov', pieza(1, .245, 0, .755, 1), .27, .12, .73, .82, LAD, 0)
 z = pared.copy(); z[int(.84*S):] *= .62; al = np.full((S, S), 255.); al[int(.84*S):] = 90; pon('zocalo', z, al)
+
+# segunda tanda: más tiendas, ventanas y puertas (fondo magenta, que también se ve entre los barrotes)
+F2 = abre('fachadas2'); mg = np.minimum(F2[..., 0], F2[..., 2])-F2[..., 1]; al2 = 1-np.clip((mg-70)/110, 0, 1); L2, _ = ndimage.label(ndimage.binary_dilation(al2 > .5, iterations=3)); caj2 = {}
+for i, c in enumerate(ndimage.find_objects(L2)):
+    h, w = c[0].stop-c[0].start, c[1].stop-c[1].start
+    if h > 150 and w > 150: caj2[int((c[0].start+c[0].stop)/2//S*4+(c[1].start+c[1].stop)/2//S)] = (i+1, c)
+assert len(caj2) == 16, sorted(caj2)
+F2[..., [0, 2]] -= (np.clip(mg-25, 0, 255)*(al2 < 1))[..., None]
+def pieza2(i):
+    j, c = caj2[i]; m = al2[c]*(L2[c] == j)
+    if i < 8: m = ndimage.binary_erosion(ndimage.binary_fill_holes(m > .5), iterations=3).astype('f4')      # escaparates: enteros
+    else: m = np.minimum(m, ndimage.uniform_filter(m, 3))
+    return F2[c], m*255
+for i, n in enumerate('flores pescaderia libros barberia moda heladeria fruteria taberna'.split()): coloca(n, pieza2(i), .02, .12, .98, 1)
+coloca('vceleste', pieza2(8), .10, .14, .90, .82); coloca('vreja', pieza2(9), .20, .08, .80, .80); coloca('volivo', pieza2(10), .20, .11, .80, .81); coloca('vbalcon', pieza2(11), .11, .10, .89, .93)
+coloca('pverde', pieza2(12), .17, .08, .83, 1, zocalo=True); coloca('proja', pieza2(13), .22, .10, .78, 1, zocalo=True); coloca('vcristal', pieza2(14), .10, .08, .90, .96); coloca('porton2', pieza2(15), .03, .08, .97, 1)
+
+# rótulos pintados: dos columnas de ocho; primero los de la izquierda
+Rt = abre('rotulos'); ys = [int(v/658*2048) for v in (0, 75, 153, 229, 308, 387, 467, 549, 658)]
+for k in range(16):
+    c, f = k//8, k % 8; q = Rt[ys[f]+7:ys[f+1]-7, c*1024+(8 if c else 12):c*1024+1012]; y, x = 4*N+k//4*128, k % 4*512; A[y:y+128, x:x+512, :3] = escala(q, 512, 128); A[y:y+128, x:x+512, 3] = 0
+Ca = abre('carteles')
+for k, n in enumerate(('cartel', 'cartel2', 'cartel3', 'cartel4')): pon(n, Ca[k//2*512+7:k//2*512+505, k % 2*512+7:k % 2*512+505], np.zeros((N, N)))
+
+# más materiales
+M2 = abre('materiales2'); mat2 = lambda i, x0=0, y0=0, x1=1, y1=1: M2[int((i//3+y0)*k3)+5:int((i//3+y1)*k3)-5, int((i % 3+x0)*k3)+5:int((i % 3+x1)*k3)-5]; k3 = 2048/3
+liso = lambda v: np.full((N, N), float(v))
+pon('solar', mat2(0)*1.05, liso(0)); pon('claraboya', mat2(1), liso(0)); pon('porton', mat2(4)*1.05, liso(0)); pon('piscina', cose(mat2(8), 90)*1.08, liso(0))
+for n, a, media in (('tejachapa', cose(mat2(2), 60, (1,)), 214), ('contenedor', mat2(3), 222), ('chapa', cose(mat2(3, .07, .05, .93, .93), 40, (1,)), 220)): pon(n, a*media/a.mean(), liso(255))
+b = pared.copy(); h = escala(np.tile(cose(mat2(3, .07, .05, .93, .93), 40, (1,)), (1, 1, 1)), S, S); h = h*216/h.mean(); h[int(.86*S):] *= .5; pon('chapa', h, np.where(np.arange(S)[:, None] > .86*S, 80., 255.)*np.ones((1, S)))
+t = escala(mat2(5, 0, 0, 1, .82), S, S); g = ndimage.gaussian_filter(t.mean(2), 5) < 200; g = np.broadcast_to(ndimage.gaussian_filter(g.mean(0), 3), (S, S)); lum = t.mean(2, keepdims=True); pon('toldo', np.repeat(np.clip(lum*(1+.42*g[..., None]), 0, 252), 3, 2), g*255)
+b = mat2(6); pon('pared2', escala(ajusta(cose(b, 90), (236, 234, 228), .85, .6), S, S), liso(255))
+b = escala(mat2(7), S, S); verde = ndimage.gaussian_filter(np.clip((b[..., 1]-np.maximum(b[..., 0], b[..., 2])*.97+2)/14+(b.mean(2) < 105), 0, 1), 1.); w = ajusta(b, (236, 234, 228), .9, .5); pon('hiedra', b*1.18*verde[..., None]+w*(1-verde[..., None]), 255*(1-verde))
 Image.fromarray(np.clip(A, 0, 255).astype('u1'), 'RGBA').save(f'{D}/atlas.png')
+
+# recortes con transparencia: el color se extiende por fuera del borde para que no salga un filo claro al reducir
+def recorte(im, w, nombre, gana=1.):
+    a = np.asarray(im.convert('RGBA')).astype('f4'); al = a[..., 3:]/255; q = np.concatenate([a[..., :3]*al, al*255], 2)
+    q = np.stack([np.asarray(Image.fromarray(q[..., i]).resize((w, w), Image.BOX)) for i in range(4)], 2); al = q[..., 3:]/255
+    rgb, den = q[..., :3].copy(), al.copy(); r_ = rgb/np.maximum(den, 1e-3)
+    for s in (1.5, 4, 12, 40):
+        g = ndimage.gaussian_filter(rgb, (s, s, 0)); d = ndimage.gaussian_filter(den, (s, s, 0)); r_ = np.where(al > .5 if s == 1.5 else hecho, r_, g/np.maximum(d, 1e-4)); hecho = (al > .5) | (d > .02) if s == 1.5 else hecho | (d > .02)
+    Image.fromarray(np.clip(np.concatenate([r_, al*255*gana], 2), 0, 255).astype('u1'), 'RGBA').save(f'{D}/{nombre}.png')
+def encaja(im, n, llena=.97, estira=()):                       # centra cada dibujo de la rejilla n×n y lo hace llenar su celda
+    im = im.convert('RGBA'); t = im.width//n; o = Image.new('RGBA', im.size)
+    for k in range(n*n):
+        c = im.crop((k % n*t, k//n*t, k % n*t+t, k//n*t+t)); bb = c.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox(); c = c.crop(bb); e = t*llena/max(c.size)
+        s = (int(t*llena),)*2 if k in estira else (int(c.width*e), int(c.height*e)); c = c.resize(s, Image.LANCZOS); o.paste(c, (k % n*t+(t-s[0])//2, k//n*t+(t-s[1])//2))
+    return o
+recorte(encaja(Image.open(f'{O}/hojas.png'), 2, .985, (2,)), 1024, 'hojas', 1.15); recorte(encaja(Image.open(f'{O}/calcos.png'), 4, .97), 1024, 'calcos'); recorte(encaja(Image.open(f'{O}/medallon.png'), 1, .995), 1024, 'medallon')
+Image.open(f'{O}/reflejo.png').convert('RGB').resize((512, 512), Image.LANCZOS).save(f'{D}/reflejo.jpg', quality=88)
 
 # suelos: el color medio y las manchas grandes siguen siendo los de texturas.py
 G = abre('suelos'); q = lambda i: G[i//2*1024+4:i//2*1024+1020, i % 2*1024+4:i % 2*1024+1020]
@@ -65,3 +115,16 @@ guarda(ndimage.gaussian_filter(v, (1.6, 1.6, 0), mode='wrap')+a*.32, 'asfalto')
 guarda(escala(ajusta(q(1), viejo('acera').mean((0, 1)), .8, .7), 1024, 1024), 'acera')
 v = viejo('hierba'); a = escala(cose(q(2), 140), 512, 512); guarda(np.tile(ajusta(a, v.mean((0, 1)), .8, .7), (2, 2, 1))+ruidop(1024, 5, 77)[..., None]*3, 'hierba')
 guarda(escala(ajusta(q(3), viejo('plaza').mean((0, 1)), .72, .8), 1024, 1024), 'plaza')
+
+G = abre('suelos2')
+a = q(0); per = min(range(488, 530), key=lambda d: np.abs(a[d:, :, 0]-a[:-d, :, 0]).mean()); print('paseo: una onda cada', per)
+a = cose(a[:per+40], 40, (0,)); xs = np.arange(a.shape[1]); f = np.unwrap(np.angle(np.exp(-2j*np.pi*np.arange(per)/per)@a.mean(2)))     # altura de la onda en cada columna
+f = ndimage.gaussian_filter1d(f, 12); w = 2*np.pi*xs/len(xs); base = np.stack([np.ones(len(xs)), np.cos(w), np.sin(w)], 1); g = base@np.linalg.lstsq(base, f, rcond=None)[0]     # se endereza a un seno justo, que sí casa por los lados
+def corre(a, d): yy = (np.arange(per)[:, None]-d[None]) % per; return np.stack([ndimage.map_coordinates(a[..., i], [yy, np.broadcast_to(xs, yy.shape)], order=1, mode='grid-wrap') for i in range(3)], 2)
+a = corre(a, (f-f.mean())*per/(2*np.pi)); lu = ndimage.gaussian_filter(a.mean(2), 5); med = np.median(lu, 1)[:, None]; mal = np.abs(lu-med) > 38     # con las bandas rectas, lo que no es de su color se cambia por otro trozo de la misma fila
+mal = ndimage.gaussian_filter(ndimage.binary_dilation(mal & (np.abs(ndimage.gaussian_gradient_magnitude(med[:, 0], 4)) < 2)[:, None], iterations=9).astype('f4'), 3)[..., None]; a = a*(1-mal)+np.roll(a, 430, 1)*mal; a = corre(a, -(g-g.mean())*per/(2*np.pi))
+b = a.copy(); m_ = 60; t = np.linspace(0, .5, m_)[None, :, None]; b[:, -m_:] = a[:, -m_:]*(1-t)+a[:, :m_][:, ::-1]*t; b[:, :m_] = a[:, :m_]*(.5+t)+a[:, -m_:][:, ::-1]*(.5-t)
+a = escala(np.tile(b, (2, 1, 1)), 1024, 1024); guarda(ajusta(a, (176, 170, 160), .86, .5), 'paseo')
+a = escala(cose(q(1), 160), 1024, 1024); guarda(ajusta(a, (172, 160, 146), .9, .6), 'adoquin')
+a = escala(ajusta(q(2), viejo('acera').mean((0, 1)), .85, .75), 1024, 1024); a = a-(ndimage.gaussian_filter(a, (110, 110, 0), mode='wrap')-a.mean((0, 1)))*.8; guarda(a, 'acera')
+v = viejo('arena').mean((0, 1)); a = cose(q(3), 170); a = a-ndimage.gaussian_filter(a, (150, 150, 0), mode='wrap')*.7; guarda(escala((a-a.mean((0, 1)))*.8+v, 1024, 1024), 'arena')

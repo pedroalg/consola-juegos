@@ -6,7 +6,7 @@ Ciudad abierta vista desde arriba en 3D para LÖVE 11.5. La 0.1 es una prueba de
 - El tráfico y la gente se reciclan alrededor del jugador, siempre fuera de la vista.
 - Si un edificio tapa al jugador se abre un agujero en él (`HUECO` en `dibujo.lua`).
 - `datos/` es todo generado: `texturas.py` (atlas y suelos), `ciudad.py` (edificios, árboles, luz y plano, unos 10 s) y `modelos.py` (personas, cosas y los coches de `carrocerias.py`). Hacen falta numpy, scipy, pillow, ffmpeg y bpy (Blender, solo para calcular la sombra suave de cada vértice).
-- Orden para rehacerlo todo: `texturas.py`, `laminas.py <carpeta con fachadas.png, materiales.png y suelos.png>` (imágenes generadas; no está en el repositorio y no se puede pasar dos veces seguidas), `luces.py` (lo que brilla de noche y las nubes), `ciudad.py`, `modelos.py`.
+- Orden para rehacerlo todo: `texturas.py`, `laminas.py <carpeta con las doce láminas>` (imágenes generadas con ElevenLabs, que no están en el repositorio; no se puede pasar dos veces seguidas sin repetir antes `texturas.py`), `luces.py` (lo que brilla de noche y las nubes), `ciudad.py`, `modelos.py`.
 - `carrocerias.py`: cada coche es una piel continua sobre la que se recortan ventanillas, faros y juntas. `color.a` y `mat` significan lo mismo que en `modelos.py`.
 - `aire.lua`: la hora y sus colores (tabla `C`), cuánto dura cada tramo del día (`RITMO`) y las horas fijas de Ajustes. La hora sale de `Q.t`, que en red es el reloj de la anfitriona. La luz de las farolas va en el azul de `luz.png`; la de los faros, en el verde del lienzo de sombras; cada ventana lleva su turno de encendido sumado a `u` (`2·turno`).
 - `red.lua`: dos consolas con `consola.red`. Cada coche y cada peatón lo calcula una sola consola (`rem` = lo lleva la otra; `o` = veces que ha cambiado de dueña, manda el mayor y en empate la anfitriona). Si la otra calla 1,2 s, se adopta todo.
@@ -21,3 +21,8 @@ Ciudad abierta vista desde arriba en 3D para LÖVE 11.5. La 0.1 es una prueba de
 - Carátula: `RES=1024x1024 GZ=caratula`, luego `python3 caratula.py <k3.png>`. Lleva la versión de `version.lua`.
 
 Empaquetar: `cd fuente/Candela && zip -9 -r -X ../../juegos/Candela.love . -x '.*'`
+- Atlas: 2048×4096, celdas de 256 px (`CEL` en `texturas.py`); las filas 7 en adelante solo salen de las láminas. `luces.jpg` es su mitad. Quedan libres las filas 9 a 15.
+- Hojas: los prototipos de árbol, palmera, maceta y buganvilla son una `Planta`; lo macizo va en `ciudad.bin` y las cartulinas recortadas en `hojas.bin` (trozo `h` de cada pieza en `plano.lua`), que se dibuja con la variante `HOJA` del sombreador: solo ella descarta puntos y se mece.
+- Detalles del suelo: `calco(nombre, x, y, z, giro, ancho, color, alfa)` con los dibujos de `calcos.png`. El dibujo de la plaza es `medallon.png`.
+- `reflejo.jpg`: la calle vista hacia arriba; se refleja en la chapa y los cristales de los coches.
+- `Mu.dibuja` está al límite de 60 variables externas de LuaJIT: lo nuevo, en funciones locales aparte.
