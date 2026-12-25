@@ -14,6 +14,13 @@ def sitio(lon, lat, r=2.5, lejos=16):
     c = xy(lon, lat); cand = [(c[0]+dx, c[1]+dy) for dx in range(-lejos, lejos+1) for dy in range(-lejos, lejos+1)]
     cand = [q for q in cand if libre(q[0], q[1], r)]; return min(cand, key=lambda q: (q[0]-c[0])**2+(q[1]-c[1])**2+(400 if tipo_en(*q) == 255 else 0)) if cand else tuple(c)
 
+postales = []                                                   # sitios que visitar («Postales de Madrid»)
+def postal(nombre, x, y):
+    cand = [(x+dx, y+dy) for dx in range(-22, 23, 2) for dy in range(-22, 23, 2) if libre(x+dx, y+dy, 1.6) and 12 < x+dx < W-12 and 12 < y+dy < H-12]
+    if cand: q = min(cand, key=lambda q: (q[0]-x)**2+(q[1]-y)**2); postales.append((q[0], q[1], nombre))
+    else: print('sin sitio para la postal de', nombre)
+NOMBRE = dict(carlos3='Carlos III', oso='El Oso y el Madroño', mariblanca='La Mariblanca', isabel2='Isabel II', cervantes='Cervantes', calderon='Calderón de la Barca', velazquez='Velázquez')
+RENOMBRA = {'Edificio Villanueva': 'Museo del Prado', 'Telefónica': 'Edificio Telefónica', 'Edificio Carrión': 'Edificio Capitol', 'Palacio del Congreso de los Diputados': 'Congreso de los Diputados'}
 # La Plaza Mayor ---------------------------------------------------------------------------------
 pan = next(e for e in edif if e['nombre'] == 'Casa de la Panadería' and e.get('anillo')); car = [e for e in edif if e['nombre'] == 'Casa de la Carnicería' and e.get('anillo')]
 anillo = shapely.union_all([e['g'] for e in edif if e.get('anillo')]); frente = LineString(np.asarray(PMI.exterior.coords)[::-1]); HPM = 14.9; nb_ = 0
@@ -61,7 +68,7 @@ for e in car:
     x0, y0, x1, y1 = e['g'].bounds
     if x1-x0 > 20:
         for x in (x0+3, x1-3): estatua('chapitel', x, e['g'].bounds[1]+4, 11., 13.2, r=0)
-x, y = PMC.x, PMC.y+10; estatua('felipe3', x, y, 9.5, r=1.6)
+x, y = PMC.x, PMC.y+10; estatua('felipe3', x, y, 9.5, r=1.6); postal('Felipe III', x, y+5); postal('Casa de la Panadería', c_[0], c_[1]+9)
 for dx, dy in ((-24, -13), (24, -13), (-24, 15), (24, 15)): estatua('farolon', x+dx, y+dy, 6.2, r=1.3); focos.append((x+dx, y+dy, Z+5.)); charcoluz.append((x+dx, y+dy, 5., 1.2))
 print(nb_, 'vanos de la Plaza Mayor')
 
@@ -71,11 +78,12 @@ def en_agua(lon, lat, r=70):
 for nom, lon, lat, alto in (('carlos3', -3.70330, 40.41688, 9.5), ('oso', -3.70228, 40.41707, 5.2), ('mariblanca', -3.70420, 40.41672, 6.), ('isabel2', -3.70935, 40.41812, 6.5), ('cervantes', -3.69690, 40.41642, 6.),
                             ('calderon', -3.70085, 40.41455, 6.5), ('velazquez', -3.69262, 40.41385, 5.5), ('leon', -3.69668, 40.41622, 3.2)):
     x, y = sitio(lon, lat); estatua(nom, x, y, alto, r=1.3)
-x, y = en_agua(-3.6931, 40.4193); estatua('cibelesf', x, y, 7.5, Z+.4, r=0)
-x, y = en_agua(-3.6942, 40.4153); estatua('neptuno', x, y, 7.5, Z+.4, r=0)
-x, y = en_agua(-3.69385, 40.41715, 45); estatua('apolo', x, y, 9., Z+.2, r=0 if any(a.contains(Point(x, y)) for a in agua) else 1.5)
+    if nom in NOMBRE: postal(NOMBRE[nom], x, y+4)
+x, y = en_agua(-3.6931, 40.4193); estatua('cibelesf', x, y, 7.5, Z+.4, r=0); postal('La Cibeles', x-24, y)
+x, y = en_agua(-3.6942, 40.4153); estatua('neptuno', x, y, 7.5, Z+.4, r=0); postal('Neptuno', x-24, y)
+x, y = en_agua(-3.69385, 40.41715, 45); estatua('apolo', x, y, 9., Z+.2, r=0 if any(a.contains(Point(x, y)) for a in agua) else 1.5); postal('Fuente de Apolo', x, y+8)
 c_ = [a for a in agua if a.distance(Point(*xy(-3.7120, 40.4183))) < 60]
-x, y = (shapely.union_all(c_).centroid.coords[0] if c_ else sitio(-3.7120, 40.4183)); x, y = sitio((x/KX)+LON0, LAT1-y/KY, 2.5, 20); estatua('felipe4', x, y, 12.5, r=2.)
+x, y = (shapely.union_all(c_).centroid.coords[0] if c_ else sitio(-3.7120, 40.4183)); x, y = sitio((x/KX)+LON0, LAT1-y/KY, 2.5, 20); estatua('felipe4', x, y, 12.5, r=2.); postal('Felipe IV', x, y+6)
 
 # Edificios icónicos -------------------------------------------------------------------------------
 RUMBO = dict(N=(0, -1), S=(0, 1), E=(1, 0), O=(-1, 0))
@@ -92,13 +100,15 @@ for e in monus:
         def hueco(l): return sum(libre(*(l[0]+l[1]*s), 1.) for s in (3, 6, 10, 15, 22))-(.5 if l[2] > 1.3*min(q[2] for q in ld) else 0)
         elegidos = [max(ld, key=hueco)]
     else: elegidos = [max(ld, key=lambda l: np.dot(l[1], RUMBO[r])) for r in rumbos]
-    for m, n, L_ in elegidos:
+    for k_, (m, n, L_) in enumerate(elegidos):
         if nom == 'sanmiguel': w, hh = L_+.6, alto
-        else: w = min(L_+1., alto*asp*1.3); hh = min(alto, w/asp)
+        else: w = min(L_+1., alto*asp*1.3); hh = min(alto, w/asp) if k_ == 0 else alto      # los demás lados, a la misma altura aunque se estrechen
         icono(nom, m+n*.4, n, w, hh)
+        if k_ == 0: postal(RENOMBRA.get(e['nombre'], e['nombre']), *(m+n*9))
     print(' ', e['nombre'], nom, [np.round(l[1], 1).tolist() for l in elegidos])
 # el reloj de la Puerta del Sol y los chapiteles de los Austrias
-e = next(e for e in edif if e.get('mon') == 'm0'); m, n, L_ = max(lados_de(e), key=lambda l: np.dot(l[1], (0, -1))); estatua('reloj', *(m-n*3.), 9., e['h'], r=0)
+e = next(e for e in edif if e.get('mon') == 'm0'); m, n, L_ = max(lados_de(e), key=lambda l: np.dot(l[1], (0, -1))); estatua('reloj', *(m-n*3.), 9., e['h'], r=0); postal('Reloj de la Puerta del Sol', *(m+n*10))
+e = next(e for e in edif if e.get('mon') == 'm1'); m, n, L_ = max(lados_de(e), key=lambda l: np.dot(l[1], (1, 0))); postal('Palacio Real', *(m+n*12))
 for n_ in ('Casa de la Villa', 'Palacio de Santa Cruz'):
     for e in edif:
         if e['nombre'] == n_ and e['g'].area > 800:
@@ -106,4 +116,4 @@ for n_ in ('Casa de la Villa', 'Palacio de Santa Cruz'):
             for q_ in mr:
                 p_ = q_+(c-q_)/np.hypot(*(c-q_))*4.
                 if e['g'].contains(Point(*p_)): estatua('chapitel', *p_, 11., e['h'], r=0)
-print(len(ico), 'láminas de monumentos y estatuas')
+print(len(ico), 'láminas de monumentos y estatuas', len(postales), 'postales')

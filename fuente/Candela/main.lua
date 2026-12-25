@@ -411,12 +411,13 @@ local function minimapa(x, y, l)
   lg.scale(esc); lg.translate(-o.x, -o.y)
   lg.setColor(1, 1, 1, .92); lg.draw(planoMini, 0, 0)
   for _, c in ipairs(M.cerca) do
-    if c.sirena then lg.setColor(1, 1, 1); lg.circle('fill', c.x, c.y, 5.2); if J.t % .5 < .25 then lg.setColor(.15, .35, 1) else lg.setColor(1, .15, .12) end; lg.circle('fill', c.x, c.y, 3.8)
+    if c.sirena then lg.setColor(1, 1, 1); lg.circle('fill', c.x, c.y, 5.2); if J.t % .5 < .25 then lg.setColor(.15, .35, 1) else lg.setColor(.55, .75, 1) end; lg.circle('fill', c.x, c.y, 3.8)
     elseif c.ia then lg.setColor(.25, .30, .36); lg.circle('fill', c.x, c.y, 2.6) end
   end
   if not Mi.act then for _, l in ipairs(Mi.LISTA) do lg.setColor(MAR); lg.rectangle('fill', l.x - 5.5, l.y - 5.5, 11, 11, 2); lg.setColor(CORAL); lg.rectangle('fill', l.x - 3.8, l.y - 3.8, 7.6, 7.6, 1.5) end end
   for _, l in ipairs(Go.locales) do lg.setColor(MAR); lg.rectangle('fill', l.px - 5.5, l.py - 5.5, 11, 11, 2); lg.setColor(l.cerrado > 0 and GRIS or AMAR); lg.rectangle('fill', l.px - 3.8, l.py - 3.8, 7.6, 7.6, 1.5) end
   if not Mi.act then for _, q in ipairs(Mi.TALLERES) do lg.setColor(MAR); lg.rectangle('fill', q[1] - 5.5, q[2] - 5.5, 11, 11, 2); lg.setColor(.25, .60, .95); lg.rectangle('fill', q[1] - 3.8, q[2] - 3.8, 7.6, 7.6, 1.5) end end
+  for i, q in ipairs(Mi.POSTALES) do if not Mi.vistas[i] then lg.setColor(MAR); lg.circle('fill', q[1], q[2], 4.6); lg.setColor(.98, .93, .78); lg.circle('fill', q[1], q[2], 3.1) end end
   local mx, my = Mi.destino()
   if mx then local r = 6 + sin(J.t * 6) * 1.5; lg.setColor(MAR); lg.circle('fill', mx, my, r + 2); lg.setColor(CORAL); lg.circle('fill', mx, my, r); lg.setColor(1, 1, 1); lg.circle('fill', mx, my, r * .4) end
   local otro = R.donde()
@@ -463,7 +464,7 @@ local function estrella(x, y, r, llena)
   for _, q in ipairs(tri) do lg.polygon('fill', q) end
 end
 local function enLaCalle()
-  lg.setBlendMode('add')                                  -- destellos azul y rojo sobre las patrullas
+  lg.setBlendMode('add')                                  -- destellos azules sobre las patrullas
   for _, c in ipairs(M.cerca) do
     if c.sirena then
       local f = (J.t * 2.6 + c.id * .37) % 1
@@ -472,7 +473,7 @@ local function enLaCalle()
         local on = (s < 0) == (f < .5)
         if x and on then
           local k = 1 - abs((f % .5) * 4 - 1) * .5
-          local q = s > 0 and {.2, .4, 1} or {1, .15, .1}
+          local q = {.2, .4, 1}                              -- la policía española lleva las dos luces azules
           for i = 1, 3 do lg.setColor(q[1], q[2], q[3], (.10 + .12 * i) * k * (.6 + .4 * A.noche)); lg.circle('fill', x, y, (34 - i * 9) * (.7 + .5 * A.noche)) end
         end
       end
@@ -491,6 +492,13 @@ local function enLaCalle()
   if Go.dentro and Go.atraco > 0 and not Go.hecho then    -- cuánto falta para llevarse la caja
     local f = min(1, Go.atraco / Go.dentro.t.t)
     lg.setColor(MAR); lg.rectangle('fill', W / 2 - 164, 96, 328, 30, 12); lg.setColor(AMAR); lg.rectangle('fill', W / 2 - 158, 102, 316 * f, 18, 7)
+  end
+  for i, q in ipairs(Mi.POSTALES) do
+    if not Mi.vistas[i] and (q[1] - o.x) ^ 2 + (q[2] - o.y) ^ 2 < 80 ^ 2 then
+      aro(q[1], q[2], 2.2, {1, .95, .80}, .65 + .2 * sin(J.t * 4))
+      local x, y = aSuelo(q[1], q[2], 2.4)
+      if x and y > 30 then texto(q[3], x, y - 14, 22, {1, .95, .80}, 'c', .09) end
+    end
   end
   if not Mi.act then
     for _, q in ipairs(Mi.TALLERES) do

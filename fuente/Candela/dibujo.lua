@@ -77,6 +77,9 @@ local CIUDAD = [[
   #ifdef HUECO
   uniform highp vec4 eje; uniform float abre;
   #endif
+  #ifdef HOJA
+  uniform float brillo;
+  #endif
   ]] .. LUZ .. [[
   vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) {
   #ifdef HUECO
@@ -108,6 +111,8 @@ local CIUDAD = [[
       if (vP.z < 9.0) c += a * cFarola * texture2D(tLuz, (vP.xy + n.xy * 1.2 - rLuz.xy) * rLuz.zw).b * (0.75 - 0.35 * n.z) * (1.0 - smoothstep(3.0, 9.0, vP.z));
   #ifndef HOJA
       if (tc.x > -0.5) { vec3 e = texture2D(tLuces, tc).rgb; c += e * e * vE * noche * 1.7; }
+  #else
+      c += a * vec3(1.0, 0.80, 0.52) * brillo * noche;      // los monumentos, iluminados de noche
   #endif
     }
     return vec4(revela(aire(c, vP)), 1.0);
@@ -703,7 +708,7 @@ end
 local ejeH = {0, 0, 0, 0}
 local function pintaHojas(ojo, t)
   lg.setShader(sF); sF:send('vp', vp); if sF:hasUniform 'ojo' then sF:send('ojo', ojo) end
-  if not Mu.interior then sF:send('viento', 0); lg.draw(letreros); lg.draw(iconos) end
+  if not Mu.interior then sF:send('viento', 0); lg.draw(letreros); sF:send('brillo', .55); lg.draw(iconos); sF:send('brillo', 0) end
   sF:send('viento', t % 1000)
   for _, b in ipairs(Mu.bloques) do
     if b.ve and b.hn > 0 then

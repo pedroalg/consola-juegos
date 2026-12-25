@@ -91,9 +91,9 @@ for e in edif:                                                 # las casas de la
             else: gs = p.difference(PMO).buffer(0); d['gs'] = gs if not gs.is_empty else p
         nuevo.append(d)
 edif = nuevo
-MONU = {'Palacio de Cibeles': ('cibeles', 'O', 62, 8, 'banco'), 'Banco de España': ('bancoesp', 'EN', 34, 6, 'banco'), 'Edificio Metrópolis': ('metropolis', 'E', 46, 6, 'granvia'), 'Telefónica': ('telefonica', 'S', 86, 12, 'granvia'),
-        'Edificio Carrión': ('capitol', 'E', 52, 12, 'granvia'), 'Círculo de Bellas Artes': ('bellasartes', 'N', 58, 9, 'banco'), 'Teatro Real': ('teatroreal', 'OE', 30, 7, 'banco'), 'Palacio del Congreso de los Diputados': ('congreso', 'S', 22, 3, 'banco'),
-        'Catedral de la Almudena': ('almudena', 'N', 68, 7, 'banco'), 'Edificio Villanueva': ('prado', 'O', 22, 4, 'banco'), 'Mercado de San Miguel': ('sanmiguel', 'NSEO', 9.5, 1, 'banco')}
+MONU = {'Palacio de Cibeles': ('cibeles', 'ONSE', 62, 8, 'banco'), 'Banco de España': ('bancoesp', 'EN', 34, 6, 'banco'), 'Edificio Metrópolis': ('metropolis', 'ENSO', 46, 6, 'granvia'), 'Telefónica': ('telefonica', 'SNEO', 86, 12, 'granvia'),
+        'Edificio Carrión': ('capitol', 'ENSO', 52, 12, 'granvia'), 'Círculo de Bellas Artes': ('bellasartes', 'NSEO', 58, 9, 'banco'), 'Teatro Real': ('teatroreal', 'OE', 30, 7, 'banco'), 'Palacio del Congreso de los Diputados': ('congreso', 'S', 22, 3, 'banco'),
+        'Catedral de la Almudena': ('almudena', 'NS', 68, 7, 'banco'), 'Edificio Villanueva': ('prado', 'OE', 22, 4, 'banco'), 'Mercado de San Miguel': ('sanmiguel', 'NSEO', 9.5, 1, 'banco')}
 for n_ in ('Colegiata de San Isidro', 'Parroquia de San Ginés', 'Real Iglesia de San Andrés', 'Basílica Pontificia de San Miguel', 'Parroquia de Santa Cruz', 'Basílica de Jesús de Medinaceli', 'Parroquia San José', 'Real Monasterio de la Encarnación'): MONU[n_] = ('iglesia', '?', 38, 5, 'banco')
 monus = []
 for n_, m_ in MONU.items():
@@ -560,6 +560,6 @@ for v, c in COL.items(): mini[tipo == v] = c
 mini[sdf1 < 0] = (168, 153, 133); im = Image.fromarray(mini); pinta(agua, (77, 158, 189), im, 1); im.save(f'{D}/minimapa.png')
 SITIOS = dict(taxi=(-3.7038, 40.4172), reparto=(-3.7090, 40.4152), carrera=(-3.7058, 40.4200), fuga=(-3.7010, 40.4147), bus=(-3.6935, 40.4188), taller1=(-3.7100, 40.4122), taller2=(-3.7095, 40.4188), taller3=(-3.6990, 40.4180), taller4=(-3.6993, 40.4125))
 o.append('sitios={'+','.join('%s={%d,%d}' % (k, (lo-LON0)*KX, (LAT1-la)*KY) for k, (lo, la) in SITIOS.items())+'},')
-o.append('fuente={%d,%d},' % (W/2, H/2)); o.append('metro={'+','.join('{%s,%s,"%s"}' % (f2(x), f2(y), n_) for x, y, n_ in bocas)+'},'); o.append('focos={'+','.join('{%s,%s,%s}' % (f2(x), f2(y), f2(z)) for x, y, z in focos)+'}}')
+o.append('fuente={%d,%d},' % (W/2, H/2)); o.append('postales={'+','.join('{%s,%s,"%s"}' % (f2(x), f2(y), n_) for x, y, n_ in postales)+'},'); o.append('metro={'+','.join('{%s,%s,"%s"}' % (f2(x), f2(y), n_) for x, y, n_ in bocas)+'},'); o.append('focos={'+','.join('{%s,%s,%s}' % (f2(x), f2(y), f2(z)) for x, y, z in focos)+'}}')
 open(f'{D}/plano.lua', 'w').write('\n'.join(o)+'\n')
 print(len(edif), 'edificios', n//3, 'triángulos', round(n*28/1e6, 1), 'MB', len(circ), 'círculos')

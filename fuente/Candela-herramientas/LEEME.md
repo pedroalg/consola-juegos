@@ -103,3 +103,12 @@ Pedro: «añade edificios y estatuas icónicas. La Plaza Mayor también debería
 - Arreglo: en la 0.12 la línea del césped quedó dentro de un comentario y los parques salían azules.
 - `GZ=iconos CAM=7 sh probar.sh` saca fotos de cada sitio. Pruebas (25-12): prueba 15/15, poli 27/27, golpes 13/13, red 48 bien y ningún fallo. Con la máquina cargada alguna comprobación de tiempos falla y al repetir pasa.
 - Limitaciones: las láminas son planas (desde arriba se ven de canto), no se abren cuando tapan al jugador y de noche no encienden ventanas.
+
+## 0.14: Policía Nacional, taxis de Madrid, EMT, postales
+
+- **Vehículos** (`carrocerias.py`, `coches.lua`): patrulla azul marino con POLICÍA en blanco en los costados (letras cortadas en la malla con `pinta`, una caja por trazo), franja blanca en el capó y puente de dos luces azules; los destellos de `main.lua` son los dos azules. Taxi blanco con franja roja en diagonal en las puertas de delante, piloto blanco y luz verde. Autobús azul con el techo blanco (P2 por encima de z 2,36). `ropa`: taxi 132, autobús 171, patrulla 141.
+- **Agente**: `policia_nacional.py` retoca `datos/gente.jpg` en su sitio (uniforme azul marino y POLICÍA en la espalda). Hay que pasarlo una vez después de `gente.py`.
+- **Monumentos de noche**: uniforme `brillo` en el sombreador HOJA (0,55 para `iconos`, 0 para lo demás).
+- **Monumentos por todas sus caras**: `MONU` lleva los cuatro lados en los edificios exentos.
+- **Postales de Madrid** (`misiones.lua`): `plano.lua` trae `postales` (34 sitios, `madrid_iconos.py`); a menos de 13 m se cobra 100 € (2.100 la última). Se guardan en `partida.txt` (`postales=0101…`), cada consola las suyas. Puntos crema en el minimapa y aro con el nombre a menos de 80 m.
+- Pruebas: `prueba` 15/15, `golpes` sin fallos. `poli` falla a veces en «esquinazo» (la patrulla detiene antes del salto de la prueba) y en red «la invitada ve las patrullas con sirena» falla si a los 4 s las patrullas siguen a más de la distancia de envío (salen a 55-210 m): son carreras de la prueba, no del juego.

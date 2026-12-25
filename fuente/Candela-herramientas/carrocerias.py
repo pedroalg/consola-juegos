@@ -116,11 +116,21 @@ def berlina(m, taxi=False, poli=False):
     s.frente(1, .46, .82, .55, .70, '#fff3cf', FARO, .5); s.frente(-1, .46, .86, .66, .82, '#ff2a1c', LUZR, .22); s.frente(1, 0, .40, .54, .68, NEG, MATE); s.frente(1, 0, .62, .30, .42, NEG, MATE); s.frente(-1, 0, .66, .25, .40, NEG, MATE)
     monta(m, .91, 1.38, -1.32, .33, .81, .41); retro(m, .76, .87, .98); tirador(m, -.13, .915, .80); tirador(m, -.88, .912, .82); placa(m, 2.20, -2.20, .53); limpias(m, .98, .96, .66)
     if taxi:
-        m.tri(caja(-.25, 0, 1.52, .26, .62, .17, .05), '#ffe27a', (0, 0, .6, .5)); m.tri(caja(-.11, 0, 1.52, .02, .4, .07), NEG)
-        s.pinta(None, B, P2, lambda p, n: p[..., 2]-.55, lambda p, n: .70-p[..., 2], lambda p, n: .95-np.abs(p[..., 0]-.05), lambda p, n: np.abs(p[..., 1])-.6)
-    if poli:                                                   # puertas azules y barra de luces
-        m.tri(caja(-.25, 0, 1.50, .24, .98, .07, .03), NEG); m.tri(caja(-.25, .30, 1.56, .22, .40, .10, .04), '#2a5cff', (0, 0, .6, .42)); m.tri(caja(-.25, -.30, 1.56, .22, .40, .10, .04), '#ff2a1c', (0, 0, .6, .42))
-        s.pinta(None, B, P2, lambda p, n: p[..., 2]-.36, lambda p, n: .90-p[..., 2], lambda p, n: .92-np.abs(p[..., 0]+.18), lambda p, n: np.abs(p[..., 1])-.6)
+        # taxi de Madrid: blanco, con la franja roja en diagonal en las puertas de delante y el piloto verde de «libre»
+        m.tri(caja(-.25, 0, 1.52, .22, .52, .15, .05), '#f6f6f2', (0, 0, .6, .25)); m.tri(caja(-.13, 0, 1.52, .02, .34, .07), NEG); m.tri(caja(-.25, .34, 1.50, .10, .10, .09, .03), '#3fe07a', (0, 0, .6, .7))
+        s.pinta(None, B, P2, lambda p, n: .075-np.abs((p[..., 2]-.63)-.62*(p[..., 0]-.30)), lambda p, n: p[..., 0]+.26, lambda p, n: .86-p[..., 0], lambda p, n: p[..., 2]-.36, lambda p, n: .90-p[..., 2], lambda p, n: np.abs(p[..., 1])-.6)
+    if poli:                                                   # Policía Nacional: azul marino, POLICÍA en blanco en los costados y el capó, y puente de luces azul
+        m.tri(caja(-.25, 0, 1.50, .24, .98, .07, .03), NEG)
+        for y in (.30, -.30): m.tri(caja(-.25, y, 1.56, .22, .40, .10, .04), '#2a5cff', (0, 0, .6, .42))
+        LET = dict(P=[(0, 0, 1, 5), (0, 4, 4, 5), (0, 2, 4, 3), (3, 2, 4, 5)], O=[(0, 0, 1, 5), (3, 0, 4, 5), (0, 0, 4, 1), (0, 4, 4, 5)], L=[(0, 0, 1, 5), (0, 0, 4, 1)], I=[(1.5, 0, 2.5, 5)], C=[(0, 0, 1, 5), (0, 0, 4, 1), (0, 4, 4, 5)], A=[(0, 0, 1, 5), (3, 0, 4, 5), (0, 4, 4, 5), (0, 2, 4, 3)])
+        u = .052; x0 = -1.02; BL = '#f4f5f6'; MA = (0, 0, .5, 0)
+        for lado in (1, -1):
+            for i, ch in enumerate('POLICIA'):
+                for a, b, c, d in LET[ch]:
+                    xa, xb = x0+(i*5+a)*u, x0+(i*5+c)*u
+                    if lado < 0: xa, xb = -.16-(xb+.16), -.16-(xa+.16)       # en el otro costado se lee al revés: se refleja
+                    s.pinta(None, BL, MA, lambda p, n, xa=xa: p[..., 0]-xa, lambda p, n, xb=xb: xb-p[..., 0], lambda p, n, b=b: p[..., 2]-(.50+b*u), lambda p, n, d=d: (.50+d*u)-p[..., 2], lambda p, n, lado=lado: lado*p[..., 1]-.6)
+        s.pinta(lambda p, n: n[..., 2] > .5, BL, MA, lambda p, n: p[..., 0]-1.25, lambda p, n: 1.75-p[..., 0], lambda p, n: .42-np.abs(p[..., 1]))       # la franja blanca del capó
     return s
 def taxi(m): return berlina(m, True)
 def patrulla(m): return berlina(m, poli=True)
@@ -157,7 +167,7 @@ def autobus(m):
     s.ruedas((2.6, -2.5), .46, .56)
     for g, co, ma in ((0, NEG, MATE), (.02, CRIS, MET)):
         s.pinta(None, co, ma, lambda p, n, g=g: p[..., 2]-1.30-g, lambda p, n, g=g: 2.30-g-p[..., 2], lambda p, n: np.abs(p[..., 1])-.7, lambda p, n, g=g: 3.62-g-np.abs(p[..., 0]), *([] if g else []), antes=[lambda p, n, x=x: p[..., 0]-x for i in range(-3, 3) for x in (i*1.24+.535, i*1.24+.605)] if g else [], menos=[lambda p: np.abs((p[..., 0]+.05) % 1.24-.62) < .035] if g else [])
-    s.pinta(None, B, P2, lambda p, n: p[..., 2]-.74, lambda p, n: 1.04-p[..., 2], lambda p, n: np.abs(p[..., 1])-.7)
+    s.pinta(None, B, P2, lambda p, n: p[..., 2]-2.36)       # autobús de la EMT: azul, con el techo blanco
     for x in (2.95, 2.25, -.35, -1.15): s.junta(x, .40, 1.27)
     s.frente(1, 0, 1.02, 1.10, 2.22, CRIS, MET, .3); s.frente(1, 0, .72, 2.32, 2.52, '#ffd23a', (0, 0, .4, .5), .3); s.frente(1, .66, 1.04, .62, .84, '#fff3cf', FARO, .3); s.frente(1, 0, .9, .34, .48, NEG, MATE)
     s.frente(-1, 0, .92, 1.45, 2.25, CRIS, MET, .3); s.frente(-1, .86, 1.10, .74, 1.10, '#ff2a1c', LUZR, .3); s.frente(-1, 0, .7, .50, 1.0, '#3a3d44', MATE, .3)

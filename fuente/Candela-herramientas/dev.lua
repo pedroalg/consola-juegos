@@ -40,7 +40,7 @@ return function(J, aj, aplica)
   end
   if modo == 'modelos' then                              -- todos los coches y las personas, de cerca
     local function fila(giro) J.sigue(); apie(200, 190); aj.zoom = 9; aplica(); M.lista, M.cerca, M.por = {}, {}, {}; G.lista = {}; local c4 = {}
-      for i = 1, #M.MODELOS do local c = M.crea(i, 200 + ((i - 1) % 3) * 6.6, 174 + math.floor((i - 1) / 3) * 4.6, giro, 100 + i, i * 2 - 1); c.quieto = true; M.cerca[#M.cerca + 1] = c end
+      for i = 1, #M.MODELOS do local c = M.crea(i, 200 + ((i - 1) % 3) * 6.6, 174 + math.floor((i - 1) / 3) * 4.6, giro, 100 + i, ({[3] = 132, [7] = 171, [8] = 141, [1] = 41, [2] = 91, [4] = 21, [5] = 62, [6] = 111})[i]); c.quieto = true; M.cerca[#M.cerca + 1] = c end
       for i = 1, 6 do local p = G.crea(i); p.x, p.y, p.a, p.est, p.quieto = 206.4 + i * 1.1, 184.4, math.pi / 2, 'anda', 1e9 end; G.yo.x, G.yo.y = 199, 194.6; Mu.sigue({x = 207, y = 179, z = 0}, false, 0, true); J.dibuja = function() Mu.dibuja(J.t, G.yo, false, 1 / 60) end end
     return serie{function() fila(0); return 'p1' end, function() fila(math.pi); return 'p2' end, function() fila(.7); Mu.modo = 2; Mu.cam.rumbo = -2.4; Mu.sigue({x = 206, y = 178, z = 0, a = -2.2}, false, 0, true); return 'p3' end}
   end

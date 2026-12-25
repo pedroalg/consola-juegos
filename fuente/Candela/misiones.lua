@@ -89,7 +89,23 @@ function Mi.lee()
   Mi.mejor = tonumber(s:match('mejor=(%d+)'))
   for _, l in ipairs(Mi.LISTA) do Mi.hechos[l.k] = tonumber(s:match(l.k .. '=(%d+)')) or 0 end
   for _, q in ipairs(Mi.PRECIOS) do Mi.mejoras[q.k] = s:match(q.k .. '=1') ~= nil end
+  local p = s:match('postales=([01]+)') or ''; Mi.vistas = {}
+  for i = 1, #Mi.POSTALES do Mi.vistas[i] = p:sub(i, i) == '1' or nil end
   Mi.aplica()
+end
+-- Postales de Madrid: acercarse a cada sitio icónico. Cada jugador lleva las suyas (se guardan en su consola).
+Mi.POSTALES = Q.d.postales or {}; Mi.vistas = {}
+function Mi.postales() local n = 0; for i = 1, #Mi.POSTALES do if Mi.vistas[i] then n = n + 1 end end return n, #Mi.POSTALES end
+local tPost = 0
+local function postales(dt, o)
+  tPost = tPost - dt; if tPost > 0 then return end; tPost = .25
+  for i, q in ipairs(Mi.POSTALES) do
+    if not Mi.vistas[i] and (q[1] - o.x) ^ 2 + (q[2] - o.y) ^ 2 < 13 ^ 2 then
+      Mi.vistas[i] = true; local n, t = Mi.postales(); local premio = n == t and 2100 or 100
+      Mi.dinero = Mi.dinero + premio; Mi.guarda(); Mi.suena 'logro'
+      Mi.cartel(n == t and '¡Todas las postales de Madrid! +2.100 €' or 'Postal: ' .. q[3] .. '  (' .. n .. ' de ' .. t .. ')  +100 €'); return
+    end
+  end
 end
 function Mi.aplica() M.truco, G.zapas = Mi.mejoras.motor, Mi.mejoras.zapas end
 function Mi.guarda()
@@ -97,6 +113,7 @@ function Mi.guarda()
   if Mi.mejor then t[#t + 1] = 'mejor=' .. floor(Mi.mejor) end
   for _, l in ipairs(Mi.LISTA) do t[#t + 1] = l.k .. '=' .. (Mi.hechos[l.k] or 0) end
   for _, q in ipairs(Mi.PRECIOS) do if Mi.mejoras[q.k] then t[#t + 1] = q.k .. '=1' end end
+  local p = {}; for i = 1, #Mi.POSTALES do p[i] = Mi.vistas[i] and '1' or '0' end; t[#t + 1] = 'postales=' .. table.concat(p)
   love.filesystem.write('partida.txt', table.concat(t, '\n'))
 end
 function Mi.total() local n = 0; for _, v in pairs(Mi.hechos) do n = n + v end return n end
@@ -171,6 +188,7 @@ function Mi.solo() if Mi.act then Mi.act.mia = true end end   -- la otra consola
 
 -- una vez por imagen. o: coche o persona del jugador
 function Mi.paso(dt, o, encoche)
+  postales(dt, o)
   local v = sqrt((o.vx or 0) ^ 2 + (o.vy or 0) ^ 2)
   local m = Mi.act
   if not m then
