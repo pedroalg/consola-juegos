@@ -25,7 +25,7 @@ function R.envia(m) if R.listo() then m.n = R.partida; red.enviar(m) end end
 -- Textos cortos de números -------------------------------------------------------------
 local function e(v, k) return floor(v * k + .5) end
 local function coche(c)
-  local f = (c == M.yo and 1 or 0) + (c.ia and 2 or 0) + (c.freno > 0 and 4 or 0) + (c.gas > 0 and 8 or 0) + (c.quieto and 16 or 0) + (c.mano and 32 or 0)
+  local f = (c == M.yo and 1 or 0) + (c.ia and 2 or 0) + (c.freno > 0 and 4 or 0) + (c.gas > 0 and 8 or 0) + (c.quieto and 16 or 0) + (c.mano and 32 or 0) + (c.sirena and 64 or 0)
   return table.concat({c.id, c.o, c.mod, c.ropa, e(c.x, 50), e(c.y, 50), e(c.a, 1000), e(c.vx, 20), e(c.vy, 20), e(c.w, 50), e(c.dir, 20), f, e(min(20, c.desl), 4), e(c.danio, 20)}, ',')
 end
 local CLAVE = {}
@@ -51,7 +51,7 @@ local function llena()
     if not c.rem and not c.quieto and c ~= M.yo and (not o or (c.x - o.x) ^ 2 + (c.y - o.y) ^ 2 < LEJOS ^ 2) then cola[#cola + 1] = 'c' .. coche(c) end
   end
   for _, p in ipairs(G.lista) do
-    if not p.rem and (not o or (p.x - o.x) ^ 2 + (p.y - o.y) ^ 2 < 70 ^ 2) then cola[#cola + 1] = 'p' .. persona(p) end
+    if not p.rem and not p.fijo and (not o or (p.x - o.x) ^ 2 + (p.y - o.y) ^ 2 < 70 ^ 2) then cola[#cola + 1] = 'p' .. persona(p) end
   end
 end
 function R.envio(dt)
@@ -84,7 +84,7 @@ local function llegaCoche(s, viaje)
   c.o, c.rem, c.quieto, c.golpe, c.calla = v[2], true, false, 0, 0
   c.vx, c.vy, c.w, c.dir = v[8] / 20, v[9] / 20, v[10] / 50, v[11] / 20
   c.hum = f % 2 == 1 or nil; c.ia = floor(f / 2) % 2 == 1 or nil
-  c.freno, c.gas, c.mano = floor(f / 4) % 2, floor(f / 8) % 2, floor(f / 32) % 2 == 1
+  c.freno, c.gas, c.mano = floor(f / 4) % 2, floor(f / 8) % 2, floor(f / 32) % 2 == 1; c.sirena = floor(f / 64) % 2 == 1 or nil; c.poli = nil
   c.desl, c.danio = v[13] / 4, min(1, v[14] / 20)
   x, y = x + c.vx * viaje, y + c.vy * viaje
   c.ex, c.ey, c.ea = c.x - x, c.y - y, (c.a - a + math.pi) % (2 * math.pi) - math.pi

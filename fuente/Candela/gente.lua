@@ -19,10 +19,12 @@ G.FRASES = {
   roba = {'¡Eh, mi coche!', '¡Que aún lo estoy pagando!', '¡Devuélvemelo!', '¡Al menos llénale el depósito!'},
   roce = {'¡Un poco de espacio!', '¿Tienes prisa?', '¡Perdona, eh!', 'Buenos días...'},
   golpe = {'¡Mi parachoques!', '¡El seguro, el seguro!', '¿Pero tú qué miras?', '¡Recién pintado!'},
+  gracias = {'¡Gracias!', '¡Qué rápido!', 'Quédese con el cambio', '¡Justo a tiempo!'},
+  alto = {'¡Alto ahí!', '¡Queda detenido!', '¡Policía!', '¡No corras!'},
 }
 
-local EST = {'anda', 'salta', 'huye', 'protesta', 'vuela', 'suelo', 'levanta', 'pie'}
-G.EST, G.NEST, G.CLAVES = EST, {}, {'susto', 'caida', 'roba', 'roce', 'golpe'}
+local EST = {'anda', 'salta', 'huye', 'protesta', 'vuela', 'suelo', 'levanta', 'pie', 'persigue'}
+G.EST, G.NEST, G.CLAVES = EST, {}, {'susto', 'caida', 'roba', 'roce', 'golpe', 'gracias', 'alto'}
 for i, e in ipairs(EST) do G.NEST[e] = i end
 local idp, salto = 0, 1
 -- num y ropa llegan de la otra consola; si no, al azar
@@ -94,8 +96,11 @@ function G.creaOtro(uno) local p = persona('heroe', -1); p.otro, p.rem, p.e, p.e
 function G.toma(p)
   if not p.rem or p.otro then return end
   p.o, p.rem, p.t = p.o + 1, nil, 0
-  if p.est == 'anda' then G.reengancha(p) end
+  if p.est == 'anda' or p.est == 'persigue' then G.reengancha(p) end
 end
+-- alguien quieto en su sitio (quien da un encargo); solo existe en esta consola
+function G.fija(num, tipo, x, y, a) local p = persona(tipo, num); p.fijo, p.x, p.y, p.a, p.est, p.z = true, x, y, a, 'pie', Q.altura(x, y); return G.pon(p) end
+function G.guardia(x, y, a) local p = persona(nil, nil, 110000 + rnd(10) * 1000 - 1000 + rnd(5) * 100 + rnd(5) * 10 + rnd(5)); p.x, p.y, p.a, p.z, p.sep = x, y, a, Q.altura(x, y), 2; p.est, p.t = 'persigue', 0; return G.pon(p) end
 function G.nueva(px, py)
   G.lista, G.por, G.otro = {}, {}, nil
   idp, salto = M.turno or 0, M.turno and 2 or 1
@@ -121,7 +126,7 @@ function G.repuebla(px, py, vista, ya)
   for k = #G.lista, 1, -1 do
     local p = G.lista[k]
     local d = (p.x - px) ^ 2 + (p.y - py) ^ 2
-    if p.rem then
+    if p.rem or p.fijo or p.est == 'persigue' then
     elseif d > (radio + 12) ^ 2 and not vista(p.x, p.y, 2) or #G.lista > G.cuantos and not vista(p.x, p.y, 2) then G.quita(k) end
   end
   for _ = 1, ya and 200 or 5 do
@@ -214,6 +219,18 @@ local function paseante(p, dt)
     local qx, qy, nx = Q.choca(p.x, p.y, .35)
     if nx then p.x, p.y = qx, qy; if abs(qx - x) + abs(qy - y) < v * dt * .6 then p.ha = (p.ha or p.a) + 1.4 end end
     if p.t > 2.4 then p.brazos, p.ha = 0, nil; reengancha(p) end
+  elseif p.est == 'persigue' then                       -- guardia que corre detrás de quien busca la policía (G.presa)
+    local o = G.presa
+    p.t = p.t + dt
+    if not o or p.t > 30 then p.brazos = 0; reengancha(p) return end
+    local dx, dy = o.x - p.x, o.y - p.y
+    local d = sqrt(dx * dx + dy * dy)
+    local v = d > .7 and 5.6 or 0
+    mueve(p, dx / max(d, .01) * v, dy / max(d, .01) * v, dt)
+    local qx, qy, nx = Q.choca(p.x, p.y, .35)
+    if nx then p.x, p.y = qx, qy end
+    p.brazos = .45
+    if d < 12 and rnd() < dt * .5 then G.dice(p, 'alto', 1.6) end
   elseif p.est == 'protesta' then
     p.t = p.t + dt
     local o = G.objetivo
@@ -267,7 +284,7 @@ local function atropella(p, dt)
         if p.rem then if c ~= M.yo or p.otro or vn <= 3 then return end G.toma(p)
         elseif c.hum and not p.jugador then return end             -- quien conduce decide a quién tira
         p.x, p.y = p.x + wx * (r - d), p.y + wy * (r - d)
-        if vn > 3 then tira(p, c.vx, c.vy); if c == M.yo then c.vx, c.vy = c.vx * .93, c.vy * .93 end return end
+        if vn > 3 then tira(p, c.vx, c.vy); if c == M.yo then c.vx, c.vy = c.vx * .93, c.vy * .93; if G.alAtropellar and not p.jugador then G.alAtropellar(p) end end return end
       end
     end
     -- se aparta si le viene encima
@@ -367,8 +384,8 @@ function G.paso(dt, mx, my, corre)
   G.apie = not M.yo and not M.con
   G.objetivo = M.yo or G.yo
   for _, p in ipairs(G.lista) do
-    if p.rem then remoto(p, dt) else paseante(p, dt) end
-    atropella(p, dt)
+    if p.fijo then mueve(p, 0, 0, dt); p.brazos = p.saluda and .5 + .5 * sin(p.fase2 or 0) or 0; p.fase2 = (p.fase2 or 0) + dt * 9
+    elseif p.rem then remoto(p, dt); atropella(p, dt) else paseante(p, dt); atropella(p, dt) end
     if p.dice then p.dice.t = p.dice.t - dt; if p.dice.t <= 0 then p.dice = nil end end
   end
   if G.apie then jugador(G.yo, dt, mx, my, corre); atropella(G.yo, dt) end

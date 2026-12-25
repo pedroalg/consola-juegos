@@ -1,6 +1,7 @@
 -- Prueba de dos consolas (probar_red.sh). ROL=host|guest. No se empaqueta. Sigue un guion por segundos y dice «bien» o «MAL».
 local Q, M, G, Mu, R = require 'ciudad', require 'coches', require 'gente', require 'dibujo', require 'red'
 local falsa = require 'consola.red'
+local P, Mi = require 'policia', require 'misiones'
 local host = os.getenv 'ROL' == 'host'
 return function(J, aj, aplica)
   love.focus, love.visible = nil, nil
@@ -35,11 +36,19 @@ return function(J, aj, aplica)
     {44, function() if not host and not J.robo then print('sin coches de la otra cerca: no se prueba el robo'); return end; if host and not (R.donde() and R.otro.modo == 1) then return end; if not host then local c = J.rid and M.por[J.rid]; di('sigue siendo mío', M.yo ~= nil and not M.yo.rem, string.format('yo %s con %s id %s rob %s o %s rem %s hum %s', tostring(M.yo and M.yo.id), tostring(M.con and M.con.id), tostring(J.rid), tostring(c ~= nil), tostring(c and c.o), tostring(c and c.rem), tostring(c and c.hum))) else local o = R.donde(); di('lo veo conducido por ella', o and o.hum == true, o and string.format('id %s o %s rem %s hum %s modo %s', tostring(o.id), tostring(o.o), tostring(o.rem), tostring(o.hum), tostring(R.otro.modo))) end end},
     {45, function() if host then local p; for _, q in ipairs(G.lista) do if q.rem and not q.otro and q.est == 'anda' then p = q end end; J.pp = p; if p then M.yo = nil; local c = M.crea(4, p.x - 4, p.y, 0, 5000, 11); c.o = 1; c.quieto = false; M.yo = c; M.cerca[#M.cerca + 1] = c; c.vx = 14 end end end},
     {45.6, function() if host and J.pp then di('atropello a alguien que llevaba la otra (vuela o se aparta)', J.pp.est ~= 'anda', J.pp.est) end end},
-    {47, function() if host then menu = menu; love.keypressed 'p'; for i, f in ipairs(J.menu) do if f.n == 'Salir' then J.sel = i end end love.keypressed 'return'; di('salgo', J.pantalla == 'portada' and not R.dentro) end end},
-    {48.5, function() if not host then di('se ha ido y sigo sola', J.pantalla == 'juego' and not R.dentro and not R.otro); local rem = 0; for _, c in ipairs(M.lista) do if c.rem then rem = rem + 1 end end; di('me quedo con todo', rem == 0, (cuenta())) end end},
-    {49.5, function() if not host then love.keypressed 'p'; di('invito yo', menu 'Jugar juntos') end end},
-    {52, function() di('juntos otra vez', R.dentro and R.donde() ~= nil and J.pantalla == 'juego', d()) end},
-    {53, function() love.event.quit() end},
+    {46, function() P.limpia(); if host then local l = Mi.LISTA[2]; a(l.x, l.y) end end},
+    {46.8, function() local m = Mi.act; di('el encargo sale en las dos', m ~= nil and m.l.k == 'reparto' and m.mia == host, m and m.semilla); if m and not host then a(m.puntos[1][1], m.puntos[1][2]) end end},
+    {47.6, function() local m = Mi.act; di('el punto de la invitada vale para las dos', m ~= nil and m.paso == 2, m and m.paso); if m and host then a(m.puntos[2][1], m.puntos[2][2]) end; fotos.encargo = true end},
+    {48.4, function() local m = Mi.act; di('y el de la anfitriona', m ~= nil and m.paso == 3, m and m.paso); if m and not host then a(m.puntos[3][1], m.puntos[3][2]) end end},
+    {49.2, function() di('cobran las dos', Mi.act == nil and Mi.dinero > 90, Mi.dinero) end},
+    {49.4, function() if host then a(214, 196); P.delito(2) else a(226, 190) end end},
+    {53.5, function() if host then di('me persiguen', #P.patrullas > 0, #P.patrullas) else local n = 0; for _, c in ipairs(M.lista) do if c.rem and c.sirena then n = n + 1 end end; di('la invitada ve las patrullas con sirena', n > 0, n); di('y a ella no la buscan', P.nivel == 0) end; fotos.poli = true end},
+    {54.5, function() if host then P.limpia() end end},
+    {55, function() if host then menu = menu; love.keypressed 'p'; for i, f in ipairs(J.menu) do if f.n == 'Salir' then J.sel = i end end love.keypressed 'return'; di('salgo', J.pantalla == 'portada' and not R.dentro) end end},
+    {56.5, function() if not host then di('se ha ido y sigo sola', J.pantalla == 'juego' and not R.dentro and not R.otro); local rem = 0; for _, c in ipairs(M.lista) do if c.rem then rem = rem + 1 end end; di('me quedo con todo', rem == 0, (cuenta())) end end},
+    {57.5, function() if not host then love.keypressed 'p'; di('invito yo', menu 'Jugar juntos') end end},
+    {60, function() di('juntos otra vez', R.dentro and R.donde() ~= nil and J.pantalla == 'juego', d()) end},
+    {61, function() love.event.quit() end},
   }
   local real, salto, n, mx = love.update, 0, 0, 0
   local antes = {}

@@ -1,7 +1,9 @@
 -- Pruebas (no se empaqueta). GZ=fotos | menus | prueba | ritmo | libre;  SAL carpeta de las capturas; CAM=2; TACTIL=1
 io.stdout:setvbuf 'no'
+io.stdout:setvbuf 'no'
 local modo = os.getenv 'GZ' or 'fotos'
 local Q, M, G, Mu = require 'ciudad', require 'coches', require 'gente', require 'dibujo'
+local P, Mi = require 'policia', require 'misiones'
 for i, s in ipairs(Mu.SHADERS) do local ok, e = love.graphics.validateShader(true, s); if not ok then print('SHADER GLES', i, e) end end
 local function foto(n) love.graphics.captureScreenshot(function(d) local h = io.open((os.getenv 'SAL' or '/tmp') .. '/' .. n .. '.png', 'wb'); h:write(d:encode('png'):getString()); h:close() end) end
 return function(J, aj, aplica)
@@ -57,6 +59,42 @@ return function(J, aj, aplica)
       Mu.sigue({x = x, y = y, z = 0}, false, 0, true); J.dibuja = function() Mu.dibuja(J.t, G.yo, false, 1 / 60) end end
     local function busca(t, k) local n = 0; for _, c in ipairs(G.cosas) do if c.t == t then n = n + 1; if n == k then return c end end end end
     return serie{function() esc(207, 180); return 'q1' end, function() local c = busca('mesa', 2); esc(c.x, c.y); return 'q2' end, function() local c = busca('fruta', 2); esc(c.x, c.y); return 'q3' end, function() local c = busca('mesa', 5); esc(c.x, c.y); return 'q4' end}
+  end
+  if modo == 'playa' then
+    return serie{function() J.sigue(); for n = 1, 3 do apie(140, 250); pasa(5); P.delito(3)
+      for s = 1, 12 do pasa(300); if P.preso > 0 then print('detenido', s * 5) break end
+        local t = {}; for _, c in ipairs(P.patrullas) do t[#t + 1] = string.format('(%.0f,%.0f v%.1f a%s)', c.x, c.y, c.vf, tostring(c.agente ~= nil)) end
+        for _, p in ipairs(G.lista) do if p.tipo == 'guardia' then t[#t + 1] = string.format('g[%.1f,%.1f %s %.1f]', p.x, p.y, p.est, p.t) end end
+        print(s * 5, P.nivel, P.cerco, P.preso, G.yo.est, table.concat(t, ' ')) end
+      pasa(300); P.limpia() end end}
+  end
+  if modo == 'poli' then                                 -- persecuciones, detención, fuga y los cuatro encargos
+    local function di(n, ok, x) print((ok and 'bien  ' or 'MAL   ') .. n .. (x and '  ' .. x or '')) end
+    local function hasta(seg, f) for i = 1, seg * 60 do pasa(1); if f() then return i / 60 end end end
+    local function alcoche(x, y) if M.yo then pon(x, y, 0) return end; M.con = nil; local c = M.crea(4, x, y, 0); c.quieto = false; M.yo = c; M.cerca[#M.cerca + 1] = c; G.yo.est = 'pie'; pon(x, y, 0) end
+    local function cerca() local d = 1e9; local o = M.yo or G.yo; for _, c in ipairs(P.patrullas) do d = math.min(d, ((c.x - o.x) ^ 2 + (c.y - o.y) ^ 2) ^ .5) end return d end
+    return serie{function() J.sigue(); G.yo.x, G.yo.y = 213, 190.9; M.refresca(213, 190); pasa(2); J.sube(); di('en el coche', M.yo ~= nil)
+        P.delito(1); local t = hasta(60, function() return cerca() < 22 end); di('llega una patrulla', t ~= nil, t and t .. ' s'); return 'o1' end,
+      function() local t = hasta(40, function() return P.preso > 0 end); di('me detiene parado en el coche', t ~= nil and not M.yo, tostring(t)); pasa(20); return 'o2' end,
+      function() pasa(200); di('libre otra vez', P.preso <= 0 and P.nivel == 0 and #P.patrullas == 0)
+        apie(300, 141); pasa(5); P.delito(2); local t = hasta(70, function() return P.preso > 0 end); di('me detienen a pie', t ~= nil, tostring(t) .. ' s, guardias ' .. (function() local n = 0; for _, p in ipairs(G.lista) do if p.tipo == 'guardia' then n = n + 1 end end return n end)()); return 'o3' end,
+      function() pasa(200); for _, lugar in ipairs{{208, 165}, {300, 274}, {100, 92}, {140, 250}} do apie(lugar[1], lugar[2]); pasa(5); P.delito(3); local t = hasta(80, function() return P.preso > 0 end); di('tres estrellas en ' .. lugar[1] .. ',' .. lugar[2], t ~= nil, tostring(t) .. ' nivel ' .. P.nivel .. (function() local t = {}; for _, c in ipairs(P.patrullas) do t[#t + 1] = string.format(' (%.0f,%.0f v%.1f %s)', c.x, c.y, c.vf, tostring(c.visto)) end return table.concat(t) end)()); P.limpia(); pasa(200) end
+        P.limpia(); alcoche(208, 196); pasa(3); P.delito(1); hasta(30, function() return P.contacto end); local n = #P.patrullas; pon(40, 40, 0); local t = hasta(14, function() return P.nivel == 0 end); di('esquinazo', t ~= nil and n > 0 and M.yo ~= nil and P.preso <= 0, tostring(t)) end,
+      function()                                           -- encargos: saltando de punto a punto
+        local d0 = Mi.dinero
+        for _, l in ipairs(Mi.LISTA) do
+          P.limpia(); alcoche(200, 100); pasa(20); local c = M.yo; pon(l.x, l.y + 0, 0); c.x, c.y = l.x, l.y; pasa(3); local m = Mi.act
+          di('empieza ' .. l.nombre, m ~= nil and m.l == l, m and string.format('%d puntos, %.0f s, %d €', #m.puntos, m.t, m.premio))
+          if m and m.fuga then di('fuga: dos estrellas', P.nivel == 2); hasta(30, function() return P.contacto end); for k = 1, 20 do if k % 2 == 1 then pon(40, 40, 0) else pon(380, 240, 0) end; if hasta(2, function() return not Mi.act end) then break end end
+          elseif m then for _, q in ipairs(m.puntos) do c.x, c.y, c.vx, c.vy = q[1], q[2], 0, 0; pasa(3) end end
+          di('  cobrado', Mi.act == nil and Mi.dinero > d0, Mi.dinero - d0 .. ' €'); d0 = Mi.dinero; pon(200, 100, 0); pasa(10)
+        end
+        local l = Mi.LISTA[2]; pon(l.x, l.y, 0); M.yo.x, M.yo.y = l.x, l.y; pasa(3); local m = Mi.act; m.t = 1; pasa(90); di('se acaba el tiempo', Mi.act == nil and Mi.dinero == d0)
+      end,
+      function() local l = Mi.LISTA[1]; pon(l.x + 9, l.y + 5, 0); pasa(30); return 'o4' end,
+      function() local l = Mi.LISTA[2]; apie(l.x - 2, l.y + 3); pasa(30); G.yo.x, G.yo.y = l.x, l.y; pasa(5); local m = Mi.act; apie(m.puntos[1][1] - 9, m.puntos[1][2] + 6); pasa(30); return 'o5' end,
+      function() Mi.falla(); pasa(200); alcoche(208, 196); pasa(3); P.delito(2); hasta(40, function() return cerca() < 16 end); return 'o6' end,
+      function() teclas.up = true; pasa(150); return 'o7' end}
   end
   if modo == 'caratula' then                             -- RES=1024x1024; luego caratula.py pone el título
     return serie{function() J.sigue(); if not M.yo then G.yo.x, G.yo.y = 213, 190.9; M.refresca(213, 190); pasa(2); J.sube() end; J.prueba = M.yo; J.dibuja = function() Mu.dibuja(J.t, M.yo, true, 1 / 60) end

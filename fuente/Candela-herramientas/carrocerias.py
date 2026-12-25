@@ -110,7 +110,7 @@ def utilitario(m):
     s.ruedas((1.18, -1.15), .31, .39); s.lunas(-1.16, .24, (-.50,)); s.junta(.76, .34, .88); s.junta(-.50, .34, .92); s.raya(-.50, .76, .34); s.tapa(.98, .72)
     s.frente(1, .40, .72, .54, .72, '#fff3cf', FARO, .5); s.frente(-1, .56, .80, .62, .88, '#ff2a1c', LUZR, .22); s.frente(1, 0, .52, .32, .46, NEG, MATE); s.frente(-1, 0, .60, .25, .40, NEG, MATE)
     monta(m, .85, 1.18, -1.15, .31, .75, .39); retro(m, .66, .82, .98); tirador(m, -.36, .855, .80); placa(m, 1.80, -1.76, .50); limpias(m, .86, .99, .62); return s
-def berlina(m, taxi=False):
+def berlina(m, taxi=False, poli=False):
     s = Casco(-2.20, 2.20, [(2.2, .78), (1.8, .88), (1, .91), (-1.5, .91), (-2.2, .82)], [(2.2, .63), (1.9, .74), (1.05, .86), (-1.6, .92), (-2.2, .88)], [(2.2, .64), (1.9, .75), (1.05, .88), (.30, 1.36), (-.1, 1.42), (-.85, 1.39), (-1.55, .96), (-2.2, .90)], .65, .23, H=.52, morro=.20)
     s.ruedas((1.38, -1.32), .33, .41); s.lunas(-.88, .32, (-.28,)); s.junta(.88, .34, .87); s.junta(-.28, .34, .90); s.junta(-1.02, .60, .90); s.raya(-.95, .88, .34); s.tapa(1.10, .76); s.tapa(-1.66, .74)
     s.frente(1, .46, .82, .55, .70, '#fff3cf', FARO, .5); s.frente(-1, .46, .86, .66, .82, '#ff2a1c', LUZR, .22); s.frente(1, 0, .40, .54, .68, NEG, MATE); s.frente(1, 0, .62, .30, .42, NEG, MATE); s.frente(-1, 0, .66, .25, .40, NEG, MATE)
@@ -118,8 +118,12 @@ def berlina(m, taxi=False):
     if taxi:
         m.tri(caja(-.25, 0, 1.52, .26, .62, .17, .05), '#ffe27a', (0, 0, .6, .5)); m.tri(caja(-.11, 0, 1.52, .02, .4, .07), NEG)
         s.pinta(None, B, P2, lambda p, n: p[..., 2]-.55, lambda p, n: .70-p[..., 2], lambda p, n: .95-np.abs(p[..., 0]-.05), lambda p, n: np.abs(p[..., 1])-.6)
+    if poli:                                                   # puertas azules y barra de luces
+        m.tri(caja(-.25, 0, 1.50, .24, .98, .07, .03), NEG); m.tri(caja(-.25, .30, 1.56, .22, .40, .10, .04), '#2a5cff', (0, 0, .6, .42)); m.tri(caja(-.25, -.30, 1.56, .22, .40, .10, .04), '#ff2a1c', (0, 0, .6, .42))
+        s.pinta(None, B, P2, lambda p, n: p[..., 2]-.36, lambda p, n: .90-p[..., 2], lambda p, n: .92-np.abs(p[..., 0]+.18), lambda p, n: np.abs(p[..., 1])-.6)
     return s
 def taxi(m): return berlina(m, True)
+def patrulla(m): return berlina(m, poli=True)
 def deportivo(m):
     s = Casco(-2.10, 2.16, [(2.16, .74), (1.75, .90), (1.2, .945), (.3, .90), (-.6, .93), (-1.3, .965), (-2.1, .86)], [(2.16, .50), (1.8, .66), (1.32, .80), (.6, .79), (-.8, .84), (-1.4, .88), (-2.1, .82)], [(2.16, .51), (1.8, .67), (1.32, .80), (.95, .81), (.12, 1.17), (-.2, 1.21), (-.62, 1.18), (-1.55, .92), (-2.1, .84)], .60, .18, H=.40, morro=.24)
     s.ruedas((1.32, -1.30), .34, .39); s.lunas(-.66, .13, (-.42,), .05); s.junta(.80, .30, .77); s.junta(-.48, .30, .83); s.raya(-.48, .80, .30); s.tapa(.98, .74)
@@ -159,7 +163,7 @@ def autobus(m):
     s.frente(-1, 0, .92, 1.45, 2.25, CRIS, MET, .3); s.frente(-1, .86, 1.10, .74, 1.10, '#ff2a1c', LUZR, .3); s.frente(-1, 0, .7, .50, 1.0, '#3a3d44', MATE, .3)
     for x in (1.6, -1.8): m.tri(caja(x, 0, 2.82, 1.5, 1.3, .16, .06), '#d8dcdc'); [m.tri(caja(x+d, 0, 2.905, .07, 1.0, .012), '#8d9296') for d in np.linspace(-.5, .5, 6)]
     monta(m, 1.19, 2.6, -2.5, .46, 1.08, .56, .42); retro(m, 3.88, 1.18, 1.95, .34); placa(m, 4.01, -4.01, .58); return s
-COCHES = [utilitario, berlina, taxi, deportivo, furgon, camioneta, autobus]
+COCHES = [utilitario, berlina, taxi, deportivo, furgon, camioneta, autobus, patrulla]
 
 def oclusion(b, n=40, lejos=1.6, suelo=True):                  # cuánto cielo ve cada vértice, con el suelo debajo
     import bpy; from mathutils.bvhtree import BVHTree; from mathutils import Vector

@@ -14,6 +14,23 @@ function S.carga()
     if ok then s:setLooping(true); s:setVolume(0); bucle[n] = s end
   end
 end
+-- sirena de dos tonos y avisos de los encargos, hechos con senos (no hay grabación)
+local function sinte(dur, f)
+  local n = math.floor(dur * 22050)
+  local d = love.sound.newSoundData(n, 22050, 16, 1)
+  for i = 0, n - 1 do d:setSample(i, max(-1, min(1, f(i / 22050)))) end
+  return love.audio.newSource(d, 'static')
+end
+local function nota(t, t0, f, dur, cae) local x = t - t0; if x < 0 or x > dur then return 0 end return (math.sin(6.2832 * f * x) + .3 * math.sin(12.5664 * f * x)) * math.exp(-x * cae) * min(1, x * 400) * min(1, (dur - x) * 200) end
+function S.inventa()
+  bucle.sirena = sinte(1, function(t) local f, x = t < .5 and 450 or 600, t % .5; local e = min(1, x * 300) * min(1, (.5 - x) * 300)
+    return (math.sin(6.2832 * f * t) * .5 + math.sin(12.5664 * f * t) * .22 + math.sin(18.8496 * f * t) * .12) * e end)
+  bucle.sirena:setLooping(true); bucle.sirena:setVolume(0)
+  local ding = sinte(.4, function(t) return nota(t, 0, 1175, .4, 9) * .6 end)
+  local logro = sinte(.75, function(t) return (nota(t, 0, 784, .3, 8) + nota(t, .11, 988, .3, 8) + nota(t, .22, 1175, .3, 8) + nota(t, .33, 1568, .42, 6)) * .5 end)
+  local fallo = sinte(.7, function(t) return (nota(t, 0, 392, .25, 6) + nota(t, .18, 330, .25, 6) + nota(t, .36, 262, .34, 5)) * .55 end)
+  fx.ding, fx.logro, fx.fallo = {ding, ding:clone()}, {logro}, {fallo}
+end
 function S.toca(n, v, p)
   local l = fx[n]
   if not l or not S.efectos then return end
@@ -32,7 +49,7 @@ function S.calla() for n in pairs(bucle) do vol(n, 0) end end
 local gav = 6
 local rpm, marcha, der, amb, pasos = .2, 1, 0, 0, 0
 local TOPE = {7, 13, 19, 26, 60}
-local TONO = {utilitario = 1.12, berlina = .95, taxi = .92, deportivo = 1.18, furgon = .78, camioneta = .82, autobus = .60}
+local TONO = {utilitario = 1.12, berlina = .95, taxi = .92, deportivo = 1.18, furgon = .78, camioneta = .82, autobus = .60, patrulla = 1.0}
 function S.paso(dt)
   local c, y = M.yo or M.con, G.yo
   amb = min(1, amb + dt)
@@ -57,6 +74,9 @@ function S.paso(dt)
   -- el coche en marcha más cercano
   local m, q = 1e9, nil
   for _, r in ipairs(M.cerca) do if r.ia or r.hum and r ~= c then local s = (r.x - o.x) ^ 2 + (r.y - o.y) ^ 2; if s < m then m, q = s, r end end end
+  local ms = 1e9
+  for _, r in ipairs(M.cerca) do if r.sirena then ms = min(ms, (r.x - o.x) ^ 2 + (r.y - o.y) ^ 2) end end
+  vol('sirena', ms < 1e8 and .20 / (1 + ms / 1200) or 0)
   if q then vol('rival', .20 / (1 + m / 90), .45 + abs(q.v) * .03 + .05 * (q.id % 3)) else vol('rival', 0) end
   if not c and y.est == 'pie' then
     local v = sqrt(y.vx * y.vx + y.vy * y.vy)

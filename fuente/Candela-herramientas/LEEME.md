@@ -26,3 +26,9 @@ Empaquetar: `cd fuente/Candela && zip -9 -r -X ../../juegos/Candela.love . -x '.
 - Detalles del suelo: `calco(nombre, x, y, z, giro, ancho, color, alfa)` con los dibujos de `calcos.png`. El dibujo de la plaza es `medallon.png`.
 - `reflejo.jpg`: la calle vista hacia arriba; se refleja en la chapa y los cristales de los coches.
 - `Mu.dibuja` está al límite de 60 variables externas de LuaJIT: lo nuevo, en funciones locales aparte.
+
+## 0.5: policía y encargos
+- `policia.lua`: nivel de búsqueda (0 a 3) de cada jugador, calculado en su consola. Sube por atropellar (+1; a un guardia +2), quitarle el coche a alguien (1 si no te buscaban) y chocar fuerte con una patrulla (+1). Las patrullas (modelo 8, `c.poli`, mandos puestos aquí y física normal en `coches.lua`) van por las calles con un mapa de distancias al cruce del perseguido y de frente cuando te ven. A pie, se bajan guardias (`est = 'persigue'`, corren a 5,6 m/s; tú a 6,4). Te detienen si estás casi parado con una patrulla o un guardia encima 1,5 s: multa de 30 € por estrella. Te pierden si, después de haberte visto, ninguna te ve (a menos de 40 m sin nada en medio, o a menos de 22 m) durante 8, 10 o 12 s. En red la otra consola ve las patrullas como coches normales con sirena (bit 64).
+- `misiones.lua`: cuatro encargos (taxi, reparto, contrarreloj, fuga) que empiezan al parar junto a quien saluda. Los puntos salen de una semilla que se manda a la otra consola (`mis`, `mpaso`, `mfin`): el encargo es de los dos, vale el punto que alcance cualquiera y cobran los dos. El reloj lo lleva quien empezó. Dinero y veces hechas en `partida.txt`. El dinero aún no sirve para nada más que pagar multas.
+- Sirena y avisos de los encargos se generan con senos en `sonido.lua` (`S.inventa`).
+- `GZ=poli sh probar.sh`: persecuciones, detención en coche y a pie en cinco sitios, esquinazo y los cuatro encargos. `probar_red.sh` comprueba además un encargo compartido y que la otra consola ve las patrullas.

@@ -16,6 +16,7 @@ M.MODELOS = {
   {id = 'furgon', nombre = 'Bulto', vmax = 20, acel = 7.5, giro = 2.2, agarre = 17, l = 1.4, r = 1.1, m = 1.6, xe = 1.55, ye = .87, larg = 2.45},
   {id = 'camioneta', nombre = 'Terca', vmax = 23, acel = 10, giro = 2.4, agarre = 18, l = 1.3, r = 1.08, m = 1.4, xe = 1.42, ye = .85, larg = 2.35},
   {id = 'autobus', nombre = 'Autobús', vmax = 18, acel = 5.5, giro = 1.5, agarre = 16, l = 2.75, r = 1.32, m = 4, xe = 2.6, ye = 1.08, larg = 4},
+  {id = 'patrulla', nombre = 'Patrulla', vmax = 28, acel = 13, giro = 2.7, agarre = 24, l = 1.2, r = 1.04, m = 1.2, xe = 1.38, ye = .81, larg = 2.2},
 }
 local PINTURA = {{.86, .16, .12}, {.95, .95, .93}, {.12, .13, .15}, {.62, .65, .69}, {.10, .30, .62}, {.16, .52, .56}, {.93, .70, .16}, {.30, .48, .26}, {.55, .12, .22}, {.90, .48, .18}, {.55, .74, .82}, {.80, .72, .58}}
 local REPARTO = {1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 5, 5, 6}
@@ -29,7 +30,7 @@ local function nuevo(mod, x, y, a, num, ropa)
   local m = M.MODELOS[mod]
   local p1, p2 = rnd(12), 1
   if ropa then p1, p2 = floor(ropa / 10), ropa % 10
-  elseif mod == 3 then p1, p2 = 13, 2 elseif mod == 5 then p2 = 2 + rnd(3) elseif mod == 7 then p1, p2 = 14, 6 end
+  elseif mod == 3 then p1, p2 = 13, 2 elseif mod == 5 then p2 = 2 + rnd(3) elseif mod == 7 then p1, p2 = 14, 6 elseif mod == 8 then p1, p2 = 14, 4 end
   local c1, c2 = PINTURA[p1] or PINTURA[1], C2[p2] or C2[1]
   local c = {id = num, o = 0, ropa = p1 * 10 + p2, mod = mod, m = m, x = x, y = y, z = Q.altura(x, y), a = a, vx = 0, vy = 0, w = 0, v = 0, vf = 0, dir = 0, cab = 0, ala = 0, cz = 0, cvz = 0, desl = 0, c1 = c1, c2 = c2,
     mando = 0, gas = 0, freno = 0, mano = false, golpe = 0, quieto = true, danio = 0}
@@ -122,6 +123,16 @@ local function sitio(px, py, d0, d1, vista)
   end
 end
 
+M.encarrila = encarrila
+-- mete un coche nuevo en la circulación a cierta distancia, fuera de la vista (las patrullas)
+function M.entra(mod, px, py, d0, d1, vista)
+  local i, j, d, s = sitio(px, py, d0, d1, vista)
+  if not i then return end
+  idt = idt + salto
+  local c = nuevo(mod, 0, 0, 0, idt); if M.turno then c.o = 1 end
+  enTrafico(c, i, j, d, s); M.cerca[#M.cerca + 1] = c
+  return c
+end
 function M.nueva(px, py)
   id, idt, salto = 0, M.turno or 1000, M.turno and 2 or 1
   M.lista, M.avisos, M.por, M.cerca, M.yo, M.con = {}, {}, {}, {}, nil, nil
@@ -390,6 +401,7 @@ local function chocan(a, b)
             a.danio, b.danio = min(1, a.danio - vn * .01), min(1, b.danio - vn * .01)
             avisa('golpe', a, -vn, a.x + ax + nx * a.m.r, a.y + ay + ny * a.m.r)
             local o = a == M.yo and b or b == M.yo and a
+            if o and o.poli and vn < -4 and M.alChocarPoli then M.alChocarPoli(o) end
             if o and o.ia and vn < -3 then avisa('protesta', o) end
           end
         end
@@ -406,6 +418,7 @@ function M.paso(dt)
     local c = L[k]
     if c.rem then remoto(c, dt); postura(c, dt)
     elseif c == yo then fisica(c, dt); paredes(c); postura(c, dt)
+    elseif c.poli then c.golpe = max(0, c.golpe - dt); fisica(c, dt); paredes(c); postura(c, dt)      -- patrulla: los mandos los pone policia.lua
     elseif c.golpe > 0 or not c.ia and not c.quieto then
       c.golpe = max(0, c.golpe - dt)
       c.gas, c.mando = 0, 0; c.mano = true; c.freno = 0
