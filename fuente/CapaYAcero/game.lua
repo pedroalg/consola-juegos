@@ -262,7 +262,7 @@ local function setState(e, st) e.state = st; e.t = 0 end
 -- gritos con voz: cada guardia tiene una de tres voces; no hablan todos a la vez
 local function bark(e, kind, force)
   if e.boss or e.kind == 'elite' or e.kind == 'monk' then return end
-  if not force and gBark > 0 then return end
+  if S.voiceBusy() or (not force and gBark > 0) then return end
   local ln = E.line or (E.q and E.q[1])
   if not force and ln and ln.who == 'GUARDIA' then return end   -- ya habla un guardia en un globo de la historia
   local txt = V.say('vg', kind, e.voice)
@@ -274,7 +274,7 @@ end
 -- el capitán suelta alguna de vez en cuando
 local function pbark(kind, chance, cd)
   local p = G.p
-  if (p.barkCD or 0) > 0 or p.dead or rnd() > (chance or 1) then return end
+  if S.voiceBusy() or (p.barkCD or 0) > 0 or p.dead or rnd() > (chance or 1) then return end
   p.shout = V.say('vmk', kind, nil, 0.85); p.shoutT = 1.4; p.barkCD = cd or 3.5
 end
 

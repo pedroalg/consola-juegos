@@ -186,3 +186,8 @@ Poses `hang` y `climb` en art.lua. Cartel de ayuda `ledge` al principio del cap�
 
 - Gatos (cap1.lua): al asustarse corren pegados a las tejas hasta el alero de su tejado (`x0`, `x1`) y saltan (`st='jump'`, se desvanecen); antes subían en diagonal por el aire.
 - Ballestas y pistola (art.lua, `aimDots`): el aviso de tiro ya no es una línea roja larga sino unas rayitas claras y cortas que se marcan más justo antes del disparo; sigue el destello en la punta.
+
+## 2.18: voces sin pisarse y final hablado
+
+- Las voces van por un solo canal (`S.vsrc` en sfx.lua): los gritos sueltos (`bark`, `pbark`) no salen si ya suena una voz (`S.voiceBusy()`), y las frases de globos y escenas cortan la que suene (`S.voiceStop()`).
+- La charla final del capítulo 1 está grabada entera (`snd/vfu_fin1..3`, `vfm_fin1..3`; bancos `vfu` y `vfm` de voces.lua). Se empareja por el texto exacto: si se cambia una frase en cap1.lua hay que cambiarla en voces.lua y volver a grabarla. 247 créditos; originales `v218-*.mp3`.

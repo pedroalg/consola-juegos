@@ -128,7 +128,7 @@ function E.voice(who, txt)
   if V.text(txt, who == 'GUARDIA' and E.gv or nil, 0.8) then return end   -- frases con grabación propia
   local n = VOZ[who]
   if who == 'GUARDIA' then n = (txt:find('Alto') and 'vg_alto') or (txt:find('rindo') and 'vg_yield') or (txt:find('Refuerzos') and 'vg_wave') or 'vg_go' end
-  if n then S.play(n, who == 'GUARDIA' and 0.75 or 0.6, 0.96 + math.random()*0.08) end
+  if n then S.voiceStop(); S.voiceSet(S.play(n, who == 'GUARDIA' and 0.75 or 0.6, 0.96 + math.random()*0.08)) end
 end
 -- objetivo: texto, a dónde apunta la flecha ({x=, y=}, un personaje o una función) y nombre corto para la flecha
 function E.setGoal(txt, at, short)

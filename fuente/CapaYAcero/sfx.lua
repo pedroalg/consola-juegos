@@ -8,7 +8,7 @@ local TOMAS = {
   -- voces (2.13): murmullos de Montiel, la Urraca, Bracamonte e Ibarra, y gritos de los guardias
   vm=4, vu=4, vb=3, vi=2, vg_go=2, vg_alto=1, vg_wave=1, vg_yield=1,
   -- gritos con frase (2.16): el capitán y la Urraca; los de los guardias se añaden abajo, una tanda por voz
-  vmk_start=1, vmk_hit=2, vmk_kill=2, vmk_parry=1, vmk_hurt=4, vuk_here=3, vuk_warn=2, vuk_cheer=3,
+  vmk_start=1, vmk_hit=2, vmk_kill=2, vmk_parry=1, vmk_hurt=4, vuk_here=3, vuk_warn=2, vuk_cheer=3, vfu_fin=3, vfm_fin=3,
 }
 for v = 1, 3 do
   for kind, n in pairs{alert=3, atk=3, wave=1, yield=1, die=2} do TOMAS['vg'..v..'_'..kind] = n end
@@ -38,6 +38,11 @@ function S.play(name, vol, pitch)
   c:play()
   return c
 end
+
+-- las voces van por un solo canal para que no se pisen: los gritos sueltos esperan (voiceBusy) y las frases de la historia cortan lo que suene
+function S.voiceBusy() return S.vsrc ~= nil and S.vsrc:isPlaying() end
+function S.voiceStop() if S.vsrc then S.vsrc:stop(); S.vsrc = nil end end
+function S.voiceSet(src) if src then S.vsrc = src end return src end
 
 -- una toma concreta (para que la voz diga lo mismo que el globo)
 function S.take(name, i, vol, pitch)

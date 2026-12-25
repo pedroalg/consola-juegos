@@ -23,6 +23,10 @@ V.T = {
     warn  = {'¡Cuidado!', '¡Que vienen!'},
     cheer = {'¡Menuda estocada!', '¡Bien hecho!', '¡Válgame el cielo!'},
   },
+  -- la charla del final del capítulo 1, dicha entera (2.18); el texto debe ser idéntico al de cap1.lua
+  vfu = {fin = {'¡Lo has conseguido! ¿Qué pone en ese libro?', '¿Quién?', 'Pues voy contigo.'}},
+  vfm = {fin = {'Mis 43 soldados. Todos muertos. Y alguien cobra su paga.', 'Uno firmó hace un mes en Sevilla. Está vivo. Voy a buscarlo.',
+    'Y tengo cuatro nombres. Uno de ellos me dirá quién paga.'}},
 }
 for bank, kinds in pairs(V.T) do
   for kind, list in pairs(kinds) do
@@ -44,7 +48,8 @@ end
 -- suena la toma i de esa frase; voice (1 a 3) solo cuenta para los guardias
 function V.play(bank, kind, i, voice, vol)
   local name = (bank == 'vg' and ('vg'..(voice or math.random(3))) or bank)..'_'..kind
-  S.take(name, i, vol or 0.8, 0.97 + math.random()*0.06)
+  S.voiceStop()
+  S.voiceSet(S.take(name, i, vol or 0.8, kind == 'fin' and 1 or 0.97 + math.random()*0.06))
 end
 
 -- elige, suena y devuelve el texto para el globo
