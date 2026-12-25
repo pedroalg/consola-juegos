@@ -80,6 +80,7 @@ local function llegaCoche(s, viaje)
     if #M.lista > 420 then return end
     c = M.crea(v[3], x, y, a, v[1], v[4]); M.cerca[#M.cerca + 1] = c
   elseif c.quieto then M.cerca[#M.cerca + 1] = c; for i = 1, #M.cerca - 1 do if M.cerca[i] == c then M.cerca[#M.cerca] = nil break end end end
+  if c.ropa ~= v[4] and v[4] >= 10 and v[4] < 170 then M.pinta(c, floor(v[4])) end      -- lo han repintado
   local mio = c == M.yo
   c.o, c.rem, c.quieto, c.golpe, c.calla = v[2], true, false, 0, 0
   c.vx, c.vy, c.w, c.dir = v[8] / 20, v[9] / 20, v[10] / 50, v[11] / 20

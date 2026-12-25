@@ -136,7 +136,7 @@ function P.paso(dt, o, encoche, vista)
       local x, y = Q.choca(c.x + sin(c.a) * l, c.y - cos(c.a) * l, .35)
       c.agente = G.guardia(x, y, c.a)
     end
-    if (d > 170 or not c.visto and c.edad > 22) and not vista(c.x, c.y, 5) then suelta(c); table.remove(P.patrullas, k) end   -- muy lejos o perdida: entra otra
+    if (d > 170 or not c.visto and c.edad > 22) and not vista(c.x, c.y, 5) then if c.visto then P.perdido = max(P.perdido, .01) end; suelta(c); table.remove(P.patrullas, k) end   -- muy lejos o perdida: entra otra
   end
   if apie then
     for _, p in ipairs(G.lista) do

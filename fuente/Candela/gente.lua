@@ -343,7 +343,7 @@ local function jugador(p, dt, mx, my, corre)
   if p.est ~= 'pie' and p.est ~= 'anda' then caido(p, dt) return end
   p.est = 'pie'
   local l = sqrt(mx * mx + my * my)
-  local v = corre and 6.4 or 3.1
+  local v = corre and (G.zapas and 7.4 or 6.4) or 3.1
   local tx, ty = 0, 0
   if l > .12 then if l > 1 then mx, my = mx / l, my / l end tx, ty = mx * v, my * v end
   local k = 1 - exp(-12 * dt)

@@ -3,7 +3,7 @@
 local Q, M, G, R, P = require 'ciudad', require 'coches', require 'gente', require 'red', require 'policia'
 local min, max, abs, sqrt, floor = math.min, math.max, math.abs, math.sqrt, math.floor
 local X, Y, HR = Q.d.X, Q.d.Y, Q.d.media
-local Mi = {dinero = 0, hechos = {}, mejor = nil, act = nil, fuera = true, cartel = function() end, suena = function() end}
+local Mi = {dinero = 0, mejoras = {}, hechos = {}, mejor = nil, act = nil, fuera = true, cartel = function() end, suena = function() end, taller = function() end}
 
 local function esquina(i, j, sx, sy) local x, y = Q.choca(X[i] + sx * (HR + 2.3), Y[j] + sy * (HR + 2.3), .6); return {x, y, 3.6, true} end
 local function cruce(i, j) return {X[i], Y[j], 8, false} end
@@ -35,10 +35,26 @@ Mi.LISTA = {
     end},
   {k = 'fuga', nombre = 'Fuga', tipo = 'rizos', en = {5, 3, -1, 1}, pide = 'Despista a la policía',
     haz = function(g, m) m.puntos = {}; m.t = 150; m.premio = 120; m.que = 'Despista a la policía'; m.fuga = true end},
+  {k = 'bus', nombre = 'Autobús', tipo = 'abuela', pos = {146, 231}, bus = true, pide = 'Haz la línea con el autobús',
+    haz = function(g, m)
+      local i, j, pd = 2, 4, 0; m.puntos = {}
+      for n = 1, 5 do
+        for _ = 1, 2 do
+          local op = {}
+          for d = 1, 4 do if Q.calles[i][j][d] and d ~= (pd + 1) % 4 + 1 then op[#op + 1] = d end end
+          local d = op[g:random(#op)]; i, j, pd = i + Q.DIR[d][1], j + Q.DIR[d][2], d
+        end
+        m.puntos[n] = esquina(i, j, g:random(2) * 2 - 3, g:random(2) * 2 - 3)
+      end
+      m.t = largo(m.puntos, m.x, m.y) / 6.5 + 70; m.premio = 160; m.que = 'Parada'
+    end},
 }
+-- talleres: aquí se gasta el dinero
+Mi.TALLERES = {esquina(3, 2, -1, 1), esquina(5, 4, 1, -1), esquina(2, 5, 1, -1)}
+Mi.PRECIOS = {{k = 'zapas', n = 'Zapatillas de correr', p = 150, ayuda = 'Corres más que los guardias, de sobra'}, {k = 'abogado', n = 'Un buen abogado', p = 250, ayuda = 'Las multas te salen a mitad de precio'}, {k = 'motor', n = 'Motor trucado', p = 400, ayuda = 'Cualquier coche que conduzcas corre y acelera más'}}
 for n, l in ipairs(Mi.LISTA) do
-  local p = esquina(unpack(l.en)); l.x, l.y, l.n = p[1], p[2], n
-  l.a = math.atan2(Y[l.en[2]] - l.y, X[l.en[1]] - l.x)
+  local p = l.pos and {Q.choca(l.pos[1], l.pos[2], .6)} or esquina(unpack(l.en)); l.x, l.y, l.n = p[1], p[2], n
+  l.a = l.pos and -math.pi / 2 or math.atan2(Y[l.en[2]] - l.y, X[l.en[1]] - l.x)
 end
 
 -- Guardado ----------------------------------------------------------------------------
@@ -47,15 +63,19 @@ function Mi.lee()
   Mi.dinero = max(0, min(999999, tonumber(s:match('dinero=(%d+)')) or 0))
   Mi.mejor = tonumber(s:match('mejor=(%d+)'))
   for _, l in ipairs(Mi.LISTA) do Mi.hechos[l.k] = tonumber(s:match(l.k .. '=(%d+)')) or 0 end
+  for _, q in ipairs(Mi.PRECIOS) do Mi.mejoras[q.k] = s:match(q.k .. '=1') ~= nil end
+  Mi.aplica()
 end
+function Mi.aplica() M.truco, G.zapas = Mi.mejoras.motor, Mi.mejoras.zapas end
 function Mi.guarda()
   local t = {'dinero=' .. floor(Mi.dinero)}
   if Mi.mejor then t[#t + 1] = 'mejor=' .. floor(Mi.mejor) end
   for _, l in ipairs(Mi.LISTA) do t[#t + 1] = l.k .. '=' .. (Mi.hechos[l.k] or 0) end
+  for _, q in ipairs(Mi.PRECIOS) do if Mi.mejoras[q.k] then t[#t + 1] = q.k .. '=1' end end
   love.filesystem.write('partida.txt', table.concat(t, '\n'))
 end
 function Mi.total() local n = 0; for _, v in pairs(Mi.hechos) do n = n + v end return n end
-function Mi.multa(n) n = min(Mi.dinero, n); Mi.dinero = Mi.dinero - n; Mi.guarda(); return n end
+function Mi.multa(n) n = floor(min(Mi.dinero, Mi.mejoras.abogado and n / 2 or n)); Mi.dinero = Mi.dinero - n; Mi.guarda(); return n end
 
 -- Quién espera en cada sitio ------------------------------------------------------------
 function Mi.nueva()
@@ -136,9 +156,15 @@ function Mi.paso(dt, o, encoche)
         dentro = true
         if Mi.fuera and v < 3 and P.preso <= 0 then
           if l.k == 'taxi' and not encoche then Mi.pista = 'Ven con un coche y para aquí'
+          elseif l.bus and o.mod ~= 7 then Mi.pista = 'Ven con el autobús: está aquí al lado, en el muelle'
           elseif P.nivel > 0 and l.k ~= 'fuga' then Mi.pista = 'Primero despista a la policía'
           else Mi.empieza(l.n); Mi.pista = nil; return end
         end
+      end
+    end
+    if not dentro then                                     -- ¿parado en un taller?
+      for _, q in ipairs(Mi.TALLERES) do
+        if sqrt((o.x - q[1]) ^ 2 + (o.y - q[2]) ^ 2) < (encoche and 9.5 or 3.2) then dentro = true; if Mi.fuera and v < 3 and P.preso <= 0 then Mi.fuera = false; Mi.taller() end end
       end
     end
     if not dentro then Mi.fuera, Mi.pista = true, nil end
@@ -150,7 +176,7 @@ function Mi.paso(dt, o, encoche)
   else
     local p = m.puntos[m.paso]
     local d = sqrt((o.x - p[1]) ^ 2 + (o.y - p[2]) ^ 2)
-    if d < p[3] + (encoche and p[4] and 6 or 0) and (not p[4] or v < 3.5) and (m.l.k ~= 'taxi' or encoche) then avanza(true) return end
+    if d < p[3] + (encoche and p[4] and 6 or 0) and (not p[4] or v < 3.5) and (m.l.k ~= 'taxi' or encoche) and (not m.l.bus or o.mod == 7) then avanza(true) return end
   end
   if m.t <= 0 and (m.mia or m.t < -3) then acaba(false, 0, m.mia) end
 end

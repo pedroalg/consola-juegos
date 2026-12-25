@@ -329,6 +329,25 @@ R.al('puerta', function(m)
   local c = M.por[m.id]
   if c and c.rem then c.hum = nil; S.aviso{t = 'puerta', x = c.x, y = c.y} end
 end)
+-- El taller: lo que se compra con el dinero de los encargos
+local function taller()
+  local t, c = {}, M.yo
+  local function compra(p, f) return function() if Mi.dinero < p then anuncia('No te llega el dinero', 32); S.toca('fallo', .5); sigue() return end Mi.dinero = Mi.dinero - p; f(); Mi.guarda(); S.toca('logro', .5); if J.pantalla == 'taller' then taller() end end end
+  if c then
+    t[#t + 1] = {n = 'Reparar y pintar · 40 €', ayuda = 'Como nuevo y de otro color: si no te están viendo, la policía ya no te reconoce', a = compra(40, function()
+      c.danio = 0; local p; repeat p = love.math.random(12) until p ~= floor(c.ropa / 10); M.pinta(c, p * 10 + c.ropa % 10)
+      if P.nivel > 0 and (not P.contacto or P.perdido > 0) then P.limpia(); anuncia('Coche repintado: ya no te buscan') elseif P.nivel > 0 then anuncia('Te están viendo: siguen detrás de ti', 34) else anuncia('Coche como nuevo') end
+      sigue() end)}
+  end
+  for _, q in ipairs(Mi.PRECIOS) do
+    if Mi.mejoras[q.k] then t[#t + 1] = {n = q.n .. ' · comprado', ayuda = q.ayuda, a = function() end}
+    else t[#t + 1] = {n = q.n .. ' · ' .. q.p .. ' €', ayuda = q.ayuda, a = compra(q.p, function() Mi.mejoras[q.k] = true; Mi.aplica() end)} end
+  end
+  t[#t + 1] = {n = 'Salir', a = sigue}
+  local s = J.pantalla == 'taller' and J.sel or 1
+  J.menus.taller = t; J.pantalla = 'taller'; J.menu = t; J.sel = min(s, #t); S.calla()
+end
+Mi.taller = taller
 J.menus = {
   portada = {{n = 'Jugar juntos', red = true, a = invita}, {n = 'Jugar', a = function() sigue(); Mu.sigue(foco(), false, 0, true) end}, {n = 'Ajustes', a = ajustes}},
   pausa = {{n = 'Seguir', a = sigue}, {n = 'Jugar juntos', red = true, a = invita}, {n = 'Ir con el otro', doble = true, a = conElOtro}, {n = 'Ajustes', a = ajustes},
@@ -350,7 +369,7 @@ local function tocado() guarda(); aplica() end
 local function menuMueve(d) J.sel = (J.sel - 1 + d) % #J.menu + 1; S.toca('menu', .5) end
 local function menuCambia(d) local f = J.menu[J.sel]; if f.c then f.c(d); S.toca('menu', .5, 1.2); tocado() end end
 local function menuOk() local f = J.menu[J.sel]; if f.a then S.toca('ok', .6); f.a() else f.c(1); S.toca('menu', .5, 1.2) end tocado() end
-local function menuAtras() if J.pantalla == 'pausa' then sigue() elseif J.pantalla == 'ajustes' then abre(volverA, 2) end tocado() end
+local function menuAtras() if J.pantalla == 'pausa' or J.pantalla == 'taller' then sigue() elseif J.pantalla == 'ajustes' then abre(volverA, 2) end tocado() end
 local function pintaMenu(x, y, w, alto, hueco, n)
   for i, f in ipairs(J.menu) do
     local yy = y + (i - 1) * (alto + hueco)
@@ -399,6 +418,7 @@ local function minimapa(x, y, l)
     elseif c.ia then lg.setColor(.25, .30, .36); lg.circle('fill', c.x, c.y, 2.6) end
   end
   if not Mi.act then for _, l in ipairs(Mi.LISTA) do lg.setColor(MAR); lg.rectangle('fill', l.x - 5.5, l.y - 5.5, 11, 11, 2); lg.setColor(CORAL); lg.rectangle('fill', l.x - 3.8, l.y - 3.8, 7.6, 7.6, 1.5) end end
+  if not Mi.act then for _, q in ipairs(Mi.TALLERES) do lg.setColor(MAR); lg.rectangle('fill', q[1] - 5.5, q[2] - 5.5, 11, 11, 2); lg.setColor(.25, .60, .95); lg.rectangle('fill', q[1] - 3.8, q[2] - 3.8, 7.6, 7.6, 1.5) end end
   local mx, my = Mi.destino()
   if mx then local r = 6 + sin(J.t * 6) * 1.5; lg.setColor(MAR); lg.circle('fill', mx, my, r + 2); lg.setColor(CORAL); lg.circle('fill', mx, my, r); lg.setColor(1, 1, 1); lg.circle('fill', mx, my, r * .4) end
   local otro = R.donde()
@@ -463,6 +483,13 @@ local function enLaCalle()
   lg.setBlendMode('alpha')
   local o = foco()
   if not Mi.act then
+    for _, q in ipairs(Mi.TALLERES) do
+      if (q[1] - o.x) ^ 2 + (q[2] - o.y) ^ 2 < 70 ^ 2 then
+        aro(q[1], q[2], 2.6, {.35, .70, 1}, .75 + .2 * sin(J.t * 4))
+        local x, y = aSuelo(q[1], q[2], 2.2)
+        if x and y > 30 then texto('Taller', x, y - 14, 26, {.55, .82, 1}, 'c', .09) end
+      end
+    end
     for _, l in ipairs(Mi.LISTA) do
       if (l.x - o.x) ^ 2 + (l.y - o.y) ^ 2 < 70 ^ 2 then
         aro(l.x, l.y, 2.6, AMAR, .75 + .2 * sin(J.t * 4))
@@ -597,6 +624,10 @@ function J.dibuja()
     if Mi.dinero > 0 then texto(floor(Mi.dinero) .. ' €', W - 24, 40, 34, AMAR, 'd', .07) end
   elseif p == 'pausa' then
     texto('Pausa', W / 2, 150, 84, BLANCO, 'c', .04); pintaMenu(W / 2 - 200, 226, 400, 66, 12, 32)
+  elseif p == 'taller' then
+    texto('Taller', W / 2, 120, 76, BLANCO, 'c', .04); texto('Tienes ' .. floor(Mi.dinero) .. ' €', W / 2, 186, 32, AMAR, 'c', .07)
+    pintaMenu(W / 2 - 270, 232, 540, 62, 10, 29)
+    texto(J.menu[J.sel].ayuda or '', W / 2, H - 50, 25, BLANCO, 'c', .08)
   elseif p == 'ajustes' then
     texto('Ajustes', W / 2, 62, 56, BLANCO, 'c', .05); pintaMenu(W / 2 - 310, 104, 620, 50, 7, 26)
     texto(J.menu[J.sel].ayuda or '', W / 2, H - 50, 25, BLANCO, 'c', .08)

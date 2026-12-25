@@ -32,3 +32,10 @@ Empaquetar: `cd fuente/Candela && zip -9 -r -X ../../juegos/Candela.love . -x '.
 - `misiones.lua`: cuatro encargos (taxi, reparto, contrarreloj, fuga) que empiezan al parar junto a quien saluda. Los puntos salen de una semilla que se manda a la otra consola (`mis`, `mpaso`, `mfin`): el encargo es de los dos, vale el punto que alcance cualquiera y cobran los dos. El reloj lo lleva quien empezó. Dinero y veces hechas en `partida.txt`. El dinero aún no sirve para nada más que pagar multas.
 - Sirena y avisos de los encargos se generan con senos en `sonido.lua` (`S.inventa`).
 - `GZ=poli sh probar.sh`: persecuciones, detención en coche y a pie en cinco sitios, esquinazo y los cuatro encargos. `probar_red.sh` comprueba además un encargo compartido y que la otra consola ve las patrullas.
+
+## 0.6: taller y autobús
+
+- **Taller** (`Mi.TALLERES`, tres esquinas; cuadro azul en el mapa y aro azul en la calle, solo sin encargo en marcha). Parar encima abre el menú `taller` (se construye en `taller()` de main.lua). «Reparar y pintar» 40 €: `M.pinta(c, ropa)` y, si ninguna patrulla te está viendo (`not P.contacto or P.perdido > 0`), `P.limpia()`. Mejoras de una vez, en `Mi.PRECIOS` y guardadas en partida.txt: zapatillas 150 € (`G.zapas`, correr 7,4 en vez de 6,4), abogado 250 € (multas a la mitad en `Mi.multa`), motor 400 € (`M.truco`: velocidad ×1,12 y aceleración ×1,18 del coche que lleves).
+- El repintado viaja solo por la red: la cadena del coche ya lleva la pintura y `llegaCoche` llama a `M.pinta` si cambia.
+- **Encargo «Autobús»** (`bus = true`, posición fija con `pos`): cinco paradas con el autobús del muelle (modelo 7), 160 €.
+- Pruebas: `GZ=poli` (27 comprobaciones, con taller y autobús) y `probar_red.sh` (repintado visto por la invitada).

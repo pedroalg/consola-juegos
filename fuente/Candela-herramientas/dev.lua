@@ -79,11 +79,11 @@ return function(J, aj, aplica)
       function() pasa(200); di('libre otra vez', P.preso <= 0 and P.nivel == 0 and #P.patrullas == 0)
         apie(300, 141); pasa(5); P.delito(2); local t = hasta(70, function() return P.preso > 0 end); di('me detienen a pie', t ~= nil, tostring(t) .. ' s, guardias ' .. (function() local n = 0; for _, p in ipairs(G.lista) do if p.tipo == 'guardia' then n = n + 1 end end return n end)()); return 'o3' end,
       function() pasa(200); for _, lugar in ipairs{{208, 165}, {300, 274}, {100, 92}, {140, 250}} do apie(lugar[1], lugar[2]); pasa(5); P.delito(3); local t = hasta(80, function() return P.preso > 0 end); di('tres estrellas en ' .. lugar[1] .. ',' .. lugar[2], t ~= nil, tostring(t) .. ' nivel ' .. P.nivel .. (function() local t = {}; for _, c in ipairs(P.patrullas) do t[#t + 1] = string.format(' (%.0f,%.0f v%.1f %s)', c.x, c.y, c.vf, tostring(c.visto)) end return table.concat(t) end)()); P.limpia(); pasa(200) end
-        P.limpia(); alcoche(208, 196); pasa(3); P.delito(1); hasta(30, function() return P.contacto end); local n = #P.patrullas; pon(40, 40, 0); local t = hasta(14, function() return P.nivel == 0 end); di('esquinazo', t ~= nil and n > 0 and M.yo ~= nil and P.preso <= 0, tostring(t)) end,
+        P.limpia(); alcoche(208, 196); pasa(3); P.delito(1); hasta(30, function() return P.contacto end); local n = #P.patrullas; pon(40, 40, 0); local t = hasta(14, function() return P.nivel == 0 end); di('esquinazo', t ~= nil and n > 0 and M.yo ~= nil and P.preso <= 0, tostring(t) .. ' ' .. J.pantalla .. ' n' .. n .. ' ' .. tostring(M.yo) .. ' ' .. P.preso .. ' niv ' .. P.nivel .. ' con ' .. tostring(P.contacto) .. ' per ' .. P.perdido) end,
       function()                                           -- encargos: saltando de punto a punto
         local d0 = Mi.dinero
         for _, l in ipairs(Mi.LISTA) do
-          P.limpia(); alcoche(200, 100); pasa(20); local c = M.yo; pon(l.x, l.y + 0, 0); c.x, c.y = l.x, l.y; pasa(3); local m = Mi.act
+          P.limpia(); alcoche(200, 100); pasa(20); if l.bus then for _, q in ipairs(M.lista) do if q.mod == 7 then M.yo.quieto = true; M.yo = q; q.quieto = false end end end; local c = M.yo; pon(l.x, l.y + 0, 0); c.x, c.y = l.x, l.y; pasa(3); local m = Mi.act
           di('empieza ' .. l.nombre, m ~= nil and m.l == l, m and string.format('%d puntos, %.0f s, %d €', #m.puntos, m.t, m.premio))
           if m and m.fuga then di('fuga: dos estrellas', P.nivel == 2); hasta(30, function() return P.contacto end); for k = 1, 20 do if k % 2 == 1 then pon(40, 40, 0) else pon(380, 240, 0) end; if hasta(2, function() return not Mi.act end) then break end end
           elseif m then for _, q in ipairs(m.puntos) do c.x, c.y, c.vx, c.vy = q[1], q[2], 0, 0; pasa(3) end end
@@ -91,6 +91,14 @@ return function(J, aj, aplica)
         end
         local l = Mi.LISTA[2]; pon(l.x, l.y, 0); M.yo.x, M.yo.y = l.x, l.y; pasa(3); local m = Mi.act; m.t = 1; pasa(90); di('se acaba el tiempo', Mi.act == nil and Mi.dinero == d0)
       end,
+      function() local l = Mi.LISTA[5]; pon(l.x + 6, l.y - 8, 0); pasa(30); return 'o8' end,
+      function()                                           -- taller
+        M.yo = nil; alcoche(200, 100); local q, c = Mi.TALLERES[1], M.yo; c.danio = .8; local r = c.ropa; Mi.dinero = 1000; Mi.mejoras = {}; Mi.aplica()
+        pon(q[1] + 3, q[2] - 15, 0); pasa(20); J.dibuja(); foto 'o9'; pon(q[1], q[2], 0); c.x, c.y = q[1], q[2]; pasa(3); di('se abre el taller', J.pantalla == 'taller', J.pantalla)
+        for k = 1, 3 do J.sel = 1 + k; love.keypressed 'return' end; di('tres mejoras', M.truco and G.zapas and Mi.mejoras.abogado and Mi.dinero == 200, Mi.dinero)
+        P.delito(1); return 'o10' end,
+      function() J.sel = 1; love.keypressed 'return'; local c = M.yo; di('reparado, repintado y sin estrellas', c.danio == 0 and J.pantalla == 'juego' and P.nivel == 0 and Mi.dinero == 160, Mi.dinero)
+        pasa(60); apie(Mi.TALLERES[1][1] + 7, Mi.TALLERES[1][2]); pasa(10); G.yo.x, G.yo.y = Mi.TALLERES[1][1], Mi.TALLERES[1][2]; pasa(3); di('a pie también', J.pantalla == 'taller' and #J.menu == 4); love.keypressed 'escape'; di('salir', J.pantalla == 'juego'); alcoche(200, 100) end,
       function() local l = Mi.LISTA[1]; pon(l.x + 9, l.y + 5, 0); pasa(30); return 'o4' end,
       function() local l = Mi.LISTA[2]; apie(l.x - 2, l.y + 3); pasa(30); G.yo.x, G.yo.y = l.x, l.y; pasa(5); local m = Mi.act; apie(m.puntos[1][1] - 9, m.puntos[1][2] + 6); pasa(30); return 'o5' end,
       function() Mi.falla(); pasa(200); alcoche(208, 196); pasa(3); P.delito(2); hasta(40, function() return cerca() < 16 end); return 'o6' end,

@@ -38,6 +38,7 @@ local function nuevo(mod, x, y, a, num, ropa)
   return c
 end
 M.crea = nuevo
+function M.pinta(c, ropa) c.ropa, c.c1, c.c2 = ropa, PINTURA[floor(ropa / 10)] or PINTURA[1], C2[ropa % 10] or C2[1] end
 
 -- Tráfico: cada coche sigue una lista de puntos que se alarga en cada cruce ------------------
 local function carril(i, j, d, s) local q = DIR[d]; return X[i] + q[1] * s - q[2] * CARRIL, Y[j] + q[2] * s + q[1] * CARRIL end
@@ -293,6 +294,7 @@ local function fisica(c, dt)
   c.dir = c.dir + max(-r * dt, min(r * dt, c.mando - c.dir))
   local arena = Q.arena(c.x, c.y)
   local vm, ac, ag = m.vmax, m.acel, m.agarre
+  if M.truco and c == M.yo then vm, ac = vm * 1.12, ac * 1.18 end      -- motor trucado, comprado en el taller
   if arena then vm, ac, ag = vm * .6, ac * .8, ag * .6 end
   if c.mano then ag = ag * .30 end
   if c.gas > 0 and not c.mano then
