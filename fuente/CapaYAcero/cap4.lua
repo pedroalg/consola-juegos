@@ -1,8 +1,10 @@
--- Capítulo 4: La tarasca. Guion, disparadores y sucesos sobre toledo.lua (ver escena.lua). BORRADOR EN GRIS:
--- la tarasca, las argollas, los martinetes y las ruedas se dibujan aquí con trazos provisionales hasta que se pinten.
+-- Capítulo 4: La tarasca. Guion, disparadores y sucesos sobre toledo.lua (ver escena.lua).
+-- El dibujo: fachadas, forja y patio pintados con su decorado (C.back) y la tarasca, las sogas, los martinetes y las ruedas (C.draw).
 -- Reglas del capítulo (Instrucciones del documento): Montiel no pregunta por la flota; Luján no nombra al marqués
 -- y no muere; la plata ya ha salido hacia Sevilla; el alférez que manda los carros no tiene nombre todavía.
 local S = require 'sfx'
+local K = require 'kit'
+local lg = love.graphics
 local C = {}
 local abs, min, max, sin, cos, floor, sqrt = math.abs, math.min, math.max, math.sin, math.cos, math.floor, math.sqrt
 
@@ -134,7 +136,7 @@ function C.setup(G, E)
   G.night = false; E.goal = nil
   do local k, n = E.count(); if n > 0 and k == n then C.allNames(G, E) end end
   C.urraca = E.npc('urraca', POSTS[1][1], POSTS[1][2], 'idle', 1); C.post = 1
-  C.espadero = E.npc('ibarra', 15640, 720, 'idle', -1)
+  C.espadero = E.npc('guard', 15680, 720, 'idle', -1); C.espadero.skin = 'thug'      -- el espadero: mandil y pañuelo, la figura del matón sin arma
   C.lujan = nil
   for _, e in ipairs(G.enemies) do if e.sub == 'lujan' then C.lujan = e end end
   C.tar = nil; tarReset(G)
@@ -146,6 +148,12 @@ function C.update(G, E, dt)
   local p = G.p
   local pcx, feet = p.x + p.w/2, p.y + p.h
   C.lesT = max(0, (C.lesT or 0) - dt)
+  -- música: la procesión en las calles, el ruido de la forja en la forja y la del duelo desde la puerta de la escuela
+  local sc = pcx > 18790 and 'esgrima/' or ((pcx > 13400 and pcx < 16300) and 'corpus/forja' or 'corpus/fiesta')
+  if S.on and S.scene ~= sc then
+    S.setScene(sc:match('^(%a+)'), sc:match('/(%a+)$'))
+    S.setMusic(true)
+  end
 
   -- la Urraca aparece en el siguiente sitio cuando no la ves llegar
   local u = C.urraca
@@ -196,7 +204,7 @@ function C.update(G, E, dt)
   end
   local bite = (G.t % 2.6) > 2.05
   C.bite = bite
-  t.jaw.x = t.neck.x + 150; t.jaw.y = bite and (t.neck.y - 66) or -9999
+  t.jaw.x = t.neck.x + 96; t.jaw.y = bite and (t.neck.y + 26) or -9999        -- la boca pintada: delante y debajo de la frente
   -- el segundo nombre viaja sobre la cabeza del dragón
   local nm = C.names[2]
   nm.x = t.neck.x + 60; nm.y = t.neck.by - 170 - 50
@@ -301,79 +309,135 @@ function C.bot(G, I)
   return false
 end
 
----------------------------------------------------------------- dibujo propio del capítulo (provisional)
-function C.back(G, E, t, A) end
+---------------------------------------------------------------- dibujo propio del capítulo
+-- Las maromas de las que cuelgan las sogas: {x del poste, suelo} a cada lado y las argollas que lleva cada una
+local LINES = {
+  {a={-2335, 560}, b={-1465, 560}, hooks={1}},
+  {a={1465, 560}, b={2485, 560}, hooks={2}},
+  {a={10085, 560}, b={12135, 640}, hooks={3, 4, 5}},
+  {a={16265, 720}, b={18235, 720}, hooks={6, 7, 8}},
+  {a={4130}, b={4670}, hooks={9}},                           -- sobre los toldos: va de fachada a fachada
+}
+local WOOD = {0.36, 0.25, 0.16}
+
+-- Detrás de los personajes: fachadas, forja y patio pintados, la procesión y el decorado de cada sitio
+function C.back(G, E, t, A)
+  local T = K.tb
+  local v = K.view
+  local function on(x0, x1) return x1 > v.x0 and x0 < v.x1 end
+  local function P(name, x, y, w, h, m, cy) T.spr(name, x, y, w, h, 0.5, cy or 1, 0, 1, m or 0.85) end
+  -- 2 y 3. la calle de los toldos y la plaza: fachadas con colgaduras, altares, vecinos y la procesión
+  if on(2450, 10120) then
+    T.backdrop('fondo_calle', 2450, 10120, 158, 640, 0.9)
+    local y = 762
+    P('thyme', 3180, y, 170); P('flowers', 3330, y, nil, 74); P('crowd', 3660, y, nil, 112, 0.8); P('altar', 4130, y, nil, 104)
+    P('thyme', 4420, y, 170); P('barrier', 4720, y, nil, 62); P('crowd', 5020, y, nil, 112, 0.8); P('flowers', 5250, y, nil, 74)
+    P('thyme', 5560, y, 170); P('flowers', 5830, y, nil, 74)
+    P('giant', 6790, y, nil, 210); P('crowd', 7060, y, nil, 112, 0.8); P('barrier', 7290, y, nil, 62); P('thyme', 7480, y, 170)
+    P('drummers', 7700, y, nil, 112); P('crucifer', 7930, y, nil, 150); P('acolytes', 8100, y, nil, 118); P('canopy', 8370, y, nil, 190)
+    P('thyme', 8600, y, 170); P('crowd', 8800, y, nil, 112, 0.8); P('giant', 9050, y, nil, 210); P('altar', 9300, y, nil, 104)
+  end
+  -- 5. la forja: la nave tiznada, los yunques bajo los martinetes y las cajas vacías
+  if on(13400, 16300) then
+    local x0, x1 = max(13400, v.x0), min(16300, v.x1)
+    K.fill('wood', x0, v.y0 - 60, x1 - x0, 180 - (v.y0 - 60), {0.13, 0.1, 0.09}, 1, 0, 0, 512)
+    T.backdrop('fondo_forja', 13400, 16300, 160, 700, 0.92)
+    local y = 722
+    P('quench', 13610, y, nil, 84); P('bellows', 13960, y, 120); P('blades', 14400, y, nil, 118); P('coal', 14790, y, nil, 66)
+    P('bars', 15110, y, 120); P('tools', 15470, 520, 110, nil, 0.8); P('crates3', 15440, y, nil, 122, 0.95); P('crate1', 15570, y, 124, nil, 0.95)
+    P('coal', 15850, y, nil, 66)
+    for _, tr in ipairs(G.L.traps) do if tr.kind == 'hammer' then P('anvil', tr.x, y, 124, 46, 0.8) end end
+    for _, x in ipairs{13560, 14520, 15360, 15900} do T.spr('hlamp', x, 330, nil, 96, 0.5, 0, 0, 1, 1) end
+  end
+  -- 6 y 7. el patio de la escuela
+  if on(18810, 21900) then
+    T.backdrop('fondo_patio', 18810, 21900, 163, 640, 0.95)
+    local y = 722
+    P('orange', 18960, y, nil, 150); P('tbench', 19140, y, 150); P('pwell', 19380, y, nil, 150); P('broom', 19545, y, nil, 110)
+    P('panoply', 19980, 452, nil, 120, 0.9); P('dummy', 20190, y, nil, 132); P('swords', 20400, y, nil, 96); P('orange', 20640, y, nil, 150)
+    P('jugs', 20800, y, 100); P('target', 20960, y, nil, 126); P('lectern', 21560, y, nil, 120); P('orange', 21660, y, nil, 150)
+    for _, x in ipairs{19800, 21120, 21400} do T.spr('pennon', x, 300, nil, 130, 0.5, 0, 0, 1, 0.9) end
+  end
+  -- las maromas: postes a cada orilla y la soga gruesa de la que cuelga cada argolla
+  for _, ln in ipairs(LINES) do
+    if on(ln.a[1] - 40, ln.b[1] + 40) then
+      local hy = G.L.hooks[ln.hooks[1]].y
+      local px, py = ln.a[1], hy - 46
+      for _, q in ipairs{ln.a, ln.b} do
+        if q[2] then K.fill('wood', q[1] - 9, py - 26, 18, q[2] - py + 26, WOOD, 0.95, q[1] - 9, 0, 256); lg.setColor(0, 0, 0, 0.3); lg.rectangle('fill', q[1] + 4, py - 26, 5, q[2] - py + 26) end
+      end
+      for _, k in ipairs(ln.hooks) do
+        local h = G.L.hooks[k]
+        K.ropeLine(px, py, h.x, h.y - 20, 9, 0.85); px, py = h.x, h.y - 20
+      end
+      K.ropeLine(px, py, ln.b[1], hy - 46, 9, 0.85)
+    end
+  end
+end
+
+-- pieza de la lámina partida en dos alturas (el cuello de la tarasca: la cabeza va entera y el cuello se estira)
+local QN = {}
+local function neckQuads(name)
+  if QN[name] then return QN[name] end
+  local b = K.box[name]
+  local iw, ih = K.img[name]:getDimensions()
+  QN[name] = {head=lg.newQuad(b[1], b[2], b[3], b[4]*0.55, iw, ih), col=lg.newQuad(b[1], b[2] + b[4]*0.55, b[3], b[4]*0.45, iw, ih)}
+  return QN[name]
+end
 
 function C.draw(G, E, t, A, x0, x1)
-  local lg = love.graphics
+  local T = K.tb
   local p = G.p
   local function on(x, m) return x > x0 - (m or 300) and x < x1 + (m or 300) end
   -- argollas con su soga colgando: la que lleva a Montiel (o a la Urraca en la demostración) va tensa hasta sus manos
-  for i, h in ipairs(G.L.hooks) do
-    if on(h.x, 500) then
-      local ex, ey = h.x + sin(t*1.3 + i)*9, h.y + h.len
-      if p.swing and p.swing.hook == h then ex, ey = p.x + p.w/2, p.y + 8
-      elseif i == 1 and C.demo and C.demo.a then ex, ey = C.demo.x, C.demo.y end
-      lg.setColor(0.08, 0.06, 0.07); lg.rectangle('fill', h.x-5, h.y-34, 10, 22)
-      lg.setLineWidth(5); lg.circle('line', h.x, h.y, 13)
-      lg.setLineWidth(2.5); lg.setColor(0.72, 0.68, 0.6); lg.circle('line', h.x, h.y, 13)
-      lg.setColor(0.05, 0.03, 0.04); lg.setLineWidth(5); lg.line(h.x, h.y+12, ex, ey)
-      lg.setColor(0.7, 0.57, 0.38); lg.setLineWidth(2.6); lg.line(h.x, h.y+12, ex, ey)
-      if not (p.swing and p.swing.hook == h) then
-        lg.setColor(0.05, 0.03, 0.04); lg.circle('fill', ex, ey, 7); lg.setColor(0.7, 0.57, 0.38); lg.circle('fill', ex, ey, 4.5)
+  if K.box and K.box.ring then
+    local b = K.box.ring
+    if not C.ringQ then local iw, ih = K.img.ring:getDimensions(); C.ringQ = lg.newQuad(b[1] + b[3]*0.34, b[2] + b[4]*0.38, b[3]*0.66, b[4]*0.62, iw, ih) end
+    for i, h in ipairs(G.L.hooks) do
+      if on(h.x, 500) then
+        local ex, ey = h.x + sin(t*1.3 + i)*9, h.y + h.len
+        local taut = p.swing and p.swing.hook == h
+        if taut then ex, ey = p.x + p.w/2, p.y + 8
+        elseif i == 1 and C.demo and C.demo.a then ex, ey = C.demo.x, C.demo.y; taut = true end
+        K.ropeLine(h.x, h.y + 12, ex, ey, 7, 1)
+        if not taut then K.ropeLine(ex, ey - 4, ex, ey + 16, 13, 0.9) end                       -- el nudo del cabo
+        lg.setColor(1, 1, 1); lg.draw(K.img.ring, C.ringQ, h.x, h.y, 0, 0.36, 0.36, b[3]*0.66*0.52, b[4]*0.62*0.5)
       end
     end
   end
-  -- la tarasca: lomo, cuello y cabeza
+  -- la tarasca: el cuello (se estira al subir la cabeza), el cuerpo con su carro y la cabeza, que abre la boca al morder
   local tr = tarasca(G)
   local b, n = tr.body, tr.neck
-  if on(b.x, 900) then
-    lg.setColor(0.2, 0.3, 0.22)
-    lg.polygon('fill', b.x-90, b.y+150, b.x-20, b.y+14, b.x+b.w+20, b.y+14, b.x+b.w+70, b.y+150)
-    lg.polygon('fill', b.x-90, b.y+150, b.x-230, b.y+120, b.x-90, b.y+70)                 -- la cola
-    lg.setColor(0.13, 0.2, 0.15)
-    for i = 0, 5 do lg.polygon('fill', b.x+20+i*68, b.y+14, b.x+54+i*68, b.y-18, b.x+88+i*68, b.y+14) end   -- la cresta
-    lg.setColor(0.1, 0.08, 0.08); lg.circle('fill', b.x+40, b.y+190, 46); lg.circle('fill', b.x+b.w-40, b.y+190, 46)
-    lg.rectangle('fill', b.x-90, b.y+146, b.w+160, 12)
-    lg.setColor(0.2, 0.3, 0.22)
-    lg.polygon('fill', b.x+b.w-10, b.y+20, b.x+b.w+30, b.y+90, n.x+n.w-10, n.y+30, n.x+10, n.y+16)   -- el cuello
-    lg.polygon('fill', n.x-10, n.y+14, n.x+n.w+10, n.y+14, n.x+n.w+110, n.y-20, n.x+n.w+90, n.y-70, n.x+n.w, n.y-60)  -- la cabeza
-    lg.setColor(0.95, 0.8, 0.3); lg.circle('fill', n.x+n.w+40, n.y-44, 7)
-    lg.setColor(0.75, 0.16, 0.12)
-    if C.bite then lg.polygon('fill', n.x+n.w+20, n.y-20, n.x+n.w+110, n.y-20, n.x+n.w+70, n.y+6)
-    else lg.polygon('fill', n.x+n.w+20, n.y-4, n.x+n.w+120, n.y+40, n.x+n.w+30, n.y+30) end
-    lg.setFont(A.fSmall); lg.setColor(0.9, 0.9, 0.95, 0.7); lg.printf('LA TARASCA', b.x, b.y+70, b.w, 'center')
+  if on(b.x, 900) and K.box and K.box.tbody then
+    local bb = K.box.tbody
+    local SX, SY, NS = 0.58, 0.474, 0.7
+    local name = C.bite and 'tneckO' or 'tneckC'
+    local bn, q = K.box[name], neckQuads(name)
+    local hx, hy = n.x + 60 - 0.77*bn[3]*NS, n.y - 40*NS
+    local yc = hy + 0.55*bn[4]*NS
+    lg.setColor(1, 1, 1)
+    lg.draw(K.img[name], q.col, hx, yc - 1, 0, NS, max(0.1, (b.y + 124 - yc)/(0.45*bn[4])))
+    lg.draw(K.img.tbody, K.oq.tbody, b.x + 210 - 832*SX, b.y - 59*SY, 0, SX, SY)
+    lg.draw(K.img[name], q.head, hx, hy, 0, NS, NS)
   end
-  -- ruedas de afilar
+  -- ruedas de afilar: la piedra gira en su banco y suelta chispas
   for _, h in ipairs(G.L.hazards) do
     if h.wheel and on(h.x) then
       local cx, cy = h.x + h.w/2, h.y + h.h/2
-      lg.setColor(0.09, 0.07, 0.07); lg.rectangle('fill', cx-34, cy+6, 68, 26)
-      lg.setColor(0.5, 0.5, 0.52); lg.circle('fill', cx, cy, 30)
-      lg.setColor(0.3, 0.3, 0.32); lg.setLineWidth(3)
-      for k = 0, 2 do local a = t*9 + k*2.094; lg.line(cx, cy, cx+cos(a)*28, cy+sin(a)*28) end
-      lg.setColor(1, 0.8, 0.4, 0.8)
-      for k = 0, 3 do local a = -0.6 - ((t*3 + k*0.25) % 1)*0.9; local r = 30 + ((t*3 + k*0.25) % 1)*26; lg.circle('fill', cx+cos(a)*r, cy+sin(a)*r, 2) end
+      T.spr('trestle', cx, h.y + h.h + 2, 92, 46, 0.5, 1, 0, 1, 0.9)
+      T.spr('grind', cx, cy, 66, 66, 0.5, 0.5, t*9, 1, 1)
+      T.spr('spark', cx + 22, cy - 10, 54, nil, 0.05, 0.9, sin(t*31)*0.12, 0.55 + 0.45*sin(t*47), 1)
     end
   end
-  -- martinetes
+  -- martinetes: la maza de hierro en su mango, que sube despacio y cae de golpe
   for _, tr2 in ipairs(G.L.traps) do
     if tr2.kind == 'hammer' and on(tr2.x) then
       local y = tr2.y + (tr2.hy or 0)
-      lg.setColor(0.16, 0.12, 0.1); lg.rectangle('fill', tr2.x-12, tr2.y-340, 24, y - tr2.y + 280)
-      lg.setColor(0.09, 0.07, 0.07); lg.rectangle('fill', tr2.x-tr2.w/2-8, tr2.y-350, tr2.w+16, 22)
-      lg.setColor(0.36, 0.36, 0.4); lg.rectangle('fill', tr2.x-tr2.w/2, y-60, tr2.w, 60, 4)
-      lg.setColor(0.2, 0.2, 0.24); lg.rectangle('fill', tr2.x-tr2.w/2, y-12, tr2.w, 12)
-      lg.setColor(0.12, 0.1, 0.1); lg.rectangle('fill', tr2.x-tr2.w/2-10, tr2.y+tr2.drop-10, tr2.w+20, 10)       -- el yunque
+      local top = min(tr2.y - 420, y - 600)
+      K.fill('wood', tr2.x - 14, top, 28, y - 150 - top, WOOD, 0.9, tr2.x - 14, y, 256)
+      lg.setColor(0, 0, 0, 0.3); lg.rectangle('fill', tr2.x + 6, top, 8, y - 150 - top)
+      T.spr('mace', tr2.x, y, tr2.w + 14, nil, 0.5, 1, 0, 1, 1)
     end
-  end
-  -- las cajas vacías de la forja
-  if on(15480, 500) then
-    lg.setColor(0.3, 0.22, 0.15)
-    lg.rectangle('fill', 15400, 660, 80, 60); lg.rectangle('fill', 15490, 672, 70, 48); lg.rectangle('fill', 15420, 610, 70, 50)
-    lg.setColor(0.12, 0.09, 0.07); lg.setLineWidth(2)
-    lg.rectangle('line', 15400, 660, 80, 60); lg.rectangle('line', 15490, 672, 70, 48); lg.rectangle('line', 15420, 610, 70, 50)
-    lg.setFont(A.fSmall); lg.setColor(0.9, 0.9, 0.95, 0.7); lg.printf('EL ESPADERO', 15570, 600, 140, 'center')
   end
   lg.setLineWidth(1); lg.setColor(1, 1, 1)
 end

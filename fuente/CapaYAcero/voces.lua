@@ -50,6 +50,18 @@ V.T = {
   vkp = {d = {'No os mováis. No es por los guardias. Es por la luz.', 'Ya podéis respirar.'}},
   vki = {d = {'Tenéis mi libro. Yo pagué a Ibarra para que os lo diera.', 'Nadie.'}},
   vkv = {d = {'Yo no querer matar. Yo querer cenar.', '¡Guardia! ¡A mí!', 'Escalera, tuya.'}},
+  -- capítulo 4 (2.30): los alumnos de la escuela (tres voces) y los diálogos; el texto debe ser idéntico al de cap4.lua
+  va = {
+    alert = {'¡En guardia!', '¡Por el maestro!'},
+    atk   = {'¡Toma estocada!', '¡Ahí va!'},
+    die   = {'¡Tocado!'},
+  },
+  vtu = {d = {'Registran a todos. Mejor por arriba.', '¿Ves? Salta a la soga y suéltate al otro lado.', '¡Ese toldo no aguanta!', 'Sube al dragón. Nadie mira ahí.',
+    '¡Saltan desde los balcones!', 'El río, por las sogas de la barca.', 'Pues a Sevilla.'}},
+  vtm = {d = {'¿Dónde está la plata?', '¿Quién os paga, maestro?', 'Por el camino real. Aún los alcanzamos.'}},
+  vtl = {d = {'Salió anoche, en carros. Va a Sevilla.', 'El mismo que paga esta escuela.', 'Los carros los manda un alférez. Pregunta por ti.', '¿Vienes a robarme o a examinarte?',
+    '¿Eso ha sido una parada o un ruego?', 'Más fuerte. No soy de cristal.', 'De frente lo veo todo.', 'Bien parado. Ahora, con fuerza.', 'Bien. Lo último: mi ojo malo.', 'Aprobado. Tarde, pero aprobado.'}},
+  vte = {d = {'Aquí hubo cajas. Se las llevó el maestro Luján.'}},
   vcg = {d = {'…y a por quien lo lleva.', '…si es servido.', '…nada personal.', '…y a la de dos.', '¡Hermano!', 'Un escribiente del Alcázar. Paga bien y no da su nombre.'}},
 }
 for bank, kinds in pairs(V.T) do
@@ -71,7 +83,7 @@ end
 
 -- suena la toma i de esa frase; voice (1 a 3) solo cuenta para los guardias
 function V.play(bank, kind, i, voice, vol)
-  local name = (bank == 'vg' and ('vg'..(voice or math.random(3))) or bank)..'_'..kind
+  local name = ((bank == 'vg' or bank == 'va') and (bank..(voice or math.random(3))) or bank)..'_'..kind
   S.voiceStop()
   S.voiceSet(S.take(name, i, vol or 0.8, (kind == 'fin' or kind == 'd') and 1 or 0.97 + math.random()*0.06))
 end

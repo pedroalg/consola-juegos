@@ -1,10 +1,10 @@
--- Capítulo 4: La tarasca (el guion está en cap4.lua). BORRADOR EN GRIS: recorrido y mecánicas con las piezas de los tejados
--- de Madrid, que ya existían; Toledo no tiene todavía ninguna imagen propia y los personajes nuevos llevan rótulo.
+-- Capítulo 4: La tarasca (el guion y el dibujo propio están en cap4.lua). Toledo de día: tema 'toledo' y suelos y toldos de kit_toledo.lua.
 -- Recorrido: la puerta y la cuesta (0..2450) -> los toldos sobre la calle (2450..6600) -> la plaza y la tarasca (6600..9500) ->
 -- la bajada al río, de argolla en argolla (9500..13400) -> la forja (13400..16300) -> el patio de la escuela (16300..18000) ->
 -- el examen de Luján (18000..19100).
 local L = {}
-L.theme = 'villa'
+L.theme = 'toledo'
+L.kit = 'to'                   -- suelos y toldos de kit_toledo.lua; el resto, del kit común
 L.story = 'cap4'
 L.heavy = true                 -- golpe fuerte (capítulo 2)
 L.outro = 'Continuará en el capítulo 5: El camino real'
@@ -40,18 +40,18 @@ L.solids = {
   {x=1070, y=440, w=40, h=120, kind='gate', zone='pu', name='g_pu'},
   {x=2450, y=560, w=550, h=D, kind='roof', wall='brick', name='B'},
   -- 2. los toldos: por arriba, de toldo en toldo (los de tejas ceden); por abajo, la calle y su guardia
-  {x=3000, y=760, w=2900, h=D, kind='roof', wall='plaster1', name='calle'},
-  {x=3060, y=500, w=180, h=16, kind='plank', oneway=true, name='t1'},
+  {x=3000, y=760, w=2900, h=D, kind='roof', wall='plaster1', name='calle', ground='street'},
+  {x=3060, y=500, w=180, h=16, kind='plank', oneway=true, name='t1', awning=true},
   {x=3310, y=470, w=180, h=16, kind='crumble', oneway=true, crumble=true, name='t2'},
-  {x=3560, y=500, w=180, h=16, kind='plank', oneway=true, name='t3'},
+  {x=3560, y=500, w=180, h=16, kind='plank', oneway=true, name='t3', awning=true},
   {x=3810, y=470, w=180, h=16, kind='crumble', oneway=true, crumble=true, name='t4'},
   {x=4060, y=440, w=180, h=16, kind='crumble', oneway=true, crumble=true, name='t5'},
-  {x=4310, y=470, w=180, h=16, kind='plank', oneway=true, name='t6'},
+  {x=4310, y=470, w=180, h=16, kind='plank', oneway=true, name='t6', awning=true},
   {x=4560, y=500, w=180, h=16, kind='crumble', oneway=true, crumble=true, name='t7'},
-  {x=4810, y=470, w=180, h=16, kind='plank', oneway=true, name='t8'},
+  {x=4810, y=470, w=180, h=16, kind='plank', oneway=true, name='t8', awning=true},
   {x=5060, y=440, w=180, h=16, kind='crumble', oneway=true, crumble=true, name='t9'},
   {x=5310, y=470, w=180, h=16, kind='crumble', oneway=true, crumble=true, name='t10'},
-  {x=5560, y=500, w=180, h=16, kind='plank', oneway=true, name='t11'},
+  {x=5560, y=500, w=180, h=16, kind='plank', oneway=true, name='t11', awning=true},
   {x=3880, y=640, w=130, h=26, kind='balcony'},               -- para volver a subir desde la calle
   {x=5380, y=640, w=130, h=26, kind='balcony'},
   {x=4640, y=180, w=150, h=26, kind='balcony', name='balcon1'},  -- primer nombre: se llega con la argolla
@@ -59,7 +59,7 @@ L.solids = {
   {x=6300, y=-100, w=160, h=540, kind='arch'},
   {x=6370, y=440, w=40, h=120, kind='gate', zone='to', name='g_to', wave={{x=6150, y=560, kind='halberd'}}},
   -- 3. la plaza: abajo, la guardia; encima, la tarasca (cap4.lua mueve el lomo y el cuello)
-  {x=6600, y=760, w=2900, h=D, kind='roof', wall='plaster2', name='plaza'},
+  {x=6600, y=760, w=2900, h=D, kind='roof', wall='plaster2', name='plaza', ground='street'},
   {x=6640, y=520, w=420, h=20, kind='plank', oneway=true, move={dx=0, dy=0, T=1}, name='tar'},
   {x=7110, y=500, w=120, h=18, kind='plank', oneway=true, move={dx=0, dy=-170, T=3.4}, name='tarn'},
   {x=7440, y=250, w=130, h=26, kind='balcony'},
@@ -73,12 +73,12 @@ L.solids = {
   {x=12480, y=330, w=130, h=26, kind='balcony'},
   {x=12900, y=720, w=500, h=D, kind='roof', wall='stone', name='F'},
   -- 5. la forja junto al río: martinetes, ruedas de afilar y las cajas vacías
-  {x=13400, y=720, w=2900, h=D, kind='roof', wall='stone', ivy=false, name='suelo'},
+  {x=13400, y=720, w=2900, h=D, kind='roof', wall='stone', ivy=false, name='suelo', ground='forge'},
   {x=14860, y=480, w=180, h=16, kind='plank', oneway=true, name='altillo'},   -- tercer nombre
   {x=15950, y=60, w=160, h=540, kind='arch'},
   {x=16020, y=600, w=40, h=120, kind='gate', zone='fo', name='g_fo'},
   -- 5b. el Tajo: se cruza de soga en soga (las de la barca); al otro lado, la primera reja de la escuela
-  {x=18200, y=720, w=3700, h=D, kind='roof', wall='stone', ivy=false, name='suelo2'},
+  {x=18200, y=720, w=3700, h=D, kind='roof', wall='stone', ivy=false, name='suelo2', ground='patio'},
   {x=18700, y=60, w=160, h=540, kind='arch'},
   {x=18770, y=600, w=40, h=120, kind='gate', zone='rio', name='g_rio', wave={{x=18450, y=720, kind='guard', sub='alumno'}, {x=18620, y=720, kind='guard', sub='alumno'}}},
   -- 6. el patio de la escuela: los alumnos salen por tandas
@@ -129,13 +129,13 @@ L.enemies = {
   {x=12700, y=640, kind='guard'},
   {x=14400, y=720, kind='guard'},
   {x=15650, y=720, kind='guard', zone='fo'}, {x=15820, y=720, kind='halberd', zone='fo'},
-  {x=18400, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='rio'}, {x=18560, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='rio'}, {x=18660, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='rio'},
-  {x=19200, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='es1'}, {x=19450, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='es1'},
-  {x=20000, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='es2'}, {x=20200, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='es2'},
-  {x=20380, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='es2'},
-  {x=21350, y=720, kind='elite', sub='lujan', hp=15, gmax=6, label='LUJÁN', tag='LUJÁN', nokill=true, minX=20680, maxX=21650},
+  {x=18400, y=720, kind='guard', sub=AL, gmax=5, zone='rio'}, {x=18560, y=720, kind='guard', sub=AL, gmax=5, zone='rio'}, {x=18660, y=720, kind='guard', sub=AL, gmax=5, zone='rio'},
+  {x=19200, y=720, kind='guard', sub=AL, gmax=5, zone='es1'}, {x=19450, y=720, kind='guard', sub=AL, gmax=5, zone='es1'},
+  {x=20000, y=720, kind='guard', sub=AL, gmax=5, zone='es2'}, {x=20200, y=720, kind='guard', sub=AL, gmax=5, zone='es2'},
+  {x=20380, y=720, kind='guard', sub=AL, gmax=5, zone='es2'},
+  {x=21350, y=720, kind='elite', sub='lujan', hp=15, gmax=6, label='LUJÁN', nokill=true, minX=20680, maxX=21650},
 }
-for _, s in ipairs(L.solids) do if s.wave then for _, d in ipairs(s.wave) do if d.sub == AL then d.gmax = 5; d.tag = 'ALUMNO' end end end end
+for _, s in ipairs(L.solids) do if s.wave then for _, d in ipairs(s.wave) do if d.sub == AL then d.gmax = 5 end end end end
 L.door = {x=21850, y=720}
 
 L.coins = {}
