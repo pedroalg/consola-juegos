@@ -199,3 +199,9 @@ Poses `hang` y `climb` en art.lua. Cartel de ayuda `ledge` al principio del cap�
 - Más ágil: estocadas del capitán 0,26 s (antes 0,30) y a fondo 0,40 (antes 0,44).
 - Animación: la parada barre la hoja de abajo arriba con estela; pose de guardia; el golpe enemigo es un tajo de arriba abajo con estela en vez de una estocada seca.
 - Autómata, acto 1: paradas y choques 33 (antes 16), heridas 3 (antes 7).
+
+## 2.20: diálogos con voz, barrido y balcones altos
+
+- Todos los diálogos del capítulo 1 están grabados (bancos `vdu`, `vdi`, `vdm`, `vdb` de voces.lua; `snd/vd?_dN.ogg`), también los gritos del alguacil (¡Golpe!, ¡Doble!, ¡Y otro!). Ibarra tiene voz propia (Alejandro, `BsKnJiNFINLoFHTDzR0f`); antes compartía la del alguacil. El globo de una frase suelta dura al menos lo que su grabación. 681 créditos; originales `v220-*.mp3`.
+- Barrido (game.lua): abajo + carrera en el suelo (`p.slideT` 0,48 s, `p.low`). Pasa bajo tajos de espada y virotes (no bajo alabardas ni el alguacil) y derriba al guardia que toca (aturdido y sin guardia). Pose `slide` en art.lua; cartel `slide` en x=5050.
+- Balcones altos en nivel1 (x=2950, 3960, 14630): a 365 px del tejado, solo se sube agarrándose al borde. Doblones encima (158 en total).

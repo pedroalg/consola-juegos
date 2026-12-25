@@ -23,6 +23,13 @@ V.T = {
     warn  = {'¡Cuidado!', '¡Que vienen!'},
     cheer = {'¡Menuda estocada!', '¡Bien hecho!', '¡Válgame el cielo!'},
   },
+  -- el resto de diálogos del capítulo 1, dichos enteros (2.20); el texto debe ser idéntico al de cap1.lua
+  vdu = {d = {'Guardias. Tú peleas, yo miro.', 'Hay una salida por la iglesia de San Felipe.', 'Otra reja. Ya sabes qué hacer.',
+    'Por el desván no quepo. ¡Te espero fuera!', '¡Capitán! ¡Por la ventana!', 'Te he quitado la bolsa. ¡Cógeme si puedes!', 'Corres bien. Toma, te dejo una moneda.'}},
+  vdi = {d = {'Toma el libro. Prueba que alguien cobra la paga de soldados muertos.', '¡Ya suben a por ti!', 'Corta la soga. La campana los aplastará y romperá la reja.'}},
+  vdm = {d = {'Estatuas de madera... Alguna respira.', 'Cuidado con el borde.'}},
+  vdb = {d = {'Soy el alguacil Bracamonte. Dame el libro y la espada.', 'Primero, mis hombres.', 'Ahora yo. Aviso cada golpe: así de bueno soy.',
+    'Así no me tocas.', '¡Se acabaron las reglas!', 'Me rindo. Vete.', '¡Golpe!', '¡Doble!', '¡Y otro!'}},
   -- la charla del final del capítulo 1, dicha entera (2.18); el texto debe ser idéntico al de cap1.lua
   vfu = {fin = {'¡Lo has conseguido! ¿Qué pone en ese libro?', '¿Quién?', 'Pues voy contigo.'}},
   vfm = {fin = {'Mis 43 soldados. Todos muertos. Y alguien cobra su paga.', 'Uno firmó hace un mes en Sevilla. Está vivo. Voy a buscarlo.',
@@ -49,7 +56,7 @@ end
 function V.play(bank, kind, i, voice, vol)
   local name = (bank == 'vg' and ('vg'..(voice or math.random(3))) or bank)..'_'..kind
   S.voiceStop()
-  S.voiceSet(S.take(name, i, vol or 0.8, kind == 'fin' and 1 or 0.97 + math.random()*0.06))
+  S.voiceSet(S.take(name, i, vol or 0.8, (kind == 'fin' or kind == 'd') and 1 or 0.97 + math.random()*0.06))
 end
 
 -- elige, suena y devuelve el texto para el globo

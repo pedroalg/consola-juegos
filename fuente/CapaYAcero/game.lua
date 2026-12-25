@@ -565,8 +565,34 @@ local function updatePlayer(dt, I)
   -- guardia: con el botón de parar mantenido aguanta los golpes de frente (sin aturdir al rival; eso es de la parada a tiempo)
   p.guarding = I.parry and can and p.ground and not p.atk and p.dashT <= 0 and not p.hang and not p.climb or false
   if p.guarding and p.parryT <= 0 and mx ~= 0 then p.face = mx end
+  -- barrido: abajo + carrera en el suelo. Pasa por debajo de tajos y virotes y derriba al guardia que pilla
+  p.slideT = max(0, (p.slideT or 0)-dt); p.slideCD = max(0, (p.slideCD or 0)-dt)
+  local slid = false
+  if I.dashP and I.down and can and p.ground and p.dashT <= 0 and p.slideT <= 0 and p.slideCD <= 0 then
+    slid = true
+    p.slideT = 0.48; p.slideCD = 0.9; p.slideDir = mx ~= 0 and mx or p.face; p.face = p.slideDir
+    p.atk = nil; p.atkQ = false; p.parryT = 0; p.slideHit = {}
+    dust(p.x+p.w/2, p.y+p.h, 7, -p.slideDir)
+    S.play('dash', 0.45, 0.75); E.event('slide')
+  end
+  if p.slideT > 0 and not p.ground then p.slideT = 0 end
+  p.low = p.slideT > 0.06
+  if p.slideT > 0 then
+    p.guarding = false
+    for _, e in ipairs(G.enemies) do
+      if e.state ~= 'dead' and e.state ~= 'kneel' and e.state ~= 'still' and e.state ~= 'wait' and not p.slideHit[e] and not e.boss and e.kind ~= 'halberd'
+        and overlap(p.x-6, p.y+40, p.w+12, p.h-40, e.x, e.y, e.w, e.h) then
+        -- zancadilla: cae de espaldas, con la guardia rota un momento
+        p.slideHit[e] = true
+        e.guard = 0; e.state = 'stun'; e.t = 0.7; e.vx = p.slideDir*240; e.chain = 0
+        if G.busy == e then G.busy = nil end
+        sparks(e.x+e.w/2, e.y+e.h-10, 6, p.slideDir); G.hitstop = max(G.hitstop, 0.06); G.shake = max(G.shake, 5)
+        S.play('thud', 0.5, 1.3)
+      end
+    end
+  end
   -- carrera (dash)
-  if I.dashP and can and p.dashT <= 0 and p.dashCD <= 0 and (p.ground or p.airDash) then
+  if I.dashP and not slid and p.slideT <= 0 and can and p.dashT <= 0 and p.dashCD <= 0 and (p.ground or p.airDash) then
     p.dashT = DASH_T
     p.dashDir = mx ~= 0 and mx or ((p.sliding and -p.wall) or p.face)
     p.face = p.dashDir
@@ -577,6 +603,7 @@ local function updatePlayer(dt, I)
   end
   -- espada
   if I.atkP and can and p.dashT <= 0 then
+    p.slideT = 0
     if p.atk then p.atkQ = true else startAttack(p, mx, I.down) end
   end
   if p.atk then
@@ -644,7 +671,9 @@ local function updatePlayer(dt, I)
     if p.dashT <= 0 then p.vx = p.dashDir*RUN; p.dashCD = 0.28 end
   else
     local groundAct = p.ground and ((p.atk and p.atk.n ~= 'air') or p.parryT > 0)
-    if groundAct then
+    if p.slideT > 0 then
+      p.vx = p.slideDir*(260 + 620*(p.slideT/0.48))
+    elseif groundAct then
       p.vx = approach(p.vx, 0, 2600*dt)
     elseif p.lockT > 0 then
       -- impulso del salto de muro: sin control un instante
@@ -895,7 +924,7 @@ local function updateEnemy(e, dt)
             e.plan = e.feint and 1 or ((e.phase == 3 and rnd() < 0.55) and 3 or (rnd() < 0.45 and 2 or 1))
             if e.phase == 2 then
               e.wind = max(e.wind, 0.46)
-              if not e.feint then e.shout = e.plan == 2 and '¡Doble!' or '¡Golpe!'; e.shoutT = 1 end
+              if not e.feint then e.shout = e.plan == 2 and '¡Doble!' or '¡Golpe!'; e.shoutT = 1; V.text(e.shout, nil, 0.9) end
             else e.wind = e.wind*0.85 end
           end
         end
@@ -930,7 +959,7 @@ local function updateEnemy(e, dt)
     if e.t < 0.18 and not e.struck then
       local reach = elite and 124 or (e.kind == 'halberd' and 182 or 108)
       local x0 = e.face > 0 and cx or cx-reach
-      if overlap(x0, e.y+10, reach, e.h-20, p.x, p.y, p.w, p.h) then
+      if overlap(x0, e.y+10, reach, e.h-20, p.x, p.y, p.w, p.h) and not (p.low and not e.boss and e.kind ~= 'halberd') then
         local pa = p.atk
         if pa and pa.n ~= 'air' and p.face == -e.face and pa.t/pa.dur > 0.1 and pa.t/pa.dur < 0.7 then
           -- los dos aceros se encuentran: nadie hiere, los dos retroceden
@@ -969,7 +998,7 @@ local function updateEnemy(e, dt)
       else again = ((elite and rnd() < 0.6) or e.kind == 'monk') and e.chain == 0 end
       if again and sees then
         e.chain = e.chain + 1; setState(e, 'windup'); e.wind = 0.3
-        if e.boss and e.phase == 2 then e.shout = '¡Y otro!'; e.shoutT = 0.8 end
+        if e.boss and e.phase == 2 then e.shout = '¡Y otro!'; e.shoutT = 0.8; V.text(e.shout, nil, 0.9) end
         if dx ~= 0 then e.face = sign(dx) end
       else
         setState(e, 'recover')
@@ -1078,7 +1107,7 @@ function G.step(dt, I)
           dead = true; sparks(b.x, b.y, 8, p.face); S.play('clang', 0.4, 1.5); G.hitstop = max(G.hitstop, 0.04)
         end
       end
-      if not dead and b.x > p.x-6 and b.x < p.x+p.w+6 and b.y > p.y and b.y < p.y+p.h then
+      if not dead and b.x > p.x-6 and b.x < p.x+p.w+6 and b.y > p.y + (p.low and 44 or 0) and b.y < p.y+p.h then
         if p.parryT > PARRY_T-PARRY_WIN then
           b.vx, b.vy = -b.vx*1.35, b.grav and -abs(b.vy)*0.25 or -b.vy*1.35; b.grav = b.grav and 250 or nil; b.from = 'player'; b.life = 2
           p.parryT = 0.16; p.parryCD = 0; p.parryOk = 0.5; p.face = sign(b.vx)

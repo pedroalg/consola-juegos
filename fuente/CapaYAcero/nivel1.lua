@@ -22,6 +22,10 @@ L.solids = {
   {x=1940, y=480, w=560,  h=D, kind='roof', wall='plaster2'},                 -- primer corchete
   {x=2920, y=520, w=540,  h=D, kind='roof', wall='stone', ivy=false},
   {x=3080, y=40,  w=160,  h=360, kind='arch'},                                -- torre con pasadizo
+  -- balcones altos (2.20): no se llega saltando; hay que agarrarse al borde y subir a pulso. Premio: doblones
+  {x=2950, y=155, w=130, h=26, kind='balcony'},
+  {x=3960, y=-205, w=130, h=26, kind='balcony'},
+  {x=14630, y=-65, w=130, h=26, kind='balcony'},
   {x=3460, y=160, w=740,  h=D, kind='roof', wall='brick'},                    -- casa alta
   {x=3800, y=-420, w=160, h=460, kind='arch'},                                -- primera reja: dos corchetes y un refuerzo
   {x=3870, y=40,  w=40,   h=120, kind='gate', zone='b1', name='h1', wave={{x=3640, y=160, kind='guard'}}},
@@ -224,6 +228,7 @@ L.coins = {}
 local function row(x, y, n, dx, dy) for i = 0, n-1 do L.coins[#L.coins+1] = {x=x+i*dx, y=y+i*(dy or 0)} end end
 local function arc(x0, x1, y, hgt, n) for i = 0, n-1 do local t = i/(n-1); L.coins[#L.coins+1] = {x=x0+(x1-x0)*t, y=y-hgt*4*t*(1-t)} end end
 row(420, 520, 4, 60)
+row(2975, 115, 3, 40); row(3985, -245, 3, 40); row(14655, -105, 3, 40)   -- sobre los balcones altos
 arc(900, 1080, 500, 70, 4)
 arc(1310, 1440, 450, 50, 3)
 arc(1700, 1940, 470, 80, 4)
@@ -268,6 +273,7 @@ L.hints = {
   {x=3650, y=20,  id='parry'},
   {x=3850, y=-20, id='gate'},
   {x=4120, y=10,  id='dash'},
+  {x=5050, y=160, id='slide'},
   {x=6560, y=440, id='archer'},
   {x=7440, y=370, id='scaffold'},
   {x=8760, y=200, id='pogo'},

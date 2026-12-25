@@ -257,6 +257,7 @@ function E.step(dt)
     E.line = table.remove(E.q, 1)
     E.line.t = 0; E.line.dur = 1.3 + #E.line.txt*0.045
     E.voice(E.line.who, E.line.txt)
+    if S.voiceBusy() then E.line.dur = math.max(E.line.dur, S.vsrc:getDuration() + 0.3) end   -- el globo aguanta lo que dura la frase dicha
   end
   if E.card then E.card.t = E.card.t + dt; if E.card.t > 6 then E.card = nil end end
   if not (E.line or E.q[1]) then E.goalT = E.goalT + dt end   -- primero hablan los personajes; luego el cronista dice el objetivo

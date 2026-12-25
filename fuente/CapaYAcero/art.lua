@@ -89,6 +89,9 @@ local function heroPose(e, P, t)
     -- voltereta al caer de muy alto
     local k = 1 - e.rollT/0.34
     set(P, {rot=k*6.283, pv=34, hy=-30, lean=0.9, head=0.5, f1x=8, f1y=-16, f2x=-6, f2y=-20, armA=1.6, swA=2.6, armL=14, ox=6, oy=-40, rate=60, exact=true})
+  elseif (e.slideT or 0) > 0 then
+    -- barrido: tumbado de lado, las piernas por delante
+    set(P, {hy=-20, lean=-0.95, head=0.55, f1x=40, f1y=-3, f2x=22, f2y=-10, armA=-0.5, armL=20, swA=-0.35, ox=-20, oy=-24, rate=60, tw=0.4})
   elseif e.dashT > 0 then
     set(P, {hy=-36, lean=1.08, head=-0.5, f1x=-4, f1y=-2, f2x=-38, f2y=-10, armA=0.02, armL=28, swA=0, ox=-22, oy=-44, thrust=1, rate=55, tw=1})
   elseif e.parryT > 0 then
@@ -259,7 +262,7 @@ local function enemyPose(e, P, t)
     local k, v = min(1, e.t/0.42), e.deathKind or 1
     P.noW = true; P.rate = 40
     if e.yield then     -- se rinde: de rodillas y manos en alto
-      set(P, {hy=-33, lean=-0.05, head=-0.25 + sin(t*14)*0.05, f1x=14, f1y=0, f2x=-20, f2y=0, armA=-2.6, swA=-2.6, armL=20, ox=6, oy=-96 + sin(t*16)*2, rate=20})
+      set(P, {hy=-33, lean=-0.05, head=-0.25 + sin(t*14)*0.05, f1x=14, f1y=0, f2x=-20, f2y=0, armA=-1.2 + sin(t*16)*0.04, swA=-1.2, armL=28, ox=-27, oy=-94 + sin(t*16)*2, rate=20})
     elseif e.fall then  -- sale volando del tejado, braceando
       set(P, {rot=-k*0.9 - e.t*2.2, lean=-0.3, head=-0.4, armA=2.6 + sin(t*22)*0.5, f1x=16 + sin(t*20)*6, f1y=-8, f2x=-10 - sin(t*20)*6, ox=-18, oy=-70})
     elseif v == 2 then  -- gira sobre sí y cae de bruces
@@ -1221,6 +1224,7 @@ local HINT = {
   scaffold = {kb='Los andamios van y vienen: espera tu momento', pad='Los andamios van y vienen: espera tu momento', touch='Los andamios van y vienen: espera tu momento'},
   crumble = {kb='Tejas sueltas: no te pares sobre ellas', pad='Tejas sueltas: no te pares sobre ellas', touch='Tejas sueltas: no te pares sobre ellas'},
   ledge = {kb='Si te quedas corto, te agarras al borde.\nEmpuja hacia él o salta para subir', pad='Si te quedas corto, te agarras al borde.\nEmpuja hacia él o salta para subir', touch='Si te quedas corto, te agarras al borde.\nEmpuja hacia él o SALTA para subir'},
+  slide = {kb='Abajo + C: barrido. Pasas bajo los tajos\ny derribas al guardia', pad='Abajo + B: barrido. Pasas bajo los tajos\ny derribas al guardia', touch='Baja el dedo con el que te mueves y pulsa CARRERA:\nbarrido bajo los tajos, y derribas al guardia'},
   gate = {kb='La reja se abre cuando cae el último guardia', pad='La reja se abre cuando cae el último guardia', touch='La reja se abre cuando cae el último guardia'},
   spikes = {kb='Ojo con las púas de los muros', pad='Ojo con las púas de los muros', touch='Ojo con las púas de los muros'},
   rewind = {kb='R: rebobinar unos segundos. Tres cargas,\nque se reponen en los faroles', pad='Gatillo izquierdo: rebobinar unos segundos.\nTres cargas, que se reponen en los faroles', touch='ATRÁS: rebobinar unos segundos.\nTres cargas, que se reponen en los faroles'},
