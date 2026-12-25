@@ -54,6 +54,18 @@ return function(J, aj, aplica)
       for i = 1, 6 do local p = G.crea(i); p.x, p.y, p.a, p.est, p.quieto = 206.4 + i * 1.1, 184.4, math.pi / 2, 'anda', 1e9 end; G.yo.x, G.yo.y = 199, 194.6; Mu.sigue({x = 207, y = 179, z = 0}, false, 0, true); J.dibuja = function() Mu.dibuja(J.t, G.yo, false, 1 / 60) end end
     return serie{function() fila(0); return 'p1' end, function() fila(math.pi); return 'p2' end, function() fila(.7); Mu.modo = 2; Mu.cam.rumbo = -2.4; Mu.sigue({x = 206, y = 178, z = 0, a = -2.2}, false, 0, true); return 'p3' end}
   end
+  if modo == 'cine' then                                 -- tira de fotos del héroe andando y corriendo, con la cámara de persecución y la de arriba
+    local q = Mi.PISOS[1]; local pasos = {function() J.sigue(); apie(q.x, q.y + 6); aj.camara = tonumber(os.getenv 'CAM' or 3); aplica(); pasa(30) end}
+    for i = 1, 150 do pasos[#pasos + 1] = function() teclas.right = i > 8; teclas.down = i > 100; teclas.z = i > 50 and i <= 100; pasa(1); if i % 6 == 0 then return 'f' .. string.format('%02d', i / 6) end end end
+    return serie(pasos)
+  end
+  if modo == 'piel' then                                 -- animación con esqueleto: los doce, en cada animación y a varias alturas del paso
+    local function fila(giro, clip, cerca, brazos) J.sigue(); apie(200, 190); aj.zoom = 9; aplica(); M.lista, M.cerca, M.por = {}, {}, {}; G.lista = {}; G.cosas = {}
+      for i, t in ipairs(G.TODOS) do local p = G.crea(i); p.tipo = t; p.x, p.y, p.a, p.est, p.quieto = 204.2 + ((i - 1) % 6) * 1.15, i > 6 and 180.6 or 178.4, giro, 'anda', 1e9; p.clipDev = clip; p.clip = clip; p.af = (i - 1) / 12; p.brazos = brazos or 0; if i == 1 then G.viste(p, true) end end
+      G.yo.x, G.yo.y = 182, 172; G.refresca(207, 180); if cerca then Mu.modo = 2; Mu.cam.rumbo = giro + math.pi else Mu.modo = 1 end; Mu.sigue({x = 207, y = 179.5, z = 0, a = -math.pi / 2}, false, 0, true); J.dibuja = function() Mu.dibuja(J.t, G.yo, false, 0) end end
+    return serie{function() fila(math.pi / 2, 'quieto', true); return 's1' end, function() fila(math.pi / 2, 'anda', true); return 's2' end, function() fila(0, 'anda', true); return 's3' end, function() fila(0, 'corre', true); return 's4' end,
+      function() fila(math.pi / 2, 'trota', true); return 's5' end, function() fila(math.pi / 2, 'quieto', true, 1); return 's6' end, function() fila(0, 'anda'); return 's7' end, function() fila(-math.pi / 2, 'corre', true); return 's8' end}
+  end
   if modo == 'gente' then                                -- los doce personajes y las cosas, muy de cerca
     local NC = {'caja', 'cubo', 'maceta', 'maceta2', 'maceta3', 'maceta4', 'mesa', 'fruta', 'fruta2', 'fruta3'}
     local function fila(giro, corre, cerca) J.sigue(); apie(200, 190); aj.zoom = 9; aplica(); M.lista, M.cerca, M.por = {}, {}, {}; G.lista = {}; G.cosas = {}

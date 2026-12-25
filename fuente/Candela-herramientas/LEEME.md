@@ -131,3 +131,13 @@ Pedro: «añade edificios y estatuas icónicas. La Plaza Mayor también debería
 ## 0.17
 
 - El mapa se ajusta al ancho de la pantalla (`MAPA.w = W - 382`): en el iPad (4:3, W = 1000) la lista se montaba sobre el mapa. Probar con `RES=1366x1024 GZ=mapa`.
+
+## 0.18: animación con esqueleto
+
+Pedro: el movimiento era «malísimo, con los brazos que se salen del cuerpo». Hasta la 0.17 las personas eran piezas rígidas (cuerpo, dos antebrazos, dos piernas) giradas en el sombreador. Ahora llevan esqueleto y animaciones grabadas.
+
+- Animaciones: «Universal Animation Library» de Quaternius (CC0), subida por Pedro; copia en `/mnt/project-files/candela/animaciones/` (también su «Universal Base Characters», bajado de iCloud y aún sin usar: son cuerpos base sin ropa de calle).
+- `esqueleto.py` lee el glb, reduce el maniquí a 23 huesos (los dedos van con la mano) y guarda cada imagen de cada animación (30 por segundo) como matrices de piel ya listas: `datos/anim.bin` (682 poses × 23 huesos × 3 filas) y `anim.lua` (índice: primera imagen, cuántas, bucle, velocidad a la que avanza). Pose de partida: la T del maniquí con los brazos bajados, que es como están pintados nuestros muñecos. La pose quieta va a medias con la de partida (el maniquí espera con las piernas muy abiertas). «manos» = codos pegados y antebrazos arriba (las mangas del muñeco no dan para levantar el brazo entero).
+- `piel.py` da a cada vértice de los doce muñecos hasta cuatro huesos y pesos, por cercanía a los huesos escalados a su talla. Lee los modelos rígidos de `/mnt/project-files/candela/modelos-rigidos/` (lo que saca `gente.py`): **después de gente.py hay que copiar ahí los m_*.bin y pasar piel.py**. Los huesos van en `Mat` y los pesos en `VertexColor`, que la ropa no usaba: mismo formato de vértice.
+- Juego: `huesos.lua` elige animación por velocidad (quieto, anda < 2,7 m/s, trota < 5,9, corre), acompasa el ritmo a la velocidad real, mezcla 0,18 s al cambiar y mezcla los brazos de «manos» según `p.brazos`. `dibujo.lua`: variante `PIEL` del sombreador (`hueso[69]`, `talla`), también para la sombra (`sSP`). La animación avanza al dibujar, una vez por imagen, así que vale igual para la otra consola en red.
+- Pendiente: caídas y golpes siguen siendo el cuerpo entero inclinado (la librería trae Death, Hit, Punch, Interact, sentado, baile…, ya convertidos en anim.bin y sin usar). Pruebas: `GZ=piel` (los doce en cada animación) y `GZ=cine` (tira del héroe).
