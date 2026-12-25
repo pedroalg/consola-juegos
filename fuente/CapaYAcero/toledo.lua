@@ -9,18 +9,20 @@ L.story = 'cap4'
 L.heavy = true                 -- golpe fuerte (capítulo 2)
 L.outro = 'Continuará en el capítulo 5: El camino real'
 L.bossName = 'EL MAESTRO LUJÁN'
-L.width = 19300
+L.width = 21900
 L.camMinX = -3500
 L.killY = 1250
 local D = 1500
 
 -- argollas para el garfio de la Urraca: saltando cerca, la soga se engancha sola
 L.hooks = {
-  {x=-1960, y=250},
-  {x=1850, y=250},
-  {x=10440, y=230}, {x=11040, y=250}, {x=11680, y=280},
+  {x=-2060, y=120},
+  {x=1740, y=120},
+  {x=10360, y=120}, {x=10990, y=120}, {x=11620, y=120},
+  {x=16540, y=280}, {x=17170, y=280}, {x=17800, y=280},
   {x=4400, y=110},                                             -- sobre los toldos: sube al balcón del primer nombre
 }
+for _, h in ipairs(L.hooks) do h.len = 270 end
 
 L.solids = {
   {x=-3800, y=-400, w=300, h=D+400, kind='tower', spire=true},
@@ -28,7 +30,7 @@ L.solids = {
   {x=-3500, y=560, w=1200, h=D, kind='roof', wall='stone', ivy=false, name='P1'},
   {x=-2600, y=-100, w=160, h=540, kind='arch'},
   {x=-2530, y=440, w=40, h=120, kind='gate', zone='pt1', name='g_pt1', wave={{x=-2800, y=560, kind='guard'}}},
-  {x=-1350, y=560, w=1350, h=D, kind='roof', wall='stone', ivy=false, name='P2'},
+  {x=-1500, y=560, w=1500, h=D, kind='roof', wall='stone', ivy=false, name='P2'},
   {x=-960, y=330, w=130, h=26, kind='balcony'},
   {x=-300, y=-100, w=160, h=540, kind='arch'},
   {x=-230, y=440, w=40, h=120, kind='gate', zone='pt2', name='g_pt2', wave={{x=-620, y=560, kind='guard'}, {x=-420, y=560, kind='halberd'}}},
@@ -67,24 +69,28 @@ L.solids = {
   {x=9900, y=-100, w=160, h=540, kind='arch'},
   {x=9970, y=440, w=40, h=120, kind='gate', zone='ba', name='g_ba'},
   {x=11260, y=640, w=170, h=16, kind='plank', oneway=true, name='resp'},   -- un respiro a medio barranco
-  {x=12300, y=640, w=600, h=D, kind='roof', wall='plaster3', name='Er'},
+  {x=12100, y=640, w=800, h=D, kind='roof', wall='plaster3', name='Er'},
   {x=12480, y=330, w=130, h=26, kind='balcony'},
   {x=12900, y=720, w=500, h=D, kind='roof', wall='stone', name='F'},
   -- 5. la forja junto al río: martinetes, ruedas de afilar y las cajas vacías
-  {x=13400, y=720, w=5900, h=D, kind='roof', wall='stone', ivy=false, name='suelo'},
+  {x=13400, y=720, w=2900, h=D, kind='roof', wall='stone', ivy=false, name='suelo'},
   {x=14860, y=480, w=180, h=16, kind='plank', oneway=true, name='altillo'},   -- tercer nombre
   {x=15950, y=60, w=160, h=540, kind='arch'},
   {x=16020, y=600, w=40, h=120, kind='gate', zone='fo', name='g_fo'},
+  -- 5b. el Tajo: se cruza de soga en soga (las de la barca); al otro lado, la primera reja de la escuela
+  {x=18200, y=720, w=3700, h=D, kind='roof', wall='stone', ivy=false, name='suelo2'},
+  {x=18700, y=60, w=160, h=540, kind='arch'},
+  {x=18770, y=600, w=40, h=120, kind='gate', zone='rio', name='g_rio', wave={{x=18450, y=720, kind='guard', sub='alumno'}, {x=18620, y=720, kind='guard', sub='alumno'}}},
   -- 6. el patio de la escuela: los alumnos salen por tandas
-  {x=17000, y=60, w=160, h=540, kind='arch'},
-  {x=17070, y=600, w=40, h=120, kind='gate', zone='es1', name='g_es1', wave={{x=16700, y=720, kind='guard', sub='alumno'}, {x=16900, y=720, kind='guard', sub='alumno'}}},
-  {x=17300, y=500, w=160, h=16, kind='plank', oneway=true, name='panoplia'},  -- cuarto nombre
-  {x=17900, y=60, w=160, h=540, kind='arch'},
-  {x=17970, y=600, w=40, h=120, kind='gate', zone='es2', name='g_es2', wave={{x=17500, y=720, kind='guard', sub='alumno'}, {x=17750, y=720, kind='guard', sub='alumno'}}},
+  {x=19600, y=60, w=160, h=540, kind='arch'},
+  {x=19670, y=600, w=40, h=120, kind='gate', zone='es1', name='g_es1', wave={{x=19300, y=720, kind='guard', sub='alumno'}, {x=19500, y=720, kind='guard', sub='alumno'}}},
+  {x=19900, y=500, w=160, h=16, kind='plank', oneway=true, name='panoplia'},  -- cuarto nombre
+  {x=20500, y=60, w=160, h=540, kind='arch'},
+  {x=20570, y=600, w=40, h=120, kind='gate', zone='es2', name='g_es2', wave={{x=20100, y=720, kind='guard', sub='alumno'}, {x=20350, y=720, kind='guard', sub='alumno'}}},
   -- 7. el examen
-  {x=19100, y=60, w=160, h=540, kind='arch'},
-  {x=19170, y=600, w=40, h=120, kind='gate', lever='lujan_ok', name='g_lu'},
-  {x=19300, y=-400, w=300, h=D+400, kind='tower'},
+  {x=21700, y=60, w=160, h=540, kind='arch'},
+  {x=21770, y=600, w=40, h=120, kind='gate', lever='lujan_ok', name='g_lu'},
+  {x=21900, y=-400, w=300, h=D+400, kind='tower'},
 }
 
 -- ruedas de afilar (hieren al tocarlas) y, la última, la boca de la tarasca (cap4.lua la mueve)
@@ -106,7 +112,7 @@ L.props = {}
 L.start = {x=-3340, y=560}
 L.checkpoints = {
   {x=-3340, y=560}, {x=-2400, y=560}, {x=-1280, y=560}, {x=-120, y=560}, {x=1200, y=560}, {x=2520, y=560}, {x=5960, y=560}, {x=6500, y=560}, {x=9560, y=560}, {x=10060, y=560},
-  {x=12360, y=640}, {x=13480, y=720}, {x=16120, y=720}, {x=17140, y=720}, {x=18040, y=720},
+  {x=12360, y=640}, {x=13480, y=720}, {x=16120, y=720}, {x=18260, y=720}, {x=18880, y=720}, {x=19740, y=720}, {x=20640, y=720},
 }
 local AL = 'alumno'
 L.enemies = {
@@ -123,17 +129,18 @@ L.enemies = {
   {x=12700, y=640, kind='guard'},
   {x=14400, y=720, kind='guard'},
   {x=15650, y=720, kind='guard', zone='fo'}, {x=15820, y=720, kind='halberd', zone='fo'},
-  {x=16600, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='es1'}, {x=16850, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='es1'},
-  {x=17400, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='es2'}, {x=17600, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='es2'},
-  {x=17780, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='es2'},
-  {x=18750, y=720, kind='elite', sub='lujan', hp=15, gmax=6, label='LUJÁN', tag='LUJÁN', nokill=true, minX=18080, maxX=19050},
+  {x=18400, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='rio'}, {x=18560, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='rio'}, {x=18660, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='rio'},
+  {x=19200, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='es1'}, {x=19450, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='es1'},
+  {x=20000, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='es2'}, {x=20200, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='es2'},
+  {x=20380, y=720, kind='guard', sub=AL, gmax=5, tag='ALUMNO', zone='es2'},
+  {x=21350, y=720, kind='elite', sub='lujan', hp=15, gmax=6, label='LUJÁN', tag='LUJÁN', nokill=true, minX=20680, maxX=21650},
 }
 for _, s in ipairs(L.solids) do if s.wave then for _, d in ipairs(s.wave) do if d.sub == AL then d.gmax = 5; d.tag = 'ALUMNO' end end end end
-L.door = {x=19250, y=720}
+L.door = {x=21850, y=720}
 
 L.coins = {}
 local function row(x, y, n, dx, dy) for i = 0, n-1 do L.coins[#L.coins+1] = {x=x+i*dx, y=y+i*(dy or 0)} end end
-row(-3200, 520, 3, 60); row(-2150, 430, 5, 75, 10); row(-1250, 520, 4, 70); row(-940, 290, 2, 60); row(-600, 520, 3, 60); row(300, 520, 3, 60); row(1250, 520, 3, 60); row(1700, 430, 5, 75, 10); row(2550, 520, 4, 70)
+row(-3200, 520, 3, 60); row(-2150, 430, 5, 75, 10); row(-1250, 520, 4, 70); row(-940, 290, 2, 60); row(-600, 520, 3, 60); row(300, 520, 3, 60); row(1250, 520, 3, 60); row(1700, 400, 5, 75, 10); row(2550, 520, 4, 70)
 for i = 0, 10 do row(3110 + i*250, 420 - (i % 3)*10, 2, 60) end
 row(3600, 720, 3, 70); row(4500, 720, 3, 70); row(5500, 720, 3, 70); row(4670, 140, 2, 60)
 row(6000, 520, 3, 60); row(6500, 520, 2, 50)
@@ -141,15 +148,18 @@ row(7300, 720, 3, 80); row(8100, 720, 3, 80); row(8900, 720, 3, 80)
 row(9560, 520, 4, 70); row(10300, 400, 4, 80, 10); row(10900, 420, 4, 80, 10); row(11300, 600, 2, 60); row(11560, 450, 4, 80, 10)
 row(12360, 600, 4, 70); row(12500, 290, 2, 60); row(12960, 680, 4, 70)
 row(13500, 680, 3, 70); row(13980, 680, 2, 60); row(14350, 680, 3, 60); row(14890, 440, 3, 50); row(15400, 680, 4, 70)
-row(16200, 680, 3, 70); row(17320, 460, 3, 50); row(18100, 680, 4, 70)
+row(16200, 680, 3, 70); row(19920, 460, 3, 50); row(20700, 680, 4, 70)
+
+row(16480, 560, 4, 80, 10); row(17110, 560, 4, 80, 10); row(17740, 560, 4, 80, 10); row(18300, 680, 3, 60)
 
 L.hints = {
-  {x=-2440, y=380, txt='Salta y, en el aire, pulsa SALTO otra vez cerca de la argolla:\nla Urraca engancha la soga'},
+  {x=-2440, y=380, txt='Salta hacia la soga: Montiel se agarra solo'},
   {x=-1260, y=380, txt='Te sueltas solo al subir. Con SALTO te sueltas antes'},
   {x=3080, y=330, txt='Los toldos de tejas ceden: no te pares'},
   {x=6480, y=380, txt='Sube al lomo de la tarasca'},
-  {x=10080, y=380, txt='De argolla en argolla: salta, engancha, suelta'},
+  {x=10080, y=380, txt='De soga en soga: al soltarte de una, ve a por la siguiente'},
+  {x=16180, y=540, txt='El Tajo se cruza por las sogas'},
   {x=13560, y=540, txt='El martinete cae de golpe: pasa cuando sube'},
-  {x=16420, y=540, txt='Los alumnos paran casi todo: párales tú a ellos,\no rómpeles la guardia con el golpe fuerte'},
+  {x=19020, y=540, txt='Los alumnos paran casi todo: párales tú a ellos,\no rómpeles la guardia con el golpe fuerte'},
 }
 return L

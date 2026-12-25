@@ -360,7 +360,7 @@ local function jugador(p, dt, mx, my, corre)
   local l = sqrt(mx * mx + my * my)
   -- palanca a medias: paseo; a fondo: trote; con Correr: carrera. Arranca y frena con algo de peso y gira sin patinar.
   local f = min(1, l)
-  local v = corre and (G.zapas and 8.0 or 6.9) or (f < .55 and 2.2 or 2.2 + (f - .55) / .45 * 2.6)
+  local v = corre and (G.zapas and 8.0 or 6.9) or (f < .55 and 1.6 or 1.6 + (f - .55) / .45 * 3.4)
   local tx, ty = 0, 0
   if l > .12 then tx, ty = mx / l * v, my / l * v end
   local va = sqrt(p.vx * p.vx + p.vy * p.vy)
