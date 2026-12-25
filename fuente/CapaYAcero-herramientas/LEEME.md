@@ -240,3 +240,14 @@ Pedro dio por bueno el recorrido en gris («pasa a la estética definitiva»). S
 - **Música y ambiente**: `mus_taberna`, `mus_minas`, `amb_fire`, `amb_drip`; `lazo.py` funde la cola con el principio para que el lazo no se note. `C.update` cambia de escena con `S.setScene` (taberna, taberna con fuego, minas).
 - `L.camFeet = 520`: los pies más abajo en pantalla para ver la estancia entera.
 - Coste: 5.571 créditos (imágenes 3.886, voces 898, música 750, ambientes 37).
+
+## 2.25: capítulo 3 en borrador, El Alcázar duerme
+
+Resumen aprobado por Pedro en la pestaña «Capítulo 3» del documento. Sin imágenes, voces ni música nuevas.
+
+- **`alcazar.lua`** sustituye a `nivel3.lua`: las salas antiguas siguen en 0..7000 (la ruta del autómata `rutas/3.lua` vale igual); lo nuevo va a la izquierda del origen (`D = 6000`: sótanos, galería de los retratos, obrador) y a la derecha (archivo, rellano de Vogel, escalera y huida hasta 12000).
+- **Sigilo** (`game.lua`): enemigos con `watch=true` hacen la ronda entre `minX` y `maxX` y solo ven por delante: a menos de 150 px siempre, hasta 520 px si `G.pLit` (el jugador está junto a una vela encendida), y nunca si `G.pHidden`. La sospecha `e.sus` sube hasta 1 («?» sobre la cabeza) y entonces dan la alarma (`E.event('alarm')`). Un golpe por la espalda a un centinela que no te ha visto lo deja sin sentido (`e.ko`, suceso `ko`).
+- **Velas**: son palancas con `candle=true` (se apagan de un tajo); `cap3.lua` las dibuja, calcula `G.pLit` y las añade como luces. La penumbra usa `L.dark` con `L.darkAmb = 0.4`.
+- **`cap3.lua`**: la ronda del obrador (quieto en la tarima = `G.pHidden`), la clave e Inés, la alarma del archivo, Vogel (`sub='vogel'`, `nokill=true`: se arrodilla y lanza el suceso `down`; a media vida llama a dos guardias) y la huida.
+- Figuras provisionales con rótulo (`tag`): Vogel y los tudescos son alabarderos, el pintor usa la figura de Ibarra e Inés la del monje.
+- Autómata: 88 s (el capítulo 2, 120 s). No usa el sigilo: pasa peleando.

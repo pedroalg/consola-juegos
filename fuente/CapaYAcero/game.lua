@@ -192,6 +192,11 @@ local function newEnemy(d)
     if d.sub == 'twin' then e.state = 'wait' end
   end
   e.lamp = d.lamp                                                      -- corchete con linterna
+  -- capítulo 3: watch = centinela de ronda que solo ve lo que alumbra; nokill = vencido, se arrodilla; tag = rótulo provisional
+  e.watch, e.tag, e.nokill = d.watch, d.tag, d.nokill
+  if d.sc then e.sc = d.sc end
+  if d.face then e.face = d.face end
+  if d.watch then e.sus = 0 end
   if d.minX then e.bounds = {d.minX, d.maxX} end
   e.x = d.x - e.w/2; e.y = d.y - e.h
   e.minX, e.maxX = d.x-200, d.x+200
@@ -308,6 +313,13 @@ local function hitEnemy(e, dmg, dir, heavy)
     return
   end
   if e.state == 'still' then e.guard = 0; setState(e, 'stun'); e.alert = 0.6 end -- golpe por sorpresa
+  if e.watch and e.state == 'patrol' and dir == e.face and not e.nokill then
+    -- centinela que no te ha visto, por la espalda: cae sin sentido, sin ruido
+    e.hp = 0; setState(e, 'dead'); e.ko = true; e.vx = dir*120; e.shout = nil; e.lamp = false
+    e.flash = 0.1; G.hitstop = max(G.hitstop, 0.06); S.play('thud', 0.7, 1.1)
+    E.event('ko', e)
+    return
+  end
   if e.lamp then
     -- el primer tajo le apaga la linterna: a oscuras se queda quieto un momento
     e.lamp = false; e.guard = 0; setState(e, 'stun'); e.t = 0.5
@@ -359,7 +371,7 @@ local function hitEnemy(e, dmg, dir, heavy)
   G.hitstop = max(G.hitstop, heavy and 0.09 or 0.05)
   G.shake = max(G.shake, heavy and 9 or 5)
   S.play('hit', 0.7, 0.9+rnd()*0.2)
-  if (e.boss or e.sub == 'twin') and e.hp <= 0 then
+  if (e.boss or e.sub == 'twin' or e.nokill) and e.hp <= 0 then
     -- vencido, no muerto: queda de rodillas y la espada sale volando
     e.hp = 0; setState(e, 'kneel'); e.vx = dir*160; e.shout = nil; e.order = nil
     fx{kind='blade', x=cx, y=e.y+30, vx=dir*320, vy=-560, life=1.0, max=1.0, grav=1500, size=30, rot=rnd()*6, spin=14*dir}
@@ -368,6 +380,8 @@ local function hitEnemy(e, dmg, dir, heavy)
     if e.boss then
       G.doorOpen = true; G.flash = 0.5; S.play('fanfare', 0.6)
       E.event('bossdown', e)
+    elseif e.nokill then
+      G.flash = 0.3; S.play('fanfare', 0.5); E.event('down', e)
     else
       G.flash = 0.3; E.event('twindown', e)
     end
@@ -988,6 +1002,22 @@ local function updateEnemy(e, dt)
   elseif st == 'stun' then
     e.vx = approach(e.vx, 0, 1200*dt)
     if e.t > 1.7 then setState(e, 'chase'); e.guard = e.gmax end
+  elseif st == 'patrol' and e.watch then
+    -- centinela de ronda: va y viene entre sus topes y solo ve por delante. De lejos, si estás en la luz; de cerca, lo que alumbra su farol
+    local b = e.bounds or {e.home-130, e.home+130}
+    e.pause = max(0, (e.pause or 0) - dt)
+    if e.pause > 0 then e.vx = approach(e.vx, 0, 600*dt)
+    else
+      if (e.face > 0 and cx > b[2]-20) or (e.face < 0 and cx < b[1]+20) then e.pause = 1.1; e.turn = true end
+      e.vx = approach(e.vx, e.face*50, 600*dt)
+    end
+    if e.turn and e.pause <= 0.45 then e.turn = nil; e.face = -e.face end
+    local front = dx*e.face > 0
+    local ax = abs(dx)
+    local seen = not p.dead and not G.pHidden and abs(dy) < 120 and ((front and (ax < 150 or (ax < 520 and G.pLit ~= false))) or ax < 46)
+    e.sus = max(0, min(1, e.sus + (seen and dt*(ax < 150 and 3.2 or 1.9) or -dt*0.7)))
+    if seen and e.pause <= 0 then e.vx = approach(e.vx, 0, 900*dt) end
+    if e.sus >= 1 then e.sus = 0; setState(e, 'chase'); e.alert = 0.8; e.hunt = true; bark(e, 'alert', true); E.event('alarm', e) end
   elseif st == 'patrol' then
     if abs(cx-e.home) > 130 then e.face = sign(e.home-cx) end
     e.vx = approach(e.vx, e.face*55, 600*dt)

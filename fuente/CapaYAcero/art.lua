@@ -1283,7 +1283,7 @@ darkness = function(G, t, W, shx, shy)
   if k <= 0 then return end
   local cw, ch = 320, 180
   if not A.darkCv then A.darkCv = lg.newCanvas(cw, ch) end
-  local amb = 1 - 0.94*k
+  local amb = 1 - (1 - (L.darkAmb or 0.06))*k
   local sx, sy = cw/W, ch/720
   lg.push(); lg.origin()
   lg.setCanvas(A.darkCv); lg.clear(amb, amb, amb*1.15, 1)
@@ -1296,7 +1296,7 @@ darkness = function(G, t, W, shx, shy)
       lg.draw(A.glow, px - r*0.7*sx, py - r*0.7*sy, 0, r*1.4*sx/64, r*1.4*sy/64)
     end
   end
-  add(pcx, p.y + 40, 150, 0.55)                                         -- lo poco que ve el capitán por sí solo
+  if not L.darkAmb then add(pcx, p.y + 40, 150, 0.55) end               -- lo poco que ve el capitán por sí solo
   if p.charged then add(pcx - p.face*22, p.y - 26, 110, 0.7) end
   for i, c in ipairs(L.checkpoints) do if i > 1 then add(c.x, c.y - 90, i <= G.cp and 250 or 120, i <= G.cp and 1 or 0.5) end end
   for _, l in ipairs(L.lights or {}) do add(l.x, l.y, l.r, 1) end
@@ -1354,7 +1354,7 @@ function A.drawWorld(G, ui, t)
   end
   for _, p in ipairs(L.props or {}) do if not p.back then K.prop[p.kind](p) end end
   for _, h in ipairs(L.hazards or {}) do K.spikes(h.x, h.y, h.w, h.h, h.side) end
-  if not L.kit then for _, lv in ipairs(L.levers or {}) do K.lever(lv.x, lv.y, G.flags and G.flags[lv.id]) end end
+  if not L.kit then for _, lv in ipairs(L.levers or {}) do if not lv.candle then K.lever(lv.x, lv.y, G.flags and G.flags[lv.id]) end end end
   for _, pl in ipairs(L.plates or {}) do K.plate(pl, G.flags and G.flags[pl.id]) end
   for _, tr in ipairs(L.traps or {}) do if tr.kind == 'pendulum' then K.pendulum(tr) else K.darts(tr) end end
   K.shade = 1
@@ -1479,6 +1479,12 @@ function A.drawWorld(G, ui, t)
         end
         lg.setColor(0.12, 0.09, 0.08); lg.setLineWidth(5); lg.line(ax-e.face*12, ay, ax+e.face*8, ay); lg.line(ax-e.face*12, ay, ax-e.face*15, ay+9)
         lg.setColor(0.7, 0.6, 0.4); lg.circle('fill', ax-e.face*5, ay-3, 2.6)
+      end
+      if e.watch and e.state == 'patrol' and (e.sus or 0) > 0.04 then
+        shadowText(A.fBig, '?', e.x+e.w/2-20, e.y-74, 40, 'center', 1, 0.95, 0.75, clamp01(e.sus*2.5))   -- le ha parecido ver algo
+      end
+      if e.tag and e.state ~= 'dead' and not (e.shout and (e.shoutT or 0) > 0) and e.alert <= 0 and (e.sus or 0) <= 0.04 then
+        shadowText(A.fSmall, e.tag, e.x+e.w/2-70, e.y-40, 140, 'center', 0.9, 0.9, 0.95, 0.7)             -- rótulo de figura provisional
       end
       if e.alert > 0 then
         shadowText(A.fBig, '!', e.x+e.w/2-20, e.y-74-(0.6-e.alert)*30, 40, 'center', 1, 0.85, 0.3, clamp01(e.alert*3))
@@ -1663,13 +1669,13 @@ function A.drawHud(G, ui, t)
   do -- vida de los dos hermanos, una barra por cabeza
     local tw, up = {}, false
     for _, e in ipairs(G.enemies) do
-      if e.sub == 'twin' and abs(e.x-p.x) < 1000 and abs(e.y-p.y) < 320 then tw[#tw+1] = e; if e.state ~= 'kneel' and e.state ~= 'wait' then up = true end end
+      if ((e.sub == 'twin' and abs(e.x-p.x) < 1000) or (e.sub == 'vogel' and abs(e.x-p.x) < 620)) and abs(e.y-p.y) < 320 then tw[#tw+1] = e; if e.state ~= 'kneel' and e.state ~= 'wait' then up = true end end
     end
     if up then
       shadowText(A.fHud, L.bossName or '', 0, 62, W, 'center', 1, 0.9, 0.75)
       local bw = 190
       for i, e in ipairs(tw) do
-        local bx = W/2 + (i == 1 and -bw-10 or 10)
+        local bx = #tw == 1 and W/2 - bw/2 or W/2 + (i == 1 and -bw-10 or 10)
         lg.setColor(0.05, 0.02, 0.1, 0.8); lg.rectangle('fill', bx-3, 97, bw+6, 16, 4, 4)
         local c = e.tint or {0.82, 0.13, 0.16}
         lg.setColor(c[1]*1.5, c[2]*1.5, c[3]*1.5); lg.rectangle('fill', bx, 100, bw*max(0, e.hp)/e.maxhp, 10, 3, 3)
