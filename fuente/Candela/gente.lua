@@ -128,7 +128,7 @@ function G.nueva(px, py)
   local vari = {maceta = 4, fruta = 3}
   for i, c in ipairs(Q.d.cosas) do local v = vari[c[1]] and i % vari[c[1]] or 0; G.cosas[i] = {t = c[1], m = c[1] .. (v > 0 and v + 1 or ''), x = c[2], y = c[3], a = c[4], z = Q.altura(c[2], c[3]), ox = c[2], oy = c[3], oa = c[4], cab = 0, ala = 0, r = c[1] == 'mesa' and .85 or c[1] == 'fruta' and .5 or .32} end
   local yo = persona('heroe', 0)
-  yo.jugador, yo.x, yo.y, yo.e = true, px, py, 1.04
+  yo.jugador, yo.x, yo.y, yo.e = true, px, py, 1
   G.viste(yo, not M.turno or M.turno % 2 == 0)
   yo.z = Q.altura(px, py); G.yo = yo
   G.refresca(px, py)

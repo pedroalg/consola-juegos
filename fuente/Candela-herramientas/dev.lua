@@ -55,7 +55,7 @@ return function(J, aj, aplica)
     return serie{function() fila(0); return 'p1' end, function() fila(math.pi); return 'p2' end, function() fila(.7); Mu.modo = 2; Mu.cam.rumbo = -2.4; Mu.sigue({x = 206, y = 178, z = 0, a = -2.2}, false, 0, true); return 'p3' end}
   end
   if modo == 'cine' then                                 -- tira de fotos del héroe andando y corriendo, con la cámara de persecución y la de arriba
-    local q = Mi.PISOS[1]; local pasos = {function() J.sigue(); apie(q.x, q.y + 6); aj.camara = tonumber(os.getenv 'CAM' or 3); aplica(); pasa(30) end}
+    local pasos = {function() J.sigue(); apie(700, 672); aj.camara = tonumber(os.getenv 'CAM' or 3); aplica(); pasa(30) end}
     for i = 1, 200 do pasos[#pasos + 1] = function() teclas.right = i > 8 and i < 185; teclas.z = i > 90 and i <= 160; pasa(1); if i % 2 == 0 then return 'f' .. string.format('%03d', i / 2) end end end
     return serie(pasos)
   end

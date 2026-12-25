@@ -154,3 +154,11 @@ Pedro sobre la 0.19: «no ha cambiado el movimiento». Lo que veía (interpretac
 - A pie: palanca a medias 1,3 m/s, a fondo 1,85 (andar); Correr 6,4 (trote vivo); con zapatillas 8,2 (carrera). Guardias 5,3 (antes 5,6), gente que huye 5,0.
 - `huesos.lua`: las velocidades de continuo caen en una animación pura (andar ≤ 1,8; trote entre su velocidad y 1,2 veces; carrera desde 0,92 de la suya); las mezclas solo se cruzan al arrancar y frenar.
 - `GZ=cine` saca 100 fotos seguidas (30 por segundo) para montar un GIF y ver el ritmo.
+
+## 0.21: personas nuevas sobre cuerpos base
+
+Pedro sobre la 0.20: «la postura es rara, como echados hacia delante», la carrera «torpona y a zancadas grandes», y propuso probar los cuerpos que subió por iCloud. Probado: con el cuerpo base la misma animación se ve bien; a nuestros muñecos cabezones y de pierna corta no les iba. Se cambian TODOS.
+- `cuerpos.py` (sustituye a piel.py, a la parte de personas de gente.py y a policia_nacional.py; **no volver a pasar gente.py sin guardar antes gente.jpg/mascara.png y los m_<persona>**: los pisa): cuerpos de hombre y mujer de «Universal Base Characters» (Quaternius, CC0) con sus propios huesos y pesos, peinados del pack pegados a la cabeza, y la ropa PINTADA sobre la textura según dónde cae cada punto en la pose en T (camiseta/manga larga/tirantes/vestido, pantalón o corto, zapatillas, traje con corbata, camarero, policía de azul marino con POLICÍA en la espalda). Atlas `gente.jpg` 4096×2048 con un hueco de 640 por tipo; `mascara.png` r camiseta, g pantalón, a pelo (los colores los sigue poniendo cada persona).
+- Animaciones por cuerpo (`anim_h.bin`, `anim_m.bin`): las ROTACIONES de la librería sobre los huesos propios de cada cuerpo (solo la pelvis se traslada), con la inversa de su piel ya dentro: el juego no multiplica nada. Parado se endereza un 80 % hacia la postura recta (el maniquí espera agachado y abierto de piernas) y al andar el tronco un 45 %.
+- Mallas con índices de 16 bits (`m_<tipo>.idx`): 9.000 a 12.000 vértices y 15.000 a 18.000 triángulos por persona (antes 5.400 triángulos). Si en el iPhone va lento, lo primero es aligerar estas mallas o quitarles la sombra lejos.
+- Los muñecos de antes (0.20) están en `/mnt/project-files/candela/modelos-rigidos/` y `gente-0.20/`.
