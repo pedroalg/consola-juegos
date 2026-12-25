@@ -45,17 +45,33 @@ function Q.altura(x, y)
   if y > D.costa and x > D.playa then return B - (y - D.costa) * .05 end
   return Q.calzada(x, y) and 0 or B
 end
-function Q.arena(x, y) return y > D.costa and x > D.playa end
+function Q.arena(x, y) return y > D.costa + 11 end
 
-local ZONAS = {{'El Muelle', -99, 192, 170, 400}, {'Playa Clara', 170, 192, 999, 400}, {'Plaza de la Sal', 170, 78, 246, 192}, {'El Ensanche', 246, -99, 318, 192}, {'Las Lomas', 318, -99, 999, 138}, {'Barrio Nuevo', 318, 138, 999, 192}, {'El Mercado', 104, 138, 170, 192}, {'Casco Viejo', -99, -99, 246, 192}}
-function Q.zona(x, y) for _, z in ipairs(ZONAS) do if x >= z[2] and x < z[4] and y >= z[3] and y < z[5] then return z[1] end end return 'Candela' end
+local X, Y = D.X, D.Y                                    -- barrios del centro de Madrid: el primero que contiene el punto
+local ZONAS = {{'Madrid Río', -999, Y[6] + 6, 9999, 9999}, {'Plaza de España', -999, -999, X[2] + 7, Y[2]}, {'Palacio Real', -999, Y[2], X[2] + 7, Y[3]}, {'Gran Vía', X[2], -999, X[5], Y[2]},
+  {'Ópera', X[2], Y[2], X[3], Y[3]}, {'Puerta del Sol', X[3], Y[2], X[4], Y[4]}, {'Plaza Mayor', X[2], Y[3], X[3], Y[4]}, {'Barrio de las Letras', X[4], Y[2], X[5], Y[4]},
+  {'Paseo del Prado', X[5], -999, X[6], Y[4]}, {'El Retiro', X[6], -999, X[7], Y[4]}, {'Ibiza', X[7], -999, 9999, Y[4]}, {'La Latina', -999, Y[3], X[3], Y[5]}, {'Lavapiés', X[3], Y[4], X[4], 9999},
+  {'El Rastro', -999, Y[5], X[3], 9999}, {'Atocha', X[4], Y[4], X[6], 9999}, {'Pacífico', X[6], Y[4], 9999, 9999}}
+-- nombre de la calle que se pisa (las de este a oeste mandan en los cruces)
+local CH = {function() return 'Gran Vía' end, function(x) return x < X[4] and 'Calle del Arenal' or 'Calle de Alcalá' end, function(x) return x < X[4] and 'Calle Mayor' or 'Carrera de San Jerónimo' end,
+  function(x) return x < X[3] and 'Carrera de San Francisco' or x < X[6] and 'Calle de Atocha' or 'Calle de O\'Donnell' end, function(x) return x < X[4] and 'Ronda de Toledo' or x < X[6] and 'Ronda de Atocha' or 'Avenida del Mediterráneo' end,
+  function() return 'Paseo de la Virgen del Puerto' end}
+local CV = {function() return 'Cuesta de la Vega' end, function() return 'Calle de Bailén' end, function(y) return y < Y[2] and 'Calle de Preciados' or y < Y[5] and 'Calle de Toledo' or 'Calle de Embajadores' end,
+  function(y) return y < Y[2] and 'Calle de la Montera' or y < Y[4] and 'Calle de Carretas' or 'Calle del Ave María' end, function(y) return y < Y[2] and 'Paseo de Recoletos' or 'Paseo del Prado' end,
+  function() return 'Calle de Alfonso XII' end, function() return 'Avenida de Menéndez Pelayo' end, function() return 'Calle del Doctor Esquerdo' end}
+function Q.nombreCalle(x, y)
+  if not Q.calzada(x, y) then return end
+  for j = 1, #Y do if math.abs(y - Y[j]) <= D.media then return CH[j](x) end end
+  for i = 1, #X do if math.abs(x - X[i]) <= D.media then return CV[i](y) end end
+end
+function Q.zona(x, y) for _, z in ipairs(ZONAS) do if x >= z[2] and x < z[4] and y >= z[3] and y < z[5] then return z[1] end end return 'Madrid' end
 
 -- Obstáculos: cajas y círculos repartidos en celdas de 8 m ------------------------
 local LC = 8
 local celda = {}
 local function clave(i, j) return i * 4096 + j end
 local function mete(o, x0, y0, x1, y1)
-  for i = floor(max(-60, x0) / LC), floor(min(480, x1) / LC) do for j = floor(max(-60, y0) / LC), floor(min(330, y1) / LC) do
+  for i = floor(max(-60, x0) / LC), floor(min(D.lim[3] + 20, x1) / LC) do for j = floor(max(-60, y0) / LC), floor(min(D.lim[4] + 20, y1) / LC) do
     local k = clave(i, j)
     local c = celda[k]
     if not c then c = {}; celda[k] = c end

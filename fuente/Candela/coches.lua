@@ -23,14 +23,14 @@ local REPARTO = {1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 5, 5, 6}
 local function avisa(t, c, v, x, y) local a = M.avisos; a[#a + 1] = {t = t, c = c, v = v or 0, x = x or c.x, y = y or c.y} end
 
 local C2 = {{.95, .95, .93}, {.90, .16, .12}, {.90, .45, .10}, {.10, .45, .70}, {.20, .55, .30}, {.85, .18, .14}}
-PINTURA[13], PINTURA[14], PINTURA[15], PINTURA[16] = {.97, .95, .90}, {.93, .93, .90}, {.90, .22, .14}, {.16, .46, .80}   -- taxi, autobús y los dos coches de la salida
+PINTURA[13], PINTURA[14], PINTURA[15], PINTURA[16], PINTURA[17] = {.97, .95, .90}, {.93, .93, .90}, {.90, .22, .14}, {.16, .46, .80}, {.10, .36, .74}   -- taxi, autobús y los dos coches de la salida
 local id, idt, salto = 0, 1000, 1
 local function nuevo(mod, x, y, a, num, ropa)
   if not num then id = id + 1; num = id end
   local m = M.MODELOS[mod]
   local p1, p2 = rnd(12), 1
   if ropa then p1, p2 = floor(ropa / 10), ropa % 10
-  elseif mod == 3 then p1, p2 = 13, 2 elseif mod == 5 then p2 = 2 + rnd(3) elseif mod == 7 then p1, p2 = 14, 6 elseif mod == 8 then p1, p2 = 14, 4 end
+  elseif mod == 3 then p1, p2 = 13, 2 elseif mod == 5 then p2 = 2 + rnd(3) elseif mod == 7 then p1, p2 = 17, 1 elseif mod == 8 then p1, p2 = 14, 4 end
   local c1, c2 = PINTURA[p1] or PINTURA[1], C2[p2] or C2[1]
   local c = {id = num, o = 0, ropa = p1 * 10 + p2, mod = mod, m = m, x = x, y = y, z = Q.altura(x, y), a = a, vx = 0, vy = 0, w = 0, v = 0, vf = 0, dir = 0, cab = 0, ala = 0, cz = 0, cvz = 0, desl = 0, c1 = c1, c2 = c2,
     mando = 0, gas = 0, freno = 0, mano = false, golpe = 0, quieto = true, danio = 0}
@@ -138,9 +138,9 @@ function M.nueva(px, py)
   id, idt, salto = 0, M.turno or 1000, M.turno and 2 or 1
   M.lista, M.avisos, M.por, M.cerca, M.yo, M.con = {}, {}, {}, {}, nil, nil
   for _, p in ipairs(Q.d.aparcados) do
-    if not (p[1] > 145 and p[1] < 162 and p[2] > 205 and p[2] < 226) then nuevo(REPARTO[rnd(#REPARTO)], p[1], p[2], p[3] + (rnd() - .5) * .05) end
+    if not (abs(p[1] - Q.d.bus[1]) < 9 and abs(p[2] - Q.d.bus[2]) < 16) then nuevo(REPARTO[rnd(#REPARTO)], p[1], p[2], p[3] + (rnd() - .5) * .05) end
   end
-  nuevo(7, 154, 221, pi)                                -- el autobús, en la explanada del puerto
+  nuevo(7, Q.d.bus[1], Q.d.bus[2], pi)                  -- el autobús, en las cocheras de Atocha
   M.refresca(px, py)
 end
 function M.aparca(mod, x, y, a, ropa) local c = nuevo(mod, x, y, a, nil, ropa); M.cerca[#M.cerca + 1] = c; return c end

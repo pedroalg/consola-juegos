@@ -45,3 +45,22 @@ Empaquetar: `cd fuente/Candela && zip -9 -r -X ../../juegos/Candela.love . -x '.
 - `golpes.lua`. **Carteras**: a pie, junto a un peatón (`Go.victima`), el botón de la puerta pasa a ser «Robar» (`J.puerta` → `Go.roba`): unos euros, el peatón salta y huye, una estrella (dos como mucho; robar a un guardia son dos de golpe). Si el peatón lo llevaba la otra consola, se adopta con `G.toma`.
 - **Atracos**: tres locales (`Q.d.puertas`: súper, joyería, banco) con toldo y felpudo en la fachada sur. Entrar a pie lleva al interior, que está fuera del plano (x 443 a 457, generado por `interior()` en ciudad.py, manzanas con `dentro=true` que solo se dibujan con `Mu.interior`; `A.dentro` fija la luz). Para la ciudad el jugador sigue en la puerta (`Go.proxy`, `enCalle()` en main.lua), así la policía acude allí y no detiene dentro. Plantarse junto al mostrador `t` segundos da el botín y las estrellas del local (2, banco 3); el local cierra 4 minutos. Se sale por el felpudo.
 - Cifras en `TIPO` de golpes.lua. Prueba: `GZ=golpes` (13 comprobaciones, fotos g1 a g8).
+
+## 0.8: el centro de Madrid
+
+- El plano es el centro de Madrid enderezado en cuadrícula (8 × 6 calles, 480 × 294 m; antes 6 × 5). `X`, `Y`, `TIPO` y `OCUPA` (manzanas que ocupan varios huecos) al principio de ciudad.py. Tipos nuevos de manzana: `parque` (el Retiro, con estanque y monumento), `jardin` (plaza de España, Botánico), `plazamayor`, `palacio` y `museo`; `plaza` es la Puerta del Sol, `mercado` el Rastro y `puerto` las cocheras de Atocha (ahí está el autobús, `D.bus`).
+- Al sur ya no hay mar ni playa: paseo de Madrid Río, ribera de hierba, el Manzanares (el mismo sombreador del mar, con `costa`) y la otra orilla. `D.lim` son los límites del mundo; los interiores de los atracos están en x = lim − 20.
+- `Q.zona` da el barrio y `Q.nombreCalle` la calle que se pisa (tablas `CH` y `CV` en ciudad.lua); sale bajo el minimapa.
+- ciudad.bin pasa de 24 a 44 MB (527.000 triángulos); se dibuja por manzanas como antes. `ritmo`: 0,73 ms por imagen.
+- Los monumentos son de cajas con textura de piedra: pendiente hacerlos de verdad (Cibeles, Puerta de Alcalá, Palacio, oso y madroño).
+
+## 0.9: que parezca Madrid (muestra)
+
+Pedro, tras la 0.8: «Yo no veo que se parezca. Madrid en nada». Cuatro láminas nuevas (720 créditos), originales en `imagenes-originales/madrid/`; las láminas se aplican desde una carpeta con todas (`python3 laminas.py <carpeta>`).
+
+- `fachadas.png` (balcones de hierro, miradores, portales de granito, taberna) y `suelos3.png` (losas de granito, albero, baldosa de taco, adoquín): sustituyen a las de costa si están en la carpeta.
+- `rotulos_m.png`: 16 rótulos sobre fondo magenta; `laminas.py` busca las tablas solas (primero la columna izquierda).
+- `monumentos.png`: cuatro fachadas enteras (Casa de Correos, Palacio Real, Prado, Puerta de Alcalá). Van al atlas debajo de las celdas (filas 2560 a 4096, 384 de alto cada una) y se usan con la celda `m0`..`m3` y el estilo `monumento` de `anade(..., mon=k, h=alto)`.
+- Tejados: celda nueva `pizarra` (centro y monumentos) y la teja se apaga y oscurece en `laminas.py`; las azoteas de baldosa pasan a gris. El sol del día es menos amarillo (`aire.lua`).
+- Todos los árboles son plátanos, el autobús es azul (pintura 17) y el estanque es más oscuro.
+- Sin hacer (pendiente del visto bueno de Pedro): Cibeles, oso y madroño, Metrópolis, bocas de Metro, taxis blancos con franja, Plaza Mayor con soportales, interiores.
