@@ -9,7 +9,7 @@ if not ok then BOX = {} end
 S.skin = {}
 -- centro de la cara dentro de la hoja
 local FACE = {hero={117, 95}, guard={127, 101}, archer={123, 84}, sailor={143, 76}, halberd={123, 92}, monk={128, 95}, elite={123, 95}, urraca={115, 92}, ibarra={105, 84},
-  vela={97, 86}, thug={92, 100}, blas={96, 100}, gil={96, 100}}
+  vela={97, 86}, thug={92, 100}, blas={96, 100}, gil={96, 100}, vogel={128, 86}, ines={116, 80}, pintor={116, 76}}
 local HEAD = 0.25                                         -- escala de la cabeza y del talle
 local FOOT = 0.80                                         -- altura del tobillo en la bota
 
@@ -17,7 +17,7 @@ function S.init()
   lg = love.graphics
   for kind in pairs(FACE) do
     local box = BOX['pj_'..kind]
-    if box and (kind == 'ibarra' or kind == 'vela') then box.feather = nil end  -- la pluma de ganso no va en el bonete, ni el trapo en la cabeza
+    if box and (kind == 'ibarra' or kind == 'vela' or kind == 'ines' or kind == 'pintor') then box.feather = nil end  -- la pluma de ganso no va en el bonete, ni el trapo en la cabeza
     local good, img = false, nil
     if box then good, img = pcall(lg.newImage, 'img/pj_'..kind..'.png', {mipmaps=true}) end
     if good then
@@ -90,7 +90,7 @@ function S.body(kind, sk, P, J, t, tint)
   if J.scabbard then J.scabbard() end
   J.leg2.peg = true; tint(0.66); leg(J.leg2)
   tint(1); leg(J.leg1)
-  if kind == 'monk' and box.cape then
+  if (kind == 'monk' or kind == 'ines') and box.cape then
     -- faldón del hábito, de la cintura a los tobillos
     local b = box.cape
     local wx, wy = J.at(9, 0)
@@ -132,7 +132,7 @@ end
 
 -- arma en la mano: px, py = punto de agarre dentro de la pieza
 local GRIP = {hero={0.36, 0.5, 0.15}, guard={0.33, 0.5, 0.15}, elite={0.36, 0.5, 0.155}, archer={0.4, 0.5, 0.26}, sailor={0.2, 0.5, 0.17}, halberd={0, 0.36, 0.3},
-  thug={0.17, 0.5, 0.2}, club={0.1, 0.5, 0.22}, blas={0.22, 0.5, 0.5}, gil={0.36, 0.5, 0.155}}
+  vogel={0, 0.42, 0.34}, urraca={0.2, 0.5, 0.15}, thug={0.17, 0.5, 0.2}, club={0.1, 0.5, 0.22}, blas={0.22, 0.5, 0.5}, gil={0.36, 0.5, 0.155}}
 function S.weapon(kind, sk, x, y, a)
   local b, g = sk.box.weapon, GRIP[kind]
   if b and g then lg.draw(sk.wimg or sk.img, sk.q.weapon, x, y, a, g[3], g[3], b[3]*g[1], b[4]*g[2]) end

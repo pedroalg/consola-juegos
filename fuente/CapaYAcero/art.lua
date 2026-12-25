@@ -6,6 +6,7 @@ local F = require 'fondo'
 local S = require 'figura'
 local THEMES = require 'temas'
 local E = require 'escena'
+local D = require 'dos'
 require 'kit_puerto'
 require 'kit_palacio'
 require 'kit_sierra'
@@ -263,6 +264,11 @@ local function enemyPose(e, P, t)
       if talk then P.ox = 18 + sin(t*8)*7; P.oy = -62 + cos(t*6.3)*9; P.armL = 20; P.head = -0.1 + sin(t*5)*0.06; P.rate = 24 end
     end
     if (e.landT or 0) > 0 and e.ground then P.hy = (P.hy or -HIP) + 12*(e.landT/0.14); P.lean = (P.lean or 0) + 0.12 end   -- encaja la caída
+    if e.p2 then
+      -- la Urraca del segundo jugador lleva la daga en la mano; al pinchar, estira el brazo
+      P.noW = false; P.armA = P.armA or 1.0; P.swA = 0.5
+      if (e.stab or 0) > 0 then local k = sin(min(1, (0.2 - e.stab)/0.2)*pi); P.armA = 0.05; P.swA = 0; P.armL = 16 + 13*k; P.lean = (P.lean or 0) + 0.2*k; P.rate = 60 end
+    end
   elseif st == 'kneel' then
     set(P, {hy=-33, lean=0.16, head=0.5, f1x=14, f1y=0, f2x=-20, f2y=0, armA=1.5, armL=18, ox=10, oy=-22, noW=true, rate=14})
   elseif st == 'charge' then
@@ -1415,6 +1421,7 @@ function A.drawWorld(G, ui, t)
   end
 
   E.drawWorld(G, t, A, x0, x1)
+  D.draw(A)
 
   -- enemigos
   for _, e in ipairs(G.enemies) do
@@ -1738,6 +1745,7 @@ function A.drawPause(G, ui, t)
   else
     txt = 'Flechas: moverse\nSALTO: doble salto y salto de muro\nESPADA, CARRERA y PARADA a la derecha\nToca la pantalla para seguir'
   end
+  txt = txt..(D.on and '\nLa Urraca: A salta, X pincha con la daga, SELECT la deja' or '\nSegundo jugador: pulsa Y en su mando y lleva a la Urraca')
   shadowText(A.fText, txt, 0, 262, W, 'center', 1, 0.93, 0.82)
 end
 

@@ -44,6 +44,12 @@ V.T = {
   vcu = {d = {'¡Vienen por la calle! ¡Son muchos!', '¡Vienen más!', '¡Por la cocina! ¡Salta las llamas!', 'El humo está arriba. ¡Agáchate!', '¡Entran por la ventana!', '¡Más por arriba!', 'No te separes del farol.', 'Guardias con linterna. También quieren el libro.', 'Una cisterna. La reja se abre desde arriba.', '¡Es una trampa!', 'Cierra esa compuerta o no pasamos.', '¿El Alcázar? Ahí vive el rey.'}},
   vcm = {d = {'No lo sé. Está escrito en clave.', '¿Y tú?', '¿Quién os paga?', 'Pues habrá que entrar de noche.'}},
   vcb = {d = {'Venimos a por un libro…', 'Muérase voacé…', 'Esto no es…', 'A la de una…', '¡Hermano!', 'Allí guardan la clave de ese libro. Eso nos dijo.'}},
+  -- capítulo 3 (2.26): la Urraca, Montiel, el pintor, Inés y Vogel; el texto debe ser idéntico al de cap3.lua
+  vku = {d = {'Si apagas la vela, no te ven.', 'Por detrás. Sin ruido.', '¡Viene la ronda!', '¡Te han oído! ¡Vienen!', '¡Ya saben que estamos dentro! ¡Corre!', 'Esa dama es la hija del marqués de Valdehierro.', '¿Toledo? Allí es el Corpus.'}},
+  vkm = {d = {'¿Quién sois?', 'Con la clave ya se lee. Aquí dice: plata, guardada en Toledo.', 'Mejor. Habrá gente.'}},
+  vkp = {d = {'No os mováis. No es por los guardias. Es por la luz.', 'Ya podéis respirar.'}},
+  vki = {d = {'Tenéis mi libro. Yo pagué a Ibarra para que os lo diera.', 'Nadie.'}},
+  vkv = {d = {'Yo no querer matar. Yo querer cenar.', '¡Guardia! ¡A mí!', 'Escalera, tuya.'}},
   vcg = {d = {'…y a por quien lo lleva.', '…si es servido.', '…nada personal.', '…y a la de dos.', '¡Hermano!', 'Un escribiente del Alcázar. Paga bien y no da su nombre.'}},
 }
 for bank, kinds in pairs(V.T) do

@@ -4,6 +4,7 @@ local A = require 'art'
 local S = require 'sfx'
 local N = require 'niveles'
 local E = require 'escena'
+local D = require 'dos'
 local lg = love.graphics
 
 local osName = love.system.getOS()
@@ -29,14 +30,14 @@ local trigPrev, trigLPrev = false, false
 local function anyDown(list) for _, k in ipairs(list) do if love.keyboard.isDown(k) then return true end end return false end
 local function padDown(list)
   for _, j in ipairs(love.joystick.getJoysticks()) do
-    if j:isGamepad() then for _, b in ipairs(list) do if j:isGamepadDown(b) then return true end end end
+    if j:isGamepad() and j ~= D.pad then for _, b in ipairs(list) do if j:isGamepadDown(b) then return true end end end
   end
   return false
 end
 local function padAxis(name)
   local v = 0
   for _, j in ipairs(love.joystick.getJoysticks()) do
-    if j:isGamepad() then local a = j:getGamepadAxis(name); if math.abs(a) > math.abs(v) then v = a end end
+    if j:isGamepad() and j ~= D.pad then local a = j:getGamepadAxis(name); if math.abs(a) > math.abs(v) then v = a end end
   end
   return v
 end
@@ -91,6 +92,7 @@ local function loadAct(i)
   S.setScene(th.music, th.ambient)
   G.W = (function() local w, h = lg.getDimensions(); return math.max(960, math.min(1560, w/h*720)) end)()
   G.snapCamera()
+  D.reset()
   pcall(function() love.filesystem.write('acto.txt', tostring(i)) end)
 end
 G.loadAct = loadAct
@@ -112,6 +114,7 @@ local function startOrContinue()
 end
 
 function love.keypressed(k)
+  if D.key(k, G.st) then return end                       -- teclado numérico: segundo jugador
   showPad = false; mode = 'kb'
   if k == 'm' then S.toggleMute() end
   if k == 'f' or k == 'f11' then love.window.setFullscreen(not love.window.getFullscreen()) end
@@ -127,7 +130,9 @@ function love.keypressed(k)
   elseif pressed.pause then togglePause(); pressed = {} end
 end
 
-function love.gamepadpressed(_, b)
+function love.joystickremoved(j) D.removed(j) end
+function love.gamepadpressed(j, b)
+  if D.button(j, b, G.st) then return end                 -- era el segundo jugador
   showPad = false; mode = 'pad'
   for a, list in pairs(padBind) do for _, q in ipairs(list) do if q == b then pressed[a] = true end end end
   if G.st == 'scene' then
@@ -254,6 +259,7 @@ function love.update(dt)
     if e.kind == 'elite' then A.updateCape(e, dt, time) end
   end
   for _, n in ipairs(E.npcs) do n.animT = n.animT + dt; A.animate(n, dt) end
+  D.animate(A, dt)
 end
 
 ---------------------------------------------------------------- botones táctiles

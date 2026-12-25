@@ -1,4 +1,5 @@
 -- Utilidades compartidas: escala, fuentes, colores, botones, sonido y progreso.
+local Arte = require("arte")
 local A = {}
 A.W, A.H = 1280, 720
 A.scale, A.ox, A.oy = 1, 0, 0
@@ -32,16 +33,6 @@ function A.font(size)
   return f
 end
 
-local pfonts = {}
-function A.pieceFont(size)
-  local f = pfonts[size]
-  if not f then
-    f = love.graphics.newFont("font/piezas.ttf", size, "normal", dpi)
-    pfonts[size] = f
-  end
-  return f
-end
-
 function A.resize()
   local w, h = love.graphics.getDimensions()
   local sx, sy, sw, sh = 0, 0, w, h
@@ -54,7 +45,7 @@ function A.resize()
   nd = math.ceil(nd * 4) / 4
   if nd ~= dpi then
     dpi = nd
-    fonts, pfonts = {}, {}
+    fonts = {}
   end
 end
 
@@ -88,6 +79,22 @@ function A.textHeight(str, size, limit)
   local f = A.font(size)
   local _, lines = f:getWrap(str, limit)
   return #lines * f:getHeight() * f:getLineHeight()
+end
+
+-- Título dorado con sombra, legible sobre los fondos pintados
+function A.title(str, x, y, size, align)
+  local f = A.font(size)
+  if align == "center" then x = x - f:getWidth(str) / 2 end
+  love.graphics.setFont(f)
+  local d = math.max(1.5, size * 0.035)
+  love.graphics.setColor(0.05, 0.04, 0.09, 0.75)
+  for i = 0, 7 do
+    love.graphics.print(str, x + math.cos(i * math.pi / 4) * d, y + math.sin(i * math.pi / 4) * d + d)
+  end
+  love.graphics.setColor(0.72, 0.45, 0.13)
+  love.graphics.print(str, x, y + d * 0.7)
+  love.graphics.setColor(1.0, 0.82, 0.38)
+  love.graphics.print(str, x, y)
 end
 
 function A.star(cx, cy, r, filled)
@@ -129,15 +136,16 @@ function A.hint(action)
 end
 
 function A.drawButton(b, focused)
-  local c = A.col.panel2
+  local c = { 0.255, 0.320, 0.460 }
   local tc = A.col.text
-  if b.style == "primary" then c = A.col.gold; tc = { 0.13, 0.11, 0.05 }
-  elseif b.style == "good" then c = A.col.good; tc = { 0.05, 0.13, 0.08 }
-  elseif b.style == "ghost" then c = A.col.bg2 end
+  if b.style == "primary" then c = { 1.0, 0.76, 0.30 }; tc = { 0.13, 0.11, 0.05 }
+  elseif b.style == "good" then c = { 0.40, 0.80, 0.52 }; tc = { 0.05, 0.13, 0.08 }
+  elseif b.style == "ghost" then c = { 0.165, 0.205, 0.305 } end
   local a = b.disabled and 0.35 or 1
   if b.pressed then a = a * 0.8 end
-  A.rrect(b.x, b.y + 3, b.w, b.h, 14, { 0, 0, 0 }, 0.25 * a)
-  A.rrect(b.x, b.y, b.w, b.h, 14, c, a)
+  A.rrect(b.x, b.y + 3, b.w, b.h, 14, { 0, 0, 0 }, 0.45 * a)
+  Arte.cuero(b.x, b.y, b.w, b.h, 14, c, a)
+  Arte.borde(b.x + 1, b.y + 1, b.w - 2, b.h - 2, 13, 0.55 * a, 1.5)
   if focused then
     love.graphics.setLineWidth(4)
     A.setColor({ 1, 1, 1 }, 0.95)

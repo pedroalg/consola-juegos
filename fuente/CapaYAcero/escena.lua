@@ -13,6 +13,7 @@ local S = require 'sfx'
 local V = require 'voces'
 local F = require 'figura'
 local K = require 'kit'
+local D = require 'dos'
 local G, L
 local abs, min, max, floor, sin, cos = math.abs, math.min, math.max, math.floor, math.sin, math.cos
 
@@ -144,6 +145,7 @@ local function goalPos()
 end
 function E.speaker(who)
   local e = E.story and E.story.who and E.story.who(G, E, who)
+  if e and e.npc and e.kind == 'urraca' and D.on and D.e then return D.e end   -- con segundo jugador, habla la suya
   if e and not e.hidden then return e end
 end
 -- ayuda de este fotograma (la pide art.lua cuando pasas junto a un cartel); gana la más cercana
@@ -497,7 +499,7 @@ function E.drawWorld(g, t, A, x0, x1)
     end
   end
   for _, n in ipairs(E.npcs) do
-    if not n.hidden and n.x > x0-80 and n.x < x1+80 then
+    if not n.hidden and not (D.on and n.kind == 'urraca') and n.x > x0-80 and n.x < x1+80 then   -- con segundo jugador, la Urraca es la suya
       A.fighter(n)
       if n.tag then lg.setFont(A.fSmall); lg.setColor(0.9, 0.9, 0.95, 0.7); lg.printf(n.tag, n.x+n.w/2-70, n.y-34, 140, 'center') end   -- figura provisional
     end
@@ -516,7 +518,7 @@ function E.drawOverlay(g, ui, t, A)
       -- bocadillo que sigue a quien habla; si está fuera de pantalla, asoma por el borde
       local sx, sy = who.x + who.w/2 - g.cam.x, who.y - 16 - g.cam.y
       sx = max(46, min(W-46, sx)); sy = max(170, min(600, sy))
-      E.bubble(A, sx + (who.face or 1)*40, sy - 26, sx, sy, l.txt, {who=who ~= g.p and l.who or nil, face=who.kind, a=a, maxw=380, lo=12 + (ui.safeL or 0), hi=W-12-(ui.safeR or 0)})
+      E.bubble(A, sx + (who.face or 1)*40, sy - 26, sx, sy, l.txt, {who=who ~= g.p and l.who or nil, face=who.skin or who.kind, a=a, maxw=380, lo=12 + (ui.safeL or 0), hi=W-12-(ui.safeR or 0)})
     else
       E.bubble(A, W/2, 610, W/2, 610, l.txt, {who=l.who, a=a, maxw=640, notail=true})
     end
@@ -704,7 +706,7 @@ function E.draw(g, ui, t, A)
     local sx, sy = who.x + who.w/2 - g.cam.x, who.y - 16 - g.cam.y
     sx = max(46, min(W-46, sx)); sy = max(190, min(600, sy))
     who.talkT = 0.25
-    E.bubble(A, sx + (who.face or 1)*40, sy - 26, sx, sy, s.txt, {who=who ~= g.p and s.who or nil, face=who.kind, a=min(1, c.t*6), maxw=400, lo=12, hi=W-12})
+    E.bubble(A, sx + (who.face or 1)*40, sy - 26, sx, sy, s.txt, {who=who ~= g.p and s.who or nil, face=who.skin or who.kind, a=min(1, c.t*6), maxw=400, lo=12, hi=W-12})
     if c.t > 0.35 then
       local bx, by = W/2, 676 + sin(t*5)*3
       lg.setColor(1, 0.86, 0.5, 0.9); lg.polygon('fill', bx-9, by-7, bx+9, by-7, bx, by+7)

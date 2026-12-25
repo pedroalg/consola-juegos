@@ -1,5 +1,6 @@
 -- Jaque Táctico: entrenador de tácticas de ajedrez para la Consola (LÖVE 11.5)
 local A = require("app")
+local Arte = require("arte")
 
 local scenes = {}
 local current
@@ -46,6 +47,7 @@ function love.load()
   love.keyboard.setKeyRepeat(true)
   A.resize()
   A.initSound()
+  Arte.load(A)
   A.loadSave()
   scenes.menu = require("scenes.menu")
   scenes.academy = require("scenes.academy")
@@ -94,7 +96,7 @@ function love.draw()
     love.graphics.rectangle("fill", -2000, -2000, 6000, 6000)
     local n = #pauseItems
     local top = pauseItems[1].y - 110
-    A.rrect(390, top, 500, pauseItems[n].y + pauseItems[n].h + 40 - top, 24, A.col.panel)
+    Arte.panel(390, top, 500, pauseItems[n].y + pauseItems[n].h + 40 - top, 24)
     A.text("Pausa", 640, top + 22, 44, A.col.gold, "center")
     for i, it in ipairs(pauseItems) do A.drawButton(it, A.mode ~= "touch" and i == pauseFocus) end
   end

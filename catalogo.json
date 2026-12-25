@@ -31,6 +31,10 @@
     {
       "nombre": "Candela",
       "archivo": "juegos/Candela.love"
+    },
+    {
+      "nombre": "Vidriera",
+      "archivo": "juegos/Vidriera.love"
     }
   ]
 }

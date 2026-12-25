@@ -1,9 +1,10 @@
 -- Capítulo 3: El Alcázar duerme. Guion, disparadores y sucesos sobre alcazar.lua (ver escena.lua).
--- BORRADOR: lo que aquí se dibuja (velas aparte) son marcas provisionales con rótulo, a la espera del visto bueno para pintarlo.
+-- El dibujo: paredes de fondo y piezas pintadas de cada estancia (C.back) y las velas y la clave (C.draw).
 -- Reglas del capítulo (Instrucciones del documento): Inés no miente y solo contesta a lo que se le pregunta; Montiel no
 -- pregunta por la flota; Vogel no muere; la clave habla de plata en Toledo y de nada más.
 local S = require 'sfx'
 local K = require 'kit'
+local V = require 'voces'
 local C = {}
 local abs, min, max, sin, floor = math.abs, math.min, math.max, math.sin, math.floor
 
@@ -45,12 +46,12 @@ end
 
 ---------------------------------------------------------------- utilidades
 local GUARD = {kind='guard'}
-local TUD = {kind='halberd', tag='TUDESCO'}
+local TUD = {kind='halberd'}
 local function zoneDead(G, z) for _, e in ipairs(G.enemies) do if e.zone == z and e.state ~= 'dead' and not e.gone then return false end end return true end
 local function quiet(E) return not E.line and not E.q[1] end
 -- acude un guardia a la alarma
 local function enter(G, d, x, y, zone, x0, x1)
-  local e = G.addEnemy{x=x, y=y, kind=d.kind, tag=d.tag, zone=zone, minX=x0, maxX=x1}
+  local e = G.addEnemy{x=x, y=y, kind=d.kind, zone=zone, minX=x0, maxX=x1}
   e.state = 'chase'; e.alert = 0.8; e.cool = 0.6; e.hunt = true
   return e
 end
@@ -67,7 +68,7 @@ C.triggers = {
   {id='obrador', x0=-1440, x1=-1000, y0=510, y1=530, fn=function(G, E)
     C.pin = 'ronda'
     for i = 0, 1 do
-      local e = G.addEnemy{x=-210 + i*70, y=520, kind='halberd', watch=true, lamp=true, tag='TUDESCO', face=-1, zone='ronda', minX=-1700, maxX=-150}
+      local e = G.addEnemy{x=-210 + i*70, y=520, kind='halberd', watch=true, lamp=true, face=-1, zone='ronda', minX=-1700, maxX=-150}
       e.face = -1
     end
     E.q = {}; E.say{{U, '¡Viene la ronda!'}, {PI, 'No os mováis. No es por los guardias. Es por la luz.'}}
@@ -150,8 +151,8 @@ function C.setup(G, E)
   G.night = false; E.goal = nil
   do local k, n = E.count(); if n > 0 and k == n then C.allNames(G, E) end end
   C.urraca = E.npc('urraca', POSTS[1][1], POSTS[1][2], 'idle', 1); C.post = 1
-  C.pintor = E.npc('ibarra', -1040, 520, 'idle', 1); C.pintor.tag = 'EL PINTOR'
-  C.ines = E.npc('monk', 7180, 220, 'idle', -1); C.ines.tag = 'INÉS'
+  C.pintor = E.npc('ibarra', -1040, 520, 'idle', 1); C.pintor.skin = 'pintor'
+  C.ines = E.npc('monk', 7180, 220, 'idle', -1); C.ines.skin = 'ines'
   C.vogel = nil
   for _, e in ipairs(G.enemies) do if e.sub == 'vogel' then C.vogel = e end end
   C.pin, C.pose, C.clave, C.arch, C.archIn, C.vcall, C.alarmed = nil, 0, nil, nil, nil, nil, {}
@@ -171,6 +172,12 @@ end
 function C.update(G, E, dt)
   local p = G.p
   local pcx, feet = p.x + p.w/2, p.y + p.h
+  -- música: de puntillas hasta el obrador y en el archivo; en las salas y en la huida, la del Alcázar
+  local sc = ((pcx < -100 or (pcx > 6600 and pcx < 7300 and not C.archIn)) and not next(C.alarmed or {})) and 'sigilo/palace' or 'alcazar/palace'
+  if S.on and S.scene ~= sc then
+    S.setScene(sc:match('^(%a+)'), sc:match('/(%a+)$'))
+    S.setMusic(true)
+  end
   -- ¿te da la luz? Junto a una vela encendida o en el obrador, que siempre tiene luz
   local lit = pcx > -1460 and pcx < -160
   for lv in candles(G) do if abs(lv.x - pcx) < 250 and abs(lv.y - feet) < 220 then lit = true end end
@@ -228,7 +235,7 @@ function C.update(G, E, dt)
   local v = C.vogel
   if v and not C.vcall and v.state ~= 'kneel' and v.hp <= v.maxhp/2 then
     C.vcall = true
-    v.shout = '¡Guardia! ¡A mí!'; v.shoutT = 1.4
+    v.shout = '¡Guardia! ¡A mí!'; v.shoutT = 1.4; V.text(v.shout, nil, 0.9)
     enter(G, GUARD, 7420, 220, 'vg', 7400, 8190); enter(G, GUARD, 8160, 220, 'vg', 7400, 8190)
     E.note('Vogel pide ayuda', 3)
   end
@@ -238,10 +245,40 @@ end
 ---------------------------------------------------------------- autómata de pruebas
 function C.bot(G, I) return false end
 
----------------------------------------------------------------- dibujo propio del capítulo (provisional)
-local function label(A, txt, x, y, a)
-  local lg = love.graphics
-  lg.setFont(A.fSmall); lg.setColor(0.9, 0.88, 0.8, a or 0.6); lg.printf(txt, x-200, y, 400, 'center')
+---------------------------------------------------------------- dibujo propio del capítulo
+-- Paredes de fondo pintadas de cada estancia y su decorado (detrás de los personajes).
+function C.back(G, E, t, A)
+  local T = K.tb
+  local v = K.view
+  local function on(x0, x1) return x1 > v.x0 and x0 < v.x1 end
+  local function P(name, x, y, w, h, m, cy) T.spr(name, x, y, w, h, 0.5, cy or 1, 0, 1, m or 0.85) end
+  -- 1. sótanos y cocinas
+  if on(-D, -4040) then
+    T.backdrop('fondo_cocinas', -D, -4040, -80, 640, 0.95)
+    P('kgrate', -5890, 530, 170); P('barrels3', -5650, 522, nil, 170); P('kshelf', -5330, 330, 170); P('sacks', -5290, 522, 150)
+    P('ktable', -5010, 522, 250); P('coppers', -5010, 150, 170, nil, 0.85, 0); P('basket', -4830, 522, 96); P('tub', -5150, 522, 100)
+    P('game', -4480, 170, 150, nil, 0.85, 0); P('oven', -4420, 522, nil, 190); P('firewood', -4250, 522, 120); P('crates', -4720, 522, 120)
+    P('cupboard', -4130, 522, nil, 200)
+  end
+  -- 2. la galería de los retratos
+  if on(-3960, -1540) then
+    T.backdrop('fondo_galeria', -3960, -1540, -80, 640, 0.95)
+    P('curtain', -3900, 522, nil, 420, 0.8); P('bust', -3480, 522, nil, 170); P('chair', -2620, 522, nil, 120); P('bust', -1990, 522, nil, 170)
+    T.spr('curtain', -1600, 522, -150, 420, 0.5, 1, 0, 1, 0.8)
+  end
+  -- 3. el obrador del pintor: el caballete, la tarima de posar y los lienzos
+  if on(-1460, -120) then
+    T.backdrop('fondo_obrador', -1460, -120, -80, 640, 1)
+    P('canvases', -1370, 522, nil, 180, 0.9); P('ptable', -1225, 522, nil, 120, 0.95); P('easel', -1105, 522, nil, 215, 1)
+    P('dais', -830, 526, 200, 34, C.pin == 'ronda' and 1.1 or 0.95)
+    P('chair', -560, 522, nil, 120, 0.9); T.spr('canvases', -240, 522, -170, 170, 0.5, 1, 0, 1, 0.8)
+  end
+  -- 5. el archivo de la cifra: la mesa de la clave
+  if on(6660, 7280) then
+    T.backdrop('fondo_archivo', 6660, 7280, -80, 330, 0.95)
+    P('chest', 6730, 222, 84); P('ladderL', 6985, 222, nil, 215, 0.8); P('files', 6880, 222, 60)
+    P('desk', 7085, 222, 130); P('globe', 7245, 222, nil, 78)
+  end
 end
 
 function C.draw(G, E, t, A, x0, x1)
@@ -259,23 +296,10 @@ function C.draw(G, E, t, A, x0, x1)
     end
   end
   K.shade = 1
-  -- el obrador: tarima y caballete (provisionales)
-  if x1 > -1500 and x0 < -100 then
-    lg.setColor(0.36, 0.25, 0.16); lg.rectangle('fill', -910, 506, 160, 14, 2, 2)
-    lg.setColor(0.2, 0.14, 0.1); lg.rectangle('fill', -910, 516, 160, 4)
-    lg.setColor(0.3, 0.22, 0.15); lg.setLineWidth(5); lg.line(-1130, 520, -1110, 380); lg.line(-1090, 520, -1110, 380); lg.line(-1150, 440, -1070, 440)
-    lg.setColor(0.72, 0.68, 0.6); lg.rectangle('fill', -1160, 330, 100, 112)
-    label(A, 'LA TARIMA', -830, 482, C.pin == 'ronda' and 0.9 or 0.45); label(A, 'EL OBRADOR DEL PINTOR', -800, -40, 0.4)
-  end
-  -- el archivo: la mesa de la cifra
-  if x1 > 6600 and x0 < 7400 then
-    lg.setColor(0.3, 0.2, 0.15); lg.rectangle('fill', 7020, 176, 130, 10); lg.rectangle('fill', 7030, 186, 8, 34); lg.rectangle('fill', 7132, 186, 8, 34)
-    if not C.clave then
-      lg.setColor(0.85, 0.78, 0.6); lg.rectangle('fill', 7060, 164, 50, 12, 2, 2)
-      lg.setBlendMode('add'); lg.setColor(1, 0.8, 0.4, 0.35 + 0.15*sin(t*4)); lg.draw(A.glow, 7085-60, 170-60, 0, 120/64); lg.setBlendMode('alpha')
-      label(A, 'LA CLAVE', 7085, 130, 0.85)
-    end
-    label(A, 'EL ARCHIVO DE LA CIFRA', 7000, -60, 0.4)
+  -- la clave, abierta sobre la mesa del archivo hasta que te la llevas
+  if not C.clave and x1 > 6600 and x0 < 7400 then
+    lg.setBlendMode('add'); lg.setColor(1, 0.8, 0.4, 0.3 + 0.14*sin(t*4)); lg.draw(A.glow, 7090-70, 156-70, 0, 140/64); lg.setBlendMode('alpha')
+    K.tb.spr('cipher', 7090, 170, 54, nil, 0.5, 1, 0, 1, 1)
   end
 end
 
