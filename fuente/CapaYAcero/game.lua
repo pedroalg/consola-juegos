@@ -84,6 +84,22 @@ local function touching(e, dir)
   return false
 end
 
+-- cornisa a la que agarrarse: un sólido pegado al costado, con el borde de arriba a la altura de las manos y sitio libre encima
+local function ledge(p, d)
+  for _, s in ipairs(L.solids) do
+    if not s.oneway and not s.gone and s.kind ~= 'gate' and not s.move
+      and abs((d > 0 and s.x or s.x+s.w) - (d > 0 and p.x+p.w or p.x)) <= 4 and s.y >= p.y-12 and s.y <= p.y+30 then
+      local tx = d > 0 and s.x+4 or s.x+s.w-p.w-4
+      local free = true
+      for _, o in ipairs(L.solids) do
+        if o ~= s and not o.gone and not o.oneway
+          and (overlap(tx, s.y-p.h, p.w, p.h-1, o.x, o.y, o.w, o.h) or overlap(p.x, s.y-p.h, p.w, p.h, o.x, o.y, o.w, o.h)) then free = false; break end
+      end
+      if free then return s, tx end
+    end
+  end
+end
+
 local function updatePlatforms(dt)
   local p = G.p
   for _, s in ipairs(L.solids) do
@@ -214,7 +230,7 @@ function G.respawn(full)
   local p, c = G.p, L.checkpoints[G.cp]
   p.x = c.x - p.w/2; p.y = c.y - p.h; p.vx, p.vy = 0, 0
   p.dead = false; p.inv = 1.5; p.hurtT = 0; p.atk = nil; p.dashT = 0; p.parryT = 0; p.ground = true
-  p.jumps = 1; p.airDash = true; p.cape = nil; p.capeO = nil; p.P = nil; p.face = 1; p.rope = nil; p.splashed = nil
+  p.jumps = 1; p.airDash = true; p.cape = nil; p.capeO = nil; p.P = nil; p.face = 1; p.rope = nil; p.splashed = nil; p.hang = nil; p.climb = nil
   if c.ride then for _, s in ipairs(L.solids) do if s.name == c.ride then p.y = c.y + (s.y-s.by) - p.h end end end
   G.fade = 1
   G.bolts = {}
@@ -367,7 +383,7 @@ end
 
 local function hurtPlayer(dir)
   local p = G.p
-  p.hp = p.hp - 1; p.atk = nil; p.dashT = 0; p.parryT = 0
+  p.hp = p.hp - 1; p.atk = nil; p.dashT = 0; p.parryT = 0; p.hang = nil; p.climb = nil
   G.shake = max(G.shake, 12); G.hitstop = max(G.hitstop, 0.08); G.red = 0.5
   sparks(p.x+p.w/2, p.y+30, 8, dir)
   S.play('hurt', 0.7)
@@ -387,7 +403,7 @@ local function startRewind(auto)
   G.rewN = G.rewN - 1
   G.rew = {n=0, acc=0, auto=auto}
   local p = G.p
-  p.dead = false; p.atk = nil; p.dashT = 0; p.parryT = 0; p.rope = nil; p.hurtT = 0; p.sliding = false; p.splashed = nil
+  p.dead = false; p.atk = nil; p.dashT = 0; p.parryT = 0; p.rope = nil; p.hurtT = 0; p.sliding = false; p.splashed = nil; p.hang = nil; p.climb = nil
   G.rew.snd = S.play('rewind', 0.6)
   E.event('rewind', auto)
   return true
@@ -478,6 +494,35 @@ local function updatePlayer(dt, I)
   p.sheathK = approach(p.sheathK or 0, (p.calmT > 3.5) and 1 or 0, dt*(p.calmT > 3.5 and 2.2 or 7))
   if I.jumpP then p.buf = 0.13 end
   local can = p.hurtT <= 0
+
+  -- colgado de una cornisa, o subiendo a pulso
+  p.hangCD = max(0, (p.hangCD or 0)-dt)
+  if p.climb then
+    local c = p.climb
+    c.t = c.t + dt
+    local k = min(1, c.t/0.26)
+    p.y = c.y0 + (c.y1-c.y0)*min(1, k*1.7); p.x = c.x0 + (c.x1-c.x0)*max(0, k*2.2-1.2)
+    p.vx, p.vy = 0, 0; p.ground = false
+    if k >= 1 then p.climb = nil; p.ground = true; p.landT = 0.1; p.jumps = 1; p.airDash = true end
+    return
+  end
+  if p.hang then
+    local h = p.hang
+    local s, d = h.s, h.d
+    if s.gone or not can then p.hang = nil; p.hangCD = 0.4
+    else
+      h.t = h.t + dt
+      p.vx, p.vy = 0, 0; p.y = s.y + 4; p.face = d; p.ground = false; p.sliding = false
+      p.jumps = 1; p.airDash = true; p.atk = nil
+      if I.down then p.hang = nil; p.hangCD = 0.45
+      elseif p.buf > 0 and mx == -d then p.hang = nil; p.hangCD = 0.3; p.wallT = 0.11; p.wallDir = d; p.wjX = nil   -- salta hacia fuera
+      elseif p.buf > 0 or (mx == d and h.t > 0.16) then
+        p.climb = {t=0, x0=p.x, y0=p.y, x1=h.tx, y1=s.y-p.h}; p.hang = nil; p.buf = 0
+        S.play('jump', 0.3, 0.8); E.event('climb')
+        return
+      else return end
+    end
+  end
 
   -- parada
   if I.parryP and can and p.parryT <= 0 and p.parryCD <= 0 and p.dashT <= 0 then
@@ -582,6 +627,13 @@ local function updatePlayer(dt, I)
     if not p.ground then
       if touching(p, 1) then p.wall = 1 elseif touching(p, -1) then p.wall = -1 end
       if p.wall ~= 0 then p.wallT = 0.11; p.wallDir = p.wall end
+      if p.wall ~= 0 and p.vy > -140 and p.hangCD <= 0 and not p.atk and can and mx ~= -p.wall and not p.rope then
+        local s, tx = ledge(p, p.wall)
+        if s then
+          p.hang = {s=s, d=p.wall, t=0, tx=tx}; p.vx, p.vy = 0, 0; p.y = s.y + 4; p.face = p.wall
+          S.play('land', 0.35, 1.4); dust(p.x+(p.wall > 0 and p.w or 0), s.y+2, 3, -p.wall); E.event('hang')
+        end
+      end
       if p.wall ~= 0 and p.vy > 0 and mx == p.wall and not p.atk and can then
         p.sliding = true; p.vy = min(p.vy, 150); p.face = p.wall
         if not (p.wjDir == p.wall and abs(p.x-(p.wjX or -1e9)) < 12) then p.airDash = true; p.jumps = 1 end

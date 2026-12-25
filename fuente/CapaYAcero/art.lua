@@ -120,6 +120,12 @@ local function heroPose(e, P, t)
     P.rate = 50; P.exact = true
   elseif e.rope then
     set(P, {hy=-52, lean=0.22, head=-0.15, f1x=2, f1y=-10, f2x=-20, f2y=-16, armA=2.3, swA=2.75, armL=22, ox=5, oy=-HIP-46+sin(t*30)*0.8, rate=30, tw=0.4})
+  elseif e.hang then
+    -- colgado de la cornisa: las dos manos arriba, el cuerpo suelto y las piernas buscando apoyo
+    set(P, {hy=-HIP+2, lean=0.04 + sin(t*2.2)*0.03, head=-0.35, f1x=11, f1y=-8 + sin(t*2.2)*2, f2x=5, f2y=-2, armA=-1.5, swA=-1.5, armL=24, ox=15, oy=-98, rate=30, tw=0, noW=true})
+  elseif e.climb then
+    -- sube a pulso: codos sobre el borde y una rodilla arriba
+    set(P, {hy=-HIP+14, lean=0.55, head=0.25, f1x=14, f1y=-22, f2x=-8, f2y=-2, armA=1.3, swA=1.6, armL=18, ox=18, oy=-44, rate=40, tw=0.3, noW=true})
   elseif e.sliding then
     -- pies contra el muro, mano en la piedra y la vista hacia el salto
     set(P, {lean=-0.12, head=0.3, f1x=13, f1y=-12, f2x=12, f2y=-44, armA=2.1, swA=2.4, ox=16, oy=-92, rate=22, tw=-0.6})
@@ -1199,6 +1205,7 @@ local HINT = {
   archer = {kb='El ballestero avisa antes de tirar:\nesquiva, corta el virote o devuélvelo con la parada', pad='El ballestero avisa antes de tirar:\nesquiva, corta el virote o devuélvelo con la parada', touch='El ballestero avisa antes de tirar:\nesquiva, corta el virote o devuélvelo con la parada'},
   scaffold = {kb='Los andamios van y vienen: espera tu momento', pad='Los andamios van y vienen: espera tu momento', touch='Los andamios van y vienen: espera tu momento'},
   crumble = {kb='Tejas sueltas: no te pares sobre ellas', pad='Tejas sueltas: no te pares sobre ellas', touch='Tejas sueltas: no te pares sobre ellas'},
+  ledge = {kb='Si te quedas corto, te agarras al borde.\nEmpuja hacia él o salta para subir', pad='Si te quedas corto, te agarras al borde.\nEmpuja hacia él o salta para subir', touch='Si te quedas corto, te agarras al borde.\nEmpuja hacia él o SALTA para subir'},
   gate = {kb='La reja se abre cuando cae el último guardia', pad='La reja se abre cuando cae el último guardia', touch='La reja se abre cuando cae el último guardia'},
   spikes = {kb='Ojo con las púas de los muros', pad='Ojo con las púas de los muros', touch='Ojo con las púas de los muros'},
   rewind = {kb='R: rebobinar unos segundos. Tres cargas,\nque se reponen en los faroles', pad='Gatillo izquierdo: rebobinar unos segundos.\nTres cargas, que se reponen en los faroles', touch='ATRÁS: rebobinar unos segundos.\nTres cargas, que se reponen en los faroles'},

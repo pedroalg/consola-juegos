@@ -260,6 +260,7 @@ row(22800, -140, 4, 60)
 L.hints = {
   {x=330,  y=430, id='move'},
   {x=800,  y=420, id='jump'},
+  {x=1130, y=400, id='ledge'},
   {x=1500, y=400, id='rewind'},
   {x=1990, y=350, id='attack'},
   {x=2480, y=330, id='double'},

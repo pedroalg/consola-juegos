@@ -166,3 +166,10 @@ Pedro mandó de ejemplo páginas del Quijote de 1605. `papel.png` (papel antiguo
 taco de la capital `initial` sin letra, emblema `emblem`, remate `tail` sin usar y filete `rule`; 337 créditos). `piezas.py` crea
 `img/papel.jpg` e `img/grabados.png`. El paso `brief` de escena.lua monta la página; la letra capital la pone la fuente encima del
 taco, así sirve para cualquier capítulo.
+
+## 2.15: colgarse de las cornisas
+
+En el aire, pegado a un sólido macizo cuyo borde de arriba queda a la altura de las manos y con sitio libre encima, el jugador se
+agarra (`p.hang`, función `ledge` en game.lua). Empujar hacia el borde o saltar sube a pulso (`p.climb`, 0,26 s); saltar empujando
+hacia fuera es un salto de muro; abajo suelta. Vale en todos los actos y no cambia el nivel: solo perdona los saltos cortos.
+Poses `hang` y `climb` en art.lua. Cartel de ayuda `ledge` al principio del capítulo 1.
