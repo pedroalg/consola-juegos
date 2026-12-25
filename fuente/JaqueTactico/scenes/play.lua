@@ -1,5 +1,6 @@
 -- Partida contra la máquina con entrenador: avisa de tácticas disponibles y de errores graves.
 local A = require("app")
+local Arte = require("arte")
 local C = require("chess")
 local Bd = require("board")
 
@@ -9,6 +10,7 @@ local PX, PY, PW, PH = 772, 44, 468, 632
 local LEVELS = { "Fácil", "Medio", "Difícil" }
 local setup = { row = 4, color = 1, level = 2, coach = 1 }
 local chips = {}
+local SUAVE = { 0.80, 0.83, 0.89 }
 
 local function coachMsg(title, text, col)
   G.msgTitle, G.msg, G.msgCol = title, text, col
@@ -276,12 +278,13 @@ function M.update(dt)
 end
 
 local function drawSetup()
-  love.graphics.setColor(A.col.bg)
-  love.graphics.rectangle("fill", -2000, -2000, 6000, 6000)
-  A.text("Partida con entrenador", 112, 34, 52, A.col.gold)
-  A.text("Tu color", 640, 192, 26, A.col.dim, "center")
-  A.text("Nivel de la máquina", 640, 312, 26, A.col.dim, "center")
-  A.text("Avisos del entrenador (tácticas y errores)", 640, 432, 26, A.col.dim, "center")
+  Arte.fondo("menu", 0.45)
+  Arte.panel(290, 168, 700, 390, 26)
+  Arte.buho(Arte.CALMA, 1124, 560, 250)
+  A.title("Partida con entrenador", 112, 34, 52)
+  A.text("Tu color", 640, 192, 26, SUAVE, "center")
+  A.text("Nivel de la máquina", 640, 312, 26, SUAVE, "center")
+  A.text("Avisos del entrenador (tácticas y errores)", 640, 432, 26, SUAVE, "center")
   for _, c in ipairs(chips) do
     if c.back then
       A.drawButton(c)
@@ -295,11 +298,11 @@ local function drawSetup()
   local help = ""
   if A.mode == "keys" then help = "Flechas para elegir · Espacio para empezar"
   elseif A.mode == "pad" then help = "Cruceta para elegir · A para empezar" end
-  A.text(help, 640, 668, 20, A.col.dim, "center")
+  A.text(help, 640, 668, 20, SUAVE, "center")
 end
 
 local function drawPanel()
-  A.rrect(PX, PY, PW, PH, 22, A.col.panel)
+  Arte.panel(PX, PY, PW, PH)
   local pb = btn.pause
   A.rrect(pb.x, pb.y, pb.w, pb.h, 12, A.col.panel2)
   A.setColor(A.col.text)
@@ -315,11 +318,11 @@ local function drawPanel()
   A.text(status, PX + 24, PY + 52, 32, A.col.text)
   local mat = C.material(G.pos) * G.human
   local ms = mat == 0 and "Material igualado" or ("Material: " .. (mat > 0 and "+" or "") .. mat)
-  A.text(ms, PX + 24, PY + 96, 20, mat > 0 and A.col.good or (mat < 0 and A.col.bad or A.col.dim))
+  A.text(ms, PX + 24, PY + 96, 20, mat > 0 and A.col.good or (mat < 0 and A.col.bad or SUAVE))
 
   -- lista de jugadas (últimas 5 filas)
   local bx, by, bw = PX + 20, PY + 132, PW - 40
-  A.rrect(bx, by, bw, 132, 14, A.col.bg2)
+  Arte.hueco(bx, by, bw, 132, 14)
   local rows = math.ceil(#G.hist / 2)
   local first = math.max(1, rows - 4)
   local y = by + 6
@@ -330,11 +333,15 @@ local function drawPanel()
     if b then A.text(b.san, bx + 230, y, 20, A.col.text) end
     y = y + 24
   end
-  if rows == 0 then A.text("Aquí verás las jugadas en notación:\nC caballo · A alfil · T torre · D dama · R rey", bx + 16, by + 14, 19, A.col.dim, "left", bw - 32) end
+  if rows == 0 then A.text("Aquí verás las jugadas:\nC caballo · A alfil · T torre\nD dama · R rey", bx + 16, by + 14, 18, { 0.76, 0.79, 0.86 }, "left", bw - 160) end
 
   -- entrenador
   local cy, ch = PY + 276, 190
-  A.rrect(bx, cy, bw, ch, 16, A.col.bg2)
+  local gesto = G.msgTitle and Arte.gestoDe(G.msgCol) or Arte.CALMA
+  if G.phase == "ai" or G.phase == "check" then gesto = Arte.PIENSA
+  elseif G.phase == "over" and G.msgCol == A.col.bad then gesto = Arte.CONSUELO end
+  Arte.buho(gesto, bx + bw - 62, cy + 3, 146)
+  Arte.hueco(bx, cy, bw, ch, 16)
   if G.msgTitle then
     A.text(G.msgTitle, bx + 18, cy + 10, 26, G.msgCol)
     local size = 23
@@ -343,7 +350,7 @@ local function drawPanel()
   else
     A.text("Entrenador", bx + 18, cy + 10, 26, A.col.dim)
     A.text(setup.coach == 1 and "Te avisaré si aparece una táctica o si una jugada tuya pierde material." or "Avisos desactivados. Pide una pista cuando la necesites.",
-      bx + 18, cy + 48, 20, A.col.dim, "left", bw - 36)
+      bx + 18, cy + 48, 20, SUAVE, "left", bw - 36)
   end
   if G.phase == "warn" then
     btn.fix.y, btn.keep.y = cy + ch - 64, cy + ch - 64
@@ -357,8 +364,7 @@ end
 
 function M.draw()
   if not G then drawSetup(); return end
-  love.graphics.setColor(A.col.bg)
-  love.graphics.rectangle("fill", -2000, -2000, 6000, 6000)
+  Arte.fondo("mesa")
   board:draw(G.pos)
   drawPanel()
 end

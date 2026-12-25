@@ -1,4 +1,5 @@
 local A = require("app")
+local Arte = require("arte")
 local C = require("chess")
 local Bd = require("board")
 
@@ -86,16 +87,20 @@ function M.update(dt)
 end
 
 function M.draw()
-  love.graphics.setColor(A.col.bg)
-  love.graphics.rectangle("fill", -2000, -2000, 6000, 6000)
+  Arte.fondo("mesa")
   board:draw(pos)
-  A.rrect(PX, PY, PW, PH, 22, A.col.panel)
+  Arte.panel(PX, PY, PW, PH)
   A.text(string.upper(theme.title) .. "  ·  " .. page .. "/" .. #theme.pages, PX + 24, PY + 18, 19, A.col.gold)
   A.text(pg.title, PX + 24, PY + 48, 32, A.col.text, "left", PW - 48)
   local th = A.textHeight(pg.title, 32, PW - 48)
   local size = 26
   while size > 20 and A.textHeight(pg.text, size, PW - 48) > 470 - (60 + th) do size = size - 1 end
-  A.text(pg.text, PX + 24, PY + 60 + th, size, { 0.85, 0.87, 0.92 }, "left", PW - 48)
+  A.text(pg.text, PX + 24, PY + 60 + th, size, { 0.88, 0.89, 0.93 }, "left", PW - 48)
+  -- el búho se asoma si queda sitio bajo el texto
+  local libre = btn.replay.y - 6 - (PY + 60 + th + A.textHeight(pg.text, size, PW - 48))
+  if libre > 96 then
+    Arte.buho(playing and Arte.PIENSA or (page == #theme.pages and Arte.FELIZ or Arte.IDEA), PX + PW / 2, btn.replay.y - 6, math.min(190, libre))
+  end
   A.drawButton(btn.replay)
   A.drawButton(btn.skip)
   A.drawButton(btn.prev)

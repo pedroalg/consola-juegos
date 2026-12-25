@@ -1,4 +1,5 @@
 local A = require("app")
+local Arte = require("arte")
 local C = require("chess")
 local Bd = require("board")
 local L = require("lessons")
@@ -221,7 +222,7 @@ end
 
 local function drawPanel()
   local p = S.p
-  A.rrect(PX, PY, PW, PH, 22, A.col.panel)
+  Arte.panel(PX, PY, PW, PH)
   -- botón de pausa
   local pb = btn.pause
   A.rrect(pb.x, pb.y, pb.w, pb.h, 12, A.col.panel2)
@@ -232,8 +233,9 @@ local function drawPanel()
   if S.phase == "summary" then
     local total = 0
     for _, q in ipairs(S.list) do total = total + (A.save.stars[q.id] or 0) end
-    A.text("¡Tema completado!", PX + PW / 2, PY + 120, 40, A.col.gold, "center")
-    A.text(S.theme.title, PX + PW / 2, PY + 176, 28, A.col.text, "center")
+    Arte.buho(Arte.FELIZ, PX + PW / 2, PY + 128, 160)
+    A.text("¡Tema completado!", PX + PW / 2, PY + 128, 40, A.col.gold, "center")
+    A.text(S.theme.title, PX + PW / 2, PY + 180, 28, A.col.text, "center")
     A.star(PX + PW / 2 - 60, PY + 270, 26, true)
     A.text(total .. " / " .. (#S.list * 3), PX + PW / 2 - 20, PY + 244, 40, A.col.text)
     A.text("Repite los ejercicios con menos de tres estrellas para fijar el patrón. Ver una táctica rápido es cuestión de repetición.",
@@ -266,8 +268,8 @@ local function drawPanel()
   end
   -- turno
   local white = S.side == 1
-  Bd.drawPiece(white and 6 or -6, PX + 50, PY + 124, 58)
-  A.text(white and "Juegan blancas" or "Juegan negras", PX + 88, PY + 96, 36, A.col.text)
+  Bd.drawPiece(white and 6 or -6, PX + 48, PY + 118, 74)
+  A.text(white and "Juegan blancas" or "Juegan negras", PX + 86, PY + 100, 32, A.col.text)
   local goal
   if S.mode == "lesson" then
     goal = S.theme.goal
@@ -276,11 +278,14 @@ local function drawPanel()
     if p.mate then goal = "Hay mate en " .. p.n .. (p.n == 1 and " jugada." or " jugadas.")
     else goal = "Encuentra la mejor jugada." end
   end
-  A.text(goal, PX + 24, PY + 158, 25, A.col.dim, "left", PW - 48)
+  A.text(goal, PX + 24, PY + 158, 25, { 0.76, 0.79, 0.86 }, "left", 330)
 
   -- caja de mensajes
   local bx, by, bw, bh = PX + 20, PY + 204, PW - 40, 262
-  A.rrect(bx, by, bw, bh, 16, A.col.bg2)
+  local gesto = S.msgTitle and Arte.gestoDe(S.msgCol) or Arte.CALMA
+  if S.phase == "auto" or S.phase == "reply" then gesto = Arte.PIENSA end
+  Arte.buho(gesto, bx + bw - 62, by + 3, 138)
+  Arte.hueco(bx, by, bw, bh, 16)
   if S.msgTitle then
     A.text(S.msgTitle, bx + 18, by + 12, 28, S.msgCol)
     if S.stars and S.stars > 0 then A.stars(bx + bw - 78, by + 32, S.stars, 12) end
@@ -295,7 +300,7 @@ local function drawPanel()
     elseif A.mode == "keys" then help = "Mueve el cursor con las flechas. Espacio selecciona la pieza y la suelta."
     else help = "Mueve el cursor con la cruceta. A selecciona la pieza y la suelta." end
     A.text("Tu turno", bx + 18, by + 12, 28, A.col.blue)
-    A.text(help .. "\n\nMira primero los jaques, luego las capturas y después las amenazas.", bx + 18, by + 56, 23, A.col.dim, "left", bw - 36)
+    A.text(help .. "\n\nMira primero los jaques, luego las capturas y después las amenazas.", bx + 18, by + 56, 23, { 0.76, 0.79, 0.86 }, "left", bw - 36)
   end
   A.drawButton(btn.hint)
   A.drawButton(btn.sol)
@@ -304,8 +309,7 @@ local function drawPanel()
 end
 
 function M.draw()
-  love.graphics.setColor(A.col.bg)
-  love.graphics.rectangle("fill", -2000, -2000, 6000, 6000)
+  Arte.fondo("mesa")
   board:draw(S.pos)
   drawPanel()
 end

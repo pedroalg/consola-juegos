@@ -1,4 +1,5 @@
 local A = require("app")
+local Arte = require("arte")
 local C = require("chess")
 local Bd = require("board")
 local L = require("lessons")
@@ -21,7 +22,7 @@ local function progress()
 end
 
 function M.enter()
-  board = Bd.new(110, 150, 60)
+  board = Bd.new(114, 184, 56)
   pos = C.fromFEN("r3k3/ppp2ppp/8/8/8/8/PPP2PPP/4K3 w - - 0 1")
   pos.b[C.sqFrom("c7")] = C.N
   board.arrows = { { C.sqFrom("c7"), C.sqFrom("e8"), "good" }, { C.sqFrom("c7"), C.sqFrom("a8"), "good" } }
@@ -40,29 +41,30 @@ end
 function M.update(dt) t = t + dt end
 
 function M.draw()
-  love.graphics.setColor(A.col.bg2)
-  love.graphics.rectangle("fill", -2000, -2000, 6000, 6000)
+  Arte.fondo("menu", 0.18)
+  Arte.buho(t % 9 < 6 and Arte.CALMA or Arte.IDEA, 338, 212, 214)
   board:draw(pos)
-  A.text("Jaque Táctico", 690, 60, 84, A.col.gold)
-  A.text("Aprende a ver las jugadas que ganan", 694, 164, 28, A.col.dim)
+  A.title("Jaque Táctico", 690, 60, 84)
+  A.text("Aprende a ver las jugadas que ganan", 694, 164, 28, { 0.86, 0.87, 0.92 })
   for i, b in ipairs(buttons) do
     local foc = A.mode ~= "touch" and i == focus
     local prim = b.style == "primary"
-    A.rrect(b.x, b.y + 4, b.w, b.h, 18, { 0, 0, 0 }, 0.25)
-    A.rrect(b.x, b.y, b.w, b.h, 18, prim and A.col.gold or A.col.panel2)
+    Arte.sombra(b.x, b.y, b.w, b.h, 18)
+    Arte.cuero(b.x, b.y, b.w, b.h, 18, prim and { 1.0, 0.76, 0.30 } or { 0.205, 0.260, 0.385 })
+    Arte.borde(b.x + 1, b.y + 1, b.w - 2, b.h - 2, 17, 0.8, 2)
     if foc then
       love.graphics.setLineWidth(4)
       love.graphics.setColor(1, 1, 1)
       love.graphics.rectangle("line", b.x - 3, b.y - 3, b.w + 6, b.h + 6, 20, 20)
     end
     A.text(b.label, b.x + 26, b.y + 12, 36, prim and { 0.13, 0.11, 0.05 } or A.col.text)
-    A.text(b.sub, b.x + 26, b.y + 62, 19, prim and { 0.3, 0.24, 0.08 } or A.col.dim)
+    A.text(b.sub, b.x + 26, b.y + 62, 19, prim and { 0.3, 0.22, 0.06 } or { 0.74, 0.78, 0.86 })
   end
   local help = "Toca una opción"
   if A.mode == "keys" then help = "Flechas para elegir · Espacio o Intro para entrar"
   elseif A.mode == "pad" then help = "Cruceta para elegir · A para entrar" end
-  A.text(help, 940, 660, 20, A.col.dim, "center")
-  A.text("La horquilla: un caballo, dos objetivos", 350, 648, 20, A.col.dim, "center")
+  A.text(help, 940, 660, 20, { 0.80, 0.80, 0.82 }, "center")
+  A.text("La horquilla: un caballo, dos objetivos", 338, 662, 20, { 0.86, 0.84, 0.80 }, "center")
 end
 
 function M.action(act)
