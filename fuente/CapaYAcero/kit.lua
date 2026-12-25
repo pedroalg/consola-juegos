@@ -89,7 +89,7 @@ function K.init()
     end
   end
   K.box, K.img, K.oq, K.sheets = nil, {}, {}, {}
-  for _, sheet in ipairs{'objetos', 'arboles', 'huecos', 'remates', 'franjas', 'tejados', 'marcador', 'cronista'} do K.sheet(sheet) end
+  for _, sheet in ipairs{'objetos', 'arboles', 'huecos', 'remates', 'franjas', 'tejados', 'marcador', 'cronista', 'grabados'} do K.sheet(sheet) end
   if K.tex.stone then K.quad = lg.newQuad(0, 0, 1, 1, 512, 512) end
 end
 

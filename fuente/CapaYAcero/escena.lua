@@ -626,57 +626,65 @@ function E.draw(g, ui, t, A)
   elseif s.paper then
     paper(A, W, s.paper, min(1, c.t*3))
   elseif s.brief then
-    -- pantalla de misión: una página de libro antiguo, con su letra capital, sobre el propio nivel
+    -- pantalla de misión: una página de libro del Siglo de Oro (papel y grabados pintados), sobre el propio nivel
     local B = s.brief
     local a = min(1, c.t*3)
-    local w = 720
-    local x = W/2 - w/2
+    if E.paperImg == nil then local ok, im = pcall(lg.newImage, 'img/papel.jpg'); E.paperImg = ok and im or false end
+    local w, h = 900, 600
+    local x, y = W/2 - w/2, 82
     local font = A.fSay
-    local lh = font:getHeight()*1.08
+    local lh = font:getHeight()*1.06
     local cap, rest = B.text:sub(1, 1), B.text:sub(2)
+    local tx, tw = x+84, w-168
+    local emW = K.box and K.box.emblem and 176 or 0          -- columna del emblema, a la derecha
+    local colW = tw - (emW > 0 and emW + 26 or 0)
     -- las tres primeras líneas dejan sitio a la capital
-    local capW, capLines = 104, 3
+    local capW, capLines = 112, 3
     local first, l2, line, n = {}, {}, '', 1
     for word in rest:gmatch('%S+') do
       local try = line == '' and word or line..' '..word
-      if font:getWidth(try) > (n <= capLines and w-120-capW or w-120) and line ~= '' then
+      if font:getWidth(try) > (n <= capLines and colW-capW or colW) and line ~= '' then
         if n <= capLines then first[#first+1] = line else l2[#l2+1] = line end
         n = n + 1; line = word
       else line = try end
     end
     if line ~= '' then if n <= capLines then first[#first+1] = line else l2[#l2+1] = line end end
-    local h = 300 + max(capLines, #first)*lh + #l2*lh
-    local y = 372 - h/2
-    lg.setColor(0.02, 0.01, 0.04, 0.6*a); lg.rectangle('fill', 0, 64, W, 656)
-    lg.setColor(0, 0, 0, 0.45*a); lg.rectangle('fill', x+8, y+10, w, h, 4, 4)
-    lg.setColor(0.91, 0.84, 0.66, a); lg.rectangle('fill', x, y, w, h, 4, 4)
-    lg.setColor(0.82, 0.73, 0.53, a); lg.rectangle('fill', x, y, 26, h, 4, 4)                       -- lomo
-    lg.setColor(0.45, 0.3, 0.16, 0.8*a); lg.setLineWidth(2); lg.rectangle('line', x+40, y+18, w-58, h-36)
-    lg.setLineWidth(1); lg.rectangle('line', x+46, y+24, w-70, h-48)
-    for _, c4 in ipairs{{x+43, y+21}, {x+w-21, y+21}, {x+43, y+h-21}, {x+w-21, y+h-21}} do            -- florones de esquina
-      lg.setColor(0.91, 0.84, 0.66, a); lg.circle('fill', c4[1], c4[2], 9)
-      lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.polygon('fill', c4[1], c4[2]-7, c4[1]+7, c4[2], c4[1], c4[2]+7, c4[1]-7, c4[2])
+    lg.setColor(0.02, 0.01, 0.04, 0.66*a); lg.rectangle('fill', 0, 0, W, 720)
+    lg.setColor(0, 0, 0, 0.5*a); lg.rectangle('fill', x+8, y+10, w, h, 3, 3)
+    if E.paperImg then lg.setColor(1, 1, 1, a); lg.draw(E.paperImg, x, y, 0, w/E.paperImg:getWidth(), h/E.paperImg:getHeight())
+    else lg.setColor(0.91, 0.84, 0.66, a); lg.rectangle('fill', x, y, w, h, 4, 4) end
+    -- cabecera grabada, capítulo y título
+    local ink = 0.88*a
+    K.icon('head', W/2, y+30, 560, nil, ink, 0, 0.5, 0)
+    lg.setFont(A.fName); lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.printf(B.chapter, tx, y+172, tw, 'center')
+    lg.setFont(A.fBig); lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], a); lg.printf(B.title, tx, y+190, tw, 'center')
+    local oy = y + 280
+    if not K.icon('rule', W/2, oy, 330, nil, ink) then
+      lg.setColor(0.45, 0.3, 0.16, a); lg.setLineWidth(1.5); lg.line(W/2-150, oy, W/2+150, oy)
     end
-    local tx, tw = x+60, w-120
-    lg.setFont(A.fName); lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.printf(B.chapter, tx, y+44, tw, 'center')
-    lg.setFont(A.fBig); lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], a); lg.printf(B.title, tx, y+66, tw, 'center')
-    local oy = y + 142
-    lg.setColor(0.45, 0.3, 0.16, a); lg.setLineWidth(1.5); lg.line(tx+tw/2-150, oy, tx+tw/2-14, oy); lg.line(tx+tw/2+14, oy, tx+tw/2+150, oy)
-    lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.polygon('fill', tx+tw/2, oy-7, tx+tw/2+8, oy, tx+tw/2, oy+7, tx+tw/2-8, oy)
-    -- letra capital en su recuadro
-    local py = oy + 26
-    lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.rectangle('fill', tx, py+4, capW-14, capW-14)
-    lg.setColor(0.91, 0.84, 0.66, a); lg.setLineWidth(1.5); lg.rectangle('line', tx+5, py+9, capW-24, capW-24)
-    lg.setFont(A.fCap); lg.setColor(0.96, 0.9, 0.72, a); lg.print(cap, tx + (capW-14)/2 - A.fCap:getWidth(cap)/2, py + 4 + (capW-14)/2 - A.fCap:getHeight()/2)
+    -- letra capital sobre su taco grabado
+    local py = oy + 34
+    if K.icon('initial', tx + capW/2 - 6, py + capW/2 - 2, capW-10, nil, ink) then
+      local lx, ly = tx + capW/2 - 6 - A.fCap:getWidth(cap)/2, py + capW/2 - 2 - A.fCap:getHeight()/2
+      lg.setFont(A.fCap)
+      lg.setColor(0.93, 0.87, 0.7, a)
+      for _, d in ipairs{{-3, 0}, {3, 0}, {0, -3}, {0, 3}, {-2, -2}, {2, -2}, {-2, 2}, {2, 2}} do lg.print(cap, lx+d[1], ly+d[2]) end
+      lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.print(cap, lx, ly)
+    else
+      lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.rectangle('fill', tx, py+4, capW-14, capW-14)
+      lg.setFont(A.fCap); lg.setColor(0.96, 0.9, 0.72, a); lg.print(cap, tx + (capW-14)/2 - A.fCap:getWidth(cap)/2, py + 4 + (capW-14)/2 - A.fCap:getHeight()/2)
+    end
     lg.setFont(font); lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], a)
     for i, l in ipairs(first) do lg.print(l, tx+capW, py + (i-1)*lh) end
-    local ty2 = py + max(capLines, #first)*lh
+    local ty2 = max(py + max(capLines, #first)*lh, py + capW - 2)
     for i, l in ipairs(l2) do lg.print(l, tx, ty2 + (i-1)*lh) end
-    ty2 = ty2 + #l2*lh + 14
+    ty2 = max(ty2 + #l2*lh + 12, py + 190)
     lg.setFont(A.fText); lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.printf('Objetivo: '..B.goal, tx, ty2, tw, 'center')
+    -- emblema del impresor: el Capitán sobre los tejados
+    if emW > 0 then K.icon('emblem', tx + tw - emW/2 + 6, py + 98, emW, nil, ink) end
     if c.t > 0.6 then
       local how = ui.mode == 'touch' and 'Toca para empezar' or (ui.mode == 'pad' and 'Pulsa A para empezar' or 'Pulsa X para empezar')
-      lg.setFont(A.fSmall); lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], (0.5 + 0.4*sin(t*5))*a); lg.printf(how, tx, y+h-58, tw, 'center')
+      lg.setFont(A.fSmall); lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], (0.5 + 0.4*sin(t*5))*a); lg.printf(how, tx, y+h-44, tw, 'center')
     end
   elseif s.prompt then
     local k = max(0, 1 - (c.t-(c.pt or -1))*5)

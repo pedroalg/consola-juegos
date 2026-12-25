@@ -73,4 +73,17 @@ a = np.asarray(Image.open(f'{D}/cronista.png').convert('RGBA')).copy(); a[a[...,
 for nm, y0, y1 in (('chronicler', 0, cut), ('procession', cut, a.shape[0])):
     ys, xs = np.nonzero(a[y0:y1, :, 3] > 40); out.append('%s={%d, %d, %d, %d}' % (nm, xs.min(), y0+ys.min(), xs.max()-xs.min()+1, ys.max()-ys.min()+1))
 Image.fromarray(a).save(f'{J}/img/cronista.png'); s += '  cronista = {%s},\n' % ', '.join(out)
+# página de la introducción (2.14): papel antiguo y grabados de imprenta (cabecera, taco de la capital, emblema, remate y filete)
+Image.open(f'{D}/papel.png').convert('RGB').resize((1200, 800), Image.LANCZOS).save(f'{J}/img/papel.jpg', quality=88)
+a = np.asarray(Image.open(f'{D}/grabados.png').convert('RGBA')).copy(); a[a[..., 3] < 30] = 0
+lab, k = nd.label(nd.binary_dilation(a[..., 3] > 30, iterations=6)); bx = [q for q in nd.find_objects(lab) if (q[0].stop-q[0].start)*(q[1].stop-q[1].start) > 9000]
+assert len(bx) == 5, len(bx)
+def pick(f): return min(bx, key=f)
+cy = lambda q: (q[0].start+q[0].stop)/2
+cx = lambda q: (q[1].start+q[1].stop)/2
+names = {'head': pick(cy), 'initial': pick(lambda q: abs(cy(q)-510)+cx(q)), 'emblem': pick(lambda q: abs(cy(q)-540)-cx(q)),
+         'tail': pick(lambda q: -cy(q)+cx(q)), 'rule': pick(lambda q: -cy(q)-cx(q))}
+assert len({id(v) for v in names.values()}) == 5
+Image.fromarray(a).save(f'{J}/img/grabados.png')
+s += '  grabados = {%s},\n' % ', '.join('%s={%d, %d, %d, %d}' % (n, q[1].start, q[0].start, q[1].stop-q[1].start, q[0].stop-q[0].start) for n, q in names.items())
 open(f'{J}/piezas.lua', 'w').write(s+'}\n')

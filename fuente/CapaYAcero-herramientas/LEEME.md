@@ -159,3 +159,10 @@ espalda (cap1.lua, `C.chaseT`, hasta 5). El alguacil no se toca: a Pedro le pare
 - `cronista.png`: cara del cronista (`chronicler`, medallón de la cinta) y procesión (`procession`, pasa de noche por el fondo, `C.back`).
 - Remates por lugar (game.lua, al morir): junto al borde sale volando del tejado (`e.fall`), contra un muro se estrella (`e.wallT`).
 - El último guardia de un grupo, con 1 de vida, puede rendirse (`e.yield`): cuenta como caído para las rejas.
+
+## 2.14: introducción como página de libro del Siglo de Oro
+
+Pedro mandó de ejemplo páginas del Quijote de 1605. `papel.png` (papel antiguo, 3:2, 268 créditos) y `grabados.png` (cabecera `head`,
+taco de la capital `initial` sin letra, emblema `emblem`, remate `tail` sin usar y filete `rule`; 337 créditos). `piezas.py` crea
+`img/papel.jpg` e `img/grabados.png`. El paso `brief` de escena.lua monta la página; la letra capital la pone la fuente encima del
+taco, así sirve para cualquier capítulo.
