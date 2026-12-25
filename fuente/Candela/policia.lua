@@ -3,7 +3,6 @@
 local Q, M, G = require 'ciudad', require 'coches', require 'gente'
 local min, max, abs, sqrt, sin, cos, atan2, pi = math.min, math.max, math.abs, math.sqrt, math.sin, math.cos, math.atan2, math.pi
 local rnd = love.math.random
-local X, Y, HR, DIR = Q.d.X, Q.d.Y, Q.d.media, Q.DIR
 local P = {nivel = 0, patrullas = {}, perdido = 0, preso = 0, cerco = 0, multa = 0}
 local VMAX = {21, 25, 29}                               -- a más estrellas, más corren
 local campo, campoT, entra = nil, 0, 0
@@ -24,27 +23,20 @@ end
 M.alChocarPoli = function(c) if (c.picado or 0) <= 0 then c.picado = 4; P.delito(1) end end
 G.alAtropellar = function(p) P.delito(p.tipo == 'guardia' and 2 or 1) end
 
--- distancia por las calles desde cada cruce hasta el cruce más cercano al perseguido
+-- distancia por las calles desde cada nudo hasta el nudo más cercano al perseguido (la policía no mira los sentidos únicos)
 local function nodo(x, y)
-  local bi, bj, b = 1, 1, 1e9
-  for i = 1, #X do local d = abs(X[i] - x); if d < b then b, bi = d, i end end
-  b = 1e9
-  for j = 1, #Y do local d = abs(Y[j] - y); if d < b then b, bj = d, j end end
-  return bi, bj
+  local t, _, s = Q.tramoDe(x, y)
+  if not t then return 1 end
+  return s < t.L / 2 and t.a or t.b
 end
-local function mide(i0, j0)
-  local c = {}
-  for i = 1, #X do c[i] = {} end
-  c[i0][j0] = 0
-  local cola, k = {{i0, j0}}, 1
+local function mide(n0)
+  local c = {[n0] = 0}
+  local cola, k = {n0}, 1
   while cola[k] do
-    local i, j = cola[k][1], cola[k][2]; k = k + 1
-    for d = 1, 4 do
-      if Q.calles[i][j][d] then
-        local ni, nj = i + DIR[d][1], j + DIR[d][2]
-        local l = c[i][j] + abs(X[ni] - X[i]) + abs(Y[nj] - Y[j])
-        if not c[ni][nj] or l < c[ni][nj] - .1 then c[ni][nj] = l; cola[#cola + 1] = {ni, nj} end
-      end
+    local n = cola[k]; k = k + 1
+    for _, s in ipairs(Q.anda[n]) do
+      local m, l = Q.fin(s.t, s.s), c[n] + s.t.L * (s.t.clase == 0 and 1.6 or 1)      -- las patrullas se meten también por las calles peatonales
+      if not c[m] or l < c[m] - .1 then c[m] = l; cola[#cola + 1] = m end
     end
   end
   return c
@@ -61,31 +53,25 @@ local function meta(c, o, d)
     local t = min(.7, d / 30)
     return o.x + (o.vx or 0) * t, o.y + (o.vy or 0) * t, true
   end
-  local i, j = nodo(c.x, c.y)
-  local ox, oy = c.x - X[i], c.y - Y[j]
-  local ci = campo[i][j] or 1e9
-  if abs(ox) <= HR + 1.5 and abs(oy) <= HR + 1.5 then      -- en el cruce: sale por la calle que más acerca
-    if ci < 1 then return o.x, o.y end
-    local mejor, bd = 1e9, nil
-    for k = 1, 4 do
-      if Q.calles[i][j][k] then
-        local ni, nj = i + DIR[k][1], j + DIR[k][2]
-        local l = (campo[ni][nj] or 1e9) + abs(X[ni] - X[i]) + abs(Y[nj] - Y[j])
-        if l < mejor then mejor, bd = l, k end
-      end
-    end
-    if not bd then return o.x, o.y end
-    local q = DIR[bd]
-    return X[i] + q[1] * 18 - q[2] * 2, Y[j] + q[2] * 18 + q[1] * 2
+  local t, lejos, s = Q.tramoDe(c.x, c.y)
+  if not t then return o.x, o.y end
+  if lejos > t.media + 7 then local x, y = Q.punto(t, s); return x, y end       -- fuera de la calle: vuelve a ella
+  local ca, cb = (campo[t.a] or 1e9) + s, (campo[t.b] or 1e9) + t.L - s
+  local n, falta, sg = t.a, s, -1
+  if cb < ca then n, falta, sg = t.b, t.L - s, 1 end
+  if min(ca, cb) < 12 then return o.x, o.y end
+  if falta > 9 then                                        -- por el tramo, hacia el nudo que más acerca, por su derecha
+    local x, y, dx, dy = Q.punto(t, s + sg * 12)
+    local off = min(2, t.media * .5)
+    return x - dy * sg * off, y + dx * sg * off
   end
-  local k = abs(ox) > abs(oy) and (ox > 0 and 1 or 3) or (oy > 0 and 2 or 4)
-  if not Q.calles[i][j][k] or not Q.calzada(c.x, c.y) then return X[i], Y[j] end      -- fuera de la calle: vuelve al cruce
-  local ni, nj = i + DIR[k][1], j + DIR[k][2]
-  local a = sqrt(ox * ox + oy * oy) + ci
-  local b = abs(X[ni] - c.x) + abs(Y[nj] - c.y) + (campo[ni][nj] or 1e9)
-  local q = DIR[k]
-  if a <= b then return X[i] + q[1] * 2 + q[2] * 2, Y[j] + q[2] * 2 - q[1] * 2 end       -- hacia (i, j), por su derecha
-  return X[ni] - q[1] * 2 - q[2] * 2, Y[nj] - q[2] * 2 + q[1] * 2
+  local mejor, bs = 1e9, nil                               -- llegando al nudo: sale por la calle que más acerca
+  for _, q in ipairs(Q.anda[n]) do
+    local l = (campo[Q.fin(q.t, q.s)] or 1e9) + q.t.L * (q.t.clase == 0 and 1.6 or 1); if l < mejor then mejor, bs = l, q end
+  end
+  if not bs then return o.x, o.y end
+  local x, y = Q.punto(bs.t, bs.s > 0 and min(bs.t.L, 14) or max(0, bs.t.L - 14))
+  return x, y
 end
 local function conduce(c, o, dt, apie, vo)
   local dx, dy = o.x - c.x, o.y - c.y
@@ -136,7 +122,7 @@ function P.paso(dt, o, encoche, vista)
       local x, y = Q.choca(c.x + sin(c.a) * l, c.y - cos(c.a) * l, .35)
       c.agente = G.guardia(x, y, c.a)
     end
-    if (d > 170 or not c.visto and c.edad > 22) and not vista(c.x, c.y, 5) then if c.visto then P.perdido = max(P.perdido, .01) end; suelta(c); table.remove(P.patrullas, k) end   -- muy lejos o perdida: entra otra
+    if (d > 290 or not c.visto and c.edad > 40) and not vista(c.x, c.y, 5) then if c.visto then P.perdido = max(P.perdido, .01) end; suelta(c); table.remove(P.patrullas, k) end   -- muy lejos o perdida: entra otra
   end
   if apie then
     for _, p in ipairs(G.lista) do
@@ -150,7 +136,7 @@ function P.paso(dt, o, encoche, vista)
   entra = entra - dt
   if #P.patrullas < P.nivel and entra <= 0 and not (P.contacto and P.perdido > 0) then
     entra = .25
-    local c = M.entra(8, o.x, o.y, 50, 105, vista)
+    local c = M.entra(8, o.x, o.y, 55, 210, vista)
     if c then entra = 1.5; c.ia, c.poli, c.sirena, c.agente, c.atasco, c.marcha, c.visto, c.edad = nil, true, true, nil, 0, 0, nil, 0; P.patrullas[#P.patrullas + 1] = c end
   end
   -- te han perdido de vista

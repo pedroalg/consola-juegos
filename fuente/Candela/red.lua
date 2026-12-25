@@ -7,7 +7,7 @@ local ok, red = pcall(require, 'consola.red')
 if not ok then red = nil end                             -- consola antigua u ordenador: solo un jugador
 local R = {dentro = false, sesion = nil, partida = 0, silencio = 0}
 local H, espera, turno = {}, 0, 0
-local LEJOS, TOPE = 95, 960                              -- metros a los que se le cuenta algo al otro; bytes por mensaje
+local LEJOS, TOPE = 150, 960                              -- metros a los que se le cuenta algo al otro; bytes por mensaje
 
 function R.listo() return red ~= nil and red.listo() == true end
 function R.manda() return red ~= nil and red.anfitrion() == true end
@@ -67,7 +67,7 @@ function R.envio(dt)
 end
 
 -- Recepción ---------------------------------------------------------------------------
-local function dentroDe(x, y) return x > -200 and x < 800 and y > -200 and y < 600 end
+local function dentroDe(x, y) return x > -200 and x < Q.d.ancho + 400 and y > -200 and y < Q.d.alto + 200 end
 local function llegaCoche(s, viaje)
   local v = numeros(s, 14)
   if not v or not M.MODELOS[v[3]] or not dentroDe(v[5] / 50, v[6] / 50) then return end
@@ -77,7 +77,7 @@ local function llegaCoche(s, viaje)
   elseif c and v[2] < c.o then return end
   local x, y, a, f = v[5] / 50, v[6] / 50, v[7] / 1000, v[12]
   if not c then
-    if #M.lista > 420 then return end
+    if #M.lista > 420 + #Q.d.aparcados then return end
     c = M.crea(v[3], x, y, a, v[1], v[4]); M.cerca[#M.cerca + 1] = c
   elseif c.quieto then M.cerca[#M.cerca + 1] = c; for i = 1, #M.cerca - 1 do if M.cerca[i] == c then M.cerca[#M.cerca] = nil break end end end
   if c.ropa ~= v[4] and v[4] >= 10 and v[4] < 180 then M.pinta(c, floor(v[4])) end      -- lo han repintado

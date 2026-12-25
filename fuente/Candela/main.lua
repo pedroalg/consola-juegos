@@ -61,7 +61,7 @@ local carteles = {}
 local function anuncia(s, n) carteles[1] = {s = s, t = 0, n = n or 40} end
 local zona, zonaT = nil, 0
 local cercano                                            -- coche al que se puede subir
-local INICIO = {Q.d.X[4] - 37, Q.d.Y[4] - 7.7}            -- al sur de la Puerta del Sol
+local INICIO = Q.d.inicio                               -- en la Puerta del Sol
 local function foco() return M.yo or M.con or G.yo end
 local function enCalle() return Go.dentro and Go.proxy or foco() end      -- dentro de un local, para la ciudad sigo en su puerta
 -- semilla: solo a dobles; con la misma, los coches aparcados salen iguales en las dos consolas
@@ -401,15 +401,7 @@ local function minimapa(x, y, l)
   local r, D = l / 2, Q.d
   local esc = l / 170                                    -- 170 m de lado
   if not planoMini then
-    planoMini = lg.newCanvas((D.lim[3] - D.lim[1]) * 2, (D.lim[4] - D.lim[2]) * 2, {dpiscale = 1})
-    lg.push('all'); lg.reset(); lg.setCanvas(planoMini); lg.clear(.80, .76, .66)
-    lg.scale(2); lg.translate(40, 44)
-    lg.setColor(.62, .76, .50); lg.rectangle('fill', -40, D.costa, 900, 200); lg.setColor(.30, .62, .74); lg.rectangle('fill', -40, D.costa + 16, 900, 34)
-    lg.setColor(.97, .96, .93); lg.rectangle('fill', D.X[1] - 6, D.Y[1] - 6, D.X[#D.X] - D.X[1] + 12, D.Y[#D.Y] - D.Y[1] + 12)
-    for k, m in ipairs(D.manzanas) do if m.calle then lg.setColor(VERDES[k] and {.62, .76, .50} or {.80, .76, .66}); lg.rectangle('fill', m.r[1], m.r[2], m.r[3] - m.r[1], m.r[4] - m.r[2], 3) end end
-    lg.setColor(.66, .60, .52)
-    for _, c in ipairs(D.cajas) do local w, h = c[3] - c[1], c[4] - c[2]; if w > 5 and h > 5 and w < 60 and h < 60 then lg.rectangle('fill', c[1], c[2], w, h) end end
-    lg.pop()
+    planoMini = lg.newImage('datos/minimapa.png')
   end
   local o = enCalle()
   lg.push(); lg.translate(x + r, y + r)
@@ -417,7 +409,7 @@ local function minimapa(x, y, l)
   lg.push()
   if Mu.modo == 2 then lg.rotate(-Mu.cam.rumbo - pi / 2) end
   lg.scale(esc); lg.translate(-o.x, -o.y)
-  lg.setColor(1, 1, 1, .92); lg.draw(planoMini, -40, -44, 0, .5)
+  lg.setColor(1, 1, 1, .92); lg.draw(planoMini, 0, 0)
   for _, c in ipairs(M.cerca) do
     if c.sirena then lg.setColor(1, 1, 1); lg.circle('fill', c.x, c.y, 5.2); if J.t % .5 < .25 then lg.setColor(.15, .35, 1) else lg.setColor(1, .15, .12) end; lg.circle('fill', c.x, c.y, 3.8)
     elseif c.ia then lg.setColor(.25, .30, .36); lg.circle('fill', c.x, c.y, 2.6) end

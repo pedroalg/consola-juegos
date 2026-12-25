@@ -427,11 +427,11 @@ function Mu.sigue(o, encoche, dt, ya)
   local dr = (rumbo - cam.rumbo + pi) % (2 * pi) - pi
   if detras and encoche and abs(dr) > 2.6 and (o.vf or 0) < 3 then dr = 0 end
   cam.rumbo = cam.rumbo + dr * (ya and 1 or 1 - exp(-dt * (detras and 2.4 or 5)))
-  local incl = math.rad(detras and (encoche and 30 or 34) or encoche and 58 or 54)
+  local incl = math.rad(detras and (encoche and 30 or 34) or encoche and 66 or 62)
   local sc = ya and 1 or 1 - exp(-dt * 2.4)
   cam.incl = cam.incl + (incl - cam.incl) * sc
   local w, h = lg.getDimensions()
-  local ancho = (encoche and (detras and 22 or 42) or (detras and 15 or 24)) * (1 - (Mu.zoom - 5) * .075) * (1 + min(1, v / 34) * (encoche and .26 or .05)) * min(1.08, max(.78, (w / h) / 1.78))
+  local ancho = (encoche and (detras and 24 or 62) or (detras and 15 or 34)) * (1 - (Mu.zoom - 5) * .075) * (1 + min(1, v / 34) * (encoche and .26 or .05)) * min(1.08, max(.78, (w / h) / 1.78))
   cam.dist = cam.dist + (ancho / 2 / tan(FOV / 2) - cam.dist) * (ya and 1 or 1 - exp(-dt * 1.8))
   cam.temblor = max(0, (cam.temblor or 0) - dt * 2.4)
 end
@@ -750,13 +750,12 @@ local function pintaPeaton(ojo, zs, quien, encoche)
   lg.setShader(antes)
 end
 local function pintaSemaforos()
-  for i = 1, #P.X do for j = 1, #P.Y do
-    if Q.grado[i][j] > 2 and visible(P.X[i], P.Y[j], 3, 12) then
-      for d = 1, 4 do
-        if Q.calles[i][j][(d + 1) % 4 + 1] then
-          local q = Q.DIR[d]
-          local f = Q.semaforo(i, j, d)
-          local x, y = P.X[i] + q[1] * 6.80 - q[2] * 7, P.Y[j] + q[2] * 6.80 + q[1] * 7
+  for _, q in ipairs(Q.semaforos) do
+    if visible(q[1], q[2], 3, 6) then
+      do
+        do
+          local f = Q.semaforo(q[4], q[3])
+          local x, y = q[1] - cos(q[3]) * .2, q[2] - sin(q[3]) * .2
           for n, l in ipairs(FASE) do
             local on = l == f
             local cl = CLUZ[l]
@@ -766,7 +765,7 @@ local function pintaSemaforos()
         end
       end
     end
-  end end
+  end
 end
 local function pintaSombras(t, quien, encoche, sx, sy, lado, VUELAN)
   local S = P.sol

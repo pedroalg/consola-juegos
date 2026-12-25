@@ -64,3 +64,15 @@ Pedro, tras la 0.8: «Yo no veo que se parezca. Madrid en nada». Cuatro lámina
 - Tejados: celda nueva `pizarra` (centro y monumentos) y la teja se apaga y oscurece en `laminas.py`; las azoteas de baldosa pasan a gris. El sol del día es menos amarillo (`aire.lua`).
 - Todos los árboles son plátanos, el autobús es azul (pintura 17) y el estanque es más oscuro.
 - Sin hacer (pendiente del visto bueno de Pedro): Cibeles, oso y madroño, Metrópolis, bocas de Metro, taxis blancos con franja, Plaza Mayor con soportales, interiores.
+
+## 0.10: Madrid sobre el plano real
+Pedro, tras la 0.9: «Sigue sin parecerse […] podría ser cualquier sitio». La cuadrícula se tira: la ciudad sale ahora de datos reales.
+- Datos: Overture Maps (S3 público `overturemaps-us-west-2`, versión 2026-12-16.0), bajados con `baja.py` (pyarrow, sin credenciales) a `/mnt/project-files/candela/madrid-plano/` (edificios, tramos de calle, parques, agua, lugares). openstreetmap.org no está permitido en el entorno.
+- `madrid.py` (sustituye a `ciudad.py` como generador; reutiliza de él `Trozo` y los prototipos): zona de juego lon −3.7160..−3.6915, lat 40.4110..40.4215, 2076 × 1165 m a escala 1:1 (del Palacio Real a Cibeles, de Gran Vía a Tirso de Molina). 3.672 edificios con su planta real, 1.470 tramos (962 de sentido único, peatonales incluidas), árboles, farolas y aparcados. Saca `ciudad.bin`, `suelo_*.bin`, `luz.png`, `mapa.png` (R = distancia a sólidos, G = tipo de suelo), `minimapa.png` y `plano.lua` (nudos, tramos, sitios, zonas, puertas de los atracos). Tarda 1 min. `DAT=carpeta python3 madrid.py`.
+- `ciudad.lua` es ahora un grafo: `Q.nudos`, `Q.tramos`, `Q.sale` (salidas para coches, sin callejones), `Q.anda` (todas), `Q.tramoDe(x, y, coches)`, `Q.punto`, `Q.carril`, `Q.cercanos`, `Q.semaforos`, y choques por `mapa.png`. Tráfico (`coches.lua`), peatones (`gente.lua`), policía y encargos van sobre ese grafo. Los sitios de encargos, talleres y bus están en `SITIOS` de madrid.py (lon/lat).
+- Atracos: El Corte Inglés de Preciados (súper), una joyería junto a Sol y el Banco de España (banco). Los interiores siguen fuera del plano, al este.
+- Cada edificio es una pieza con su caja, para que se abra el hueco cuando tapa al jugador; cámara alta más vertical (66° en coche).
+- Red: límites de `dentroDe` según el plano, alcance 150 m, y tope de coches recibidos que cuenta los aparcados (había 900 y se rechazaba todo).
+- Pruebas (25-12): prueba 15/15, poli 27/27, golpes 13/13, red sin fallos (dos copias), ritmo 0,2 ms y 2 % de coches parados. `probar.sh` corta a los `MAX` segundos (la pantalla de error de LÖVE no termina sola).
+- Pendiente: plazas desnudas (sin estatuas ni fuentes pintadas), Retiro/Prado/Puerta de Alcalá/Atocha quedan fuera de esta primera zona, calles sin marcas viales, geometría pesada (1,35 M de triángulos, 113 MB sin comprimir; sin medir en iPhone SE), `ciudad.py` ya no se usa como generador.
+- `datos/ciudad.bin` (113 MB) ya no va en `fuente/` porque GitHub no admite archivos de más de 100 MB: se saca con `unzip juegos/Candela.love datos/ciudad.bin -d fuente/Candela` o se regenera con madrid.py.
