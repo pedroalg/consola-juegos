@@ -1,18 +1,23 @@
 -- VIDRIERA: piezas de cristal que caen. LÖVE 11.5
 local J = require("juego")
 local A = require("arte")
+local N = require("red")
 local lg = love.graphics
 
 local W, H = 1280, 720
 local CELL = 36
-local BX, BY = (W - J.COLS * CELL) / 2, 36
-local BW, BH = J.COLS * CELL, (J.ROWS - J.HIDDEN) * CELL
+local BY, BH = 36, (J.ROWS - J.HIDDEN) * CELL
+local BX, BW -- dependen de las columnas: entre dos el tablero es mas ancho
+local function setBoard(cols) BW = cols * CELL BX = (W - BW) / 2 end
+setBoard(J.COLS)
 
 local scale, ox, oy = 1, 0, 0
 local fonts = {}
-local state = "titulo" -- titulo | jugando | pausa | fin
+local state = "titulo" -- titulo | dobles | espera | jugando | pausa | fin
+local mode = "solo" -- solo | local (dos en este aparato) | red (entre dos consolas)
+local PLAYER = { { 1, 0.80, 0.32 }, { 0.45, 0.85, 1 } } -- color de cada jugador
 local game, startLevel, menuSel = nil, 1, 1
-local best = { score = 0, lines = 0 }
+local best, bestDuo = { score = 0, lines = 0 }, { score = 0, lines = 0 }
 local newRecord = false
 local muteMusic, muteFx = false, false
 local sfx, music = {}, nil
@@ -22,8 +27,8 @@ local overT = 0
 
 -- ---------------------------------------------------------------- guardado
 local function save()
-  love.filesystem.write("datos.txt", string.format("%d %d %d %d %d",
-    best.score, best.lines, muteMusic and 1 or 0, muteFx and 1 or 0, startLevel))
+  love.filesystem.write("datos.txt", string.format("%d %d %d %d %d %d %d",
+    best.score, best.lines, muteMusic and 1 or 0, muteFx and 1 or 0, startLevel, bestDuo.score, bestDuo.lines))
 end
 
 local function load()
@@ -34,6 +39,7 @@ local function load()
   best.score, best.lines = v[1] or 0, v[2] or 0
   muteMusic, muteFx = v[3] == 1, v[4] == 1
   startLevel = math.max(1, math.min(10, v[5] or 1))
+  bestDuo.score, bestDuo.lines = v[6] or 0, v[7] or 0
 end
 
 -- ---------------------------------------------------------------- sonido
@@ -71,16 +77,61 @@ local function setState(s)
   refreshMusic()
 end
 
-local function start()
-  game = J.new(startLevel, love.math.random)
+local releaseAll
+
+local function begin(m, level)
+  mode = m
+  game = J.new(level, love.math.random, m == "solo" and 1 or 2)
+  game.duo = m ~= "solo"
+  setBoard(game.cols)
+  if m == "red" and N.me == 2 then
+    -- la invitada no reparte piezas: espera a que lleguen las de la anfitriona
+    game.guest, game.events, game.over = true, {}, false
+    for _, me in ipairs(game.players) do me.piece, me.queue, me.serial = nil, {}, 0 end
+    game.onRepeat = function(dir) N.action(dir < 0 and "left" or "right") end
+  end
   parts, pops, shake, flash, lit, glory, newRecord = {}, {}, 0, 0, 0, 0, false
+  releaseAll()
   save()
   setState("jugando")
   play("nivel", 0.4)
 end
 
-local function pause()
-  if state == "jugando" then setState("pausa") end
+local function start() begin("solo", startLevel) end
+local function startLocal() begin("local", startLevel) end
+
+local function waitPartner()
+  setState("espera")
+  N.wait(startLevel) -- si la otra consola ya esperaba, empieza ahora mismo
+end
+
+local function again()
+  if mode == "red" then waitPartner() elseif mode == "local" then startLocal() else start() end
+end
+
+local function pause(remote)
+  if state ~= "jugando" then return end
+  releaseAll()
+  setState("pausa")
+  if mode == "red" and not remote then N.sendPause(true) end
+end
+
+local function resume(remote)
+  if state ~= "pausa" then return end
+  setState("jugando")
+  if mode == "red" and not remote then N.sendPause(false) end
+end
+
+local function toTitle()
+  N.quit()
+  setState("titulo")
+end
+
+local function goAlone()
+  game:leave(N.me)
+  N.quit()
+  mode = "solo"
+  setState("jugando")
 end
 
 -- ---------------------------------------------------------------- menus
@@ -90,32 +141,49 @@ local function menuItems()
   if state == "titulo" then
     return {
       { "Jugar", start },
+      { "A dobles", function() setState("dobles") end },
       { "Nivel inicial   <  " .. startLevel .. "  >", function() startLevel = startLevel % 10 + 1 end,
         function(d) startLevel = (startLevel - 1 + d) % 10 + 1 end },
       { "Música: " .. onOff(muteMusic), function() muteMusic = not muteMusic refreshMusic() save() end },
       { "Efectos: " .. onOff(muteFx), function() muteFx = not muteFx save() end },
-    }, 336
-  elseif state == "pausa" then
+    }, 318
+  elseif state == "dobles" then
     return {
-      { "Seguir", function() setState("jugando") end },
+      { "Entre dos consolas", function() if N.ready() then waitPartner() end end },
+      { "En este aparato", startLocal },
+      { "Volver", toTitle },
+    }, 318
+  elseif state == "espera" then
+    return { { "Cancelar", toTitle } }, 386
+  elseif state == "pausa" and N.lost then
+    return {
+      { "Seguir sin pareja", goAlone },
+      { "Salir al título", toTitle },
+    }, 350
+  elseif state == "pausa" then
+    local items = {
+      { "Seguir", function() resume() end },
       { "Música: " .. onOff(muteMusic), function() muteMusic = not muteMusic refreshMusic() save() end },
       { "Efectos: " .. onOff(muteFx), function() muteFx = not muteFx save() end },
-      { "Empezar de nuevo", start },
-      { "Salir al título", function() setState("titulo") end },
-    }, 270
+      { "Empezar de nuevo", again },
+      { "Salir al título", toTitle },
+    }
+    if mode == "red" then table.remove(items, 4) end -- a dobles se empieza de acuerdo, desde el final
+    return items, 270
   elseif state == "fin" then
     return {
-      { "Otra partida", start },
-      { "Salir al título", function() setState("titulo") end },
+      { "Otra partida", again },
+      { "Salir al título", toTitle },
     }, 440
   end
 end
 
-local ITEM_W, ITEM_H, ITEM_GAP = 336, 58, 10
+local ITEM_W, ITEM_H, ITEM_GAP = 336, 54, 9
 
 local function menuAct(action)
   local items = menuItems()
   if not items or (state == "fin" and overT < 0.7) then return end
+  menuSel = math.min(menuSel, #items)
   if action == "up" then menuSel = (menuSel - 2) % #items + 1 play("menu", 0.4)
   elseif action == "down" then menuSel = menuSel % #items + 1 play("menu", 0.4)
   elseif action == "left" or action == "right" then
@@ -124,14 +192,16 @@ local function menuAct(action)
   elseif action == "a" then
     play("menu", 0.5, 1.3)
     items[menuSel][2]()
-  elseif action == "pause" and state == "pausa" then
-    setState("jugando")
+  elseif action == "pause" then
+    if state == "pausa" and not N.lost then resume()
+    elseif state == "dobles" or state == "espera" then toTitle() end
   end
 end
 
 local function menuTap(x, y)
   local items, top = menuItems()
   if not items or (state == "fin" and overT < 0.7) then return end
+  menuSel = math.min(menuSel, #items)
   local lx, ly = (x - ox) / scale, (y - oy) / scale
   for i, it in ipairs(items) do
     local iy = top + (i - 1) * (ITEM_H + ITEM_GAP)
@@ -144,27 +214,31 @@ local function menuTap(x, y)
 end
 
 -- ---------------------------------------------------------------- entrada
-local held = { left = {}, right = {}, down = {} }
-local function isHeld(a) return next(held[a]) ~= nil end
+-- held[jugador][accion][tecla o dedo]; source identifica la tecla, el boton o el dedo
+local held = { { left = {}, right = {}, down = {} }, { left = {}, right = {}, down = {} } }
+local function isHeld(pl, a) return next(held[pl][a]) ~= nil end
 
-local function press(action, source)
-  if held[action] then held[action][source] = true end
+local function press(action, source, pl)
   if state ~= "jugando" then return menuAct(action) end
-  if action == "left" then game:shift(-1)
-  elseif action == "right" then game:shift(1)
-  elseif action == "up" then game:drop()
-  elseif action == "a" then game:rotate(1)
-  elseif action == "b" then game:rotate(-1)
-  elseif action == "hold" then game:swap()
-  elseif action == "pause" then pause() end
+  if action == "pause" then return pause() end
+  if mode == "red" then pl = N.me elseif mode == "solo" then pl = 1 else pl = pl or 1 end
+  if held[pl][action] then held[pl][action][source] = true end
+  local me = game.players[pl]
+  if not me then return end
+  if mode == "red" then N.action(action) end
+  game:act(me, action)
 end
 
 local function release(action, source)
-  if held[action] then held[action][source] = nil end
+  for pl = 1, 2 do
+    if held[pl][action] then held[pl][action][source] = nil end
+  end
 end
 
-local function releaseAll()
-  for _, t in pairs(held) do for k in pairs(t) do t[k] = nil end end
+function releaseAll()
+  for pl = 1, 2 do
+    for _, t in pairs(held[pl]) do for k in pairs(t) do t[k] = nil end end
+  end
 end
 
 local KEYS = {
@@ -172,11 +246,32 @@ local KEYS = {
   up = "up", w = "up", space = "a", z = "a", ["return"] = "a", kpenter = "a",
   x = "b", c = "hold", lshift = "hold", rshift = "hold", escape = "pause", p = "pause",
 }
+-- los dos en el mismo teclado: a la izquierda uno (WASD) y a la derecha otro (flechas)
+local KEYS2 = {
+  left = "left", right = "right", down = "down", up = "up", ["return"] = "a", kpenter = "a", rshift = "hold",
+}
 local PAD = {
   dpleft = "left", dpright = "right", dpdown = "down", dpup = "up",
   a = "a", b = "b", x = "b", y = "hold", leftshoulder = "hold", rightshoulder = "hold",
   start = "pause", back = "pause",
 }
+
+local function gamepads()
+  local t = {}
+  for _, j in ipairs(love.joystick.getJoysticks()) do if j:isGamepad() then t[#t + 1] = j end end
+  return t
+end
+
+local function keyFor(key) -- accion y jugador de una tecla
+  if mode == "local" and state == "jugando" and KEYS2[key] and #gamepads() == 0 then return KEYS2[key], 2 end
+  return KEYS[key], 1
+end
+
+-- con un mando, el mando es el jugador 2; con dos o mas, el primero es el 1
+local function padPlayer(joy)
+  local pads = gamepads()
+  return #pads >= 2 and pads[1] == joy and 1 or 2
+end
 
 -- botones tactiles
 local touchOS = love.system.getOS() == "iOS" or love.system.getOS() == "Android"
@@ -203,7 +298,7 @@ end
 local function padHit(x, y, onlySlide)
   local hit, bestD
   for _, b in ipairs(padButtons()) do
-    if not onlySlide or held[b[1]] then
+    if not onlySlide or held[1][b[1]] then
       local d = math.sqrt((x - b[2]) ^ 2 + (y - b[3]) ^ 2)
       if d <= b[4] * 1.3 and (not bestD or d < bestD) then hit, bestD = b[1], d end
     end
@@ -215,41 +310,47 @@ function love.keypressed(key, _, rep)
   showPad, touchMode = false, false
   -- las combinaciones con Cmd son de la Consola
   if rep or love.keyboard.isDown("lgui", "rgui") then return end
-  if KEYS[key] then press(KEYS[key], "k" .. key) end
+  local action, pl = keyFor(key)
+  if action then press(action, "k" .. key, pl) end
 end
 
 function love.keyreleased(key)
   if KEYS[key] then release(KEYS[key], "k" .. key) end
 end
 
-function love.gamepadpressed(_, b)
+local function padId(joy) return joy and tostring(joy:getID()) or "0" end
+
+function love.gamepadpressed(joy, b)
   showPad, touchMode = false, false
-  if PAD[b] then press(PAD[b], "g" .. b) end
+  if PAD[b] then press(PAD[b], "g" .. padId(joy) .. b, padPlayer(joy)) end
 end
 
-function love.gamepadreleased(_, b)
-  if PAD[b] then release(PAD[b], "g" .. b) end
+function love.gamepadreleased(joy, b)
+  if PAD[b] then release(PAD[b], "g" .. padId(joy) .. b) end
 end
 
 local axis = {}
-local function axisSet(name, on)
-  if on and not axis[name] then
-    axis[name], showPad, touchMode = true, false, false
+local function axisSet(joy, name, on)
+  local id = "eje" .. padId(joy)
+  local key = id .. name
+  if on and not axis[key] then
+    axis[key], showPad, touchMode = true, false, false
     -- con el stick, arriba solo mueve el menu: evita caidas sin querer
-    if name ~= "up" or state ~= "jugando" then press(name, "eje") end
-  elseif not on and axis[name] then
-    axis[name] = nil
-    release(name, "eje")
+    if name ~= "up" or state ~= "jugando" then press(name, id, padPlayer(joy)) end
+  elseif not on and axis[key] then
+    axis[key] = nil
+    release(name, id)
   end
 end
 
-function love.gamepadaxis(_, ax, v)
+function love.gamepadaxis(joy, ax, v)
+  local id = "eje" .. padId(joy)
   if ax == "leftx" then
-    axisSet("left", v < (axis.left and -0.35 or -0.55))
-    axisSet("right", v > (axis.right and 0.35 or 0.55))
+    axisSet(joy, "left", v < (axis[id .. "left"] and -0.35 or -0.55))
+    axisSet(joy, "right", v > (axis[id .. "right"] and 0.35 or 0.55))
   elseif ax == "lefty" then
-    axisSet("up", v < (axis.up and -0.35 or -0.55))
-    axisSet("down", v > (axis.down and 0.4 or 0.65))
+    axisSet(joy, "up", v < (axis[id .. "up"] and -0.35 or -0.55))
+    axisSet(joy, "down", v > (axis[id .. "down"] and 0.4 or 0.65))
   end
 end
 
@@ -273,7 +374,7 @@ end
 
 function love.touchmoved(id, x, y)
   local cur = touches[id]
-  if not cur or not held[cur] or state ~= "jugando" then return end
+  if not cur or not held[1][cur] or state ~= "jugando" then return end
   local b = padHit(x, y, true)
   if b and b ~= cur then
     release(cur, id)
@@ -315,10 +416,10 @@ function love.resize() layout() end
 -- ---------------------------------------------------------------- efectos
 local function cellXY(x, y) return BX + (x - 1) * CELL, BY + (y - 1 - J.HIDDEN) * CELL end
 
-local function shatter(rows, n)
-  for _, y in ipairs(rows) do
-    for x = 1, J.COLS do
-      local p = game.grid[y][x]
+local function shatter(rows, colors, n)
+  for i, y in ipairs(rows) do
+    for x = 1, #colors[i] do
+      local p = tonumber(colors[i]:sub(x, x))
       local px, py = cellXY(x, y)
       for _ = 1, 4 do
         local a, v = love.math.random() * 6.28, 60 + love.math.random() * (120 + 70 * n)
@@ -337,14 +438,15 @@ local NAMES = { "", "DOBLE", "TRIPLE", "¡VITRAL!" }
 
 local function handle(ev)
   local n, d = ev.name, ev.data
-  if n == "mover" then play("mover", 0.4)
-  elseif n == "girar" then play("girar", 0.5)
-  elseif n == "fijar" then play("fijar", 0.5)
-  elseif n == "caer" then play("caer", 0.5) shake = math.max(shake, 4)
+  local theirs = mode == "red" and ev.i and ev.i ~= N.me -- lo del otro suena mas bajo
+  if n == "mover" then if not theirs then play("mover", 0.4) end
+  elseif n == "girar" then if not theirs then play("girar", 0.5) end
+  elseif n == "fijar" then play("fijar", theirs and 0.25 or 0.5)
+  elseif n == "caer" then play("caer", theirs and 0.25 or 0.5) shake = math.max(shake, theirs and 2 or 4)
   elseif n == "guardar" then play("guardar", 0.6)
   elseif n == "linea" then
     play(d.n == 4 and "vitral" or "linea", 0.8, 1 + math.min(d.combo, 8) * 0.06)
-    shatter(d.rows, d.n)
+    shatter(d.rows, d.colors, d.n)
     shake = 3 + d.n * 2.5
     flash = d.n == 4 and 0.5 or 0.12 * d.n
     glory = math.max(glory, d.n * 0.25)
@@ -358,16 +460,30 @@ local function handle(ev)
     pops[#pops + 1] = { text = "NIVEL " .. d, pts = "", y = BY + BH * 0.4, t = 0 }
   elseif n == "fin" then
     play("fin", 0.7)
-    newRecord = game.score > best.score
-    best.score = math.max(best.score, game.score)
-    best.lines = math.max(best.lines, game.lines)
+    game.over = true
+    local b = game.duo and bestDuo or best
+    newRecord = game.score > b.score
+    b.score = math.max(b.score, game.score)
+    b.lines = math.max(b.lines, game.lines)
     save()
+    N.finish()
     overT = 0
     setState("fin")
   end
 end
 
 -- ---------------------------------------------------------------- bucle
+N.setup({
+  start = function(level) begin("red", level) end,
+  pause = function() pause(true) end,
+  resume = function() resume(true) end,
+  act = function(action) game:act(game.players[2], action) end,
+  event = handle,
+  invited = function()
+    if state == "jugando" then pops[#pops + 1] = { text = "", pts = "Tu pareja quiere jugar", y = BY + 60, t = -1.5 } end
+  end,
+})
+
 function love.load()
   load()
   A.load()
@@ -380,20 +496,34 @@ function love.load()
   refreshMusic()
 end
 
-local input = {}
+local inputs, REMOTE = { {}, {} }, {}
+local function currentGame() return game end
 function love.update(dt)
   dt = math.min(dt, 0.05)
   clock = clock + dt
+  N.update(dt, currentGame, isHeld(2, "down"))
   if state == "pausa" then return end
   if state == "fin" then overT = overT + dt end
   if state == "jugando" then
-    input.left, input.right, input.down = isHeld("left"), isHeld("right"), isHeld("down")
-    game:update(dt, input)
+    local list = {}
+    for pl = 1, #game.players do
+      local t = inputs[pl]
+      t.left, t.right, t.down = isHeld(pl, "left"), isHeld(pl, "right"), isHeld(pl, "down")
+      list[pl] = t
+    end
+    if mode == "red" then
+      -- la invitada solo mueve lo suyo; la anfitriona mueve lo de las dos
+      if N.me == 2 then list[1] = nil else REMOTE.down = N.down list[2] = REMOTE end
+    end
+    game:update(dt, list)
   end
   if game and #game.events > 0 then
     local evs = game.events
     game.events = {}
-    for _, ev in ipairs(evs) do handle(ev) end
+    for _, ev in ipairs(evs) do
+      N.forward(ev, game)
+      handle(ev)
+    end
   end
   if game then
     local target = game.lines % 10
@@ -448,6 +578,25 @@ local function fmt(n)
   return (s:gsub("^ ", ""))
 end
 
+-- Contorno de una pieza con el color de su jugador.
+local function outline(a, c)
+  local cells = J.SHAPES[a.p][a.r]
+  local function has(x, y)
+    for _, q in ipairs(cells) do if q[1] == x and q[2] == y then return true end end
+  end
+  lg.setColor(c)
+  for _, q in ipairs(cells) do
+    if a.y + q[2] > J.HIDDEN then
+      local x, y = cellXY(a.x + q[1], a.y + q[2])
+      local e = 3
+      if not has(q[1], q[2] - 1) then lg.rectangle("fill", x - 1, y - 1, CELL + 2, e) end
+      if not has(q[1], q[2] + 1) then lg.rectangle("fill", x - 1, y + CELL + 1 - e, CELL + 2, e) end
+      if not has(q[1] - 1, q[2]) then lg.rectangle("fill", x - 1, y - 1, e, CELL + 2) end
+      if not has(q[1] + 1, q[2]) then lg.rectangle("fill", x + CELL + 1 - e, y - 1, e, CELL + 2) end
+    end
+  end
+end
+
 local function drawBoard()
   lg.setColor(0.025, 0.025, 0.065, 0.94)
   lg.rectangle("fill", BX - 6, BY - 6, BW + 12, BH + 12)
@@ -458,13 +607,13 @@ local function drawBoard()
   lg.rectangle("fill", BX, BY, BW, BH)
   lg.setLineWidth(1)
   lg.setColor(0.5, 0.55, 0.85, 0.13)
-  for x = 1, J.COLS - 1 do lg.line(BX + x * CELL, BY, BX + x * CELL, BY + BH) end
+  for x = 1, game.cols - 1 do lg.line(BX + x * CELL, BY, BX + x * CELL, BY + BH) end
   for y = 1, J.ROWS - J.HIDDEN - 1 do lg.line(BX, BY + y * CELL, BX + BW, BY + y * CELL) end
 
   local clearing = {}
   if game.clearing then for _, y in ipairs(game.clearing.rows) do clearing[y] = true end end
   for y = J.HIDDEN + 1, J.ROWS do
-    for x = 1, J.COLS do
+    for x = 1, game.cols do
       local p = game.grid[y][x]
       if p then
         local px, py = cellXY(x, y)
@@ -483,24 +632,33 @@ local function drawBoard()
     end
   end
 
-  local a = game.piece
-  if a and state ~= "fin" then
-    local gy = game:ghostY()
-    local c = A.COLORS[a.p]
-    for _, q in ipairs(J.SHAPES[a.p][a.r]) do
-      if gy + q[2] > J.HIDDEN then
-        local px, py = cellXY(a.x + q[1], gy + q[2])
-        A.glass(px, py, CELL, a.p, 0.22)
-        lg.setColor(c[1], c[2], c[3], 0.75)
-        lg.setLineWidth(2)
-        lg.rectangle("line", px + 3, py + 3, CELL - 6, CELL - 6, 3)
+  if state == "fin" then return end
+  for _, me in ipairs(game.players) do
+    local a = me.piece
+    if a then
+      local gy = game:ghostY(me)
+      local c = #game.players > 1 and PLAYER[me.i] or A.COLORS[a.p]
+      for _, q in ipairs(J.SHAPES[a.p][a.r]) do
+        if gy + q[2] > J.HIDDEN then
+          local px, py = cellXY(a.x + q[1], gy + q[2])
+          A.glass(px, py, CELL, a.p, 0.22)
+          lg.setColor(c[1], c[2], c[3], 0.75)
+          lg.setLineWidth(2)
+          lg.rectangle("line", px + 3, py + 3, CELL - 6, CELL - 6, 3)
+        end
       end
     end
-    for _, q in ipairs(J.SHAPES[a.p][a.r]) do
-      if a.y + q[2] > J.HIDDEN then
-        local px, py = cellXY(a.x + q[1], a.y + q[2])
-        A.glass(px, py, CELL, a.p, 1, 0.22)
+  end
+  for _, me in ipairs(game.players) do
+    local a = me.piece
+    if a then
+      for _, q in ipairs(J.SHAPES[a.p][a.r]) do
+        if a.y + q[2] > J.HIDDEN then
+          local px, py = cellXY(a.x + q[1], a.y + q[2])
+          A.glass(px, py, CELL, a.p, 1, 0.22)
+        end
       end
+      if #game.players > 1 then outline(a, PLAYER[me.i]) end
     end
   end
 end
@@ -509,7 +667,7 @@ local function drawSides()
   local lx, rx, w = BX - 214, BX + BW + 24, 190
   panel(lx, BY, w, 126)
   text("GUARDADA", "s", lx, BY + 12, w, "center", 0.85, 0.78, 0.62)
-  if game.held then pieceIn(game.held, lx + w / 2, BY + 78, 30, game.swapped and 0.35 or 1) end
+  if game.held then pieceIn(game.held, lx + w / 2, BY + 78, 30, game.players[1].swapped and 0.35 or 1) end
 
   panel(lx, BY + 140, w, 186)
   local rows = { { "PUNTOS", fmt(game.score) }, { "LÍNEAS", game.lines }, { "NIVEL", game.level } }
@@ -521,14 +679,44 @@ local function drawSides()
 
   panel(rx, BY, w, 326)
   text("SIGUIENTES", "s", rx, BY + 12, w, "center", 0.85, 0.78, 0.62)
-  pieceIn(game.queue[1], rx + w / 2, BY + 88, 34)
-  pieceIn(game.queue[2], rx + w / 2, BY + 184, 26, 0.85)
-  pieceIn(game.queue[3], rx + w / 2, BY + 268, 26, 0.7)
+  pieceIn(game.players[1].queue[1], rx + w / 2, BY + 88, 34)
+  pieceIn(game.players[1].queue[2], rx + w / 2, BY + 184, 26, 0.85)
+  pieceIn(game.players[1].queue[3], rx + w / 2, BY + 268, 26, 0.7)
+end
+
+-- A dobles: cada uno ve lo suyo en su lado, y la reserva es comun.
+local function drawSidesDuo()
+  local w = 190
+  local xs = { BX - 214, BX + BW + 24 }
+  local names = { "JUGADOR 1", "JUGADOR 2" }
+  if mode == "red" then names[N.me], names[3 - N.me] = "TÚ", "TU PAREJA" end
+  for i, me in ipairs(game.players) do
+    local x, c = xs[i], PLAYER[i]
+    panel(x, BY, w, 130)
+    text(names[i], "s", x, BY + 12, w, "center", c[1], c[2], c[3])
+    if me.queue[1] then pieceIn(me.queue[1], x + 62, BY + 80, 25) end
+    if me.queue[2] then pieceIn(me.queue[2], x + 140, BY + 80, 17, 0.75) end
+  end
+  local y = BY + 142
+  panel(xs[1], y, w, 142)
+  for i, q in ipairs({ { "PUNTOS", fmt(game.score) }, { "LÍNEAS", game.lines }, { "NIVEL", game.level } }) do
+    local ry = y + 20 + (i - 1) * 36
+    -- con un millon de puntos la cifra ya no deja sitio al rotulo
+    if i > 1 or game.score < 1e6 then text(q[1], "s", xs[1] + 16, ry + 3, 110, "left", 0.85, 0.78, 0.62) end
+    text(q[2], "m", xs[1] + 60, ry - 2, w - 76, "right")
+  end
+  panel(xs[2], y, w, 142)
+  text("RESERVA", "s", xs[2], y + 12, w, "center", 0.85, 0.78, 0.62)
+  if game.held then
+    local mine = game.players[mode == "red" and N.me or 1]
+    pieceIn(game.held, xs[2] + w / 2, y + 84, 30, mode == "red" and mine and mine.swapped and 0.35 or 1)
+  end
 end
 
 local function drawMenu()
   local items, top = menuItems()
   if not items then return end
+  menuSel = math.min(menuSel, #items)
   for i, it in ipairs(items) do
     local x, y = W / 2 - ITEM_W / 2, top + (i - 1) * (ITEM_H + ITEM_GAP)
     local sel = i == menuSel
@@ -601,7 +789,7 @@ function love.draw()
   local w, h = lg.getDimensions()
   lg.clear(0.055, 0.05, 0.12)
   -- el fondo ocupa toda la pantalla, tambien fuera del area de juego
-  local title = state == "titulo"
+  local title = state == "titulo" or state == "dobles" or state == "espera"
   A.cathedral(w, h, title and 0.85 or 0.22, clock)
   if title then A.dust(w, h, clock)
   else A.rose(w / 2, h / 2, math.max(w * 0.47, h * 0.62), lit, clock, glory) end
@@ -618,19 +806,46 @@ function love.draw()
     lg.setColor(1, 1, 1, 0.12 + 0.10 * math.sin(clock * 1.6))
     lg.draw(A.logo, W / 2 - lw / 2, 34, 0, lw / iw)
     lg.setBlendMode("alpha")
-    text("Completa filas de cristal para romperlas", "m", 0, 240, W, "center", 0.92, 0.90, 0.98)
-    text("Récord  " .. fmt(best.score), "m", 0, 278, W, "center", 0.98, 0.82, 0.30)
+    local function line(t, y, r, g, b) text(t, "m", 0, y, W, "center", r or 0.92, g or 0.90, b or 0.98) end
+    local function small(t, y)
+      local tw = fonts.s:getWidth(t) + 40
+      lg.setColor(0.03, 0.03, 0.08, 0.55)
+      lg.rectangle("fill", (W - tw) / 2, y - 3, tw, 30, 6)
+      text(t, "s", W / 2 - 520, y, 1040, "center", 0.92, 0.90, 0.98)
+    end
+    if state == "titulo" then
+      line("Completa filas de cristal para romperlas", 232)
+      line("Récord  " .. fmt(best.score) .. (bestDuo.score > 0 and "   ·   A dobles  " .. fmt(bestDuo.score) or ""), 268, 0.98, 0.82, 0.30)
+      if N.other then line("¡Tu pareja te espera! Elige A dobles", 646, 0.98, 0.82, 0.30)
+      else
+        small(touchMode and "Toca Jugar para empezar" or
+          "Pulsa Intro o A   ·   Mover: flechas   ·   Girar: espacio   ·   Soltar: arriba   ·   Guardar: C", 648)
+      end
+    elseif state == "dobles" then
+      line("Un solo tablero, una pieza cada uno", 232)
+      line("y una reserva común para pasaros piezas", 264)
+      if N.ready() then line(N.other and "¡Tu pareja te espera!" or "Las dos consolas están conectadas", 522, 0.98, 0.82, 0.30)
+      elseif not N.available or N.why() == "sin conexion" then
+        small("Entre dos consolas: conectadlas en los cartuchos, con el botón de las dos personas", 526)
+      elseif N.why() == "otra version" then small("La otra consola tiene otra versión de Vidriera: pulsad Actualizar en las dos", 526)
+      else small("Falta que la otra consola abra Vidriera", 526) end
+      local pads = #gamepads()
+      small(pads >= 2 and "En este aparato: un mando para cada uno"
+        or pads == 1 and "En este aparato: uno con el mando y el otro con la pantalla o el teclado"
+        or "En este aparato: uno con WASD o la pantalla y el otro con las flechas, o conectad un mando", 560)
+      if pads == 0 then small("Teclado   ·   Uno: girar espacio, guardar C   ·   Otro: girar Intro, guardar Mayúsculas derecha", 590) end
+    else
+      line(N.ready() and "Esperando a tu pareja…" or "Se ha perdido la conexión", 250, 0.98, 0.82, 0.30)
+      small("En la otra consola: A dobles y después Entre dos consolas", 300)
+    end
     drawMenu()
-    text(touchMode and "Toca Jugar para empezar" or
-      "Pulsa Intro o A   ·   Mover: flechas   ·   Girar: espacio   ·   Soltar: arriba   ·   Guardar: C",
-      "s", W / 2 - 480, 640, 960, "center", 0.92, 0.90, 0.98)
   else
     lg.push()
     if shake > 0 and state ~= "pausa" then
       lg.translate((love.math.random() - 0.5) * shake, (love.math.random() - 0.5) * shake)
     end
     drawBoard()
-    drawSides()
+    if #game.players > 1 then drawSidesDuo() else drawSides() end
     for _, q in ipairs(parts) do
       A.shard(q.x, q.y, q.s * 1.3, q.r, q.p, 1 - q.t / q.life)
     end
@@ -650,12 +865,15 @@ function love.draw()
       lg.setColor(0.03, 0.03, 0.08, state == "pausa" and 0.97 or 0.74)
       lg.rectangle("fill", BX, BY, BW, BH)
       if state == "pausa" then
-        text("PAUSA", "l", 0, 170, W, "center", 1, 0.93, 0.78)
+        if N.lost then
+          text(N.lost == "salio" and "Tu pareja ha salido" or "Conexión perdida", "l", 0, 200, W, "center", 1, 0.93, 0.78)
+          if N.lost == "corte" then text("Si vuelve, podréis seguir", "m", 0, 270, W, "center", 0.86, 0.86, 0.95) end
+        else text("PAUSA", "l", 0, 170, W, "center", 1, 0.93, 0.78) end
       else
         text("FIN DE PARTIDA", "l", 0, 170, W, "center", 1, 0.93, 0.78)
         text(fmt(game.score) .. " puntos", "n", 0, 240, W, "center")
         text(game.lines .. " líneas  ·  nivel " .. game.level, "m", 0, 296, W, "center", 0.86, 0.86, 0.95)
-        text(newRecord and "¡Nuevo récord!" or ("Récord  " .. fmt(best.score)), "m", 0, 344, W, "center", 0.98, 0.82, 0.30)
+        text(newRecord and "¡Nuevo récord!" or ("Récord  " .. fmt((game.duo and bestDuo or best).score)), "m", 0, 344, W, "center", 0.98, 0.82, 0.30)
       end
       drawMenu()
     end
