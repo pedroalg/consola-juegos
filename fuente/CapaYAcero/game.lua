@@ -577,6 +577,7 @@ local function updatePlayer(dt, I)
   -- el garfio de la Urraca (capítulo 4): saltando cerca de una argolla (L.hooks), la soga se engancha y Montiel se balancea
   -- como un péndulo. Se suelta solo al subir por el otro lado, o antes con SALTO.
   p.swingCD = max(0, (p.swingCD or 0)-dt)
+  if p.ground then p.lastHook = nil end
   if p.swing then
     local w = p.swing
     w.t = w.t + dt
@@ -596,7 +597,7 @@ local function updatePlayer(dt, I)
       if blocked then p.x = p.x - w.dir*8; p.vx = 0; p.vy = 0
       else
         -- sale despedido hacia delante y arriba, con brío de sobra para llegar a la argolla siguiente
-        local sp = max(760, sqrt(p.vx*p.vx + p.vy*p.vy))
+        local sp = max(860, sqrt(p.vx*p.vx + p.vy*p.vy))
         local ang = max(0.45, min(0.95, w.a*w.dir))
         p.vx = w.dir*math.cos(ang)*sp; p.vy = -math.sin(ang)*sp
         p.lockT = 0.12
@@ -606,16 +607,18 @@ local function updatePlayer(dt, I)
     else
       return
     end
-  elseif L.hooks and I.jumpP and not p.ground and p.coyote <= 0 and p.wallT <= 0 and p.swingCD <= 0 and not p.hang and not p.climb and p.hurtT <= 0 then
+  elseif L.hooks and not p.ground and p.swingCD <= 0 and not p.hang and not p.climb and p.hurtT <= 0 and p.dashT <= 0 then
+    -- la soga cuelga de la argolla (h.len): se agarra sola al pasar con las manos cerca de su mitad de abajo
     local hx, hy = p.x+p.w/2, p.y+6
     local best, bd
     for _, h in ipairs(L.hooks) do
-      local dx, dy = h.x-hx, h.y-hy
-      local d = sqrt(dx*dx+dy*dy)
-      if d < 340 and dy < -40 and (not bd or d < bd) then best, bd = h, d end
+      if h ~= p.lastHook and abs(h.x-hx) < 46 and hy > h.y + h.len*0.35 and hy < h.y + h.len + 30 then
+        best = h; bd = sqrt((h.x-hx)^2 + (h.y-hy)^2)
+      end
     end
     if best then
-      local len = max(130, bd)
+      local len = max(150, bd)
+      p.lastHook = best
       local a0 = math.atan2(hx-best.x, hy-best.y)
       local dir = (abs(p.vx) > 60 and sign(p.vx)) or p.face
       -- brío mínimo para subir por el otro lado, venga como venga

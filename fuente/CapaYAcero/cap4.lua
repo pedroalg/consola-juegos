@@ -14,14 +14,14 @@ C.names = {
   {id='c4_mairena', x=4715, y=140, name='Blas Mairena', role='Arcabucero.', txt='Uno de tus cuarenta y tres soldados muertos.'},
   {id='c4_tejedor', x=7170, y=250, name='Lope Tejedor', role='Furriel.', txt='Uno de tus cuarenta y tres soldados muertos.'},
   {id='c4_ochando', x=14950, y=440, name='Simón Ochando', role='Piquero.', txt='Uno de tus cuarenta y tres soldados muertos.'},
-  {id='c4_robledo', x=17380, y=460, name='Hernán Robledo', role='Sargento.', txt='Uno de tus cuarenta y tres soldados muertos.'},
+  {id='c4_robledo', x=19980, y=460, name='Hernán Robledo', role='Sargento.', txt='Uno de tus cuarenta y tres soldados muertos.'},
 }
 
 ---------------------------------------------------------------- escenas (solo paran el juego la página del principio y el final)
 C.scenes = {
   intro = {
     {brief={chapter='CAPÍTULO CUARTO', title='La tarasca', goal='encuentra la plata',
-      text='Toledo, 22 de junio, día del Corpus. El libro dice que aquí se guarda la plata. Toda la ciudad está en la calle, y la guardia registra a los forasteros. La Urraca trae su soga con garfio.'}},
+      text='Toledo, 22 de junio, día del Corpus. El libro dice que aquí se guarda la plata. Toda la ciudad está en la calle, y la guardia registra a los forasteros. La Urraca va delante y te deja sogas colgadas con su garfio.'}},
   },
   final = {
     say(M, '¿Dónde está la plata?'),
@@ -61,17 +61,17 @@ local function tarReset(G)
 end
 
 -- sitios donde la Urraca te espera
-local POSTS = {{-3180, 560}, {-1180, 560}, {320, 560}, {2700, 560}, {6520, 560}, {9620, 560}, {12420, 640}, {13560, 720}, {16200, 720}, {18060, 720}}
+local POSTS = {{-3180, 560}, {-1180, 560}, {320, 560}, {2700, 560}, {6520, 560}, {9620, 560}, {12420, 640}, {13560, 720}, {16200, 720}, {18320, 720}, {20660, 720}}
 
 ---------------------------------------------------------------- disparadores por lugar
 C.triggers = {
   {id='guardia', x0=-3250, x1=-2800, y0=550, y1=570, say={{U, 'Registran a todos. Mejor por arriba.'}}},
   {id='argolla', x0=-2480, x1=-2300, y0=550, y1=570, fn=function(G, E)
-    E.say{{U, 'Salta. Yo engancho la soga.'}}
-    E.setGoal('Cruza el ojo roto del puente con el garfio', {x=-1300, y=500}, 'Puente')
+    C.demo = {t=0}
+    E.setGoal('Cruza el ojo roto del puente por la soga', {x=-1300, y=500}, 'Puente')
   end},
   {id='puerta', x0=-1340, x1=-1000, y0=550, y1=570, fn=function(G, E) E.setGoal('Entra en Toledo', {x=1300, y=500}, 'Puerta') end},
-  {id='tejados', x0=1180, x1=1500, y0=550, y1=570, fn=function(G, E) E.setGoal('Cruza a los tejados con el garfio', {x=2500, y=500}, 'Tejados') end},
+  {id='tejados', x0=1180, x1=1500, y0=550, y1=570, fn=function(G, E) E.setGoal('Cruza a los tejados por la soga', {x=2500, y=500}, 'Tejados') end},
   {id='toldos', x0=2460, x1=3000, y0=550, y1=570, fn=function(G, E)
     E.say{{U, '¡Ese toldo no aguanta!'}}
     E.setGoal('Cruza la calle por los toldos', {x=6000, y=500}, 'Plaza')
@@ -81,12 +81,13 @@ C.triggers = {
     E.setGoal('Cruza la plaza subido a la tarasca', {x=9560, y=500}, 'Bajada')
   end},
   {id='bajada', x0=9520, x1=9900, y0=550, y1=570, fn=function(G, E) E.setGoal('Baja hacia el río', {x=13400, y=660}, 'Forja') end},
+  {id='rio', x0=16080, x1=16300, y0=710, y1=730, fn=function(G, E) E.say{{U, 'El río, por las sogas de la barca.'}} end},
   {id='forja', x0=13420, x1=13700, y0=710, y1=730, fn=function(G, E) E.setGoal('Busca la plata en la forja', {x=15500, y=660}, 'Cajas') end},
   {id='cajas', x0=15330, x1=15560, y0=710, y1=730, fn=function(G, E)
     E.q = {}; E.say{{ES, 'Aquí hubo cajas. Se las llevó el maestro Luján.'}}
-    E.setGoal('Ve a la escuela de Luján', {x=17900, y=660}, 'Escuela')
+    E.setGoal('Ve a la escuela de Luján', {x=20500, y=660}, 'Escuela')
   end},
-  {id='examen', x0=18030, x1=18500, y0=710, y1=730, fn=function(G, E)
+  {id='examen', x0=20630, x1=21100, y0=710, y1=730, fn=function(G, E)
     E.q = {}; E.say{{LU, '¿Vienes a robarme o a examinarte?'}}
     E.setGoal('Primera lección: párale la espada y contesta')
   end},
@@ -99,7 +100,7 @@ local LESSON = {
   'Tercera lección: no ve por la izquierda. Búscale la espalda',
 }
 C.on = {
-  hook = function(G, E, h) if E.once('hook') then E.note('Te sueltas solo al subir. Con SALTO, antes', 4) end end,
+  hook = function(G, E, h) if E.once('hook') then E.note('Te sueltas solo al subir por el otro lado. Con SALTO, antes', 4) end end,
   lesson = function(G, E, e, n)
     C.lesT = C.lesT or 0
     if C.lesT <= 0 then
@@ -149,9 +150,26 @@ function C.update(G, E, dt)
   -- la Urraca aparece en el siguiente sitio cuando no la ves llegar
   local u = C.urraca
   local nx = POSTS[C.post + 1]
-  if nx and not C.endT and pcx > nx[1] - 900 and abs(u.x - pcx) > 720 and abs(nx[1] - pcx) > 300 then
+  if nx and not C.endT and not C.demo and pcx > nx[1] - 900 and abs(u.x - pcx) > 720 and abs(nx[1] - pcx) > 300 then
     C.post = C.post + 1
     u.x = nx[1] - u.w/2; u.y = nx[2] - u.h; u.face = pcx < nx[1] and -1 or 1
+  end
+
+  -- la primera soga: la Urraca cruza delante para enseñar cómo se hace (salta, se cuelga, se suelta al otro lado)
+  local d = C.demo
+  if d then
+    d.t = d.t + dt
+    local h = G.L.hooks[1]
+    local x, y
+    if d.t < 0.5 then x, y = -2330, 560
+    elseif d.t < 1.0 then local k = (d.t-0.5)/0.5; x = -2330 + k*150; y = 560 - 190*sin(k*1.9)
+    elseif d.t < 2.2 then local a = -0.62 + (d.t-1.0)/1.2*1.5; a = -0.62 + 1.5*(0.5 - 0.5*cos((d.t-1.0)/1.2*math.pi)); d.a = a; x = h.x + sin(a)*210; y = h.y + cos(a)*210 + 84
+    elseif d.t < 3.1 then local k = (d.t-2.2)/0.9; x = h.x + 160 + k*460; y = 345 - 150*sin(k*1.2) + k*k*355; d.a = nil
+    else C.demo = nil; x, y = -1440, 560; C.post = 2
+      E.say{{U, '¿Ves? Salta a la soga y suéltate al otro lado.'}} end
+    u.x = x - u.w/2; u.y = y - u.h; u.face = 1; u.vx, u.vy = 0, 0
+    u.state = (d.t < 0.5 or not C.demo) and 'idle' or 'air'; u.ground = u.state == 'idle'
+    d.x, d.y = x, y - u.h + 8
   end
 
   -- la tarasca echa a andar cuando te subes; el cuello sube y baja solo y la boca muerde a compás
@@ -198,7 +216,7 @@ function C.update(G, E, dt)
 end
 
 ---------------------------------------------------------------- autómata de pruebas
-local GAPS = {{-2300, -1350}, {1500, 2450}, {10120, 12300}}
+local GAPS = {{-2300, -1500}, {1500, 2450}, {10120, 12100}, {16300, 18200}}
 local botHold, botT = 0, 0
 function C.bot(G, I)
   local p = G.p
@@ -225,14 +243,13 @@ function C.bot(G, I)
         if p.support and pcx > p.support.x + p.support.w - 22 then I.jumpP = true end
         return true
       end
-      local hand = false
+      local nextH
       for _, h in ipairs(G.L.hooks) do
-        local dx, dy = h.x - pcx, h.y - (p.y+6)
-        if dx > -60 and dy < -40 and sqrt(dx*dx+dy*dy) < 330 then hand = true end
+        if h ~= p.lastHook and h.x > pcx + 20 and h.x - pcx < 520 then nextH = h end
       end
-      if hand and (p.swingCD or 0) <= 0 then
-        if p.vy > -120 then I.jumpP = true end
-      elseif p.vy > 200 then
+      if nextH then
+        if p.y + 6 > nextH.y + nextH.len - 10 and p.vy > 0 and p.jumps > 0 then I.jumpP = true end   -- se queda corto: doble salto
+      elseif p.lastHook and p.vy > 200 then
         if p.jumps > 0 then I.jumpP = true elseif p.airDash and p.vy > 380 then I.dashP = true end
       end
       return true
@@ -291,21 +308,21 @@ function C.draw(G, E, t, A, x0, x1)
   local lg = love.graphics
   local p = G.p
   local function on(x, m) return x > x0 - (m or 300) and x < x1 + (m or 300) end
-  -- argollas y la soga del garfio
-  for _, h in ipairs(G.L.hooks) do
-    if on(h.x) then
-      local hx, hy = p.x + p.w/2, p.y + 6
-      local near = not p.ground and not p.swing and (h.x-hx)^2 + (h.y-hy)^2 < 340*340 and h.y - hy < -40
+  -- argollas con su soga colgando: la que lleva a Montiel (o a la Urraca en la demostración) va tensa hasta sus manos
+  for i, h in ipairs(G.L.hooks) do
+    if on(h.x, 500) then
+      local ex, ey = h.x + sin(t*1.3 + i)*9, h.y + h.len
+      if p.swing and p.swing.hook == h then ex, ey = p.x + p.w/2, p.y + 8
+      elseif i == 1 and C.demo and C.demo.a then ex, ey = C.demo.x, C.demo.y end
       lg.setColor(0.08, 0.06, 0.07); lg.rectangle('fill', h.x-5, h.y-34, 10, 22)
-      lg.setLineWidth(5); lg.setColor(0.08, 0.06, 0.07); lg.circle('line', h.x, h.y, 13)
-      lg.setLineWidth(2.5); lg.setColor(near and 1 or 0.72, near and 0.86 or 0.68, near and 0.5 or 0.6); lg.circle('line', h.x, h.y, 13)
+      lg.setLineWidth(5); lg.circle('line', h.x, h.y, 13)
+      lg.setLineWidth(2.5); lg.setColor(0.72, 0.68, 0.6); lg.circle('line', h.x, h.y, 13)
+      lg.setColor(0.05, 0.03, 0.04); lg.setLineWidth(5); lg.line(h.x, h.y+12, ex, ey)
+      lg.setColor(0.7, 0.57, 0.38); lg.setLineWidth(2.6); lg.line(h.x, h.y+12, ex, ey)
+      if not (p.swing and p.swing.hook == h) then
+        lg.setColor(0.05, 0.03, 0.04); lg.circle('fill', ex, ey, 7); lg.setColor(0.7, 0.57, 0.38); lg.circle('fill', ex, ey, 4.5)
+      end
     end
-  end
-  if p.swing then
-    local w = p.swing
-    local hx, hy = p.x + p.w/2, p.y + 8
-    lg.setColor(0.05, 0.03, 0.04); lg.setLineWidth(4.5); lg.line(w.x, w.y, hx, hy)
-    lg.setColor(0.66, 0.54, 0.36); lg.setLineWidth(2.2); lg.line(w.x, w.y, hx, hy)
   end
   -- la tarasca: lomo, cuello y cabeza
   local tr = tarasca(G)

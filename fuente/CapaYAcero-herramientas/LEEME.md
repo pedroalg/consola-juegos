@@ -288,3 +288,12 @@ y las piezas de los tejados; lo propio de Toledo (argollas, tarasca, martinetes,
 - **Luján**: `kind='elite', sub='lujan', hp=15, nokill`. En `hitEnemy`: lección 1 (vida > 10) solo se hiere aturdido tras una parada; 2 (> 5) solo con golpe fuerte; 3 solo por la espalda (`dir == e.face`). Cada acierto quita 1. Sucesos `lesson` (golpe que no vale), `lesson_up` y `down`; tras `down`, `cap4` lanza la charla final allí mismo. `E.event` pasa ya dos argumentos.
 - La charla final incluye la pista del alférez (opción elegida por Pedro). NO hecho: la treta de premio de Luján.
 - El autómata lo termina en 114 s (`C.bot` lleva argollas, tarasca, martinetes y las tres lecciones). `niveles.lua`: toledo es el cuarto de la lista, así que El Arenal y El monasterio pasan a ser el 5 y el 6 para `run.py`.
+
+## 2.29: el garfio se ve venir, y el capítulo 4 más largo (sigue en gris)
+
+Pedro: «El garfio no se entiende bien, sale la cuerda ahí como "de repente"» y «la duración es un poco corta».
+
+- La soga **cuelga a la vista** de cada argolla (`h.len = 270`, con un nudo al final) y Montiel **se agarra solo** al pasar con las manos por su mitad de abajo (a menos de 46 px en horizontal). Ya no hay que pulsar nada. `p.lastHook` impide volver a agarrar la misma hasta tocar suelo. Sale a 860 como mínimo.
+- **La Urraca cruza primero** en la primera soga (`C.demo` en `cap4.update`: salto, péndulo y caída, tres tramos por tiempo) y dice «¿Ves? Salta a la soga y suéltate al otro lado».
+- **Tramo nuevo, el Tajo** (16300..18200): tres sogas seguidas y, al otro lado, una reja más con cinco alumnos. Todo lo que estaba de 16300 en adelante se movió 2600 a la derecha (ancho 21900).
+- El autómata tarda 127 s (114 antes).
