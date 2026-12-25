@@ -132,7 +132,7 @@ end
 
 -- arma en la mano: px, py = punto de agarre dentro de la pieza
 local GRIP = {hero={0.36, 0.5, 0.15}, guard={0.33, 0.5, 0.15}, elite={0.36, 0.5, 0.155}, archer={0.4, 0.5, 0.26}, sailor={0.2, 0.5, 0.17}, halberd={0, 0.36, 0.3},
-  vogel={0, 0.42, 0.34}, thug={0.17, 0.5, 0.2}, club={0.1, 0.5, 0.22}, blas={0.22, 0.5, 0.5}, gil={0.36, 0.5, 0.155}}
+  vogel={0, 0.42, 0.34}, urraca={0.2, 0.5, 0.15}, thug={0.17, 0.5, 0.2}, club={0.1, 0.5, 0.22}, blas={0.22, 0.5, 0.5}, gil={0.36, 0.5, 0.155}}
 function S.weapon(kind, sk, x, y, a)
   local b, g = sk.box.weapon, GRIP[kind]
   if b and g then lg.draw(sk.wimg or sk.img, sk.q.weapon, x, y, a, g[3], g[3], b[3]*g[1], b[4]*g[2]) end

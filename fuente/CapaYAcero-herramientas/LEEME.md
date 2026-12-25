@@ -264,3 +264,13 @@ Pedro dijo «Ok complétalo» al borrador de la 2.25. No cambia el recorrido ni 
 - Fuera los rótulos (`tag`) y las marcas dibujadas por código; el menú ya no dice «(borrador)».
 - Coste: 4.198 créditos (imágenes 3.154, voces 521, música 375, ambiente 148 porque salieron cuatro tomas en vez de una).
 - Autómata: acto 3 en 89 s; los demás, igual que antes.
+
+## 2.27: segundo jugador, la Urraca (misma consola)
+
+Pedro dijo «Sí» a hacerlo antes del capítulo 4. Todo está en **`dos.lua`**.
+
+- **Entrar**: cualquier botón de un mando que no sea el del primer jugador (el primero que pulsó algo), o Y en la pausa en el mando que la vaya a llevar (así el primero puede seguir con la pantalla o el teclado). **Salir**: SELECT (back), o Y otra vez en la pausa. Teclado numérico para probar en ordenador: 4 y 6 andar, 8 saltar, 5 o 0 daga, 9 salir.
+- **Qué hace**: corre, salta dos veces, pincha con la daga (vale un tajo: `G.hit(e, 1, face)`, también deja sin sentido a los centinelas por la espalda), apaga velas y mueve palancas que no sean `heavy`, y recoge doblones. No tiene vidas, los enemigos no van a por ella y los centinelas no la ven. Si sale de la pantalla más de un segundo, reaparece junto a Montiel (`D.place`). La cámara, las vidas, el rebobinado y el guion siguen siendo de Montiel.
+- **Guion**: con segundo jugador, la Urraca del guion (NPC `urraca`) no se dibuja y `E.speaker` devuelve la del jugador, así que sus globos y voces salen de ella.
+- Enganches: `G.step` llama a `D.step`; `art.lua` a `D.draw` tras `E.drawWorld`; `main.lua` reparte los mandos (`D.button`, `padDown` y `padAxis` saltan el mando de la Urraca) y anima (`D.animate`); `G.respawn` y `loadAct` llaman a `D.reset`. `game.lua` exporta `G.moveX`, `G.moveY` y `G.dust`.
+- Probado con capturas llevando a la Urraca por código (`D.test`) y con el autómata de un jugador en los cinco actos. **No probado con dos mandos de verdad ni en iPad.**

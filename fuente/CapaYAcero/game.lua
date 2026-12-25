@@ -3,10 +3,12 @@ local L = require 'level'
 local S = require 'sfx'
 local V = require 'voces'
 local E = require 'escena'
+local D = require 'dos'
 
 local G = {st='title', W=1280, H=720, t=0}
 G.L = L
 E.bind(G, L)
+D.bind(G, E)
 
 local abs, min, max, floor, sqrt = math.abs, math.min, math.max, math.floor, math.sqrt
 local function sign(v) return v > 0 and 1 or (v < 0 and -1 or 0) end
@@ -250,6 +252,7 @@ end
 function G.respawn(full)
   local p, c = G.p, L.checkpoints[G.cp]
   p.x = c.x - p.w/2; p.y = c.y - p.h; p.vx, p.vy = 0, 0
+  D.reset()
   p.dead = false; p.inv = 1.5; p.hurtT = 0; p.atk = nil; p.dashT = 0; p.parryT = 0; p.ground = true
   p.jumps = 1; p.airDash = true; p.cape = nil; p.capeO = nil; p.P = nil; p.face = 1; p.rope = nil; p.splashed = nil; p.hang = nil; p.climb = nil
   p.hold = 0; p.charged = false; p.blindT = 0; p.slideT = 0
@@ -462,6 +465,7 @@ local function hurtPlayer(dir)
 end
 
 G.hit, G.hurt = hitEnemy, hurtPlayer   -- para el guion: lámparas que caen, derrumbes
+G.moveX, G.moveY, G.dust = moveX, moveY, dust   -- para el segundo jugador (dos.lua)
 
 ---------------------------------------------------------------- rebobinar
 -- Se guarda dónde estaba el Capitán los últimos segundos. Rebobinar lo devuelve atrás (con la vida
@@ -1393,7 +1397,7 @@ function G.step(dt, I)
   c.y = c.y + (ty-c.y)*min(1, dt*4.5)
   c.x = max(L.camMinX or 0, min(L.width-G.W, c.x))
   c.y = max(L.camMinY or -1500, min(L.camMaxY or 130, c.y))
-  if G.st == 'play' then E.step(dt) end
+  if G.st == 'play' then D.step(dt); E.step(dt) end
 end
 
 function G.snapCamera()

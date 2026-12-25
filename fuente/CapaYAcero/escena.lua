@@ -13,6 +13,7 @@ local S = require 'sfx'
 local V = require 'voces'
 local F = require 'figura'
 local K = require 'kit'
+local D = require 'dos'
 local G, L
 local abs, min, max, floor, sin, cos = math.abs, math.min, math.max, math.floor, math.sin, math.cos
 
@@ -144,6 +145,7 @@ local function goalPos()
 end
 function E.speaker(who)
   local e = E.story and E.story.who and E.story.who(G, E, who)
+  if e and e.npc and e.kind == 'urraca' and D.on and D.e then return D.e end   -- con segundo jugador, habla la suya
   if e and not e.hidden then return e end
 end
 -- ayuda de este fotograma (la pide art.lua cuando pasas junto a un cartel); gana la más cercana
@@ -497,7 +499,7 @@ function E.drawWorld(g, t, A, x0, x1)
     end
   end
   for _, n in ipairs(E.npcs) do
-    if not n.hidden and n.x > x0-80 and n.x < x1+80 then
+    if not n.hidden and not (D.on and n.kind == 'urraca') and n.x > x0-80 and n.x < x1+80 then   -- con segundo jugador, la Urraca es la suya
       A.fighter(n)
       if n.tag then lg.setFont(A.fSmall); lg.setColor(0.9, 0.9, 0.95, 0.7); lg.printf(n.tag, n.x+n.w/2-70, n.y-34, 140, 'center') end   -- figura provisional
     end
