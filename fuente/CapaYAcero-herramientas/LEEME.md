@@ -191,3 +191,11 @@ Poses `hang` y `climb` en art.lua. Cartel de ayuda `ledge` al principio del cap�
 
 - Las voces van por un solo canal (`S.vsrc` en sfx.lua): los gritos sueltos (`bark`, `pbark`) no salen si ya suena una voz (`S.voiceBusy()`), y las frases de globos y escenas cortan la que suene (`S.voiceStop()`).
 - La charla final del capítulo 1 está grabada entera (`snd/vfu_fin1..3`, `vfm_fin1..3`; bancos `vfu` y `vfm` de voces.lua). Se empareja por el texto exacto: si se cambia una frase en cap1.lua hay que cambiarla en voces.lua y volver a grabarla. 247 créditos; originales `v218-*.mp3`.
+
+## 2.19: peleas de espada
+
+- Parada (game.lua): `PARRY_T, PARRY_WIN = 0.56, 0.42` (antes 0.42 y 0.24): vale pulsar hasta 0,42 s antes del golpe. Aviso: cuando ya vale parar (`e.wind - 0.36`), la hoja del enemigo suelta un destello en estrella (`e.tell`, art.lua) y suena un toque; en un amago no sale hasta el golpe de verdad.
+- Guardia: botón de parada mantenido (`I.parry`, `p.guarding`): aguanta de frente los golpes de guardias y alabarderos con empujón, sin aturdir. No vale contra el alguacil ni contra virotes (esos piden parada a tiempo).
+- Más ágil: estocadas del capitán 0,26 s (antes 0,30) y a fondo 0,40 (antes 0,44).
+- Animación: la parada barre la hoja de abajo arriba con estela; pose de guardia; el golpe enemigo es un tajo de arriba abajo con estela en vez de una estocada seca.
+- Autómata, acto 1: paradas y choques 33 (antes 16), heridas 3 (antes 7).

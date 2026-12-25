@@ -18,7 +18,8 @@ local rnd = math.random
 local RUN, ACC_G, ACC_A, FRIC = 430, 4200, 2600, 3800
 local GRAV_UP, GRAV_DOWN, JUMP, JUMP2, MAXFALL = 2200, 3000, 900, 800, 1300
 local DASH, DASH_T = 950, 0.18
-local PARRY_T, PARRY_WIN = 0.42, 0.24
+-- 2.19: la parada dura más y perdona más (antes 0.42 y 0.24): vale pulsarla desde que brilla la espada del enemigo
+local PARRY_T, PARRY_WIN = 0.56, 0.42
 G.PARRY_T = PARRY_T
 
 ---------------------------------------------------------------- efectos
@@ -441,7 +442,7 @@ local function startAttack(p, mx, down)
   if not p.ground then n = down and 'down' or 'air' else n = (p.comboT > 0 and p.comboN < 3) and p.comboN+1 or 1 end
   if p.parryOk > 0 and p.ground then n = 3; p.parryOk = 0 end -- respuesta: tras parar, la estocada a fondo sale directa
   if mx ~= 0 then p.face = sign(mx) end
-  p.atk = {n=n, t=0, dur=(n == 3 and 0.44) or (n == 'down' and 0.36) or 0.30, hit={}}
+  p.atk = {n=n, t=0, dur=(n == 3 and 0.40) or (n == 'down' and 0.34) or 0.26, hit={}}
   p.atkQ = false; p.parryT = 0
   if n == 3 then p.vx = p.face*560 elseif n ~= 'air' then p.vx = p.face*230 end
   S.play('swish', 0.45, n == 3 and 0.8 or (0.95+rnd()*0.2))
@@ -557,10 +558,13 @@ local function updatePlayer(dt, I)
 
   -- parada
   if I.parryP and can and p.parryT <= 0 and p.parryCD <= 0 and p.dashT <= 0 then
-    p.parryT = PARRY_T; p.parryCD = 0.6; p.atk = nil; p.atkQ = false
+    p.parryT = PARRY_T; p.parryCD = 0.62; p.atk = nil; p.atkQ = false   -- se puede volver a parar casi al acabar el gesto
     if mx ~= 0 then p.face = mx end
     S.play('swish', 0.25, 1.5)
   end
+  -- guardia: con el botón de parar mantenido aguanta los golpes de frente (sin aturdir al rival; eso es de la parada a tiempo)
+  p.guarding = I.parry and can and p.ground and not p.atk and p.dashT <= 0 and not p.hang and not p.climb or false
+  if p.guarding and p.parryT <= 0 and mx ~= 0 then p.face = mx end
   -- carrera (dash)
   if I.dashP and can and p.dashT <= 0 and p.dashCD <= 0 and (p.ground or p.airDash) then
     p.dashT = DASH_T
@@ -762,7 +766,8 @@ local function updateEnemy(e, dt)
   local dx, dy = pcx-cx, (p.y+p.h)-(e.y+e.h)
   local sees = not p.dead and abs(dx) < 560 and abs(dy) < 150
   local st = e.state
-  e.shoutT = max(0, (e.shoutT or 0)-dt)
+  e.shoutT = max(0, (e.shoutT or 0)-dt); e.tell = max(0, (e.tell or 0)-dt)
+  if st ~= 'windup' then e.told = nil end
   e.look = (e.look or 0) + ((sees and max(-0.5, min(0.5, math.atan2(dy, abs(dx)))) or 0) - (e.look or 0))*min(1, dt*6)
   -- la guardia se recupera si le das un respiro
   e.gT = e.gT + dt; e.comboT = e.comboT - dt
@@ -908,6 +913,11 @@ local function updateEnemy(e, dt)
     if e.t >= 0.26 then setState(e, 'windup'); e.wind = 0.22; e.feint = false; if dx ~= 0 then e.face = sign(dx) end end
   elseif st == 'windup' then
     e.vx = approach(e.vx, 0, 2200*dt)
+    -- aviso: la hoja brilla y suena un toque justo cuando ya vale parar (en un amago no brilla hasta el golpe de verdad)
+    if not e.feint and not e.told and e.t >= e.wind - 0.36 then
+      e.told = true; e.tell = 0.3
+      S.play('clang', 0.16, 2.3)
+    end
     if e.feint and e.t >= e.wind*0.6 then
       setState(e, 'feint')
     elseif e.t >= e.wind then
@@ -941,6 +951,12 @@ local function updateEnemy(e, dt)
           ring(pcx+p.face*26, p.y+26, 40)
           G.hitstop = 0.14; G.flash = 0.3; G.shake = max(G.shake, 8)
           S.play('clang', 0.8)
+        elseif p.guarding and p.face == -e.face and not e.boss and p.inv <= 0 then
+          -- en guardia: el golpe se queda en el acero y te empuja
+          e.struck = true; p.vx = e.face*(e.kind == 'halberd' and 420 or 300)
+          sparks(pcx+p.face*24, p.y+28, 7, p.face)
+          G.hitstop = max(G.hitstop, 0.05); G.shake = max(G.shake, 4)
+          S.play('block', 0.7, 1.0+rnd()*0.2)
         elseif p.dashT <= 0 and p.inv <= 0 then
           e.struck = true
           hurtPlayer(e.face)

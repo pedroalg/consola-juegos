@@ -92,8 +92,13 @@ local function heroPose(e, P, t)
   elseif e.dashT > 0 then
     set(P, {hy=-36, lean=1.08, head=-0.5, f1x=-4, f1y=-2, f2x=-38, f2y=-10, armA=0.02, armL=28, swA=0, ox=-22, oy=-44, thrust=1, rate=55, tw=1})
   elseif e.parryT > 0 then
-    -- hoja vertical y la capa recogida en la mano libre
-    set(P, {lean=-0.07, hy=-47, f1x=18, f2x=-15, armA=-0.35, armL=24, swA=-1.5, ox=-4, oy=-68, guard=true, rate=50, tw=-0.5})
+    -- parada: la hoja barre de abajo arriba y queda vertical, la capa recogida en la mano libre
+    local k = min(1, (0.56 - e.parryT)/0.09)
+    set(P, {lean=-0.07, hy=-47, f1x=18, f2x=-15, armA=-0.35, armL=24, swA=-0.2 - 1.3*k, ox=-4, oy=-68, guard=true, rate=70, tw=-0.5, exact=k < 1,
+            trail=k < 1 and {from=0.5, to=-0.2 - 1.3*k, fade=0.8} or nil})
+  elseif e.guarding then
+    -- en guardia: perfil, rodillas flojas y la hoja cruzada por delante
+    set(P, {lean=-0.03, hy=-45, f1x=20, f2x=-17, armA=-0.15, armL=20, swA=-1.05 + sin(t*5)*0.03, ox=-6, oy=-62, rate=30, tw=-0.6})
   elseif e.atk then
     local a = e.atk
     local u = a.t/a.dur
@@ -298,8 +303,9 @@ local function enemyPose(e, P, t)
     set(P, {lean=-0.12*k, armA=-2.0*k, swA=0.2 - 2.7*k + sin(t*40)*0.03, armL=25, f1x=16, f2x=-16-4*k, hy=-48, glint=k, cold=e.feint, rate=40, tw=-k, hx=-4*k})
   elseif st == 'strike' or st == 'recover' then
     local k = st == 'strike' and min(1, e.t/0.08) or max(0, min(1, 1-e.t/0.3))
-    set(P, {swA=0, armA=-0.05, armL=11+18*k, lean=0.1+0.4*k, hy=-HIP+8*k, f1x=15+20*k, f2x=-15-11*k, f2y=-2*k, tw=k*1.2, hx=5*k,
-            thrust=st == 'strike' and max(0, 1-e.t/0.2) or 0, rate=50, exact=st == 'strike'})
+    -- tajo de arriba abajo: la hoja baja desde donde la armó y deja su estela
+    set(P, {swA=0.28*k, armA=-0.05, armL=11+18*k, lean=0.1+0.4*k, hy=-HIP+8*k, f1x=15+20*k, f2x=-15-11*k, f2y=-2*k, tw=k*1.2, hx=5*k,
+            trail=st == 'strike' and {from=-2.5, to=0.28*k, fade=max(0, 1-e.t/0.22)} or nil, rate=50, exact=st == 'strike'})
   elseif abs(e.vx) > 20 then
     local chase = st == 'chase'
     runLegs(P, e.runPh, (chase and 21 or 12)*S.stride, chase and 15 or 8)
@@ -1208,7 +1214,7 @@ local HINT = {
   attack = {kb='X: estocada. Si insistes, el rival para y responde:\nrómpele la guardia o párale tú el golpe', pad='Botón X: estocada. Si insistes, el rival para y responde:\nrómpele la guardia o párale tú el golpe', touch='ESPADA: si insistes, el rival para y responde:\nrómpele la guardia o párale tú el golpe'},
   double = {kb='En el aire, salta otra vez', pad='En el aire, salta otra vez', touch='En el aire, salta otra vez'},
   wall   = {kb='Pégate al muro y salta\nde pared en pared', pad='Pégate al muro y salta\nde pared en pared', touch='Pégate al muro y salta\nde pared en pared'},
-  parry  = {kb='V: parada justo antes del golpe, y responde con X.\nSi el destello es azul, es un amago: espera al rojo', pad='Botón Y: parada justo antes del golpe, y responde con X.\nSi el destello es azul, es un amago: espera al rojo', touch='PARADA justo antes del golpe, y responde con ESPADA.\nSi el destello es azul, es un amago: espera al rojo'},
+  parry  = {kb='V: parada cuando brille su espada, y responde con X.\nMantenla pulsada para cubrirte', pad='Botón Y: parada cuando brille su espada, y responde con X.\nMantenlo pulsado para cubrirte', touch='PARADA cuando brille su espada, y responde con ESPADA.\nMantenla pulsada para cubrirte'},
   dash   = {kb='C: carrera. Salta, vuelve a saltar\ny cruza con ella el vacío', pad='Botón B: carrera. Salta, vuelve a saltar\ny cruza con ella el vacío', touch='CARRERA: salta, vuelve a saltar\ny cruza con ella el vacío'},
   boss   = {kb='El Alguacil guarda la puerta', pad='El Alguacil guarda la puerta', touch='El Alguacil guarda la puerta'},
   archer = {kb='El ballestero avisa antes de tirar:\nesquiva, corta el virote o devuélvelo con la parada', pad='El ballestero avisa antes de tirar:\nesquiva, corta el virote o devuélvelo con la parada', touch='El ballestero avisa antes de tirar:\nesquiva, corta el virote o devuélvelo con la parada'},
@@ -1360,6 +1366,16 @@ function A.drawWorld(G, ui, t)
         else
           lg.setColor(0.75, 0.88, 1); lg.rectangle('fill', bx, by, bw*e.guard/e.gmax, 4, 2, 2)
         end
+      end
+      if (e.tell or 0) > 0 and e.state == 'windup' then
+        -- destello de aviso en la hoja armada: ahora vale parar
+        local k = e.tell/0.3
+        local gx, gy = e.x+e.w/2 - e.face*16, e.y - 30
+        local r = 10 + 26*(1-k)
+        lg.setColor(1, 0.97, 0.8, k); lg.setLineWidth(2.5)
+        lg.line(gx-r, gy, gx+r, gy); lg.line(gx, gy-r, gx, gy+r)
+        lg.setLineWidth(1.5); lg.line(gx-r*0.5, gy-r*0.5, gx+r*0.5, gy+r*0.5); lg.line(gx-r*0.5, gy+r*0.5, gx+r*0.5, gy-r*0.5)
+        lg.setColor(1, 1, 1, k); lg.circle('fill', gx, gy, 3.5*k+1)
       end
       if e.shout and (e.shoutT or 0) > 0 then
         E.bubble(A, e.x+e.w/2, e.y-48, e.x+e.w/2, e.y-14, e.shout, {shout=true, a=clamp01(e.shoutT*4)})
