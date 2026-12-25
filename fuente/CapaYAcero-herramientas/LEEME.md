@@ -142,3 +142,10 @@ Pedro encontró «cutres» los dibujos por código de la 2.10 (la ropa tendida, 
   arrow (flecha de objetivo), scroll (cinta del cronista, en tres trozos: extremos y centro estirado).
 - `K.icon` dibuja un icono sin la luz de la escena; `K.ropeLine` tiende la soga pintada entre dos puntos (andamios, soga de la campana
   y sogas para deslizarse). Si falta la lámina, todo vuelve al dibujo por código de la 2.10.
+
+## 2.12: capítulo más largo
+
+Pedro lo terminó en 3:49. Tres rejas nuevas antes de la torre (`h1` en la casa alta, `h2` antes de los ballesteros, `h3` en la puerta
+de la torre) y refuerzos: una reja con `wave={...}` suelta una segunda tanda cuando cae el último de la primera (game.lua, suceso
+`wave`). Más guardias y alabarderos tras la torre. De noche, si el jugador se entretiene en un tejado, caen perseguidores a su
+espalda (cap1.lua, `C.chaseT`, hasta 5). El alguacil no se toca: a Pedro le pareció bien de dificultad.

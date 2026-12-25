@@ -141,6 +141,10 @@ C.on = {
     if C.blocks % 4 == 3 then E.note('Párale la espada cuando grite y contraataca', 4.5) end
   end,
   parry = function(G, E, e) if e and e.boss then C.blocks = 0 end end,
+  wave = function(G, E, s)
+    S.play('bell', 0.25, 1.6)
+    E.say('GUARDIA', ({h1='¡A mí, compañeros!', h2='¡Que no pase!', h3='¡Guardad la torre!', g1='¡Más hombres, aquí!', g2='¡Cerrad el paso!'})[s.name] or '¡Refuerzos!')
+  end,
   fase3 = function(G, E) E.q = {}; E.say(B, '¡Se acabaron las reglas!') end,
   bossdown = function(G, E)
     C.urraca3.hidden = false
@@ -165,6 +169,7 @@ function C.setup(G, E)
   C.urraca2 = E.npc('urraca', 11760, -380, 'idle', -1); C.urraca2.hidden = true   -- la guía de la huida
   C.gi, C.climb = nil, {}
   C.nightT, C.bellT = 0, 0
+  C.chaseT, C.chaseN = 0, 0
   -- vida en los tejados: palomas, gatos y ropa tendida, repartidos por los tejados del nivel
   C.birds, C.cats, C.lines, C.lofts = {}, {}, {}, {}
   local roofs = {}
@@ -213,6 +218,27 @@ function C.update(G, E, dt)
   if G.night then
     C.nightT = C.nightT + dt; C.bellT = C.bellT - dt
     if C.bellT <= 0 then C.bellT = 5 + (C.nightT*7 % 4); S.play('bell', 0.12 + (C.nightT % 3)*0.03, 1.25 + (C.nightT*3 % 5)*0.09) end
+  end
+  -- la persecución: de noche, si te entretienes en un tejado, saltan guardias a tu espalda
+  if G.night and p.ground and not p.dead and pcx0 > 11500 and pcx0 < 20800 and not (pcx0 > 13900 and pcx0 < 14920) and not (pcx0 > 17780 and pcx0 < 18600) then
+    C.chaseT = (C.chaseT or 0) + dt
+    if C.chaseT > 9 and (C.chaseN or 0) < 5 then
+      local live = 0
+      for _, e in ipairs(G.enemies) do if e.chaser and e.state ~= 'dead' then live = live + 1 end end
+      for _, sd in ipairs(G.L.solids) do
+        if live < 2 and sd.kind == 'roof' and pcx0 > sd.x and pcx0 < sd.x+sd.w and abs(feet0-sd.y) < 6 then
+          local sx = max(sd.x+50, min(sd.x+sd.w-50, pcx0-360))
+          if abs(sx-pcx0) > 180 then
+            local e = G.addEnemy({x=sx, y=sd.y, kind='guard', minX=sd.x+24, maxX=sd.x+sd.w-24})
+            e.y = e.y - 520; e.ground = false; e.vy = 200; e.state = 'chase'; e.alert = 0.8; e.chaser = true
+            C.chaseN = (C.chaseN or 0) + 1; C.chaseT = 0
+            if E.once('chase') then E.say('GUARDIA', '¡Ahí va! ¡Por los tejados!') end
+          end
+          break
+        end
+      end
+      if C.chaseT > 9 then C.chaseT = 6 end
+    end
   end
   -- palomas que levantan el vuelo y gatos que se escabullen cuando te acercas
   for _, b in ipairs(C.birds) do

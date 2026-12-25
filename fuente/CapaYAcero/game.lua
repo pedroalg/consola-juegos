@@ -114,6 +114,15 @@ local function updatePlatforms(dt)
       local alive = false
       if s.lever then alive = not G.flags[s.lever]
       else for _, e in ipairs(G.enemies) do if e.zone == s.zone and e.state ~= 'dead' then alive = true; break end end end
+      if not alive and s.wave and not s.waved then
+        -- refuerzos: caen al tejado cuando cae el último de la primera tanda, y la reja sigue cerrada
+        s.waved = true; alive = true
+        for _, d in ipairs(s.wave) do
+          local e = G.addEnemy({x=d.x, y=d.y, kind=d.kind, zone=s.zone, minX=d.minX or s.x-460, maxX=d.maxX or s.x-30})
+          e.y = e.y - 520; e.ground = false; e.vy = 200; e.state = 'chase'; e.alert = 0.8
+        end
+        E.event('wave', s)
+      end
       if not alive then s.open = true; s.gone = true; s.openT = 0; G.shake = max(G.shake, 6); S.play('gate', 0.8) end
     elseif s.openT then
       s.openT = min(1, s.openT + dt*1.4)
@@ -179,7 +188,7 @@ end
 function G.reset()
   for _, s in ipairs(L.solids) do
     s.bx, s.by = s.bx or s.x, s.by or s.y
-    s.x, s.y = s.bx, s.by; s.gone = false; s.ct = nil; s.open = nil; s.openT = nil
+    s.x, s.y = s.bx, s.by; s.gone = false; s.ct = nil; s.open = nil; s.openT = nil; s.waved = nil
   end
   G.p = newPlayer()
   G.enemies = {}

@@ -23,10 +23,14 @@ L.solids = {
   {x=2920, y=520, w=540,  h=D, kind='roof', wall='stone', ivy=false},
   {x=3080, y=40,  w=160,  h=360, kind='arch'},                                -- torre con pasadizo
   {x=3460, y=160, w=740,  h=D, kind='roof', wall='brick'},                    -- casa alta
+  {x=3800, y=-420, w=160, h=460, kind='arch'},                                -- primera reja: dos corchetes y un refuerzo
+  {x=3870, y=40,  w=40,   h=120, kind='gate', zone='b1', name='h1', wave={{x=3640, y=160, kind='guard'}}},
   {x=4800, y=300, w=600,  h=D, kind='roof', wall='plaster3'},                 -- tras la carrera
   {x=5520, y=400, w=130,  h=26, kind='balcony'},
   {x=5770, y=500, w=130,  h=26, kind='balcony'},
   {x=6000, y=600, w=700,  h=D, kind='roof', wall='stone'},
+  {x=6500, y=-100, w=160, h=580, kind='arch'},
+  {x=6570, y=480, w=40,   h=120, kind='gate', zone='b2', name='h2', wave={{x=6200, y=600, kind='guard'}, {x=6420, y=600, kind='archer'}}},
   -- 2. Ballesteros y andamios
   {x=6900, y=500, w=600,  h=D, kind='roof', wall='plaster1'},
   {x=7600, y=520, w=150,  h=18, kind='scaffold', oneway=true, move={dx=350, dy=0, T=4.6}, name='mp1'},
@@ -42,6 +46,7 @@ L.solids = {
   {x=11260, y=-380, w=40, h=800,  kind='tower'},
   {x=11260, y=-760, w=40, h=250,  kind='tower'},
   {x=10740, y=-800, w=520, h=40,  kind='tower'},   -- bóveda: de la torre solo se sale por la ventana
+  {x=10700, y=290, w=40, h=130, kind='gate', zone='b3', name='h3', wave={{x=10300, y=420, kind='guard'}, {x=10520, y=420, kind='guard'}}},   -- la puerta de la torre
   {x=11060, y=290,  w=200, h=16, kind='plank', oneway=true, name='p1'},
   {x=10740, y=160,  w=190, h=16, kind='plank', oneway=true, name='p2'},
   {x=11060, y=30,   w=200, h=16, kind='plank', oneway=true, name='p3'},
@@ -57,7 +62,7 @@ L.solids = {
   -- 6. La corrala: primera reja
   {x=13900, y=300, w=1020, h=D, kind='roof', wall='stone', name='Q'},
   {x=14760, y=-400, w=160, h=580, kind='arch'},
-  {x=14830, y=180, w=40, h=120, kind='gate', zone='a1', name='g1'},
+  {x=14830, y=180, w=40, h=120, kind='gate', zone='a1', name='g1', wave={{x=14250, y=300, kind='guard'}, {x=14560, y=300, kind='halberd'}}},
   -- 7. Los andamios de la obra
   {x=15020, y=320, w=150, h=18, kind='scaffold', oneway=true, move={dx=300, dy=0, T=4.4}, name='q1'},
   {x=15560, y=260, w=140, h=18, kind='scaffold', oneway=true, name='r1'},
@@ -70,7 +75,7 @@ L.solids = {
   {x=17400, y=-640, w=160, h=620, kind='arch'},
   {x=17780, y=-560, w=820, h=D+800, kind='roof', wall='brick', name='S'},
   {x=18440, y=-1240, w=160, h=560, kind='arch'},
-  {x=18510, y=-680, w=40, h=120, kind='gate', zone='a2', name='g2'},
+  {x=18510, y=-680, w=40, h=120, kind='gate', zone='a2', name='g2', wave={{x=17960, y=-560, kind='guard'}, {x=18240, y=-560, kind='guard'}}},
   -- 9. Descenso por tejas sueltas
   {x=18720, y=-500, w=110, h=16, kind='crumble', oneway=true, crumble=true, name='c6'},
   {x=18960, y=-420, w=110, h=16, kind='crumble', oneway=true, crumble=true, name='c7'},
@@ -100,6 +105,7 @@ L.hazards = {
 L.back = {
   {kind='tower',  x=2100, top=110, w=120, h=1500, wall='stone'},
   {kind='void',   x=3080, top=400, w=160, h=120},
+  {kind='void',   x=3800, top=40, w=160, h=120}, {kind='void',   x=6500, top=480, w=160, h=120},
   {kind='house',  x=5470, top=240, w=480, h=1400, wall='plaster3'},
   {kind='tower',  x=7150, top=40,  w=110, h=1500, wall='brick'},
   {kind='house',  x=9000, top=120, w=300, h=1500, wall='plaster2'},
@@ -177,14 +183,19 @@ L.checkpoints = {
 }
 L.enemies = {
   {x=2300, y=480, kind='guard'},
-  {x=3900, y=160, kind='guard'},
-  {x=4120, y=160, kind='guard'},
+  {x=3660, y=160, kind='guard', zone='b1'},
+  {x=3780, y=160, kind='guard', zone='b1'},
   {x=5200, y=300, kind='guard'},
-  {x=6400, y=600, kind='guard'},
+  {x=6250, y=600, kind='guard', zone='b2'},
+  {x=6430, y=600, kind='guard', zone='b2'},
   {x=7380, y=500, kind='archer'},
   {x=9230, y=380, kind='guard'},
-  {x=10560, y=420, kind='guard'},
+  {x=10380, y=420, kind='guard', zone='b3'},
+  {x=10540, y=420, kind='guard', zone='b3'},
+  {x=10640, y=420, kind='halberd', zone='b3'},
   {x=11980, y=-380, kind='archer'},
+  {x=12480, y=-200, kind='guard'},
+  {x=13500, y=0, kind='guard'},
   {x=11820, y=-380, kind='guard'},
   {x=12600, y=-200, kind='guard'},
   {x=12830, y=-200, kind='archer'},
@@ -193,6 +204,10 @@ L.enemies = {
   {x=14700, y=300, kind='archer', zone='a1'},
   {x=16460, y=-60, kind='archer'},
   {x=17300, y=100, kind='guard'},
+  {x=17180, y=100, kind='halberd'},
+  {x=20300, y=-40, kind='guard'},
+  {x=20520, y=-40, kind='halberd'},
+  {x=21880, y=120, kind='halberd'},
   {x=18060, y=-560, kind='guard', zone='a2'},
   {x=18280, y=-560, kind='guard', zone='a2'},
   {x=18400, y=-560, kind='archer', zone='a2'},
@@ -250,6 +265,7 @@ L.hints = {
   {x=2480, y=330, id='double'},
   {x=3350, y=250, id='wall'},
   {x=3650, y=20,  id='parry'},
+  {x=3850, y=-20, id='gate'},
   {x=4120, y=10,  id='dash'},
   {x=6560, y=440, id='archer'},
   {x=7440, y=370, id='scaffold'},
