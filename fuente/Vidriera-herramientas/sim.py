@@ -6,7 +6,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 G = os.path.join(AQUI, "..", "Vidriera") + "/"
 
 class Sim:
-    def __init__(s, w=1280, h=720, osname="OS X", safe=None):
+    def __init__(s, w=1280, h=720, osname="OS X", safe=None, red=None, seed=3):
         s.w, s.h, s.files, s.sounds = w, h, {}, []
         s.lua = L = lupa.LuaRuntime(unpack_returned_tuples=True)
         s.color, s.lw, s.font = (1,1,1,1), 1, None
@@ -14,10 +14,11 @@ class Sim:
         s.c = cairo.Context(s.surf); s.c.select_font_face("Bitstream Vera Sans")
         g = L.globals(); g.package.path = G + "?.lua"
         L.execute("""
-        love={keyboard={isDown=function() return CMD==true end},graphics={},audio={},math={},system={},window={},filesystem={},event={}}
+        love={joystick={getJoysticks=function() return PADS_ON or {} end},keyboard={isDown=function() return CMD==true end},graphics={},audio={},math={},system={},window={},filesystem={},event={}}
         jit.off() -- como en iOS
         """)
         lv = g.love
+        if red: g.package.loaded['consola.red'] = red.attach(L)
         def put(t, **k):
             for n, f in k.items(): t[n] = f
         def col(*a):
@@ -49,7 +50,7 @@ class Sim:
             paint("line")
         def newfont(path,size,h,d):
             assert os.path.exists(G+path), path
-            t = L.table(); t.size = size; t.getHeight = lambda *_: size*1.164; return t
+            t = L.table(); t.size = size; t.getHeight = lambda *_: size*1.164; t.getWidth = lambda _, x: len(x)*size*.5; return t
         def setfont(f): s.font = f.size
         def printf(txt,x,y,w,al="left"):
             txt = str(txt); s.c.set_font_size(s.font); s.c.new_path()
@@ -70,8 +71,8 @@ class Sim:
         def mesh(*_): t = L.table(); t.setTexture = lambda *_: None; return t
         put(lv.graphics, newImage=image, newMesh=mesh, newQuad=lambda *_: L.table(),
             draw=lambda d, *a: None if d is not None else 1/0, setBlendMode=lambda *_: None)
-        rng = random.Random(3); s.rng = rng
-        put(lv.math, random=lambda n=None: rng.random() if n is None else rng.randint(1,int(n)))
+        rng = random.Random(seed); s.rng = rng
+        put(lv.math, random=lambda n=None, m=None: rng.random() if n is None else rng.randint(1,int(n)) if m is None else rng.randint(int(n),int(m)))
         put(lv.system, getOS=lambda: osname)
         put(lv.window, getSafeArea=lambda: safe or (0,0,s.w,s.h))
         put(lv.filesystem, read=lambda n: s.files.get(n), write=lambda n,d: s.files.__setitem__(n,d))
@@ -88,6 +89,7 @@ class Sim:
         # deja a la vista los locales de main.lua solo para la prueba
         src = open(G+"main.lua", encoding="utf8").read() + """
         function PEEK() return state, game, showPad, menuSel, best, #parts end
+        function INFO() return mode, require('red') end
         function PADS() return padButtons() end"""
         L.execute(src); lv.load()
     def peek(s): return s.lua.globals().PEEK()
@@ -99,33 +101,73 @@ class Sim:
         s.c.identity_matrix(); s.love.draw()
         if path: s.surf.write_to_png(path)
 
-def bot(s, J=None):
-    """Coloca la pieza actual en el mejor sitio usando solo teclas."""
-    L = s.lua
-    if not hasattr(s, "plan"):
-        s.plan = L.eval("""function(g)
-          local J=require('juego'); local a=g.piece; if not a then return end
-          local bs,bx,br=1e9
-          for r=1,4 do for x=-2,11 do
-            if g:fits(a.p,r,x,a.y) then local y=a.y; while g:fits(a.p,r,x,y+1) do y=y+1 end
-              for _,c in ipairs(J.SHAPES[a.p][r]) do if y+c[2]>=1 then g.grid[y+c[2]][x+c[1]]=9 end end
-              local sum,holes,bump,full,prev=0,0,0,0
-              for cx=1,10 do local h=0 for cy=1,20 do if g.grid[cy][cx] then if h==0 then h=21-cy end elseif h>0 then holes=holes+1 end end
-                sum=sum+h if prev then bump=bump+math.abs(h-prev) end prev=h end
-              for cy=1,20 do local n=0 for cx=1,10 do if g.grid[cy][cx] then n=n+1 end end if n==10 then full=full+1 end end
-              for _,c in ipairs(J.SHAPES[a.p][r]) do if y+c[2]>=1 then g.grid[y+c[2]][x+c[1]]=nil end end
-              local sc=.51*sum+3.6*holes+.18*bump-.76*full*10*.5
-              if sc<bs then bs,bx,br=sc,x,r end end end end
-          return bx,br end""")
-    g = s.peek()[1]
-    pl = s.plan(g)
-    if not pl or g.piece is None: return
-    x, r = pl
+class Red:
+    """consola.red de mentira entre dos Sim: retardo, pérdida de mensajes rápidos y cortes."""
+    def __init__(s, delay=.02, jitter=.02, loss=.05, seed=1):
+        s.now, s.up, s.session, s.delay, s.jitter, s.loss = 0, True, 1, delay, jitter, loss
+        s.rng, s.box, s.count, s.big = random.Random(seed), ([], []), [0, 0], 0
+        s.last = [0, 0]
+    def tick(s, dt): s.now += dt
+    def cut(s): s.up = False; s.box[0].clear(); s.box[1].clear()
+    def join(s): s.up = True; s.session += 1
+    def side(s, i): return Side(s, i)
+
+class Side:
+    def __init__(s, r, i): s.r, s.i = r, i
+    def attach(s, L):
+        r, i, t = s.r, s.i, L.table()
+        def plain(v):
+            if lupa.lua_type(v) == "table": return {k: plain(x) for k, x in v.items()}
+            assert v is None or isinstance(v, (bool, int, float, str)), v
+            return v
+        def lua(v): return L.table_from({k: lua(x) for k, x in v.items()}) if isinstance(v, dict) else v
+        def send(sure):
+            def f(m):
+                if not r.up: return False
+                m = plain(m); r.count[i] += 1; r.big = max(r.big, len(repr(m)))
+                at = r.now + r.delay + r.rng.random() * r.jitter
+                if sure: at = r.last[i] = max(at, r.last[i])  # seguro: en orden
+                elif r.rng.random() < r.loss: return True
+                r.box[1-i].append((at, len(r.box[1-i]), sure, m)); return True
+            return f
+        fast = [-1]
+        def recv(*_):
+            ready = sorted(q for q in r.box[i] if q[0] <= r.now)
+            if not ready: return None
+            r.box[i].remove(ready[0]); return lua(ready[0][3])
+        t.listo = lambda: True if r.up else (False, "sin conexion")
+        t.sesion = lambda: r.session
+        t.anfitrion = lambda: i == 0
+        t.enviar, t.enviarRapido, t.recibir, t.mensajes = send(True), send(False), recv, lambda: recv
+        return t
+
+PLAN = """function(g, me)
+  local J=require('juego'); local a=me.piece; if not a then return end
+  local bs,bx,br=1e9
+  for r=1,4 do for x=-2,g.cols+1 do
+    if g:fits(a.p,r,x,a.y) then local y=a.y; while g:fits(a.p,r,x,y+1) do y=y+1 end
+      for _,c in ipairs(J.SHAPES[a.p][r]) do if y+c[2]>=1 then g.grid[y+c[2]][x+c[1]]=9 end end
+      local sum,holes,bump,full,prev=0,0,0,0
+      for cx=1,g.cols do local h=0 for cy=1,20 do if g.grid[cy][cx] then if h==0 then h=21-cy end elseif h>0 then holes=holes+1 end end
+        sum=sum+h if prev then bump=bump+math.abs(h-prev) end prev=h end
+      for cy=1,20 do local n=0 for cx=1,g.cols do if g.grid[cy][cx] then n=n+1 end end if n==g.cols then full=full+1 end end
+      for _,c in ipairs(J.SHAPES[a.p][r]) do if y+c[2]>=1 then g.grid[y+c[2]][x+c[1]]=nil end end
+      local sc=.51*sum+3.6*holes+.18*bump-.76*full*5
+      if sc<bs then bs,bx,br=sc,x,r end end end end
+  return bx,br end"""
+KEYS1 = dict(a="z", left="left", right="right", up="up")
+
+def bot(s, i=1, keys=KEYS1):
+    """Coloca la pieza del jugador i en el mejor sitio usando solo teclas."""
+    if not hasattr(s, "plan"): s.plan = s.lua.eval(PLAN)
+    g = s.peek()[1]; me = g.players[i]
+    if me is None or me.piece is None or g.clearing: return
+    x, r = s.plan(g, me)
+    if x is None: return
     for _ in range(4):
-        if g.piece.r == r: break
-        s.key("z")
-        if g.piece is None: return
-    for _ in range(12):
-        if g.piece.x == x: break
-        s.key("right" if x > g.piece.x else "left")
-    s.key("up")
+        if me.piece.r == r: break
+        s.key(keys["a"])
+    for _ in range(g.cols):
+        if me.piece.x == x: break
+        s.key(keys["right"] if x > me.piece.x else keys["left"])
+    s.key(keys["up"])
