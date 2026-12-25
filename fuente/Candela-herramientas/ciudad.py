@@ -9,12 +9,14 @@ from texturas import CEL
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Candela', 'datos')
 F = np.dtype([('p', '<f4', 3), ('n', 'u1', 4), ('c', 'u1', 4), ('uv', '<f4', 2)])
 R = np.random.default_rng(21)
-X = [30, 104, 170, 246, 318, 390]; Y = [30, 84, 138, 198, 252]
+# El centro de Madrid, enderezado en cuadrícula. Calles de oeste a este: Cuesta de la Vega, Bailén, Preciados y Carretas, Montera y Sevilla,
+# paseo del Prado, Alfonso XII, Menéndez Pelayo y Doctor Esquerdo. De norte a sur: Gran Vía, Arenal y Alcalá, Mayor y San Jerónimo, Atocha, las Rondas y el paseo del río.
+X = [30, 96, 162, 234, 300, 372, 438, 510]; Y = [30, 90, 150, 210, 270, 324]
 HR, AC, Z = 6.2, 3.2, .15                                     # media calzada, ancho de acera y altura del bordillo
-QUITA_V = {(1, 3)}                                             # tramo vertical x=X[i] entre Y[j] e Y[j+1] que no existe
-QUITA_H = {(2, 2)}                                             # tramo horizontal y=Y[j] entre X[i] y X[i+1]
+QUITA_V = {(4, 4)}                                             # tramo vertical x=X[i] entre Y[j] e Y[j+1] que no existe
+QUITA_H = {(2, 2), (5, 1), (5, 2)}                                             # tramo horizontal y=Y[j] entre X[i] y X[i+1]
 SOL = np.array([.46, .42, .78]); SOL /= np.linalg.norm(SOL)
-COSTA, PLAYA = 268., 180.                                      # borde del paseo; a la derecha de PLAYA hay arena, a la izquierda muelle
+COSTA, PLAYA = Y[-1]+HR+9.8, -999.; EX0, EY0, EX1, EY1 = -40, -44, X[-1]+90, Y[-1]+76; BUS = [0, 0]                                        # borde del paseo; a la derecha de PLAYA hay arena, a la izquierda muelle
 u = lambda a, b: R.uniform(a, b)
 elige = lambda l: l[R.integers(len(l))]
 
@@ -255,6 +257,52 @@ def manzana(k, x0, y0, x1, y1, tipo):
         for kf in range(4): af = kf*np.pi/2+np.pi/4; fx, fy = cx+np.cos(af)*9, cy+4+np.sin(af)*7; m.pon(FA, fx, fy, Z, af+np.pi); circ.append((fx, fy, .14))
         for i in range(5): props.append(('mesa', a[0]+4+i*3.2, a[1]+31+(i % 2)*2.2, 0))
         for i in range(4): props.append(('maceta', cx-6+i*4, iy+27, 0))
+    elif tipo in ('parque', 'jardin'):                         # el Retiro (con estanque), el Botánico y la plaza de España
+        plano('hierba', a[0], a[1], a[2], a[3], Z+.012); cx, cy = (x0+x1)/2, (y0+y1)/2; libres = []
+        plano('paseo', cx-2.2, a[1], cx+2.2, a[3], Z+.02, esc=8.); libres.append((cx-3.4, a[1], cx+3.4, a[3]))
+        for yy in ([cy] if tipo == 'jardin' else [a[1]+H*.12, a[1]+H*.56, a[1]+H*.84]): plano('paseo', a[0], yy-2, a[2], yy+2, Z+.02, esc=8.); libres.append((a[0], yy-3.2, a[2], yy+3.2))
+        if tipo == 'parque':
+            e0, e1, f0, f1 = cx-17, cx+17, a[1]+H*.20, a[1]+H*.46; libres.append((e0-5, f0-9, e1+5, f1+5))
+            plano('paseo', e0-4, f0-8, e1+4, f1+4, Z+.02, esc=8.)
+            m.caja(e0-.5, f0-.5, Z, e1+.5, f1+.5, Z+.38, '#e6dfcc', ao=1.); cajas.append((e0-.5, f0-.5, e1+.5, f1+.5))
+            m.quad([(e0, f0, Z+.39), (e1, f0, Z+.39), (e1, f1, Z+.39), (e0, f1, Z+.39)], None, '#2a7186', n=(0, 0, 1), ao=1.)
+            for i in range(3): bx, by = u(e0+4, e1-4), u(f0+4, f1-4); m.caja(bx-.9, by-.35, Z+.39, bx+.9, by+.35, Z+.62, elige(['#f4f1ea', '#c8482f', '#2f6f9a']))
+            t = Trozo()                                        # el monumento: columnata en media luna y la estatua
+            for i in range(9): an = np.pi*(1.08+.84*i/8); px, py = cx+np.cos(an)*13, f0-1+np.sin(an)*6.5; t.caja(px-.45, py-.45, Z, px+.45, py+.45, Z+5.2, '#efe9da', 'piedra'); cajas.append((px-.45, py-.45, px+.45, py+.45))
+            t.caja(cx-13.6, f0-7.9, Z+5.2, cx+13.6, f0-6.3, Z+5.9, '#efe9da', 'piedra'); t.caja(cx-2.2, f0-5.2, Z, cx+2.2, f0-2.2, Z+7.5, '#e9e2d0', 'piedra'); cajas.append((cx-2.2, f0-5.2, cx+2.2, f0-2.2))
+            t.caja(cx-1.4, f0-4.2, Z+7.5, cx+1.4, f0-3.2, Z+9.6, '#5d6b58'); t.caja(cx-.5, f0-4.4, Z+9.6, cx+.5, f0-3.0, Z+11.2, '#5d6b58'); b.append((t, (cx-14, f0-8, cx+14, f0-2, 11.)))
+            for i in range(6): sx_ = e0+3+i*(e1-e0-6)/5; m.pon(BA, sx_, f1+2.2, Z, np.pi); cajas.append((sx_-.9, f1+1.9, sx_+.9, f1+2.5))
+        else:
+            t = Trozo(); t.caja(cx-1.6, cy-1.6, Z, cx+1.6, cy+1.6, Z+3.2, '#e9e2d0', 'piedra'); t.caja(cx-.7, cy-.7, Z+3.2, cx+.7, cy+.7, Z+8.5, '#d9d2c0', 'piedra'); t.caja(cx-.5, cy-.5, Z+8.5, cx+.5, cy+.5, Z+10., '#5d6b58')
+            b.append((t, (cx-1.6, cy-1.6, cx+1.6, cy+1.6, 10.))); cajas.append((cx-1.6, cy-1.6, cx+1.6, cy+1.6)); libres.append((cx-6, cy-6, cx+6, cy+6)); plano('paseo', cx-5, cy-5, cx+5, cy+5, Z+.021, esc=8.)
+        for _ in range(int(W*H/(75 if tipo == 'parque' else 55))):
+            qx, qy = u(a[0]+1.5, a[2]-1.5), u(a[1]+1.5, a[3]-1.5)
+            if not any(l[0] < qx < l[2] and l[1] < qy < l[3] for l in libres): en_arbol(b, qx, qy, u(.9, 1.3))
+        for yy in np.arange(a[1]+12, a[3]-6, 21.): m.pon(BA, cx+2.9, yy, Z, np.pi/2); cajas.append((cx+2.6, yy-.9, cx+3.2, yy+.9)); m.pon(FA, cx-2.7, yy+9, Z, 0); circ.append((cx-2.7, yy+9, .14))
+    elif tipo == 'plazamayor':                                 # cuatro lados de soportales rojos y la estatua en medio
+        t_, g = 10., 7.; cx, cy = (x0+x1)/2, (y0+y1)/2; ROJO = '#b9583f'
+        for q in ((a[0], a[1], cx-g/2, a[1]+t_), (cx+g/2, a[1], a[2], a[1]+t_), (a[0], a[3]-t_, cx-g/2, a[3]), (cx+g/2, a[3]-t_, a[2], a[3]),
+                  (a[0], a[1]+t_, a[0]+t_, cy-g/2), (a[0], cy+g/2, a[0]+t_, a[3]-t_), (a[2]-t_, a[1]+t_, a[2], cy-g/2), (a[2]-t_, cy+g/2, a[2], a[3]-t_)): anade(*q, 4, 'centro', 'NSEO', 'teja', ROJO, k)
+        plano('plaza', a[0], a[1], a[2], a[3], Z+.012, esc=6.)
+        tt = Trozo(); tt.caja(cx-1.7, cy-1.0, Z, cx+1.7, cy+1.0, Z+2.8, '#e2dccb', 'piedra'); tt.caja(cx-1.2, cy-.35, Z+2.8, cx+1.2, cy+.35, Z+4.2, '#4f5d4c'); tt.caja(cx-.3, cy-.3, Z+4.2, cx+.3, cy+.3, Z+5.4, '#4f5d4c')
+        b.append((tt, (cx-1.7, cy-1, cx+1.7, cy+1, 5.4))); cajas.append((cx-1.7, cy-1.0, cx+1.7, cy+1.0))
+        for sx in (-1, 1):
+            for sy in (-1, 1): fx, fy = cx+sx*9, cy+sy*7; m.pon(FA, fx, fy, Z, 0); circ.append((fx, fy, .14))
+        for i in range(4): props.append(('mesa', a[0]+t_+3+i*3.4, a[1]+t_+2.2, 0)); props.append(('mesa', a[2]-t_-3-i*3.4, a[3]-t_-2.2, 0))
+    elif tipo in ('palacio', 'museo'):                         # un gran edificio de piedra con jardines delante
+        plano('plaza' if tipo == 'palacio' else 'hierba', a[0], a[1], a[2], a[3], Z+.012, esc=6.); cx, cy = (x0+x1)/2, (y0+y1)/2
+        if tipo == 'palacio':
+            anade(a[0]+1, a[1]+2, a[0]+25, a[3]-2, 3, 'iglesia', 'NSEO', 'teja', '#ebe7db', k); anade(a[0]+25, a[1]+2, a[0]+33, a[1]+11, 3, 'iglesia', 'NSEO', 'teja', '#ebe7db', k); anade(a[0]+25, a[3]-11, a[0]+33, a[3]-2, 3, 'iglesia', 'NSEO', 'teja', '#ebe7db', k)
+            gx0, gx1 = a[0]+37, a[2]-1
+            for sy in (-1, 1):
+                gy0, gy1 = sorted((cy+sy*4, cy+sy*(H/2-AC-2))); m.caja(gx0-.25, gy0-.25, Z, gx1+.25, gy1+.25, Z+.22, '#d9cdb4', ao=.9); sq('hierba', [(gx0, gy0, Z+.235), (gx1, gy0, Z+.235), (gx1, gy1, Z+.235), (gx0, gy1, Z+.235)]); cajas.append((gx0-.25, gy0-.25, gx1+.25, gy1+.25))
+                for fx in (.25, .75): en_arbol(b, gx0+(gx1-gx0)*fx, (gy0+gy1)/2, 1.05)
+            sx_ = (gx0+gx1)/2; tt = Trozo(); tt.caja(sx_-1.2, cy-1.2, Z, sx_+1.2, cy+1.2, Z+3.4, '#e2dccb', 'piedra'); tt.caja(sx_-.8, cy-.3, Z+3.4, sx_+.8, cy+.3, Z+4.9, '#4f5d4c'); b.append((tt, (sx_-1.2, cy-1.2, sx_+1.2, cy+1.2, 4.9))); cajas.append((sx_-1.2, cy-1.2, sx_+1.2, cy+1.2))
+        else:
+            anade(a[0]+5, cy-9, a[2]-5, cy+7, 2, 'iglesia', 'NSEO', 'teja', '#e6dccb', k); anade(cx-7, cy-13, cx+7, cy-9, 3, 'iglesia', 'NSEO', 'teja', '#e6dccb', k)
+            plano('paseo', a[0], cy+9, a[2], cy+13, Z+.02, esc=8.)
+            for s_ in np.arange(a[0]+4, a[2]-3, 7.): en_arbol(b, s_, a[3]-3, 1.05); en_arbol(b, s_, a[1]+3, 1.05)
+            tt = Trozo(); tt.caja(cx-1, cy+10, Z, cx+1, cy+12, Z+2.2, '#e2dccb', 'piedra'); tt.caja(cx-.45, cy+10.5, Z+2.2, cx+.45, cy+11.5, Z+4., '#4f5d4c'); b.append((tt, (cx-1, cy+10, cx+1, cy+12, 4.))); cajas.append((cx-1, cy+10, cx+1, cy+12))
     elif tipo == 'mercado':
         xm = a[0]+(a[2]-a[0])*.52
         m.caja(a[0]+1, a[1]+3, Z, xm-1, a[3]-3, Z+.02, '#ffffff', 'pista', 'T', 1.)
@@ -289,31 +337,37 @@ def manzana(k, x0, y0, x1, y1, tipo):
                 b.append((t, (cx, cy, cx+6, cy+2.45, n*2.5))); cajas.append((cx, cy, cx+6, cy+2.45))
                 if R.random() < .4: props.append(('caja', cx+u(0, 6), cy-1.2, u(0, 3)))
         for i in range(5): aparca.append((a[2]-10+(i % 2)*0, a[1]+3+i*3, 0.))
+        BUS[0], BUS[1] = a[2]-6.6, a[1]+13.6
     # mobiliario de la acera
     for (px, py, dx, dy, L, nx, ny) in ((x0, y0, 1, 0, W, 0, 1), (x0, y1, 1, 0, W, 0, -1), (x0, y0, 0, 1, H, 1, 0), (x1, y0, 0, 1, H, -1, 0)):
         n = max(1, int((L-14)/8.5)); 
         for i in range(n+1):
             s = 7+(L-14)*i/n; qx, qy = px+dx*s+nx*.72, py+dy*s+ny*.72
             if i % 3 == 0: m.pon(FA, qx, qy, Z, np.arctan2(-ny, -nx)); circ.append((qx, qy, .14)); props.append(('cubo', qx+dx*1.1, qy+dy*1.1, 0)) if R.random() < .5 else None
-            elif tipo not in ('puerto', 'centro') or R.random() < .3: (en_palmera if tipo == 'playa' else en_arbol)(b, qx, qy, *(() if tipo == 'playa' else (.8,)))
+            elif tipo not in ('puerto', 'centro', 'plazamayor') or R.random() < .3: en_arbol(b, qx, qy, .8)
             elif tipo == 'centro': props.append(('maceta', qx, qy, 0))
     b.append((m, None)); return b
 
 # manzanas
-TIPO = {(0, 0): 'viejo', (1, 0): 'viejo', (2, 0): 'viejo', (3, 0): 'centro', (4, 0): 'lomas', (0, 1): 'viejo', (1, 1): 'viejo', (2, 1): 'plaza', (3, 1): 'centro', (4, 1): 'lomas',
-        (0, 2): 'mixto', (1, 2): 'mercado', (3, 2): 'centro', (4, 2): 'mixto', (0, 3): 'puerto', (2, 3): 'playa', (3, 3): 'playa', (4, 3): 'playa'}
+TIPO = {(0, 0): 'jardin', (1, 0): 'centro', (2, 0): 'centro', (3, 0): 'centro', (4, 0): 'centro', (5, 0): 'parque', (6, 0): 'lomas',
+        (0, 1): 'palacio', (1, 1): 'viejo', (2, 1): 'plaza', (3, 1): 'centro', (4, 1): 'museo', (6, 1): 'lomas',
+        (0, 2): 'viejo', (1, 2): 'plazamayor', (3, 2): 'viejo', (4, 2): 'jardin', (6, 2): 'mixto',
+        (0, 3): 'viejo', (1, 3): 'viejo', (2, 3): 'viejo', (3, 3): 'centro', (4, 3): 'mixto', (5, 3): 'lomas', (6, 3): 'mixto',
+        (0, 4): 'mixto', (1, 4): 'mercado', (2, 4): 'mixto', (3, 4): 'puerto', (5, 4): 'mixto', (6, 4): 'mixto'}
+OCUPA = {(2, 1): (1, 2), (5, 0): (1, 3), (3, 4): (2, 1)}        # manzanas que ocupan más de un hueco (ancho, alto)
 sueltos = {}; rects = []
 for (i, j), t in TIPO.items():
-    x1 = X[i+1] if t != 'puerto' else X[2]; y1 = Y[j+1] if t != 'plaza' else Y[3]
+    di, dj = OCUPA.get((i, j), (1, 1)); x1, y1 = X[i+di], Y[j+dj]
     r = (X[i]+HR, Y[j]+HR, x1-HR, y1-HR); k = len(rects); rects.append(r); sueltos[k] = manzana(k, *r, t)
 # cinturón de casas alrededor
 K0 = len(rects); xa, xb, ya, yb = X[0]-HR, X[-1]+HR, Y[0]-HR, Y[-1]+HR
-bel = [('N', a, b_) for a, b_ in ((-14, 66), (66, 138), (138, 210), (210, 284), (284, 356), (356, 436))]+[(s, a, b_) for s in 'OE' for a, b_ in ((ya-AC, 84), (84, 138), (138, 198), (198, yb))]
-plano('acera', -40, ya-AC, xa, yb, Z); plano('acera', xb, ya-AC, 460, yb, Z); plano('acera', -40, -44, 460, ya-AC, Z)
+cn = list(np.arange(-14., xb+30, 72.))+[xb+46]; ce = [ya-AC]+Y[1:-1]+[yb]
+bel = [('N', a, b_) for a, b_ in zip(cn[:-1], cn[1:])]+[(s, a, b_) for s in 'OE' for a, b_ in zip(ce[:-1], ce[1:])]
+plano('acera', EX0, ya-AC, xa, yb, Z); plano('acera', xb, ya-AC, EX1, yb, Z); plano('acera', EX0, EY0, EX1, ya-AC, Z)
 plano('acera', xa, ya-AC, xb, ya, Z)
 for P, n in (([(xa, ya, Z), (xb, ya, Z), (xb, ya, 0), (xa, ya, 0)], (0, 1, 0)), ([(xa, ya, Z), (xa, yb, Z), (xa, yb, 0), (xa, ya, 0)], (1, 0, 0)), ([(xb, ya, Z), (xb, yb, Z), (xb, yb, 0), (xb, ya, 0)], (-1, 0, 0))): sq('acera', P, (.8, .8, .8), 4., n)
 for lado, p0, p1 in bel:
-    k = len(rects); b = []; m = Trozo(); est = ('viejo' if (p0+p1)/2 < 240 else 'mixto') if lado == 'N' else 'mixto' if lado == 'O' else 'playa'
+    k = len(rects); b = []; m = Trozo(); est = ('centro' if (p0+p1)/2 < X[5] else 'mixto') if lado == 'N' else 'viejo' if lado == 'O' else 'mixto'
     if lado == 'N':
         r = (p0, ya-AC-34, p1, ya); f = [(p0, ya-AC-14, p1, ya-AC, 'S'), (p0, ya-AC-32, p1, ya-AC-17, 'S')]
         for s in np.arange(max(p0, xa+4), min(p1, xb-4), 9.): c = round(s/9) % 3; (m.pon(FA, s, ya-.72, Z, np.pi/2), circ.append((s, ya-.72, .14))) if c == 0 else en_arbol(b, s, ya-.72, .8)
@@ -326,29 +380,26 @@ for lado, p0, p1 in bel:
         for q, cal in hilera(a0, b0, a1, b1, est, k, l, None, 2.5, lado == 'N'): anade(*q, int(R.integers(2, 5)), est, l, manz=k)
     b.append((m, None)); rects.append(r); sueltos[k] = b
 
-# costa: paseo, muelle, playa y mar
-k = len(rects); b = []; m = Trozo(); rects.append((-40, yb, PLAYA, 300)); plano('acera', -40, yb, PLAYA, 276, Z, (.92, .92, .94), 6.)
-sq('acera', [(-40, 276, Z), (PLAYA, 276, Z), (PLAYA, 276, -2), (-40, 276, -2)], (.6, .6, .6), 4., (0, 1, 0)); sq('acera', [(xa, yb, Z), (xb, yb, Z), (xb, yb, 0), (xa, yb, 0)], (.8, .8, .8), 4., (0, -1, 0))
-sq('acera', [(PLAYA, 268, Z), (PLAYA, 276, Z), (PLAYA, 276, -2), (PLAYA, 268, -2)], (.7, .7, .7), 4., (1, 0, 0))
-for gx in (74, 118): t = Trozo(); t.pon(GR, gx, 267, Z); b.append((t, (gx-4.5, 257, gx+4.5, 277, 17))); [cajas.append((gx+x-.7, 267+y-.5, gx+x+.7, 267+y+.5)) for x in (-4, 4) for y in (-3, 3)]
-t = Trozo(); t.pon(FO, 34, 269, Z); b.append((t, (31, 266, 37, 272, 16))); circ.append((34, 269, 2.5))
-for i in range(9): bx = 44+i*15; m.caja(bx-.2, 275, 0, bx+.2, 275.4, .75, '#33363b'); circ.append((bx, 275.2, .3))
-for i in range(7): m.pon(BC[i % 3], 50+i*17+u(-2, 2), 279.5+u(0, 1.5), -.65, u(-.2, .2)+(np.pi if R.random() < .5 else 0), 1.25)
-for i in range(6): props.append(('caja', 94+u(-6, 6), 262+u(-3, 4), u(0, 3)))
-for i in range(4): cx = 134+i*7.5; t = Trozo(); t.caja(cx, 262, Z, cx+6, 264.45, Z+2.45, elige(['#c8482f', '#2f6f9a', '#d8962a']), 'contenedor'); b.append((t, (cx, 262, cx+6, 264.45, 2.6))); cajas.append((cx, 262, cx+6, 264.45))
-for s in np.arange(34, 176, 27): m.pon(FA, s, yb+.72, Z, -np.pi/2); circ.append((s, yb+.72, .14))
-b.append((m, None)); sueltos[k] = b
-for x0, x1 in ((PLAYA, 250), (250, 320), (320, 460)):
-    k = len(rects); b = []; m = Trozo(); rects.append((x0, yb, x1, 300))
-    plano('paseo', x0, yb, x1, COSTA, Z, esc=8.); m.caja(x0, COSTA-.35, 0, x1, COSTA, .55, '#efe6d2')
-    for s in np.arange(x0+4, min(x1, 404), 9.): en_palmera(b, s, yb+1.0) if int(s) % 2 else (m.pon(FA, s, yb+.72, Z, -np.pi/2), circ.append((s, yb+.72, .14)))
-    for s in np.arange(x0+8, min(x1, 400), 13.): m.pon(BA, s, COSTA-1.3, Z, np.pi); cajas.append((s-.9, COSTA-1.6, s+.9, COSTA-1.0))
-    for s in np.arange(x0+4, min(x1, 408), 5.2):
-        if R.random() < .75: yy = u(272, 281); xs_ = s+u(-.8, .8); t = Trozo(); t.pon(SO[R.integers(4)], xs_, yy, altura(300, yy), u(-.4, .4)); b.append((t, (xs_-1.5, yy-1.5, xs_+1.5, yy+1.5, 2.5)))
+# el río: el paseo de Madrid Río, la ribera y el Manzanares; al otro lado, la Casa de Campo
+sq('acera', [(xa, yb, Z), (xb, yb, Z), (xb, yb, 0), (xa, yb, 0)], (.8, .8, .8), 4., (0, -1, 0))
+for x0 in np.arange(EX0, EX1, 70.):
+    x1 = min(x0+70, EX1); k = len(rects); b = []; m = Trozo(); rects.append((x0, yb, x1, COSTA+30))
+    plano('paseo', x0, yb, x1, COSTA, Z, esc=8.)
+    for s in np.arange(x0+4, x1-1, 9.):
+        if not xa+4 < s < xb-4: continue
+        if int(s/9) % 2: en_arbol(b, s, yb+1.0, .9)
+        else: m.pon(FA, s, yb+.72, Z, -np.pi/2); circ.append((s, yb+.72, .14))
+    for s in np.arange(x0+8, x1-2, 13.): m.pon(BA, s, COSTA-1.3, Z, np.pi); cajas.append((s-.9, COSTA-1.6, s+.9, COSTA-1.0))
+    for s in np.arange(x0+5, x1-2, 11.): en_arbol(b, s+u(-2, 2), COSTA+u(2.5, 7), u(.95, 1.25))
     b.append((m, None)); sueltos[k] = b
-for i in range(28): x0, x1 = PLAYA+i*10, PLAYA+(i+1)*10; sq('arena', [(x0, COSTA, Z), (x1, COSTA, Z), (x1, 300, Z-32*.05), (x0, 300, Z-32*.05)], esc=8., n=(0, .05, 1))
-# chiringuito en la playa
-anade(286, 271, 296, 277, 1, 'chiringuito', 'NSEO', 'grava', '#ffffff', len(rects)-2)
+for x0 in np.arange(EX0-120, EX1+120, 10.):
+    sq('hierba', [(x0, COSTA, Z), (x0+10, COSTA, Z), (x0+10, COSTA+11, Z-11*.05), (x0, COSTA+11, Z-11*.05)], esc=8., n=(0, .05, 1))
+    sq('arena', [(x0, COSTA+11, Z-11*.05), (x0+10, COSTA+11, Z-11*.05), (x0+10, COSTA+32, Z-32*.05), (x0, COSTA+32, Z-32*.05)], esc=8., n=(0, .05, 1))
+plano('hierba', EX0-120, COSTA+50, EX1+120, COSTA+140, .5, esc=8., paso=60); sq('acera', [(EX0-120, COSTA+50, .5), (EX1+120, COSTA+50, .5), (EX1+120, COSTA+50, -2), (EX0-120, COSTA+50, -2)], (.6, .6, .6), 4., (0, -1, 0))
+for x0 in np.arange(EX0, EX1, 70.):
+    k = len(rects); b = []; rects.append((x0, COSTA+50, x0+70, COSTA+70))
+    for s in np.arange(x0+3, x0+70, 6.5): en_arbol(b, s+u(-1.5, 1.5), COSTA+u(53, 64), u(1.1, 1.5))
+    sueltos[k] = b
 
 # Edificios ---------------------------------------------------------------------------------
 def dentro(px, py, z, yo):
@@ -543,13 +594,13 @@ def puerta(tipo, x, y, lado, color):                          # toldo y felpudo 
     a, b = x-tx*.9+nx_*.1, y-ty*.9+ny_*.1; c, d = x+tx*.9+nx_*1.3, y+ty*.9+ny_*1.3
     m.quad([(min(a, c), min(b, d), Z+.012), (max(a, c), min(b, d), Z+.012), (max(a, c), max(b, d), Z+.012), (min(a, c), max(b, d), Z+.012)], None, color, n=(0, 0, 1), ao=1.)
     rects.append((x-3, y-3, x+3, y+3)); sueltos[k] = [(m, None)]; puertas.append((tipo, x+nx_*.9, y+ny_*.9, nx_, ny_))
-for n_, t in enumerate(('super', 'joyeria', 'banco')): interior(t, 443, 14+46*n_)
-puerta('super', 146, Y[1]-HR-AC, 'S', '#2f8f5a'); puerta('joyeria', 282, Y[2]-HR-AC, 'S', '#8e2434'); puerta('banco', 282, Y[1]-HR-AC, 'S', '#2f5f8f')
+for n_, t in enumerate(('super', 'joyeria', 'banco')): interior(t, EX1-20, 14+46*n_)
+puerta('super', X[1]+34, Y[1]-HR-AC, 'S', '#2f8f5a'); puerta('joyeria', X[3]+30, Y[2]-HR-AC, 'S', '#8e2434'); puerta('banco', X[3]+34, Y[1]-HR-AC, 'S', '#2f5f8f')
 # muros invisibles de los bordes
-cajas += [(-60, -60, 460, ya-AC-13), (-60, -60, xa-AC-13, 320), (xb+AC+13, -60, 440, 320), (440, -60, 480, 9), (440, 151, 480, 320), (460, 9, 480, 151), (-60, 275.6, PLAYA, 330), (PLAYA, 285.5, 480, 330), (-60, yb, xa-2, 330), (xb+4, yb, 480, 330)]
+cajas += [(-60, -60, EX1+20, ya-AC-13), (-60, -60, xa-AC-13, EY1+20), (xb+AC+13, -60, EX1-25, EY1+20), (EX1-25, -60, EX1+20, 9), (EX1-25, 151, EX1+20, EY1+20), (EX1-3, 9, EX1+20, 151), (-60, COSTA+15.5, EX1+20, EY1+20), (-60, yb, xa-2, EY1+20), (xb+4, yb, EX1+20, EY1+20)]
 
 # Calzada -----------------------------------------------------------------------------------
-plano('asfalto', xa, ya, xb, yb, 0, esc=22., paso=40); plano('adoquin', X[0]+HR, Y[0]+HR, X[2]+HR, Y[2]-HR, .005, (.70, .70, .74), 4.6, 20); plano('hierba', -160, -190, 560, -40, Z-.05, esc=8., paso=60); plano('hierba', -160, -40, -38, 258, Z-.05, esc=8., paso=60); plano('hierba', 455, -40, 560, 258, Z-.05, esc=8., paso=60)
+plano('asfalto', xa, ya, xb, yb, 0, esc=22., paso=40); plano('adoquin', X[0]+HR, Y[1]+HR, X[3]-HR, Y[4]-HR, .005, (.70, .70, .74), 4.6, 20); plano('hierba', EX0-120, EY0-150, EX1+120, EY0+4, Z-.05, esc=8., paso=60); plano('hierba', EX0-120, EY0, EX0+2, yb, Z-.05, esc=8., paso=60); plano('hierba', EX1-5, EY0, EX1+120, yb, Z-.05, esc=8., paso=60)
 B, A_ = (.92, .92, .90), (.93, .74, .24)
 def tramo(P0, P1, vert):
     a, b = P0+HR, P1-HR; r = (lambda s0, l0, s1, l1, c=B: raya(l0, s0, l1, s1, c)) if vert else (lambda s0, l0, s1, l1, c=B: raya(s0, l0, s1, l1, c)); return a, b, r
@@ -564,7 +615,7 @@ def pinta_calle(c, P0, P1, vert, ex0, ex1):
         lado = (c-HR+.3, c-.2) if (d == 1) != vert else (c+.2, c+HR-.3)        # línea de detención del carril que llega
         r(min(p+d*4.6, p+d*5.0), lado[0], max(p+d*4.6, p+d*5.0), lado[1])
     pt = lambda s, l: (l, s) if vert else (s, l)
-    viejo = c <= (X[2] if vert else Y[2])-HR and P0 < (Y[2] if vert else X[2])-HR and (c > (X[0] if vert else Y[0])+HR); gi = np.pi/2 if vert else 0.; carril = lambda: c+RT.choice([-1, 1])*RT.uniform(1.4, 2.4)
+    viejo = (X[0] < c < X[3] and Y[1] <= P0 < Y[4]) if vert else (Y[1] < c < Y[4] and X[0] <= P0 < X[3]); gi = np.pi/2 if vert else 0.; carril = lambda: c+RT.choice([-1, 1])*RT.uniform(1.4, 2.4)
     for ex, p, d in ((ex0, a, 1), (ex1, b, -1)):               # flecha en el carril que llega al cruce
         if ex and fin-ini > 26: v = (0, -d) if vert else (-d, 0); l = c+(-1.9 if (d == 1) != vert else 1.9); calco('flecha', *pt(p+d*8.6, l), .014, np.arctan2(v[0], -v[1]), (3.4, 3.4), (.95, .95, .93))
     for k in range(max(1, int((b-a)/34))): calco('pozo' if k % 3 else 'tapa', *pt(RT.uniform(ini+2, fin-2), carril()), .014, gi, RT.uniform(.95, 1.15))
@@ -601,7 +652,7 @@ for i in range(len(X)):
                 t = [t for t, bb in sueltos[k] if bb is None][0]; t.pon(SE, px, py, Z, np.arctan2(dy, dx)); circ.append((px, py, .15))
 
 # Luz: sombra y oclusión del suelo, y sol en cada vértice --------------------------------------
-E = 4; OX, OY, LW, LH = -40, -44, 500, 364; nx, ny = LW*E, LH*E; Hm = np.zeros((ny, nx), 'f4'); xx = OX+(np.arange(nx)+.5)/E; yy = OY+(np.arange(ny)+.5)/E
+E = 4; OX, OY, LW, LH = EX0, EY0, EX1-EX0, EY1-EY0; nx, ny = LW*E, LH*E; Hm = np.zeros((ny, nx), 'f4'); xx = OX+(np.arange(nx)+.5)/E; yy = OY+(np.arange(ny)+.5)/E
 def ran(a, b, o, n): return max(0, int(round((a-o)*E))), min(n, int(round((b-o)*E)))
 for (x0, y0, x1, y1, h, L, bm, hh, half) in alt:
     a, b = ran(x0, x1, OX, nx); c, d = ran(y0, y1, OY, ny); G = np.full((d-c, b-a), h)
@@ -642,7 +693,7 @@ for k, r in enumerate(rects):
     L.append((r, P))
 np.concatenate(buf).tofile(f'{D}/ciudad.bin'); np.concatenate(hbuf).tofile(f'{D}/hojas.bin'); print('hojas', hn//3, 'triángulos'); f2 = lambda v: f'{v:.2f}'.rstrip('0').rstrip('.')
 for k, t in suelo.items(): v = t.fin(); v.tofile(f'{D}/suelo_{k}.bin'); print('suelo', k, len(v)//3)
-o = ['-- Generado por ciudad.py: no editar a mano', 'return {', f'X={{{",".join(map(str, X))}}}, Y={{{",".join(map(str, Y))}}}, media={HR}, acera={AC}, bordillo={Z}, costa={COSTA}, playa={PLAYA},',
+o = ['-- Generado por ciudad.py: no editar a mano', 'return {', f'X={{{",".join(map(str, X))}}}, Y={{{",".join(map(str, Y))}}}, media={HR}, acera={AC}, bordillo={Z}, costa={COSTA}, playa={PLAYA}, lim={{{EX0},{EY0},{EX1},{EY1}}}, bus={{{BUS[0]:.1f},{BUS[1]:.1f}}},',
      f'sol={{{",".join(f"{v:.4f}" for v in SOL)}}}, luz={{{OX},{OY},{LW},{LH}}},', 'quitaV={'+','.join(f'["{i},{j}"]=true' for i, j in sorted((i+1, j+1) for i, j in QUITA_V))+'}, quitaH={'+','.join(f'["{i},{j}"]=true' for i, j in sorted((i+1, j+1) for i, j in QUITA_H))+'},']
 o.append('manzanas={'); ni = len(TIPO)
 for k, (r, P) in enumerate(L):

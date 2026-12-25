@@ -61,7 +61,7 @@ local carteles = {}
 local function anuncia(s, n) carteles[1] = {s = s, t = 0, n = n or 40} end
 local zona, zonaT = nil, 0
 local cercano                                            -- coche al que se puede subir
-local INICIO = {209, 190.3}
+local INICIO = {Q.d.X[4] - 37, Q.d.Y[4] - 7.7}            -- al sur de la Puerta del Sol
 local function foco() return M.yo or M.con or G.yo end
 local function enCalle() return Go.dentro and Go.proxy or foco() end      -- dentro de un local, para la ciudad sigo en su puerta
 -- semilla: solo a dobles; con la misma, los coches aparcados salen iguales en las dos consolas
@@ -69,9 +69,9 @@ local function empieza(semilla)
   M.turno = semilla and (R.manda() and 1000 or 1001) or nil
   love.math.setRandomSeed(semilla or os.time())
   M.nueva(INICIO[1], INICIO[2])
-  for k = #M.lista, 1, -1 do local c = M.lista[k]; if c.quieto and abs(c.x - 194) < 26 and abs(c.y - 193) < 3 then M.quita(k) end end
-  M.aparca(4, 214, 193.02, pi, 151)
-  if semilla then M.aparca(6, 202, 193.02, pi, 161) end
+  for k = #M.lista, 1, -1 do local c = M.lista[k]; if c.quieto and abs(c.x - INICIO[1] + 15) < 26 and abs(c.y - INICIO[2] - 2.7) < 3 then M.quita(k) end end
+  M.aparca(4, INICIO[1] + 5, INICIO[2] + 2.72, pi, 151)
+  if semilla then M.aparca(6, INICIO[1] - 7, INICIO[2] + 2.72, pi, 161) end
   G.nueva(INICIO[1] - (semilla and not R.manda() and 3 or 0), INICIO[2]); G.yo.a = pi / 2
   M.refresca(INICIO[1], INICIO[2])
   if not semilla or R.manda() then M.repuebla(INICIO[1], INICIO[2], Mu.seve, true); G.repuebla(INICIO[1], INICIO[2], Mu.seve, true) else J.calma = 1.5 end
@@ -396,16 +396,17 @@ end
 
 -- Marcador -----------------------------------------------------------------------------------------
 local planoMini
+local VERDES = {[1] = true, [6] = true, [17] = true}       -- plaza de España, el Retiro y el Botánico
 local function minimapa(x, y, l)
   local r, D = l / 2, Q.d
   local esc = l / 170                                    -- 170 m de lado
   if not planoMini then
-    planoMini = lg.newCanvas(960, 720, {dpiscale = 1})
+    planoMini = lg.newCanvas((D.lim[3] - D.lim[1]) * 2, (D.lim[4] - D.lim[2]) * 2, {dpiscale = 1})
     lg.push('all'); lg.reset(); lg.setCanvas(planoMini); lg.clear(.80, .76, .66)
     lg.scale(2); lg.translate(40, 44)
-    lg.setColor(.30, .62, .74); lg.rectangle('fill', -40, 276, 600, 100); lg.setColor(.94, .84, .62); lg.rectangle('fill', D.playa, D.costa, 400, 17)
+    lg.setColor(.62, .76, .50); lg.rectangle('fill', -40, D.costa, 900, 200); lg.setColor(.30, .62, .74); lg.rectangle('fill', -40, D.costa + 16, 900, 34)
     lg.setColor(.97, .96, .93); lg.rectangle('fill', D.X[1] - 6, D.Y[1] - 6, D.X[#D.X] - D.X[1] + 12, D.Y[#D.Y] - D.Y[1] + 12)
-    for k, m in ipairs(D.manzanas) do if m.calle then lg.setColor(k == 8 and {.62, .76, .50} or {.80, .76, .66}); lg.rectangle('fill', m.r[1], m.r[2], m.r[3] - m.r[1], m.r[4] - m.r[2], 3) end end
+    for k, m in ipairs(D.manzanas) do if m.calle then lg.setColor(VERDES[k] and {.62, .76, .50} or {.80, .76, .66}); lg.rectangle('fill', m.r[1], m.r[2], m.r[3] - m.r[1], m.r[4] - m.r[2], 3) end end
     lg.setColor(.66, .60, .52)
     for _, c in ipairs(D.cajas) do local w, h = c[3] - c[1], c[4] - c[2]; if w > 5 and h > 5 and w < 60 and h < 60 then lg.rectangle('fill', c[1], c[2], w, h) end end
     lg.pop()
@@ -580,6 +581,8 @@ local function marcador()
   end
   minimapa(20, yM, 170)
   texto(zona or '', 105, yM + 190, 24, BLANCO, 'c', .08)
+  local nc = not Go.dentro and Q.nombreCalle(enCalle().x, enCalle().y)
+  if nc then texto(nc, 105, yM + 216, 18, GRIS, 'c', .09) end
   if zonaT < 2.8 and zona then local a = min(1, zonaT * 4) * min(1, (2.8 - zonaT) * 2); texto(zona, W / 2, 84, 52, {1, 1, 1, a}, 'c', .05) end
   local q = carteles[1]
   if q then local a = min(1, q.t * 8) * min(1, (2.4 - q.t) * 3); texto(q.s, W / 2, 146, q.n, {AMAR[1], AMAR[2], AMAR[3], a}, 'c', .06) end
@@ -632,7 +635,7 @@ function J.dibuja()
   else lg.push(); lg.origin(); lg.setColor(.02, .06, .09, p == 'portada' and .16 or .5); lg.rectangle('fill', 0, 0, lg.getDimensions()); lg.pop() end
   if p == 'portada' then
     texto('Candela', W / 2, 190, 150, BLANCO, 'c', .035)
-    texto('Una ciudad para perderse', W / 2, 286, 34, AMAR, 'c', .07)
+    texto('Madrid a tu aire', W / 2, 286, 34, AMAR, 'c', .07)
     pintaMenu(W / 2 - 170, #J.menu > 2 and 372 or 400, 340, 66, 12, 34)
     local m = R.motivo()
     if R.listo() then texto('Conectado con ' .. R.nombre(), W / 2, H - 90, 24, AMAR, 'c', .08)
@@ -674,7 +677,7 @@ function love.update(dt)
   if J.pantalla == 'juego' then J.tic(dt); S.paso(dt)
   elseif R.dentro then J.tic(dt)
   elseif J.pantalla == 'portada' or J.pantalla == 'ajustes' and volverA == 'portada' then
-    local o = {x = 208 + sin(J.t * .045) * 90, y = 172 + sin(J.t * .07) * 55, z = 0}          -- la cámara pasea por la ciudad
+    local o = {x = 270 + sin(J.t * .045) * 150, y = 180 + sin(J.t * .07) * 80, z = 0}          -- la cámara pasea por la ciudad
     J.tic(dt); Mu.cam.incl = math.rad(52); Mu.cam.x, Mu.cam.y = o.x, o.y; Mu.cam.dist = 74
   end
   R.envio(dt)

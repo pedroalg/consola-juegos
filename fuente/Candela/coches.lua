@@ -138,9 +138,9 @@ function M.nueva(px, py)
   id, idt, salto = 0, M.turno or 1000, M.turno and 2 or 1
   M.lista, M.avisos, M.por, M.cerca, M.yo, M.con = {}, {}, {}, {}, nil, nil
   for _, p in ipairs(Q.d.aparcados) do
-    if not (p[1] > 145 and p[1] < 162 and p[2] > 205 and p[2] < 226) then nuevo(REPARTO[rnd(#REPARTO)], p[1], p[2], p[3] + (rnd() - .5) * .05) end
+    if not (abs(p[1] - Q.d.bus[1]) < 9 and abs(p[2] - Q.d.bus[2]) < 16) then nuevo(REPARTO[rnd(#REPARTO)], p[1], p[2], p[3] + (rnd() - .5) * .05) end
   end
-  nuevo(7, 154, 221, pi)                                -- el autobús, en la explanada del puerto
+  nuevo(7, Q.d.bus[1], Q.d.bus[2], pi)                  -- el autobús, en las cocheras de Atocha
   M.refresca(px, py)
 end
 function M.aparca(mod, x, y, a, ropa) local c = nuevo(mod, x, y, a, nil, ropa); M.cerca[#M.cerca + 1] = c; return c end

@@ -221,7 +221,7 @@ local SOMBRA = [[
 ]]
 local MAR = V_CIU .. [[
   #ifdef PIXEL
-  uniform sampler2D tOndas; uniform highp float t; uniform float playa; uniform sampler2D tSombra;
+  uniform sampler2D tOndas; uniform highp float t; uniform float playa; uniform highp float costa; uniform sampler2D tSombra;
   ]] .. LUZ .. [[
   vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) {
     vec2 o1 = texture2D(tOndas, vP.xy * 0.06 + vec2(t * 0.012, t * 0.017)).rg - 0.5;
@@ -229,13 +229,13 @@ local MAR = V_CIU .. [[
     vec3 n = normalize(vec3((o1 + o2) * 0.22, 1.0));
     vec3 v = normalize(vec3(ojo - vP));
     float arena = smoothstep(playa - 1.0, playa + 1.0, vP.x);
-    float fondo = mix(0.75, clamp((vP.y - 283.0) / 26.0, 0.0, 1.0), arena);
+    float fondo = mix(0.75, clamp((vP.y - costa - 15.0) / 26.0, 0.0, 1.0), arena);
     vec3 c = mix(vec3(0.17, 0.50, 0.50), vec3(0.02, 0.17, 0.29), sqrt(fondo));
     c *= 0.85 + (o1.x + o2.y) * 0.9;
     float fr = 0.05 + 0.6 * pow(1.0 - max(dot(n, v), 0.0), 3.0);
     vec3 dia = min((cSol + cCielo * 1.4) * vec3(0.48, 0.52, 0.52), vec3(1.15)); c *= dia;
     c = mix(c, cCielo * 1.1, fr) + cSol * pow(max(dot(n, normalize(v + sol)), 0.0), 90.0) * 0.8;
-    float ola = vP.y - 284.6 - sin(t * 0.7 + vP.x * 0.05) * 0.8 - (o1.x + o2.x) * 3.0;
+    float ola = vP.y - costa - 16.6 - sin(t * 0.7 + vP.x * 0.05) * 0.8 - (o1.x + o2.x) * 3.0;
     float esp = (1.0 - smoothstep(0.0, 0.9, abs(ola))) * 0.8 + (1.0 - smoothstep(0.0, 0.5, abs(ola - 3.2 - sin(t * 0.5) * 0.6))) * 0.35;
     c = mix(c, vec3(0.92, 0.96, 0.95) * dia, clamp(esp * arena, 0.0, 1.0));
     return vec4(revela(aire(c, vP)), 1.0);
@@ -341,9 +341,10 @@ function Mu.carga()
   for _, n in ipairs(G.TODOS) do modelos[n] = malla('m_' .. n .. '.bin', F_OBJ, 32); modelos[n]:setTexture(tex.gente) end
   for _, n in ipairs{'caja', 'cubo', 'maceta', 'maceta2', 'maceta3', 'maceta4', 'mesa', 'fruta', 'fruta2', 'fruta3', 'luz'} do modelos[n] = malla('m_' .. n .. '.bin', F_OBJ, 32); modelos[n]:setTexture(tex.cosas) end
   local v = {}
-  for i = 0, 11 do                                      -- el mar, en franjas para que el reparto de vértices sea fino
-    local x0, x1 = -160 + i * 60, -100 + i * 60
-    for _, p in ipairs{{x0, 262}, {x1, 262}, {x1, 460}, {x0, 262}, {x1, 460}, {x0, 460}} do v[#v + 1] = {p[1], p[2], -.65, .5, .5, 1, 1, 1, 1, 1, 1, 0, 0} end
+  for i = 0, floor((P.lim[3] - P.lim[1] + 240) / 60) do   -- el río, en franjas para que el reparto de vértices sea fino
+    local x0, x1 = P.lim[1] - 120 + i * 60, P.lim[1] - 60 + i * 60
+    local ya, yb = P.costa - 6, P.costa + 56
+    for _, p in ipairs{{x0, ya}, {x1, ya}, {x1, yb}, {x0, ya}, {x1, yb}, {x0, yb}} do v[#v + 1] = {p[1], p[2], -.65, .5, .5, 1, 1, 1, 1, 1, 1, 0, 0} end
   end
   mar = lg.newMesh(F_CIU, v, 'triangles', 'static')
   v = {}
@@ -391,7 +392,7 @@ function Mu.carga()
   gaviota = lg.newMesh(F_OBJ, v, 'triangles', 'static')
   local r = {P.luz[1], P.luz[2], 1 / P.luz[3], 1 / P.luz[4]}
   for _, s in ipairs{sG, sO, sR, sT, sC, sH, sF, sFH} do s:send('rLuz', r); s:send('tLuz', tex.luz) end
-  sG:send('tGrano', tex.grano); sM:send('tOndas', tex.ondas); sM:send('playa', P.playa)
+  sG:send('tGrano', tex.grano); sM:send('tOndas', tex.ondas); sM:send('playa', P.playa); sM:send('costa', P.costa)
   -- cada manzana, con su esfera para saber si se ve; las piezas sueltas (edificios, árboles) van aparte para poder abrirlas
   Mu.bloques = {}
   for k, m in ipairs(P.manzanas) do
@@ -629,7 +630,7 @@ local function gaviotas(t, cada)
     local g, k = floor((i - 1) / 3), i * 1.7
     local w = .16 + g * .02
     local f = t * w + g * 2.1 - (i % 3) * .16
-    local gx, gy = 208 + 130 * cos(g * 2.4 + t * .013), 200 + 62 * sin(g * 1.9 + t * .017)
+    local gx, gy = 270 + 200 * cos(g * 2.4 + t * .013), P.costa - 70 + 62 * sin(g * 1.9 + t * .017)
     local R1 = 24 + g * 7 + (i % 3) * 2.2
     local x, y, z = gx + cos(f) * R1, gy + sin(f) * R1 * .8, 21 + g * 2.5 + (i % 3) + sin(t * .4 + k) * 1.2
     local planea = sin(t * .5 + k) > .1
@@ -822,7 +823,7 @@ function Mu.dibuja(t, quien, encoche, dt)
     for i = 1, #suelos do lg.draw(suelos[i]) end
     lg.setBlendMode('alpha'); lg.setDepthMode('lequal', false); lg.draw(calcos[1]); lg.draw(calcos[2]); lg.draw(frenadas); lg.setBlendMode('replace'); lg.setDepthMode('lequal', true)
   end
-  if not DEN and visible(cam.x, 300, 0, 40) then lg.setShader(sM); sM:send('vp', vp); sM:send('ojo', ojo); sM:send('t', t % 1000); lg.draw(mar) end
+  if not DEN and visible(cam.x, P.costa + 25, 0, 40) then lg.setShader(sM); sM:send('vp', vp); sM:send('ojo', ojo); sM:send('t', t % 1000); lg.draw(mar) end
   -- ciudad: lo que tapa al jugador se dibuja al final con un agujero
   local qx, qy, qz = quien.x, quien.y, (quien.z or 0) + .6
   lg.setShader(sC); sC:send('vp', vp); if sC:hasUniform 'ojo' then sC:send('ojo', ojo) end

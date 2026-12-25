@@ -45,3 +45,11 @@ Empaquetar: `cd fuente/Candela && zip -9 -r -X ../../juegos/Candela.love . -x '.
 - `golpes.lua`. **Carteras**: a pie, junto a un peatón (`Go.victima`), el botón de la puerta pasa a ser «Robar» (`J.puerta` → `Go.roba`): unos euros, el peatón salta y huye, una estrella (dos como mucho; robar a un guardia son dos de golpe). Si el peatón lo llevaba la otra consola, se adopta con `G.toma`.
 - **Atracos**: tres locales (`Q.d.puertas`: súper, joyería, banco) con toldo y felpudo en la fachada sur. Entrar a pie lleva al interior, que está fuera del plano (x 443 a 457, generado por `interior()` en ciudad.py, manzanas con `dentro=true` que solo se dibujan con `Mu.interior`; `A.dentro` fija la luz). Para la ciudad el jugador sigue en la puerta (`Go.proxy`, `enCalle()` en main.lua), así la policía acude allí y no detiene dentro. Plantarse junto al mostrador `t` segundos da el botín y las estrellas del local (2, banco 3); el local cierra 4 minutos. Se sale por el felpudo.
 - Cifras en `TIPO` de golpes.lua. Prueba: `GZ=golpes` (13 comprobaciones, fotos g1 a g8).
+
+## 0.8: el centro de Madrid
+
+- El plano es el centro de Madrid enderezado en cuadrícula (8 × 6 calles, 480 × 294 m; antes 6 × 5). `X`, `Y`, `TIPO` y `OCUPA` (manzanas que ocupan varios huecos) al principio de ciudad.py. Tipos nuevos de manzana: `parque` (el Retiro, con estanque y monumento), `jardin` (plaza de España, Botánico), `plazamayor`, `palacio` y `museo`; `plaza` es la Puerta del Sol, `mercado` el Rastro y `puerto` las cocheras de Atocha (ahí está el autobús, `D.bus`).
+- Al sur ya no hay mar ni playa: paseo de Madrid Río, ribera de hierba, el Manzanares (el mismo sombreador del mar, con `costa`) y la otra orilla. `D.lim` son los límites del mundo; los interiores de los atracos están en x = lim − 20.
+- `Q.zona` da el barrio y `Q.nombreCalle` la calle que se pisa (tablas `CH` y `CV` en ciudad.lua); sale bajo el minimapa.
+- ciudad.bin pasa de 24 a 44 MB (527.000 triángulos); se dibuja por manzanas como antes. `ritmo`: 0,73 ms por imagen.
+- Los monumentos son de cajas con textura de piedra: pendiente hacerlos de verdad (Cibeles, Puerta de Alcalá, Palacio, oso y madroño).

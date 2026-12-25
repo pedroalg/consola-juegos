@@ -1,5 +1,5 @@
 -- Motor, frenazos, ambiente y efectos.
-local M, G, A = require 'coches', require 'gente', require 'aire'
+local M, G, A, Q = require 'coches', require 'gente', require 'aire', require 'ciudad'
 local S = {efectos = true}
 local fx, bucle = {}, {}
 local min, max, abs, sqrt = math.min, math.max, math.abs, math.sqrt
@@ -56,7 +56,7 @@ function S.paso(dt)
   vol('ambiente', (c and .26 or .42) * amb * (1 - .65 * A.noche)); vol('noche', (c and .20 or .38) * amb * A.noche)
   local o = c or y
   gav = gav - dt                                          -- gaviotas de día, más cerca del mar
-  if gav <= 0 then gav = 9 + rnd() * 16; if A.noche < .5 then S.toca('gaviota', (.08 + .20 * max(0, min(1, (o.y - 150) / 110))) * (c and .7 or 1), .9 + rnd() * .2) end end
+  if gav <= 0 then gav = 9 + rnd() * 16; if A.noche < .5 then S.toca('gaviota', (.08 + .20 * max(0, min(1, (o.y - Q.d.costa + 118) / 110))) * (c and .7 or 1), .9 + rnd() * .2) end end
   if c then
     local v = abs(c.vf or 0)
     if v > TOPE[marcha] and marcha < 5 then marcha = marcha + 1 elseif marcha > 1 and v < TOPE[marcha - 1] * .86 then marcha = marcha - 1 end

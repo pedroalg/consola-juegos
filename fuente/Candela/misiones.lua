@@ -35,9 +35,9 @@ Mi.LISTA = {
     end},
   {k = 'fuga', nombre = 'Fuga', tipo = 'rizos', en = {5, 3, -1, 1}, pide = 'Despista a la policía',
     haz = function(g, m) m.puntos = {}; m.t = 150; m.premio = 120; m.que = 'Despista a la policía'; m.fuga = true end},
-  {k = 'bus', nombre = 'Autobús', tipo = 'abuela', pos = {146, 231}, bus = true, pide = 'Haz la línea con el autobús',
+  {k = 'bus', nombre = 'Autobús', tipo = 'abuela', pos = {Q.d.bus[1] - 8, Q.d.bus[2] + 10}, bus = true, pide = 'Haz la línea con el autobús',
     haz = function(g, m)
-      local i, j, pd = 2, 4, 0; m.puntos = {}
+      local i, j, pd = 5, 5, 0; m.puntos = {}
       for n = 1, 5 do
         for _ = 1, 2 do
           local op = {}
@@ -50,7 +50,7 @@ Mi.LISTA = {
     end},
 }
 -- talleres: aquí se gasta el dinero
-Mi.TALLERES = {esquina(3, 2, -1, 1), esquina(5, 4, 1, -1), esquina(2, 5, 1, -1)}
+Mi.TALLERES = {esquina(3, 2, -1, 1), esquina(5, 4, 1, -1), esquina(2, 5, 1, -1), esquina(7, 4, 1, 1)}
 Mi.PRECIOS = {{k = 'zapas', n = 'Zapatillas de correr', p = 150, ayuda = 'Corres más que los guardias, de sobra'}, {k = 'abogado', n = 'Un buen abogado', p = 250, ayuda = 'Las multas te salen a mitad de precio'}, {k = 'motor', n = 'Motor trucado', p = 400, ayuda = 'Cualquier coche que conduzcas corre y acelera más'}}
 for n, l in ipairs(Mi.LISTA) do
   local p = l.pos and {Q.choca(l.pos[1], l.pos[2], .6)} or esquina(unpack(l.en)); l.x, l.y, l.n = p[1], p[2], n
@@ -156,7 +156,7 @@ function Mi.paso(dt, o, encoche)
         dentro = true
         if Mi.fuera and v < 3 and P.preso <= 0 then
           if l.k == 'taxi' and not encoche then Mi.pista = 'Ven con un coche y para aquí'
-          elseif l.bus and o.mod ~= 7 then Mi.pista = 'Ven con el autobús: está aquí al lado, en el muelle'
+          elseif l.bus and o.mod ~= 7 then Mi.pista = 'Ven con el autobús: está aquí al lado, en las cocheras'
           elseif P.nivel > 0 and l.k ~= 'fuga' then Mi.pista = 'Primero despista a la policía'
           else Mi.empieza(l.n); Mi.pista = nil; return end
         end
