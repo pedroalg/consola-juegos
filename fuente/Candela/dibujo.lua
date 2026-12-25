@@ -1,0 +1,570 @@
+-- Dibujo en 3D: ciudad, coches, gente, sombras, mar, frenazos y polvo. Derivado del de Polvareda.
+local Q, M, G = require 'ciudad', require 'coches', require 'gente'
+local lg = love.graphics
+local sin, cos, floor, min, max, sqrt, pi, tan, abs, exp = math.sin, math.cos, math.floor, math.min, math.max, math.sqrt, math.pi, math.tan, math.abs, math.exp
+local rnd = love.math.random
+local Mu = {cam = {x = 0, y = 0, z = 0, rumbo = -pi / 2, incl = math.rad(58), dist = 70}, zoom = 5, modo = 1, calidad = 3, llamadas = 0}
+local cam = Mu.cam
+local P = Q.d
+local FOV, NEAR, FAR = math.rad(34), 5, 330
+local RS = 1024
+
+local F_CIU = {{'VertexPosition', 'float', 3}, {'Normal', 'byte', 4}, {'VertexColor', 'byte', 4}, {'VertexTexCoord', 'float', 2}}
+local F_OBJ = {{'VertexPosition', 'float', 3}, {'Normal', 'byte', 4}, {'VertexColor', 'byte', 4}, {'Mat', 'byte', 4}, {'VertexTexCoord', 'float', 2}}
+
+local LUZ = [[
+  uniform vec3 cSol; uniform vec3 cSuelo; uniform vec3 cCielo; uniform vec3 sol; uniform highp vec3 ojo;
+  vec3 cielo(float nz) { return mix(cSuelo, cCielo, nz * 0.5 + 0.5); }
+  vec3 revela(vec3 c) { c = c * 1.10; c = c / (1.0 + max(c - 0.65, vec3(0.0)) * 0.55); return sqrt(clamp(c, 0.0, 1.0)); }
+]]
+local V_CIU = [[
+  varying highp vec3 vP; varying mediump vec4 vN;
+  #ifdef VERTEX
+  uniform highp mat4 vp;
+  attribute vec4 Normal;
+  vec4 position(mat4 tp, vec4 v) { vP = v.xyz; vN = vec4(Normal.xyz * 2.0 - 1.0, Normal.w); return vp * vec4(v.xyz, 1.0); }
+  #endif
+]]
+local SUELO = V_CIU .. [[
+  #ifdef PIXEL
+  uniform sampler2D tLuz; uniform sampler2D tSombra; uniform sampler2D tGrano; uniform highp vec4 rLuz; uniform highp vec4 zs;
+  ]] .. LUZ .. [[
+  vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) {
+    vec3 a = texture2D(tx, tc).rgb * col.rgb;
+    a *= 0.90 + 0.20 * texture2D(tGrano, vP.xy * 0.017).r;
+    a *= a;
+    vec2 l = texture2D(tLuz, (vP.xy - rLuz.xy) * rLuz.zw).rg;
+    highp vec2 su = (vP.xy - zs.xy) * zs.z + 0.5;
+    float s = 1.0;
+    if (su.x > 0.0 && su.x < 1.0 && su.y > 0.0 && su.y < 1.0) {
+      float e = 0.0009;
+      s = 1.0 - 0.25 * (texture2D(tSombra, su + vec2(e, e)).r + texture2D(tSombra, su + vec2(-e, e)).r + texture2D(tSombra, su + vec2(e, -e)).r + texture2D(tSombra, su + vec2(-e, -e)).r);
+    }
+    vec3 n = normalize(vN.xyz);
+    vec3 c = a * (cSol * max(dot(n, sol), 0.0) * min(l.r, s) + cielo(n.z) * l.g * (0.75 + 0.25 * s));
+    return vec4(revela(c), col.a);
+  }
+  #endif
+]]
+-- HUECO: abre un agujero suave en lo que queda entre la cámara y el jugador
+local CIUDAD = V_CIU .. [[
+  #ifdef PIXEL
+  #ifdef HUECO
+  uniform highp vec4 eje; uniform float abre;
+  #endif
+  ]] .. LUZ .. [[
+  vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) {
+  #ifdef HUECO
+    highp vec3 q = vP - ojo;
+    highp float t = dot(q, eje.xyz);
+    float d = length(q - eje.xyz * t) / abre;
+    float falta = clamp((d - 0.72) / 0.28, 0.0, 1.0);
+    vec2 b = floor(mod(sc, 4.0));
+    float tr = fract((b.x * 5.0 + b.y * 11.0 + b.x * b.y * 2.0) / 16.0 + 0.03);
+    if (t < eje.w && vP.z > 0.2 && falta <= tr) discard;
+  #endif
+    vec3 a = col.rgb;
+    if (tc.x > -0.5) { vec4 t4 = texture2D(tx, tc); a = t4.rgb * mix(vec3(1.0), col.rgb, t4.a); }
+    a *= a;
+    vec3 n = normalize(vN.xyz);
+    vec3 c = a * (cSol * max(dot(n, sol), 0.0) * smoothstep(0.25, 0.75, col.a) + cielo(n.z) * vN.w);
+    return vec4(revela(c), 1.0);
+  }
+  #endif
+]]
+-- movimiento de las piezas: ruedas de los coches (tipo 1) y brazos y piernas (tipo 2)
+local MUEVE = [[
+  uniform highp mat4 modelo; uniform float tipo; uniform vec4 pose; uniform vec4 pose2;
+  void gira(inout vec3 p, inout vec3 n, float z0, float a) {
+    float c = cos(a), s = sin(a);
+    float z = p.z - z0; p = vec3(p.x * c - z * s, p.y, z0 + z * c + p.x * s); n = vec3(n.x * c - n.z * s, n.y, n.z * c + n.x * s);
+  }
+  void anima(inout vec3 p, inout vec3 n, float pieza) {
+    if (tipo > 1.5) {
+      float f = pose.x, am = pose.y;
+      if (pieza > 0.55 && pieza < 0.9) {
+        float s = pieza > 0.7 ? 1.0 : -1.0;
+        float t = sin(f) * s, sube = max(0.0, cos(f) * s);
+        if (p.z < 0.47) gira(p, n, 0.47, -(am * (0.35 + 1.25 * sube) * (0.8 + 0.5 * pose.z)));
+        gira(p, n, 0.90, am * t * 0.95 + pose.z * sube * 0.25);
+      } else if (pieza < 0.55) {
+        float s = pieza > 0.4 ? -1.0 : 1.0;
+        float t = sin(f) * s;
+        if (p.z < 1.15) gira(p, n, 1.15, 0.18 + 1.25 * pose.z + 0.25 * am);
+        gira(p, n, 1.42, am * t * 0.85 + pose.w * 2.7);
+      }
+      p.z += (abs(cos(f)) - 0.6) * 0.06 * am;
+    } else if (tipo > 0.5 && pieza < 0.9) {
+      vec2 e = vec2(pose.y, p.y > 0.0 ? pose.z : -pose.z);
+      vec2 q = p.xy - e; float c = cos(pose.x), s = sin(pose.x);
+      p.xy = e + vec2(q.x * c - q.y * s, q.x * s + q.y * c); n.xy = vec2(n.x * c - n.y * s, n.x * s + n.y * c);
+    }
+  }
+]]
+local OBJETO = [[
+  varying highp vec3 vP; varying mediump vec4 vN; varying mediump vec4 vM;
+  #ifdef VERTEX
+  uniform highp mat4 vp;
+  attribute vec4 Normal; attribute vec4 Mat;
+  ]] .. MUEVE .. [[
+  vec4 position(mat4 tp, vec4 v) {
+    vec3 p = v.xyz, n = Normal.xyz * 2.0 - 1.0;
+    anima(p, n, VertexColor.a);
+    highp vec4 q = modelo * vec4(p, 1.0);
+    vN = vec4((modelo * vec4(n, 0.0)).xyz, Normal.w); vM = Mat; vP = q.xyz;
+    return vp * q;
+  }
+  #endif
+  #ifdef PIXEL
+  uniform vec3 c1; uniform vec3 c2; uniform vec3 c3; uniform vec3 c4; uniform float persona; uniform float destello;
+  uniform sampler2D tLuz; uniform highp vec4 rLuz;
+  ]] .. LUZ .. [[
+  vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) {
+    vec3 a = col.rgb * mix(vec3(1.0), c1, vM.r) * mix(vec3(1.0), c2, vM.g);
+    if (persona > 0.5) a *= mix(vec3(1.0), c3, vM.b) * mix(vec3(1.0), c4, vM.a);
+    a *= a;
+    vec3 n = normalize(vN.xyz), v = normalize(vec3(ojo - vP));
+    if (dot(n, v) < 0.0) n = -n;
+    float som = smoothstep(0.15, 0.85, texture2D(tLuz, (vP.xy - rLuz.xy) * rLuz.zw).r);
+    vec3 c = a * (cSol * max(dot(n, sol), 0.0) * som + cielo(n.z) * vN.w);
+    if (persona < 0.5) {
+      float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+      c += vM.b * (cSol * 0.8 * pow(max(dot(n, normalize(v + sol)), 0.0), 50.0) * som + cCielo * (0.06 + 0.5 * fr) * max(n.z + 0.35, 0.0));
+      c += a * vM.a * (0.9 + destello * step(vM.a, 0.4));
+    } else { float fr = 1.0 - max(dot(n, v), 0.0); c += a * fr * fr * 0.35; }
+    return vec4(revela(c), 1.0);
+  }
+  #endif
+]]
+local SOMBRA = [[
+  #ifdef VERTEX
+  uniform highp vec4 zv; uniform highp vec2 suelo;
+  attribute vec4 Normal;
+  ]] .. MUEVE .. [[
+  vec4 position(mat4 tp, vec4 v) {
+    vec3 n = Normal.xyz, p = v.xyz;
+    anima(p, n, VertexColor.a);
+    highp vec4 q = modelo * vec4(p, 1.0);
+    highp vec2 r = (q.xy + zv.zw * max(0.0, q.z - suelo.x) - zv.xy) * suelo.y * 2.0;
+    return vec4(r.x, r.y, 0.0, 1.0);
+  }
+  #endif
+  #ifdef PIXEL
+  vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) { return vec4(0.95, 0.0, 0.0, 1.0); }
+  #endif
+]]
+local MAR = V_CIU .. [[
+  #ifdef PIXEL
+  uniform sampler2D tOndas; uniform highp float t; uniform float playa; uniform sampler2D tSombra;
+  ]] .. LUZ .. [[
+  vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) {
+    vec2 o1 = texture2D(tOndas, vP.xy * 0.06 + vec2(t * 0.012, t * 0.017)).rg - 0.5;
+    vec2 o2 = texture2D(tOndas, vP.yx * 0.11 + vec2(-t * 0.021, t * 0.014)).rg - 0.5;
+    vec3 n = normalize(vec3((o1 + o2) * 0.22, 1.0));
+    vec3 v = normalize(vec3(ojo - vP));
+    float arena = smoothstep(playa - 1.0, playa + 1.0, vP.x);
+    float fondo = mix(0.75, clamp((vP.y - 283.0) / 26.0, 0.0, 1.0), arena);
+    vec3 c = mix(vec3(0.17, 0.50, 0.50), vec3(0.02, 0.17, 0.29), sqrt(fondo));
+    c *= 0.85 + (o1.x + o2.y) * 0.9;
+    float fr = 0.05 + 0.6 * pow(1.0 - max(dot(n, v), 0.0), 3.0);
+    c = mix(c, cCielo * 1.1, fr) + cSol * pow(max(dot(n, normalize(v + sol)), 0.0), 90.0) * 0.8;
+    float ola = vP.y - 284.6 - sin(t * 0.7 + vP.x * 0.05) * 0.8 - (o1.x + o2.x) * 3.0;
+    float esp = (1.0 - smoothstep(0.0, 0.9, abs(ola))) * 0.8 + (1.0 - smoothstep(0.0, 0.5, abs(ola - 3.2 - sin(t * 0.5) * 0.6))) * 0.35;
+    c = mix(c, vec3(0.92, 0.96, 0.95), clamp(esp * arena, 0.0, 1.0));
+    return vec4(revela(c), 1.0);
+  }
+  #endif
+]]
+local ACABADO = [[
+  uniform vec2 inv;
+  vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) {
+    vec3 c = Texel(tx, tc).rgb;
+    vec2 q = sc * inv - 0.5;
+    c = mix(c, c * c * (3.0 - 2.0 * c), 0.30);
+    c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.12);
+    c *= 1.0 - dot(q, q) * 0.36;
+    return vec4(c, 1.0);
+  }
+]]
+Mu.SHADERS = {SUELO, CIUDAD, '#define HUECO\n' .. CIUDAD, OBJETO, SOMBRA, MAR, ACABADO}
+
+local sG, sC, sH, sO, sS, sM, sA, tex, ciudad, suelos, modelos, mar, frenadas, loteP
+local lienzo, fondo, lSombra, blanco
+local lw, lh, lms = 0, 0, 0
+local function malla(f, forma, paso)
+  local d = love.filesystem.newFileData('datos/' .. f)
+  local m = lg.newMesh(forma, d:getSize() / paso, 'triangles', 'static')
+  m:setVertices(d)
+  return m
+end
+local COL = {sol = {1.42, 1.22, .92}, suelo = {.34, .28, .24}, cielo = {.50, .60, .76}, fondo = {.30, .50, .58}}
+
+function Mu.carga()
+  sG, sC, sH, sO, sS, sM, sA = lg.newShader(SUELO), lg.newShader(CIUDAD), lg.newShader('#define HUECO\n' .. CIUDAD), lg.newShader(OBJETO), lg.newShader(SOMBRA), lg.newShader(MAR), lg.newShader(ACABADO)
+  tex = {}
+  for n, e in pairs{atlas = 'png', luz = 'png', polvo = 'png', grano = 'png', ondas = 'png', asfalto = 'jpg', acera = 'jpg', hierba = 'jpg', arena = 'jpg', plaza = 'jpg'} do
+    local i = lg.newImage('datos/' .. n .. '.' .. e, {mipmaps = n ~= 'luz'})
+    i:setFilter('linear', 'linear', 4)
+    if n ~= 'atlas' and n ~= 'luz' and n ~= 'polvo' then i:setWrap('repeat', 'repeat') end
+    if n == 'atlas' then i:setMipmapFilter('linear', .4) end
+    tex[n] = i
+  end
+  local id = love.image.newImageData(4, 4); id:mapPixel(function() return 1, 1, 1, 1 end)
+  blanco = lg.newImage(id); tex.marcas = blanco
+  ciudad = malla('ciudad.bin', F_CIU, 28); ciudad:setTexture(tex.atlas)
+  suelos = {}
+  for i, n in ipairs{'hierba', 'asfalto', 'acera', 'plaza', 'arena', 'marcas'} do local m = malla('suelo_' .. n .. '.bin', F_CIU, 28); m:setTexture(tex[n]); suelos[i] = m end
+  modelos = {}
+  for _, m in ipairs(M.MODELOS) do modelos[m.id] = malla('m_' .. m.id .. '.bin', F_OBJ, 32) end
+  for _, n in ipairs{'chico', 'mujer', 'vestido', 'senor', 'heroe', 'caja', 'cubo', 'maceta', 'mesa', 'fruta', 'luz'} do modelos[n] = malla('m_' .. n .. '.bin', F_OBJ, 32) end
+  local v = {}
+  for i = 0, 11 do                                      -- el mar, en franjas para que el reparto de vértices sea fino
+    local x0, x1 = -160 + i * 60, -100 + i * 60
+    for _, p in ipairs{{x0, 262}, {x1, 262}, {x1, 460}, {x0, 262}, {x1, 460}, {x0, 460}} do v[#v + 1] = {p[1], p[2], -.65, .5, .5, 1, 1, 1, 1, 1, 1, 0, 0} end
+  end
+  mar = lg.newMesh(F_CIU, v, 'triangles', 'static')
+  v = {}
+  for i = 1, 600 * 6 do v[i] = {0, 0, -5, .5, .5, 1, 1, 0, 0, 0, 0, 0, 0} end
+  frenadas = lg.newMesh(F_CIU, v, 'triangles', 'dynamic'); frenadas:setTexture(blanco)
+  lSombra = lg.newCanvas(RS, RS, {dpiscale = 1})
+  loteP = lg.newSpriteBatch(tex.polvo, 500, 'stream')
+  for _, s in ipairs{sG, sC, sH, sO, sM} do
+    for k, x in pairs{sol = P.sol, cSol = COL.sol, cSuelo = COL.suelo, cCielo = COL.cielo} do if s:hasUniform(k) then s:send(k, x) end end
+  end
+  local r = {P.luz[1], P.luz[2], 1 / P.luz[3], 1 / P.luz[4]}
+  for _, s in ipairs{sG, sO} do s:send('rLuz', r); s:send('tLuz', tex.luz) end
+  sG:send('tGrano', tex.grano); sM:send('tOndas', tex.ondas); sM:send('playa', P.playa)
+  -- cada manzana, con su esfera para saber si se ve; las piezas sueltas (edificios, árboles) van aparte para poder abrirlas
+  Mu.bloques = {}
+  for k, m in ipairs(P.manzanas) do
+    local a, b = 1e9, 0
+    for _, p in ipairs(m.p) do a, b = min(a, p[1]), max(b, p[1] + p[2]) end
+    Mu.bloques[k] = {a = a + 1, n = b - a, p = m.p, x = (m.r[1] + m.r[3]) / 2, y = (m.r[2] + m.r[4]) / 2, r = sqrt((m.r[3] - m.r[1]) ^ 2 + (m.r[4] - m.r[2]) ^ 2) / 2 + 3, c = m.r}
+  end
+end
+
+-- Cámara -------------------------------------------------------------------
+local vp = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+local ex, ey, ez = 0, 0, 0
+local Fx, Fy, Fz, Rx, Ry, Ux, Uy, Uz, kx, ky = 0, 0, -1, 1, 0, 0, 0, 0, 1, 1
+-- o: a quién sigue; encoche: si va conduciendo
+function Mu.sigue(o, encoche, dt, ya)
+  local vx, vy = o.vx or 0, o.vy or 0
+  local v = sqrt(vx * vx + vy * vy)
+  local detras = Mu.modo == 2
+  local ade = encoche and (detras and .3 or .55) or .25
+  if v > 1 then ade = min(ade, (detras and 6 or 10) / v) end
+  local ox, oy = o.x + vx * ade, o.y + vy * ade
+  local s = ya and 1 or 1 - exp(-dt * 3.2)
+  local q = ya and 0 or dt * (1 - s)
+  cam.x, cam.y = cam.x + (ox - cam.x) * s + vx * q, cam.y + (oy - cam.y) * s + vy * q
+  cam.z = cam.z + ((o.z or 0) - cam.z) * (ya and 1 or 1 - exp(-dt * 3))
+  local rumbo = -pi / 2
+  if detras then
+    if encoche then rumbo = v > 4 and (o.vf or 0) > 0 and math.atan2(vy, vx) or o.a
+    else rumbo = cam.rumbo + (v > .5 and ((o.a - cam.rumbo + pi) % (2 * pi) - pi) * .35 or 0) end
+  end
+  local dr = (rumbo - cam.rumbo + pi) % (2 * pi) - pi
+  if detras and encoche and abs(dr) > 2.6 and (o.vf or 0) < 3 then dr = 0 end
+  cam.rumbo = cam.rumbo + dr * (ya and 1 or 1 - exp(-dt * (detras and 2.4 or 5)))
+  local incl = math.rad(detras and (encoche and 30 or 34) or encoche and 58 or 54)
+  local sc = ya and 1 or 1 - exp(-dt * 2.4)
+  cam.incl = cam.incl + (incl - cam.incl) * sc
+  local w, h = lg.getDimensions()
+  local ancho = (encoche and (detras and 22 or 42) or (detras and 15 or 24)) * (1 - (Mu.zoom - 5) * .075) * (1 + min(1, v / 34) * (encoche and .26 or .05)) * min(1.08, max(.78, (w / h) / 1.78))
+  cam.dist = cam.dist + (ancho / 2 / tan(FOV / 2) - cam.dist) * (ya and 1 or 1 - exp(-dt * 1.8))
+  cam.temblor = max(0, (cam.temblor or 0) - dt * 2.4)
+end
+function Mu.tiembla(v) cam.temblor = min(1, max(cam.temblor or 0, v)) end
+local function camara(w, h)
+  local hx, hy = cos(cam.rumbo), sin(cam.rumbo)
+  local cp, sp = cos(cam.incl), sin(cam.incl)
+  Fx, Fy, Fz = hx * cp, hy * cp, -sp
+  Rx, Ry = -hy, hx
+  Ux, Uy, Uz = hx * sp, hy * sp, cp
+  local q = (cam.temblor or 0) ^ 2 * .5
+  local t = love.timer.getTime()
+  local tx, ty = cam.x + sin(t * 61) * q, cam.y + sin(t * 47 + 1) * q
+  ex, ey, ez = tx - Fx * cam.dist, ty - Fy * cam.dist, cam.z + .8 - Fz * cam.dist
+  kx = 1 / tan(FOV / 2); ky = kx * w / h
+  local a, b = (FAR + NEAR) / (FAR - NEAR), -2 * FAR * NEAR / (FAR - NEAR)
+  local dR, dU, dF = Rx * ex + Ry * ey, Ux * ex + Uy * ey + Uz * ez, Fx * ex + Fy * ey + Fz * ez
+  vp[1], vp[2], vp[3], vp[4] = Rx * kx, Ry * kx, 0, -dR * kx
+  vp[5], vp[6], vp[7], vp[8] = -Ux * ky, -Uy * ky, -Uz * ky, dU * ky     -- invertida: se dibuja en un lienzo
+  vp[9], vp[10], vp[11], vp[12] = Fx * a, Fy * a, Fz * a, -dF * a + b
+  vp[13], vp[14], vp[15], vp[16] = Fx, Fy, Fz, -dF
+end
+-- punto del mundo a la pantalla (0..1, 0..1) y profundidad
+function Mu.proyecta(x, y, z)
+  local dx, dy, dz = x - ex, y - ey, z - ez
+  local d = Fx * dx + Fy * dy + Fz * dz
+  if d < NEAR then return nil end
+  return .5 + .5 * (Rx * dx + Ry * dy) * kx / d, .5 - .5 * (Ux * dx + Uy * dy + Uz * dz) * ky / d, d
+end
+local function visible(x, y, z, r)
+  local dx, dy, dz = x - ex, y - ey, z - ez
+  local d = Fx * dx + Fy * dy + Fz * dz
+  if d < -r or d > FAR then return false end
+  d = max(d, 1)
+  return abs(Rx * dx + Ry * dy) * kx < d + r * kx * 1.1 and abs(Ux * dx + Uy * dy + Uz * dz) * ky < d + r * ky * 1.1
+end
+-- ¿se ve este punto? (con un margen de r metros) Para no hacer aparecer a nadie delante del jugador
+function Mu.seve(x, y, r) return visible(x, y, 1, r + 2) end
+
+-- Objetos -------------------------------------------------------------------
+local mt = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}
+local function matriz(x, y, z, a, cab, ala, e)
+  local ca, sa, cc, sc, cl, sl = cos(a), sin(a), cos(cab), sin(cab), cos(ala), sin(ala)
+  mt[1], mt[2], mt[3], mt[4] = ca * cc * e, (-sa * cl - ca * sc * sl) * e, (sa * sl - ca * sc * cl) * e, x
+  mt[5], mt[6], mt[7], mt[8] = sa * cc * e, (ca * cl - sa * sc * sl) * e, (-ca * sl - sa * sc * cl) * e, y
+  mt[9], mt[10], mt[11], mt[12] = sc * e, cc * sl * e, cc * cl * e, z
+  return mt
+end
+local pose, NEGRO = {0, 0, 0, 0}, {0, 0, 0}
+local function pintaCoche(c, s, som)
+  s:send('modelo', matriz(c.x, c.y, c.z + c.cz + .02, c.a, c.cab, c.ala, 1))
+  pose[1], pose[2], pose[3], pose[4] = c.dir * .5, c.m.xe, c.m.ye, 0
+  s:send('pose', pose)
+  if not som then
+    local k = 1 - c.danio * .35
+    s:send('c1', {c.c1[1] * k, c.c1[2] * k, c.c1[3] * k}); s:send('c2', c.c2)
+    s:send('destello', (c.freno > 0 or c.ia and c.v < .3) and 4 or 0)
+  end
+  lg.draw(modelos[c.m.id])
+end
+local function pintaPersona(p, s, som)
+  local inc = p.est == 'anda' and .03 or p.corre * .16
+  s:send('modelo', matriz(p.x, p.y, p.z + (p.cab > .3 and .14 * p.cab or 0), p.a, p.cab - inc, p.giro or 0, p.e))
+  pose[1], pose[2], pose[3], pose[4] = p.fase, p.amp, p.corre, p.brazos
+  s:send('pose', pose)
+  if not som then s:send('c1', p.c1); s:send('c2', p.c2); s:send('c3', p.c3); s:send('c4', p.c4) end
+  lg.draw(modelos[p.tipo])
+end
+-- las cosas giran alrededor de su centro, no de la base
+local ALTO = {caja = .3, cubo = .45, maceta = .4, mesa = .4, fruta = .3}
+local function pintaCosa(o, s)
+  local h = ALTO[o.t]
+  matriz(o.x, o.y, 0, o.a, o.cab, o.ala, 1)
+  local z = o.z + h * max(.75, abs(mt[11]))
+  mt[4], mt[8], mt[12] = o.x - mt[3] * h, o.y - mt[7] * h, z - mt[11] * h
+  s:send('modelo', mt)
+  lg.draw(modelos[o.t])
+end
+
+-- Marcas de los frenazos ----------------------------------------------------------
+local nf = 0
+function Mu.limpia() Mu.polvo = {}; nf = 0; if frenadas then for i = 1, 3600 do frenadas:setVertex(i, 0, 0, -5, .5, .5, 1, 1, 0, 0, 0, 0, 0, 0) end end end
+function Mu.frenazo(c)
+  local ca, sa = cos(c.a), sin(c.a)
+  local v2 = c.vx * c.vx + c.vy * c.vy
+  local on = c.desl > 2.4 and v2 > 6
+  for i = -1, 1, 2 do
+    local x, y = c.x - ca * c.m.xe - sa * i * c.m.ye, c.y - sa * c.m.xe + ca * i * c.m.ye
+    local k = i < 0 and 'fa' or 'fb'
+    local q = c[k]
+    if on then
+      if not q then c[k] = {x, y}
+      else
+        local dx, dy = x - q[1], y - q[2]
+        local d = sqrt(dx * dx + dy * dy)
+        if d > .45 then
+          if d < 4 then
+            local nx, ny = -dy / d * .11, dx / d * .11
+            local z, al = Q.altura(x, y) + .02, min(.55, .16 + c.desl * .035)
+            local b = nf * 6
+            local function v(j, px, py) frenadas:setVertex(b + j, px, py, z, .5, .5, 1, 1, .12, .11, .12, al, 0, 0) end
+            v(1, q[1] + nx, q[2] + ny); v(2, x + nx, y + ny); v(3, x - nx, y - ny); v(4, q[1] + nx, q[2] + ny); v(5, x - nx, y - ny); v(6, q[1] - nx, q[2] - ny)
+            nf = (nf + 1) % 600
+          end
+          q[1], q[2] = x, y
+        end
+      end
+    else c[k] = nil end
+  end
+end
+
+-- Humo, chispas y polvo ----------------------------------------------------------
+Mu.polvo = {}
+local function part(tipo, x, y, z, vx, vy, vz, r, vida, col, alfa, crece)
+  local L = Mu.polvo
+  if #L > 380 then return end
+  L[#L + 1] = {k = tipo, x = x, y = y, z = z, vx = vx, vy = vy, vz = vz, r = r, t = 0, vida = vida, c = col, al = alfa or .5, cr = crece or 0, g = rnd() * 6.28, vg = (rnd() - .5) * 1.6}
+end
+local HUMO, ARENA, CHISPA, TIERRA = {.86, .85, .84}, {.90, .80, .60}, {1, .82, .36}, {.45, .32, .22}
+function Mu.humea(c, dt)
+  local v = sqrt(c.vx * c.vx + c.vy * c.vy)
+  local arena = Q.arena(c.x, c.y)
+  c.pp = (c.pp or 0) + dt * (arena and v * 1.2 or (c.desl > 2.4 and v > 3) and 26 or 0)
+  while c.pp > 1 do
+    c.pp = c.pp - 1
+    local l = rnd() < .5 and -1 or 1
+    local ca, sa = cos(c.a), sin(c.a)
+    part(1, c.x - ca * c.m.xe - sa * l * c.m.ye, c.y - sa * c.m.xe + ca * l * c.m.ye, c.z + .15, c.vx * .1 + rnd() - .5, c.vy * .1 + rnd() - .5, .5 + rnd() * .5, .35, .7 + rnd() * .5, arena and ARENA or HUMO, arena and .55 or .34, 1.7)
+  end
+  if c.danio > .75 and rnd() < dt * 14 then part(1, c.x + cos(c.a) * c.m.l, c.y + sin(c.a) * c.m.l, c.z + .9, c.vx * .5, c.vy * .5, 1.4, .25, 1.3, {.3, .3, .32}, .5, 1) end
+end
+function Mu.estalla(t, x, y, v)
+  local z = Q.altura(x, y)
+  if t == 'golpe' then
+    for _ = 1, min(12, 2 + floor(v)) do local a = rnd() * 6.28; part(2, x, y, z + .6, cos(a) * (2 + v * .4), sin(a) * (2 + v * .4), 2 + rnd() * 3, .035 + rnd() * .03, .35 + rnd() * .3, CHISPA, 1) end
+    for _ = 1, 3 do local a = rnd() * 6.28; part(1, x, y, z + .5, cos(a), sin(a), .8, .3, .6, HUMO, .3, 1.5) end
+  elseif t == 'trasto' then
+    for _ = 1, 7 do local a = rnd() * 6.28; part(2, x, y, z + .5, cos(a) * 3, sin(a) * 3, 2 + rnd() * 3, .05 + rnd() * .05, .7, rnd() < .5 and TIERRA or ARENA, 1) end
+  elseif t == 'atropello' then
+    for _ = 1, 6 do local a = rnd() * 6.28; part(1, x, y, z + .4, cos(a) * 1.5, sin(a) * 1.5, .8, .3, .6, ARENA, .45, 1.6) end
+  end
+end
+function Mu.mueve(dt)
+  local L, n = Mu.polvo, 0
+  for i = 1, #L do
+    local p = L[i]
+    p.t = p.t + dt
+    if p.t < p.vida then
+      if p.k == 1 then local f = 1 - 1.6 * dt; p.vx, p.vy, p.vz = p.vx * f, p.vy * f, p.vz * f; p.r = p.r + p.cr * dt * (1 - p.t / p.vida * .6); p.g = p.g + p.vg * dt
+      else p.vz = p.vz - 13 * dt end
+      p.x, p.y, p.z = p.x + p.vx * dt, p.y + p.vy * dt, max(.03, p.z + p.vz * dt)
+      n = n + 1; L[n] = p
+    end
+  end
+  for i = n + 1, #L do L[i] = nil end
+end
+
+-- Dibujo --------------------------------------------------------------------------
+local ID = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}
+local TECHO = {900, 1200, 1500}                          -- alto máximo del lienzo según la calidad
+local abre = 0
+local tapan, sueltas = {}, {}
+-- ¿la pieza p (caja con altura) está entre la cámara y el punto (x, y, z)?
+local function tapa(p, x, y, z)
+  if not p[3] then return false end
+  local t0, t1 = 0, 1
+  local function eje(o, d, a, b)
+    if abs(d) < 1e-6 then return o >= a and o <= b end
+    local u, v = (a - o) / d, (b - o) / d
+    if u > v then u, v = v, u end
+    t0, t1 = max(t0, u), min(t1, v)
+    return t0 <= t1
+  end
+  return eje(x, ex - x, p[3], p[5]) and eje(y, ey - y, p[4], p[6]) and eje(z, ez - z, 0, p[7]) and t1 > .004
+end
+local FASE = {'r', 'a', 'v'}
+local CLUZ = {r = {1, .16, .10}, a = {1, .72, .10}, v = {.15, .95, .42}}
+local lens = {}
+function Mu.dibuja(t, quien, encoche, dt)
+  local w, h = lg.getDimensions()
+  local k = lg.getDPIScale()
+  local pw, ph = floor(w * k), floor(h * k)
+  local e = min(1, TECHO[Mu.calidad] / ph)
+  pw, ph = floor(pw * e), floor(ph * e)
+  local ms = Mu.calidad == 1 and 0 or min(Mu.calidad == 2 and 2 or 4, lg.getSystemLimits().canvasmsaa)
+  if pw ~= lw or ph ~= lh or ms ~= lms then
+    lw, lh, lms = pw, ph, ms
+    if lienzo then lienzo:release(); fondo:release() end
+    local fm = lg.getCanvasFormats(false)
+    local prof = fm.depth24 and 'depth24' or fm.depth32f and 'depth32f' or fm.depth24stencil8 and 'depth24stencil8' or 'depth16'
+    lienzo = lg.newCanvas(pw, ph, {dpiscale = 1, msaa = ms})
+    fondo = lg.newCanvas(pw, ph, {dpiscale = 1, msaa = ms, format = prof, readable = false})
+  end
+  camara(pw, ph)
+  lg.push('all'); lg.origin(); lg.setColor(1, 1, 1)
+  -- sombras de coches, gente y cosas
+  local lado = Mu.modo == 2 and 76 or cam.dist * 1.15
+  local sx, sy = cam.x + cos(cam.rumbo) * (Mu.modo == 2 and 22 or 3), cam.y + sin(cam.rumbo) * (Mu.modo == 2 and 22 or 3)
+  local S = P.sol
+  local function cae(o, r) return abs(o.x - sx) < lado * .5 + r and abs(o.y - sy) < lado * .5 + r end
+  lg.setCanvas(lSombra); lg.clear(0, 0, 0, 1); lg.setShader(sS); lg.setBlendMode('replace')
+  sS:send('zv', {sx, sy, -S[1] / S[3], -S[2] / S[3]})
+  sS:send('tipo', 1)
+  for _, c in ipairs(M.cerca) do if cae(c, 3) then sS:send('suelo', {c.z, 1 / lado}); pintaCoche(c, sS, true) end end
+  sS:send('tipo', 2)
+  for _, p in ipairs(G.lista) do if cae(p, 1) then sS:send('suelo', {Q.altura(p.x, p.y), 1 / lado}); pintaPersona(p, sS, true) end end
+  if not encoche then sS:send('suelo', {Q.altura(quien.x, quien.y), 1 / lado}); pintaPersona(quien, sS, true) end
+  sS:send('tipo', 0)
+  for _, o in ipairs(G.cerca) do if cae(o, 1) then sS:send('suelo', {Q.altura(o.x, o.y), 1 / lado}); pintaCosa(o, sS) end end
+
+  -- mundo
+  lg.setCanvas{lienzo, depthstencil = fondo}
+  lg.clear(COL.fondo[1], COL.fondo[2], COL.fondo[3], 1, true, 1)
+  lg.setDepthMode('lequal', true)
+  local ojo = {ex, ey, ez}
+  lg.setShader(sG); sG:send('vp', vp); if sG:hasUniform 'ojo' then sG:send('ojo', ojo) end
+  sG:send('zs', {sx, sy, 1 / lado, 0}); sG:send('tSombra', lSombra)
+  for i = 1, #suelos do lg.draw(suelos[i]) end
+  lg.setBlendMode('alpha'); lg.setDepthMode('lequal', false); lg.draw(frenadas); lg.setBlendMode('replace'); lg.setDepthMode('lequal', true)
+  if visible(cam.x, 300, 0, 40) then lg.setShader(sM); sM:send('vp', vp); sM:send('ojo', ojo); sM:send('t', t % 1000); lg.draw(mar) end
+  -- ciudad: lo que tapa al jugador se dibuja al final con un agujero
+  local qx, qy, qz = quien.x, quien.y, (quien.z or 0) + .6
+  lg.setShader(sC); sC:send('vp', vp); if sC:hasUniform 'ojo' then sC:send('ojo', ojo) end
+  local nt = 0
+  Mu.triangulos = 0
+  for _, b in ipairs(Mu.bloques) do
+    if visible(b.x, b.y, 4, b.r + 6) then
+      local mx, my = (qx + ex) / 2, (qy + ey) / 2
+      local cerca = abs(b.x - mx) < b.r + abs(ex - qx) / 2 + 4 and abs(b.y - my) < b.r + abs(ey - qy) / 2 + 4
+      local desde, hay = b.a, false
+      if cerca then
+        for _, p in ipairs(b.p) do
+          if tapa(p, qx, qy, qz) or tapa(p, qx + 1.2, qy, qz) or tapa(p, qx - 1.2, qy, qz) then
+            nt = nt + 1; tapan[nt] = p; hay = true
+            if p[1] + 1 > desde then ciudad:setDrawRange(desde, p[1] + 1 - desde); lg.draw(ciudad) end
+            desde = p[1] + p[2] + 1
+          end
+        end
+      end
+      if desde < b.a + b.n then ciudad:setDrawRange(desde, b.a + b.n - desde); lg.draw(ciudad) end
+      Mu.triangulos = Mu.triangulos + b.n / 3
+    end
+  end
+  -- coches, gente, cosas y luces de los semáforos
+  lg.setShader(sO); sO:send('vp', vp); sO:send('ojo', ojo); sO:send('persona', 0); sO:send('tipo', 1)
+  for _, c in ipairs(M.cerca) do if visible(c.x, c.y, .8, c.m.larg + .5) then pintaCoche(c, sO) end end
+  sO:send('tipo', 0); sO:send('c1', {1, 1, 1}); sO:send('c2', {1, 1, 1}); sO:send('destello', 0)
+  for _, o in ipairs(G.cerca) do if visible(o.x, o.y, .5, 1) then pintaCosa(o, sO) end end
+  for i = 1, #P.X do for j = 1, #P.Y do
+    if Q.grado[i][j] > 2 and visible(P.X[i], P.Y[j], 3, 12) then
+      for d = 1, 4 do
+        if Q.calles[i][j][(d + 1) % 4 + 1] then
+          local q = Q.DIR[d]
+          local f = Q.semaforo(i, j, d)
+          local x, y = P.X[i] + q[1] * 6.80 - q[2] * 7, P.Y[j] + q[2] * 6.80 + q[1] * 7
+          for n, l in ipairs(FASE) do
+            local on = l == f
+            local cl = CLUZ[l]
+            sO:send('c1', on and cl or {cl[1] * .28, cl[2] * .28, cl[3] * .28}); sO:send('destello', on and 1.5 or -.9)
+            sO:send('modelo', matriz(x, y, P.bordillo + 3.80 - n * .35, 0, 0, 0, on and .17 or .13)); lg.draw(modelos.luz)
+          end
+        end
+      end
+    end
+  end end
+  sO:send('persona', 1); sO:send('tipo', 2); sO:send('destello', 0)
+  for _, p in ipairs(G.lista) do if visible(p.x, p.y, 1, 1.2) then pintaPersona(p, sO) end end
+  if not encoche then pintaPersona(quien, sO) end
+  -- lo que tapa
+  abre = abre + ((nt > 0 and 1 or 0) - abre) * (1 - exp(-(dt or .016) * 9))
+  if nt > 0 then
+    local dx, dy, dz = qx - ex, qy - ey, qz - ez
+    local d = sqrt(dx * dx + dy * dy + dz * dz)
+    lg.setShader(sH); sH:send('vp', vp); sH:send('ojo', ojo); sH:send('eje', {dx / d, dy / d, dz / d, d - .8}); sH:send('abre', max(.05, abre * (encoche and 5.5 or 3.6)))
+    for i = 1, nt do ciudad:setDrawRange(tapan[i][1] + 1, tapan[i][2]); lg.draw(ciudad); tapan[i] = nil end
+  end
+  lg.setCanvas(); lg.setDepthMode(); lg.setShader(sA)
+  sA:send('inv', {1 / (w * k), 1 / (h * k)}); lg.setBlendMode('replace', 'premultiplied')
+  lienzo:setFilter('linear', 'linear')
+  lg.draw(lienzo, 0, 0, 0, w / pw, h / ph)
+  lg.setShader(); lg.setBlendMode('alpha')
+  -- humo y chispas por encima
+  loteP:clear()
+  Mu.qP = Mu.qP or lg.newQuad(0, 0, 128, 128, 256, 128); Mu.qG = Mu.qG or lg.newQuad(128, 0, 128, 128, 256, 128)
+  for _, p in ipairs(Mu.polvo) do
+    local x, y, d = Mu.proyecta(p.x, p.y, p.z)
+    if x and x > -.1 and x < 1.1 and y > -.1 and y < 1.1 then
+      local s, f, c = p.r * kx * w * .5 / d, p.t / p.vida, p.c
+      if p.k == 1 then loteP:setColor(c[1], c[2], c[3], p.al * min(1, p.t * 9) * (1 - f)); loteP:add(Mu.qP, x * w, y * h, p.g, s / 58, s / 58, 64, 64)
+      else loteP:setColor(c[1], c[2], c[3], p.al * min(1, (1 - f) * 3)); loteP:add(Mu.qG, x * w, y * h, 0, s / 40, s / 40, 64, 64) end
+    end
+  end
+  lg.setColor(1, 1, 1); lg.draw(loteP)
+  lg.pop()
+end
+return Mu

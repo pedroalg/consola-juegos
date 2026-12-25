@@ -1,0 +1,75 @@
+-- Motor, frenazos, ambiente y efectos.
+local M, G = require 'coches', require 'gente'
+local S = {efectos = true}
+local fx, bucle = {}, {}
+local min, max, abs, sqrt = math.min, math.max, math.abs, math.sqrt
+local rnd = love.math.random
+function S.carga()
+  for n, k in pairs{golpe = 4, trasto = 4, claxon = 3, puerta = 2, eh1 = 2, eh2 = 2, paso = 3, menu = 2, ok = 1} do
+    local ok, s = pcall(love.audio.newSource, 'snd/' .. n .. '.ogg', 'static')
+    if ok then fx[n] = {s}; for i = 2, k do fx[n][i] = s:clone() end end
+  end
+  for _, n in ipairs{'motor1', 'motor2', 'rival', 'derrape', 'ambiente'} do
+    local ok, s = pcall(love.audio.newSource, 'snd/' .. n .. '.ogg', n == 'ambiente' and 'stream' or 'static')
+    if ok then s:setLooping(true); s:setVolume(0); bucle[n] = s end
+  end
+end
+function S.toca(n, v, p)
+  local l = fx[n]
+  if not l or not S.efectos then return end
+  local s = l[1]
+  for _, q in ipairs(l) do if not q:isPlaying() then s = q break end end
+  s:stop(); s:setVolume(min(1, v or 1)); s:setPitch(p or 1); s:play()
+end
+local function vol(n, v, p)
+  local s = bucle[n]
+  if not s then return end
+  if v <= .004 or not S.efectos then if s:isPlaying() then s:pause() end return end
+  s:setVolume(min(1, v)); if p then s:setPitch(max(.2, min(3, p))) end
+  if not s:isPlaying() then s:play() end
+end
+function S.calla() for n in pairs(bucle) do vol(n, 0) end end
+local rpm, marcha, der, amb, pasos = .2, 1, 0, 0, 0
+local TOPE = {7, 13, 19, 26, 60}
+local TONO = {utilitario = 1.12, berlina = .95, taxi = .92, deportivo = 1.18, furgon = .78, camioneta = .82, autobus = .60}
+function S.paso(dt)
+  local c, y = M.yo, G.yo
+  amb = min(1, amb + dt)
+  vol('ambiente', (c and .26 or .42) * amb)
+  local o = c or y
+  if c then
+    local v = abs(c.vf or 0)
+    if v > TOPE[marcha] and marcha < 5 then marcha = marcha + 1 elseif marcha > 1 and v < TOPE[marcha - 1] * .86 then marcha = marcha - 1 end
+    local a, b = marcha > 1 and TOPE[marcha - 1] * .62 or 0, marcha == 5 and 36 or TOPE[marcha]
+    local meta = .20 + .66 * max(0, min(1.1, (v - a) / (b - a)))
+    if c.gas <= 0 then meta = meta * .84 end
+    if c.mano and c.gas > 0 then meta = .85 end
+    rpm = rpm + (meta - rpm) * (1 - math.exp(-dt * 10))
+    local g, x, k = c.gas > 0 and 1 or .6, max(0, min(1, (rpm - .25) / .45)), TONO[c.m.id]
+    vol('motor1', .40 * g * (1 - x), (.7 + rpm * 1.6) * k); vol('motor2', .32 * g * x, (.50 + rpm * .78) * k)
+  else vol('motor1', 0); vol('motor2', 0); rpm, marcha = .2, 1 end
+  local d = c and c.desl > 2.4 and abs(c.vf) > 3 and min(.42, c.desl * .06) or 0
+  der = der + (d - der) * (1 - math.exp(-dt * 16))
+  vol('derrape', der, .92 + (c and min(.2, abs(c.vf) * .006) or 0))
+  -- el coche en marcha más cercano
+  local m, q = 1e9, nil
+  for _, r in ipairs(M.cerca) do if r.ia then local s = (r.x - o.x) ^ 2 + (r.y - o.y) ^ 2; if s < m then m, q = s, r end end end
+  if q then vol('rival', .20 / (1 + m / 90), .45 + abs(q.v) * .03 + .05 * (q.id % 3)) else vol('rival', 0) end
+  if not c and y.est == 'pie' then
+    local v = sqrt(y.vx * y.vx + y.vy * y.vy)
+    if v > 1 then pasos = pasos + dt * (3.4 + v * 1.75) / math.pi; if pasos > 1 then pasos = pasos - 1; S.toca('paso', v > 4 and .34 or .2, .9 + rnd() * .25) end end
+  end
+end
+function S.aviso(a)
+  local o = M.yo or G.yo
+  local v = max(0, 1 - sqrt((a.x - o.x) ^ 2 + (a.y - o.y) ^ 2) / 42)
+  if v <= .03 then return end
+  local t = a.t
+  if t == 'golpe' then S.toca('golpe', v * min(1, .2 + a.v / 14), .85 + rnd() * .3)
+  elseif t == 'trasto' then S.toca('trasto', v * .7, .9 + rnd() * .3)
+  elseif t == 'claxon' then S.toca('claxon', v * .55, a.c.m and (TONO[a.c.m.id] * .5 + .5) or 1)
+  elseif t == 'puerta' then S.toca('puerta', v * .8)
+  elseif t == 'atropello' then S.toca('golpe', v * .45, 1.4); S.toca(rnd(2) == 1 and 'eh1' or 'eh2', v * .7, .9 + rnd() * .35)
+  elseif t == 'susto' or t == 'protesta' then S.toca(rnd(2) == 1 and 'eh1' or 'eh2', v * .5, .85 + rnd() * .45) end
+end
+return S
