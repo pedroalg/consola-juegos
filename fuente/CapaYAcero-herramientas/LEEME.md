@@ -181,3 +181,8 @@ Poses `hang` y `climb` en art.lua. Cartel de ayuda `ledge` al principio del cap�
 - Capitán (`vmk_*`): `pbark(tipo, probabilidad)`: ¡En guardia! al empezar una pelea, ¡Tocado!/¡A fe mía! al herir, Uno menos./Buenas noches, caballeros. al matar, ¡Téngase, bellaco! al parar, ¡Vive Dios!/¡Pardiez!/¡Agh! al recibir. Globo sobre su cabeza (`p.shout`, art.lua).
 - Urraca (`vuk_*`), en cap1.lua mientras guía: te llama cada pocos segundos si te quedas atrás, avisa de los perseguidores y celebra alguna estocada; solo si no hay otro globo en marcha.
 - Originales en `/mnt/project-files/capa-y-acero/sonidos-originales/voces/v216-*.mp3` (1.050 créditos). `S.take(nombre, i)` en sfx.lua toca una toma concreta.
+
+## 2.17: gatos y aviso de tiro
+
+- Gatos (cap1.lua): al asustarse corren pegados a las tejas hasta el alero de su tejado (`x0`, `x1`) y saltan (`st='jump'`, se desvanecen); antes subían en diagonal por el aire.
+- Ballestas y pistola (art.lua, `aimDots`): el aviso de tiro ya no es una línea roja larga sino unas rayitas claras y cortas que se marcan más justo antes del disparo; sigue el destello en la punta.

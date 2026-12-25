@@ -203,7 +203,7 @@ function C.setup(G, E)
       if i % 2 == 1 then C.lofts[#C.lofts+1] = {x=bx - 34, y=s.y} end
       for q = 1, 3 + i % 3 do C.birds[#C.birds+1] = {x=bx + q*19 + (q*q*7) % 9, y=s.y, ph=q*1.7 + i, st='sit'} end
     end
-    if i % 3 == 1 then C.cats[#C.cats+1] = {x=s.x + s.w*0.78, y=s.y, face=-1, st='sit', ph=i} end
+    if i % 3 == 1 then C.cats[#C.cats+1] = {x=s.x + s.w*0.78, y=s.y, face=-1, st='sit', ph=i, x0=s.x+10, x1=s.x+s.w-10} end
     local nx = roofs[i+1]
     if nx and nx.x - (s.x+s.w) > 90 and nx.x - (s.x+s.w) < 560 and i % 2 == 0 then
       C.lines[#C.lines+1] = {x1=s.x+s.w-6, y1=s.y-74, x2=nx.x+6, y2=nx.y-74, seed=i}
@@ -277,8 +277,12 @@ function C.update(G, E, dt)
       k.face = (pcx0 > k.x) and 1 or -1
       if abs(k.x-pcx0) < 120 and abs(k.y-feet0) < 100 then k.st = 'run'; k.t = 0; k.dir = (k.x >= pcx0) and 1 or -1; k.face = k.dir end
     elseif k.st == 'run' then
-      k.t = k.t + dt; k.x = k.x + k.dir*420*dt; k.y = k.y - (k.t < 0.25 and 0 or 300*dt)
-      if k.t > 1.2 then k.st = 'gone' end
+      -- corre pegado a las tejas hasta el alero y salta al otro lado
+      k.t = k.t + dt; k.x = k.x + k.dir*420*dt
+      if k.x <= k.x0 or k.x >= k.x1 then k.st = 'jump'; k.t = 0; k.vy = -330 end
+    elseif k.st == 'jump' then
+      k.t = k.t + dt; k.x = k.x + k.dir*360*dt; k.vy = k.vy + 1500*dt; k.y = k.y + k.vy*dt
+      if k.t > 0.7 then k.st = 'gone' end
     end
   end
   -- el alguacil vencido se aparta de la puerta arrastrándose
@@ -435,8 +439,10 @@ function C.draw(G, E, t, A, x0, x1)
     if k.st ~= 'gone' and k.x > x0 and k.x < x1 then
       if k.st == 'sit' then
         K.sprite('catSit', k.x, k.y+1, 30*k.face, 46 + sin(t*1.6 + k.ph)*0.8, 0.5, 1, max(nm, 0.75))
+      elseif k.st == 'jump' then
+        K.sprite('catRun', k.x, k.y - 2, 66*k.face, nil, 0.5, 1, max(nm, 0.75), k.vy*0.0009*k.face, max(0, 1 - k.t/0.7))
       else
-        K.sprite('catRun', k.x, k.y - 4 - abs(sin(k.t*13))*7, 66*k.face, nil, 0.5, 1, max(nm, 0.75), sin(k.t*13)*0.08*k.face)
+        K.sprite('catRun', k.x, k.y + 1 - abs(sin(k.t*16))*3, 66*k.face, nil, 0.5, 1, max(nm, 0.75), sin(k.t*16)*0.05*k.face)
       end
     end
   end

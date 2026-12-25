@@ -68,6 +68,15 @@ end
 -- postura objetivo según el estado; A.animate se acerca a ella con suavidad
 local function set(P, t) for k, v in pairs(t) do P[k] = v end end
 
+-- aviso de tiro: unas rayitas claras y cortas hacia donde apunta, que se marcan más justo antes de disparar
+local function aimDots(ax, ay, dx, dy, k)
+  lg.setLineWidth(2)
+  for i = 0, 6 do
+    local d = 34 + i*30
+    lg.setColor(1, 0.95, 0.8, (0.2 + 0.6*k*k)*(1 - i/7))
+    lg.line(ax+dx*d, ay+dy*d, ax+dx*(d+13), ay+dy*(d+13))
+  end
+end
 local function heroPose(e, P, t)
   local spd = abs(e.vx)
   if e.dead then
@@ -1359,7 +1368,7 @@ function A.drawWorld(G, ui, t)
         local k = clamp01(e.t/0.95)
         local ax, ay = e.x+e.w/2+e.face*30, e.y+30
         if not e.shot then
-          lg.setColor(1, 0.25, 0.2, 0.15+0.6*k*k); lg.setLineWidth(1+2.5*k); lg.line(ax, ay, ax+e.face*900, ay)
+          aimDots(ax, ay, e.face, 0, k)
           lg.setColor(1, 0.9, 0.6, 0.9*k); lg.circle('fill', ax-e.face*6, ay-5, 2.5+sin(t*40)*1.5)
         end
         lg.setColor(0.12, 0.09, 0.08); lg.setLineWidth(5); lg.line(ax-e.face*12, ay, ax+e.face*8, ay); lg.line(ax-e.face*12, ay, ax-e.face*15, ay+9)
@@ -1384,8 +1393,7 @@ function A.drawWorld(G, ui, t)
       local k = clamp01(e.t/0.95)
       local ax, ay = e.x+e.w/2+e.face*26, e.y+26
       local dx, dy = e.face*cos(e.aimL), sin(e.aimL)
-      lg.setColor(1, 0.25, 0.2, 0.15+0.55*k*k); lg.setLineWidth(1+2*k)
-      lg.line(ax, ay, ax+dx*760, ay+dy*760)
+      aimDots(ax, ay, dx, dy, k)
       if e.t > 0.62 then lg.setColor(1, 0.8, 0.6, 0.9); lg.circle('fill', ax+dx*8, ay+dy*8, 3+sin(t*40)*1.5) end
     end
   end
