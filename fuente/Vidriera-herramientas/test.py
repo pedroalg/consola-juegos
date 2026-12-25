@@ -1,7 +1,6 @@
 import time, sys
-sys.path.insert(0, "/home/claude/tools")
 from sim import Sim, bot
-O = "/home/claude/tools/"
+import tempfile; O = tempfile.mkdtemp() + "/"
 s = Sim(); s.step(30); s.shot(O+"titulo.png")
 assert s.peek()[0] == "titulo"
 s.key("return"); assert s.peek()[0] == "jugando" and not s.peek()[2]
@@ -60,7 +59,7 @@ for lvl in (1, 9, 20, 40):
 # tactil: iPhone e iPad
 for name, w, h, safe in (("iphone",852,393,(59,0,734,372)), ("ipad",1180,820,(0,24,1180,776))):
     m = Sim(w,h,"iOS",safe); m.step(5); m.shot(O+name+"_titulo.png")
-    sc = min(w/1280,h/720); ty = (h-720*sc)/2+(372+29)*sc
+    sc = min(w/1280,h/720); ty = (h-720*sc)/2+(336+29)*sc
     m.love.mousepressed(w/2,ty,1,True); m.love.touchpressed("t",w/2,ty); m.love.touchreleased("t")
     st, g, pad, *_ = m.peek(); assert st == "jugando" and pad
     bs = {b[1]: b for b in m.lua.globals().PADS()[0].values()}
