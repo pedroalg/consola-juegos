@@ -118,3 +118,12 @@ Pedro: «añade edificios y estatuas icónicas. La Plaza Mayor también debería
 - `madrid.py` (`mas_locales`): 31 puertas más repartidas en una rejilla de 8 × 4 (fachadas que miran al sur, con acera libre), que comparten los tres interiores. `puertas` lleva ahora clase y nombre (inventados): bar, tienda, farmacia, estanco, joyería y sucursal. Botín, segundos y estrellas por clase en `CLASE` (`golpes.lua`); un solo dependiente por interior.
 - Robar: tecla R o X (X en el mando) y botón táctil propio, porque junto a un coche aparcado «puerta» es subir y el robo quedaba tapado. Aro y «Robar» sobre la persona a tiro; aviso al ir a pie.
 - Pruebas: `golpes` entra y sale de los 31 locales nuevos; `prueba` 15/15; red 49 bien.
+
+## 0.16: mapa, dinero, movimiento a pie, interiores pintados
+
+- **Mapa** (`main.lua`, `pintaMapa`, pantalla `mapa`): tecla M o Tab, Atrás en el mando, tocar el minimapa o «Mapa y encargos» en la pausa. Dibuja `minimapa.png` entero con encargos, locales, pisos, Metro, talleres y postales, y a la derecha lo hecho y lo pendiente. Tocar (o izquierda/derecha) pone `J.marca`: punto morado en el minimapa, en su borde si cae fuera, y aro en el suelo; se quita al llegar.
+- **Dinero** (`misiones.lua`): `pisos` de `plano.lua` (8 portales de toldo verde, `pon_pisos` en `madrid.py`), precios en `PRECIO`; cada piso da el 2 % cada 120 s y «Volver a casa» en la pausa. Metro: en una boca, a pie y sin estrellas, menú con las demás bocas a 2 €. Se guardan en `partida.txt` (`pisos=0100…`).
+- **A pie** (`gente.lua`, `jugador`): palanca a medias 2,2 m/s, a fondo 4,8, con Correr 6,9 (8 con zapatillas); arranca con peso y clava en la media vuelta. El cuerpo se inclina al correr (sombreador, `pose.z`).
+- **Interiores**: `sala()` en `madrid.py` (8 salas, una por clase) y `madrid_dentro.py` (pared del fondo en `dentro.jpg`/`dentro.bin`, muebles como láminas en el hueco de abajo de `iconos.png`). `dentro_tex.py` monta las texturas: pasarlo después de `iconos_tex.py`. Dentro la cámara es `DENTRO_V` (`dibujo.lua`). Originales en `imagenes-originales/dentro` (775 créditos).
+- **Patrulla**: rótulo lateral mayor, POLICÍA en el capó (se lee desde arriba) y bandera. Robar es R (X era correr).
+- Pruebas: `GZ=mapa` (mapa, Metro, piso), `golpes` saca una foto de cada sala. `poli` sigue fallando a ratos en «esquinazo» (carrera de la prueba).

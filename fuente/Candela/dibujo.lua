@@ -141,7 +141,8 @@ local MUEVE = [[
         if (p.z < 1.15) gira(p, n, 1.15, 0.18 + 1.25 * pose.z + 0.25 * am);
         gira(p, n, 1.42, am * t * 0.85 + pose.w * 2.7);
       }
-      p.z += (abs(cos(f)) - 0.6) * 0.06 * am;
+      if (p.z > 0.9) gira(p, n, 0.9, -(0.05 + 0.24 * pose.z) * am);      // el cuerpo se echa adelante al correr
+      p.z += (abs(cos(f)) - 0.6) * (0.06 + 0.05 * pose.z) * am;
     } else if (tipo > 0.5 && pieza < 0.9) {
       vec2 e = vec2(pose.y, p.y > 0.0 ? pose.z : -pose.z);
       vec2 q = p.xy - e; float c = cos(pose.x), s = sin(pose.x);
@@ -308,7 +309,7 @@ local HAZ = [[
 Mu.SHADERS = {SUELO, CIUDAD, '#define HUECO\n' .. CIUDAD, '#define HOJA\n' .. CIUDAD, '#define HOJA\n#define HUECO\n' .. CIUDAD, OBJETO, '#define ROPA\n' .. OBJETO, '#define COSA\n' .. OBJETO, SOMBRA, MAR, ACABADO, CRIBA, DIFUMINA, HALO, HAZ}
 
 local sG, sC, sH, sO, sS, sM, sA, tex, ciudad, suelos, modelos, mar, frenadas, loteP
-local sF, sFH, hojas, calcos, sR, sT, letreros, iconos                 -- hojas (con y sin hueco), ropa de la gente y cosas sueltas
+local sF, sFH, hojas, calcos, sR, sT, letreros, iconos, dentro                 -- hojas (con y sin hueco), ropa de la gente y cosas sueltas
 local sB, sD, sL, sZ, halos, haloCoche, haz, gaviota, destelloFaro
 local lienzo, fondo, lSombra, blanco, bri1, bri2
 local lw, lh, lms = 0, 0, 0
@@ -345,7 +346,7 @@ function Mu.carga()
   for i, n in ipairs{'hierba', 'asfalto', 'adoquin', 'acera', 'plaza', 'paseo', 'arena', 'marcas'} do local m = malla('suelo_' .. n .. '.bin', F_CIU, 28); m:setTexture(tex[n]); suelos[i] = m end
   hojas = malla('hojas.bin', F_CIU, 28); hojas:setTexture(tex.hojas)
   letreros = malla('letreros.bin', F_CIU, 28); local il = lg.newImage('datos/letreros.png', {mipmaps = true}); il:setFilter('linear', 'linear', 4); letreros:setTexture(il)
-  iconos = malla('iconos.bin', F_CIU, 28); local ii = lg.newImage('datos/iconos.png', {mipmaps = true}); ii:setFilter('linear', 'linear', 4); iconos:setTexture(ii)   -- monumentos y estatuas   -- placas de las calles
+  iconos = malla('iconos.bin', F_CIU, 28); local ii = lg.newImage('datos/iconos.png', {mipmaps = true}); ii:setFilter('linear', 'linear', 4); iconos:setTexture(ii); dentro = malla('dentro.bin', F_CIU, 28); local id = lg.newImage('datos/dentro.jpg', {mipmaps = true}); id:setFilter('linear', 'linear', 4); dentro:setTexture(id)      -- paredes pintadas de los locales   -- monumentos y estatuas   -- placas de las calles
   calcos = {}
   for i, n in ipairs{'medallon', 'calcos'} do local m = malla('suelo_' .. n .. '.bin', F_CIU, 28); m:setTexture(tex[n]); calcos[i] = m end
   modelos = {}
@@ -422,8 +423,9 @@ local Fx, Fy, Fz, Rx, Ry, Ux, Uy, Uz, kx, ky = 0, 0, -1, 1, 0, 0, 0, 0, 1, 1
 -- o: a quién sigue; encoche: si va conduciendo
 -- vistas: gira con el jugador, inclinación en coche y a pie, metros de ancho en coche y a pie, altura a la que mira
 Mu.VISTAS = {{false, 66, 62, 62, 34, .8}, {true, 30, 34, 24, 15, .8}, {true, 14, 16, 11.5, 7, 1.3, .08}, {true, 60, 58, 54, 32, .8}, {false, 86, 86, 74, 42, .8}, {false, 47, 46, 56, 32, .8}, {true, 5, 6, 10, 7, 2.6, .08}}
+local DENTRO_V = {false, 38, 38, 17, 17, 1.5, 0}
 function Mu.sigue(o, encoche, dt, ya)
-  local V = Mu.VISTAS[Mu.modo] or Mu.VISTAS[1]
+  local V = Mu.interior and DENTRO_V or Mu.VISTAS[Mu.modo] or Mu.VISTAS[1]      -- dentro de un local: cerca, baja y mirando a la pared del fondo
   Mu.gira = V[1]
   local vx, vy = o.vx or 0, o.vy or 0
   local v = sqrt(vx * vx + vy * vy)
@@ -708,7 +710,8 @@ end
 local ejeH = {0, 0, 0, 0}
 local function pintaHojas(ojo, t)
   lg.setShader(sF); sF:send('vp', vp); if sF:hasUniform 'ojo' then sF:send('ojo', ojo) end
-  if not Mu.interior then sF:send('viento', 0); lg.draw(letreros); sF:send('brillo', .55); lg.draw(iconos); sF:send('brillo', 0) end
+  sF:send('viento', 0)
+  if Mu.interior then lg.draw(dentro); lg.draw(iconos) else lg.draw(letreros); sF:send('brillo', .55); lg.draw(iconos); sF:send('brillo', 0) end
   sF:send('viento', t % 1000)
   for _, b in ipairs(Mu.bloques) do
     if b.ve and b.hn > 0 then

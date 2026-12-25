@@ -15,8 +15,8 @@ for n, v in ipairs(Q.d.puertas or {}) do
   local t = TIPO[v[1]]
   local c = CLASE[v[6]]
   if c then t = {nombre = v[7], botin = c[1], t = c[2], nivel = c[3], caja = t.caja, punto = t.punto, quien = t.quien} end
-  local l = {n = n, k = v[1], nombre = v[7] or t.nombre, t = t, px = v[2], py = v[3], nx = v[4], ny = v[5], cerrado = 0}
-  for _, q in ipairs(Q.d.interiores) do if q[1] == v[1] then l.x0, l.y0 = q[2], q[3] end end
+  local l = {n = n, k = v[6] or v[1], nombre = v[7] or t.nombre, t = t, px = v[2], py = v[3], nx = v[4], ny = v[5], cerrado = 0}
+  for _, q in ipairs(Q.d.interiores) do if q[1] == (v[6] or v[1]) then l.x0, l.y0 = q[2], q[3] end end
   Go.locales[n] = l
 end
 function Go.nueva()

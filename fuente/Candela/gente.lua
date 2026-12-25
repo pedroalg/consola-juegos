@@ -205,8 +205,8 @@ local function mueve(p, vx, vy, dt, tope)
   p.x, p.y = p.x + vx * dt, p.y + vy * dt
   local meta = min(1, v / 3.2)
   p.amp = p.amp + ((v > .05 and .30 + meta * .55 or 0) - p.amp) * (1 - exp(-10 * dt))
-  p.corre = p.corre + ((v > 3.4 and 1 or 0) - p.corre) * (1 - exp(-8 * dt))
-  p.fase = p.fase + dt * (v > .05 and 3.4 + v * 1.75 or 0)
+  p.corre = p.corre + (min(1, max(0, (v - 3.2) / 2.6)) - p.corre) * (1 - exp(-8 * dt))
+  p.fase = p.fase + dt * (v > .05 and 3.0 + v * 1.55 or 0)
   p.z = p.z + (Q.altura(p.x, p.y) - p.z) * (1 - exp(-16 * dt))
 end
 G.mueve = mueve
@@ -358,10 +358,14 @@ local function jugador(p, dt, mx, my, corre)
   if p.est ~= 'pie' and p.est ~= 'anda' then caido(p, dt) return end
   p.est = 'pie'
   local l = sqrt(mx * mx + my * my)
-  local v = corre and (G.zapas and 7.4 or 6.4) or 3.1
+  -- palanca a medias: paseo; a fondo: trote; con Correr: carrera. Arranca y frena con algo de peso y gira sin patinar.
+  local f = min(1, l)
+  local v = corre and (G.zapas and 8.0 or 6.9) or (f < .55 and 2.2 or 2.2 + (f - .55) / .45 * 2.6)
   local tx, ty = 0, 0
-  if l > .12 then if l > 1 then mx, my = mx / l, my / l end tx, ty = mx * v, my * v end
-  local k = 1 - exp(-12 * dt)
+  if l > .12 then tx, ty = mx / l * v, my / l * v end
+  local va = sqrt(p.vx * p.vx + p.vy * p.vy)
+  local k = 1 - exp(-((l > .12 and va < v) and 7 or 11) * dt)
+  if l > .12 and va > 1 and (p.vx * tx + p.vy * ty) < 0 then k = 1 - exp(-16 * dt) end      -- media vuelta: clava y sale
   p.vx, p.vy = p.vx + (tx - p.vx) * k, p.vy + (ty - p.vy) * k
   mueve(p, p.vx, p.vy, dt)
   p.x, p.y = Q.choca(p.x, p.y, .36)

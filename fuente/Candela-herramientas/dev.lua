@@ -38,6 +38,16 @@ return function(J, aj, aplica)
       function() teclas.right = nil; teclas.space = nil; pon(74, 84.5, 0); M.yo.vx = 15; pasa(26); return 'd6' end,
       function() aj.camara = 2; aplica(); pon(172, 212, 0); pasa(60); return 'd7' end, function() pon(236, 106, math.pi / 2); pasa(70); return 'd8' end, function() pon(282, 272, 0); pasa(60); return 'd9' end}
   end
+  if modo == 'mapa' then                                 -- el mapa entero, el Metro, un piso y correr a pie
+    local Mi = require 'misiones'
+    return serie{function() J.sigue(); pasa(20); J.mapa(); J.menu[1].c(1); J.menu[1].c(1); pasa(3); return 'm1' end,
+      function() J.sigue(); pasa(2); Mi.metro(1); pasa(2); return 'm2' end,
+      function() J.sigue(); pasa(2); Mi.dinero = 5000; Mi.piso(1); pasa(2); return 'm3' end,
+      function() J.menu[1].a(); pasa(2); print(Mi.mios[1] and Mi.dinero == 3500 and 'bien  piso comprado' or 'MAL   piso'); local q = Mi.PISOS[1]; apie(q.x, q.y + 6); aj.camara = 3; aplica(); pasa(40); return 'm4' end,
+      function() local q = Mi.METRO[2]; Mi.fuera = true; apie(q[1] + 2, q[2] + 2); pasa(20); print(J.pantalla == 'metro' and 'bien  la boca abre el Metro' or 'MAL   metro ' .. J.pantalla); local d = Mi.dinero; J.menu[3].a(); pasa(20)
+        print(J.pantalla == 'juego' and Mi.dinero == d - 2 and 'bien  viaje en Metro' or 'MAL   viaje'); return 'm5' end,
+      function() teclas.right = true; teclas.z = true; pasa(50); teclas.right = false; teclas.z = false; return 'm6' end}
+  end
   if modo == 'modelos' then                              -- todos los coches y las personas, de cerca
     local function fila(giro) J.sigue(); apie(200, 190); aj.zoom = 9; aplica(); M.lista, M.cerca, M.por = {}, {}, {}; G.lista = {}; local c4 = {}
       for i = 1, #M.MODELOS do local c = M.crea(i, 200 + ((i - 1) % 3) * 6.6, 174 + math.floor((i - 1) / 3) * 4.6, giro, 100 + i, ({[3] = 132, [7] = 171, [8] = 141, [1] = 41, [2] = 91, [4] = 21, [5] = 62, [6] = 111})[i]); c.quieto = true; M.cerca[#M.cerca + 1] = c end
@@ -69,7 +79,7 @@ return function(J, aj, aplica)
       function() local v; for _, p in ipairs(G.lista) do if not p.fijo and not p.jugador and p.est == 'anda' and p.tipo ~= 'guardia' then v = p end end
         apie(v.x + 1, v.y); pasa(2); di('hay a quien robar', Go.victima ~= nil); local d0 = Mi.dinero; J.puerta(); di('le quito la cartera', Mi.dinero > d0 and P.nivel == 1 and v.robado, Mi.dinero - d0); pasa(25); return 'g2' end,
       function() pasa(60); P.limpia(); local l = L[1]; ve(l); di('entro en el súper', Go.dentro == l and math.abs(G.yo.x - l.x0 - 7) < 1, G.yo.x); pasa(40); return 'g3' end,
-      function() local l = L[1]; teclas.up = true; pasa(150); teclas.up = false; di('el mostrador o las estanterías me paran', G.yo.y > l.y0 + .5 and G.yo.y < l.y0 + 9, G.yo.y - l.y0)
+      function() local l = L[1]; teclas.up = true; pasa(150); teclas.up = false; di('el mostrador o las estanterías me paran', G.yo.y > l.y0 + .2 and G.yo.y < l.y0 + 9, G.yo.y - l.y0)
         G.yo.x, G.yo.y = l.x0 + l.t.punto[1], l.y0 + l.t.punto[2]; pasa(100); di('atracando', Go.atraco > 1 and l.p.manos and P.nivel == 0, Go.atraco); return 'g4' end,
       function() local l, d0 = L[1], Mi.dinero; pasa(150); di('botín y dos estrellas', Go.hecho and Mi.dinero >= d0 + 90 and P.nivel == 2, Mi.dinero - d0); G.yo.x, G.yo.y = l.x0 + 7, l.y0 + 9.5; teclas.down = true; pasa(60); teclas.down = false
         di('salgo por la puerta', Go.dentro == nil and math.abs(G.yo.x - l.px) < 2 and math.abs(G.yo.y - l.py) < 4, G.yo.x .. ' ' .. G.yo.y); pasa(30); ve(l); di('cerrado tras el atraco', Go.dentro == nil and l.cerrado > 200); return 'g5' end,
@@ -79,7 +89,15 @@ return function(J, aj, aplica)
       function() local mal, n = {}, 0                      -- todos los locales nuevos: se entra, se sale y fuera se puede andar
         for i = 4, #L do local l = L[i]; Go.sale(); pasa(2); P.limpia(); P.nueva(); ve(l); local ok = Go.dentro == l; Go.sale(); pasa(2); local y0 = G.yo.y; teclas.down = true; pasa(50); teclas.down = false
           if ok and G.yo.y > y0 + 1 then n = n + 1 else mal[#mal + 1] = i .. ' ' .. l.nombre .. (ok and ' atascado' or ' no entra') end end
-        di('se entra y se sale de los ' .. (#L - 3) .. ' locales nuevos', #mal == 0, n .. ' ' .. table.concat(mal, ', ')); local l = L[6]; P.limpia(); apie(l.px - 3, l.py + 5); aj.camara = 7; aplica(); G.yo.a = -1.2; pasa(60); return 'g9' end}
+        di('se entra y se sale de los ' .. (#L - 3) .. ' locales nuevos', #mal == 0, n .. ' ' .. table.concat(mal, ', ')); local l = L[6]; P.limpia(); apie(l.px - 3, l.py + 5); pasa(30); return 'g9' end,
+      function() Go.sale(); pasa(3); P.limpia(); P.nueva(); local l; for _, q in ipairs(L) do if q.k == 'bar' then l = l or q end end; aj.camara = tonumber(os.getenv 'CAM' or 1); aplica(); ve(l); G.yo.y = G.yo.y - 2.5; pasa(50); return 'd_bar' end,
+      function() Go.sale(); pasa(3); P.limpia(); P.nueva(); local l; for _, q in ipairs(L) do if q.k == 'tienda' then l = l or q end end; aj.camara = tonumber(os.getenv 'CAM' or 1); aplica(); ve(l); G.yo.y = G.yo.y - 2.5; pasa(50); return 'd_tienda' end,
+      function() Go.sale(); pasa(3); P.limpia(); P.nueva(); local l; for _, q in ipairs(L) do if q.k == 'farmacia' then l = l or q end end; aj.camara = tonumber(os.getenv 'CAM' or 1); aplica(); ve(l); G.yo.y = G.yo.y - 2.5; pasa(50); return 'd_farmacia' end,
+      function() Go.sale(); pasa(3); P.limpia(); P.nueva(); local l; for _, q in ipairs(L) do if q.k == 'estanco' then l = l or q end end; aj.camara = tonumber(os.getenv 'CAM' or 1); aplica(); ve(l); G.yo.y = G.yo.y - 2.5; pasa(50); return 'd_estanco' end,
+      function() Go.sale(); pasa(3); P.limpia(); P.nueva(); local l; for _, q in ipairs(L) do if q.k == 'joyeria' then l = l or q end end; aj.camara = tonumber(os.getenv 'CAM' or 1); aplica(); ve(l); G.yo.y = G.yo.y - 2.5; pasa(50); return 'd_joyeria' end,
+      function() Go.sale(); pasa(3); P.limpia(); P.nueva(); local l; for _, q in ipairs(L) do if q.k == 'sucursal' then l = l or q end end; aj.camara = tonumber(os.getenv 'CAM' or 1); aplica(); ve(l); G.yo.y = G.yo.y - 2.5; pasa(50); return 'd_sucursal' end,
+      function() Go.sale(); pasa(3); P.limpia(); P.nueva(); local l; for _, q in ipairs(L) do if q.k == 'banco' then l = l or q end end; aj.camara = tonumber(os.getenv 'CAM' or 1); aplica(); ve(l); G.yo.y = G.yo.y - 2.5; pasa(50); return 'd_banco' end,
+      function() Go.sale(); pasa(3); P.limpia(); P.nueva(); local l; for _, q in ipairs(L) do if q.k == 'super' then l = l or q end end; aj.camara = tonumber(os.getenv 'CAM' or 1); aplica(); ve(l); G.yo.y = G.yo.y - 2.5; pasa(50); return 'd_super' end}
   end
   if modo == 'poli' then                                 -- persecuciones, detención, fuga y los cuatro encargos
     local function K(x, y) local t, _, s = Q.tramoDe(x, y, true); local a, b = Q.punto(t, s); return a, b end

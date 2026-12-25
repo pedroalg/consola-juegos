@@ -123,14 +123,20 @@ def berlina(m, taxi=False, poli=False):
         m.tri(caja(-.25, 0, 1.50, .24, .98, .07, .03), NEG)
         for y in (.30, -.30): m.tri(caja(-.25, y, 1.56, .22, .40, .10, .04), '#2a5cff', (0, 0, .6, .42))
         LET = dict(P=[(0, 0, 1, 5), (0, 4, 4, 5), (0, 2, 4, 3), (3, 2, 4, 5)], O=[(0, 0, 1, 5), (3, 0, 4, 5), (0, 0, 4, 1), (0, 4, 4, 5)], L=[(0, 0, 1, 5), (0, 0, 4, 1)], I=[(1.5, 0, 2.5, 5)], C=[(0, 0, 1, 5), (0, 0, 4, 1), (0, 4, 4, 5)], A=[(0, 0, 1, 5), (3, 0, 4, 5), (0, 4, 4, 5), (0, 2, 4, 3)])
-        u = .052; x0 = -1.02; BL = '#f4f5f6'; MA = (0, 0, .5, 0)
+        u = .066; x0 = -1.22; BL = '#f4f5f6'; MA = (0, 0, .5, 0)
         for lado in (1, -1):
             for i, ch in enumerate('POLICIA'):
                 for a, b, c, d in LET[ch]:
                     xa, xb = x0+(i*5+a)*u, x0+(i*5+c)*u
-                    if lado < 0: xa, xb = -.16-(xb+.16), -.16-(xa+.16)       # en el otro costado se lee al revés: se refleja
-                    s.pinta(None, BL, MA, lambda p, n, xa=xa: p[..., 0]-xa, lambda p, n, xb=xb: xb-p[..., 0], lambda p, n, b=b: p[..., 2]-(.50+b*u), lambda p, n, d=d: (.50+d*u)-p[..., 2], lambda p, n, lado=lado: lado*p[..., 1]-.6)
-        s.pinta(lambda p, n: n[..., 2] > .5, BL, MA, lambda p, n: p[..., 0]-1.25, lambda p, n: 1.75-p[..., 0], lambda p, n: .42-np.abs(p[..., 1]))       # la franja blanca del capó
+                    if lado < 0: xa, xb = -.13-(xb+.13), -.13-(xa+.13)       # en el otro costado se lee al revés: se refleja
+                    s.pinta(None, BL, MA, lambda p, n, xa=xa: p[..., 0]-xa, lambda p, n, xb=xb: xb-p[..., 0], lambda p, n, b=b: p[..., 2]-(.47+b*u), lambda p, n, d=d: (.47+d*u)-p[..., 2], lambda p, n, lado=lado: lado*p[..., 1]-.6)
+        for lado in (1, -1):                                   # la bandera, detrás del rótulo
+            for i, co in enumerate(('#c8102e', '#f6c400', '#f6c400', '#c8102e')):
+                s.pinta(None, co, MA, lambda p, n: p[..., 0]+1.72, lambda p, n: -1.42-p[..., 0], lambda p, n, i=i: p[..., 2]-(.56+i*.05), lambda p, n, i=i: (.61+i*.05)-p[..., 2], lambda p, n, lado=lado: lado*p[..., 1]-.6)
+        v = .042                                               # y en el capó, para que se lea desde arriba y de frente
+        for i, ch in enumerate('POLICIA'):
+            for a, b, c, d in LET[ch]:
+                s.pinta(lambda p, n: n[..., 2] > .5, BL, MA, lambda p, n, a=a, i=i: -p[..., 1]-(-.71+(i*5+a)*v), lambda p, n, c=c, i=i: (-.71+(i*5+c)*v)+p[..., 1], lambda p, n, d=d: p[..., 0]-(1.63-d*v), lambda p, n, b=b: (1.63-b*v)-p[..., 0])
     return s
 def taxi(m): return berlina(m, True)
 def patrulla(m): return berlina(m, poli=True)

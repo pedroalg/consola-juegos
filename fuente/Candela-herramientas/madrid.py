@@ -265,7 +265,25 @@ def puerta_en(tipo, color, lon=None, lat=None, nombre=None):
                 d = -L[i] if nombre else np.hypot(*(m-p))
                 if mejor is None or d < mejor[0]: mejor = (d, m, nor[i])
     _, m, n = mejor; NOR['X'] = (0., 1., 0.); puerta(tipo, m[0], m[1]+.05, 'X', color); print('puerta', tipo, m.round(), n.round(2))
-for n_, t in enumerate(('super', 'joyeria', 'banco')): interior(t, W+MAR+60, 14+46*n_)
+# 0.16: un interior por clase de local, con la pared del fondo y los muebles pintados (las láminas se ponen en madrid_dentro.py)
+SALAS = []
+def sala(clase, base, x0, y0):
+    k = len(rects); m = Trozo(); x1, y1 = x0+14, y0+10; zf = Z+.01
+    cel, col, pared, mostr = dict(bar=('tablones', '#a9794f', '#5a3524', '#5b3626'), tienda=('baldosa', '#e6dcc6', '#6f4a2e', '#7a5232'), farmacia=('baldosa', '#f4f4f0', '#e8efe9', '#f2f2ee'), estanco=('tablones', '#96643f', '#6a2a22', '#5e2a20'),
+                                 super=('baldosa', '#f2efe8', '#e9e2d0', '#c9ccd1'), joyeria=('tablones', '#8a5a3c', '#5a1f2a', '#3f241b'), sucursal=('hormigon', '#d9dde0', '#aeb6b8', '#3d4a57'), banco=('hormigon', '#e2e0da', '#8f9594', '#2f3a44'))[clase]
+    for i in range(7):
+        for j in range(5): m.quad([(x0+2*i, y0+2*j, zf), (x0+2*i+2, y0+2*j, zf), (x0+2*i+2, y0+2*j+2, zf), (x0+2*i, y0+2*j+2, zf)], cel, col, n=(0, 0, 1), ao=1.)
+    def mueble(a, b, c, d, h, color, z0=None, choca=True):
+        m.caja(x0+a, y0+b, Z if z0 is None else Z+z0, x0+c, y0+d, Z+h, color, None, ao=1.)
+        if choca: cajas.append((x0+a, y0+b, x0+c, y0+d))
+    mueble(-.3, -.3, 14.3, 0, 2.4, pared); mueble(-.3, 0, 0, 10, 1.5, pared); mueble(14, 0, 14.3, 10, 1.5, pared)
+    mueble(-.3, 10, 6, 10.3, .6, pared); mueble(8, 10, 14.3, 10.3, .6, pared)
+    cajas.extend([(x0+5.7, y1+.3, x0+6, y1+1.4), (x0+8, y1+.3, x0+8.3, y1+1.4), (x0+5.7, y1+1.1, x0+8.3, y1+1.4)])
+    m.quad([(x0+6, y1-1.2, zf+.01), (x0+8, y1-1.2, zf+.01), (x0+8, y1+.3, zf+.01), (x0+6, y1+.3, zf+.01)], None, '#2f7d4f', n=(0, 0, 1), ao=1.)   # felpudo de la salida
+    a, b, c, d = dict(super=(8.5, 2.3, 12.5, 3.1), joyeria=(3, 2.4, 11, 3.2), banco=(2, 2.6, 12, 3.3))[base]                                  # el mostrador, delante de quien atiende
+    mueble(a, b, c, d, 1.05, mostr); mueble(a-.06, b-.06, c+.06, d+.06, 1.1, '#e9e4d8' if clase in ('bar', 'farmacia', 'super', 'banco', 'sucursal') else '#2a1a14', 1.05, False)
+    rects.append((x0-1, y0-1, x1+1, y1+2)); sueltos[k] = [(m, None)]; DENTRO.add(k); interiores.append((clase, x0, y0)); SALAS.append((clase, base, x0, y0))
+for n_, (c_, b_) in enumerate([('super', 'super'), ('joyeria', 'joyeria'), ('banco', 'banco'), ('bar', 'super'), ('tienda', 'super'), ('farmacia', 'super'), ('estanco', 'super'), ('sucursal', 'banco')]): sala(c_, b_, W+MAR+60+(n_//4)*40, 14+46*(n_ % 4))
 
 # Mapa de choques y de suelo: 3 px por metro para medir, 1 px por metro para guardar ---------------------
 E3 = 3
@@ -288,7 +306,7 @@ def tipo_en(x, y):
 
 puerta_en('super', '#2f8f5a', nombre='El Corte Inglés'); puerta_en('joyeria', '#8e2434', -3.7015, 40.4168); puerta_en('banco', '#2f5f8f', nombre='Banco de España')
 # 0.15: muchos más locales donde entrar, repartidos por la ciudad. Comparten los tres interiores; nombres inventados.
-CLASES = [('bar', 'super', '#8a3b2a', ['Bar La Paloma', 'Taberna del Oso', 'Café Cuatro Calles', 'Bodega El Chotis', 'Churrería La Villa', 'Mesón del Gato']), ('tienda', 'super', '#2f8f5a', ['Ultramarinos Paco', 'Frutería Lola', 'Bazar Sol', 'Librería Cervantes', 'Ferretería El Clavo']),
+CLASES = [('bar', 'super', '#8a3b2a', ['Bar La Paloma', 'Taberna del Oso', 'Café Cuatro Calles', 'Bodega El Chotis', 'Churrería La Villa', 'Mesón del Gato', 'Bar Los Claveles', 'Taberna La Corrala', 'Café del Príncipe', 'Casa Manolo', 'Bar El Organillo']), ('tienda', 'super', '#2f8f5a', ['Ultramarinos Paco', 'Frutería Lola', 'Bazar Sol', 'Librería Cervantes', 'Ferretería El Clavo']),
           ('farmacia', 'super', '#1f9a4c', ['Farmacia']*4), ('estanco', 'super', '#7a1f1f', ['Estanco']*4), ('joyeria', 'joyeria', '#8e2434', ['Joyería La Perla', 'Relojería Madrid', 'Casa de empeños', 'Platería Mayor']), ('sucursal', 'banco', '#2f5f8f', ['Caja de Ahorros', 'Banco del Oso', 'Caja Castiza', 'Banco de la Villa'])]
 PNOM = {0: ('super', 'El Corte Inglés'), 1: ('joyeria', 'Joyería'), 2: ('banco', 'Banco de España')}
 def mas_locales():
@@ -310,6 +328,24 @@ def mas_locales():
         NOR['X'] = (0., 1., 0.); puerta(tipo, m[0], m[1]+.05, 'X', color); hechas.append(m); PNOM[len(puertas)-1] = (cl, noms[cuenta[cl] % len(noms)]); cuenta[cl] += 1
     print(len(puertas), 'locales donde entrar', cuenta)
 mas_locales()
+# pisos en venta: un portal con toldo verde en cada zona (misiones.lua los vende)
+pisos = []
+def pon_pisos():
+    hechas = [np.array(p[1:3]) for p in puertas]; cand = []
+    for e in edif:
+        if e.get('mon') or e.get('anillo') or e.get('estf'): continue
+        a, b, L, nor, hv = vecinos(e)
+        for i in range(len(a)):
+            m = (a[i]+b[i])/2
+            if hv[i] < 1 and L[i] >= 7 and nor[i][1] > .92 and libre(*(m+nor[i]*2.2), .8) and libre(*(m+nor[i]*4), 1.) and 40 < m[0] < W-40 and 40 < m[1] < H-40: cand.append(m)
+    cand = np.array(cand)
+    for p in [(1250, 640), (620, 880), (330, 300), (1560, 250), (900, 330), (1750, 760), (1020, 560), (1850, 330)]:
+        d = np.hypot(*(cand-np.array(p)).T); ok = d < 200
+        for q in hechas: ok &= np.hypot(*(cand-q).T) > 40
+        if not ok.any(): print('sin sitio para el piso', p); continue
+        m = cand[np.where(ok)[0][np.argmin(d[ok])]]; NOR['X'] = (0., 1., 0.); puerta('piso', m[0], m[1]+.05, 'X', '#2e7d4a'); t = puertas.pop(); pisos.append((t[1], t[2])); hechas.append(m)
+    print(len(pisos), 'pisos')
+pon_pisos()
 for k in sorted(sueltos): trozos[('x', k)] = [(sueltos[k][0][0], None)]
 
 # La red de calles para el tráfico: nudos (conectores) y tramos entre ellos ----------------------------
@@ -486,7 +522,8 @@ im_l.save(f'{D}/letreros.png'); lv = []
 for (x, y, z), (nx, ny), an_, al_, t in letreros:
     k = textos.index(t); tx, ty = ny*an_/2, -nx*an_/2; P = np.array([(x-tx, y-ty, z+al_/2), (x+tx, y+ty, z+al_/2), (x+tx, y+ty, z-al_/2), (x-tx, y-ty, z-al_/2)]); o = np.zeros(6, F); kk = [0, 1, 2, 0, 2, 3]; o['p'] = P[kk]
     o['n'] = (round((nx*.5+.5)*255), round((ny*.5+.5)*255), 200, 255); o['c'] = (182, 182, 182, 255); o['uv'] = (np.array([(k % 8*LW+1, k//8*LH+1), (k % 8*LW+LW-1, k//8*LH+1), (k % 8*LW+LW-1, k//8*LH+LH-1), (k % 8*LW+1, k//8*LH+LH-1)])/[2048, 4096])[kk]; lv.append(o)
-np.concatenate(ico).tofile(f'{D}/iconos.bin'); np.concatenate(lv).tofile(f'{D}/letreros.bin'); print(len(letreros), 'placas de calle,', len(textos), 'nombres')
+exec(open(os.path.join(AQUI, 'madrid_dentro.py')).read())
+np.concatenate(ico).tofile(f'{D}/iconos.bin'); np.concatenate(den).tofile(f'{D}/dentro.bin'); np.concatenate(lv).tofile(f'{D}/letreros.bin'); print(len(letreros), 'placas de calle,', len(textos), 'nombres')
 
 # semáforos: el poste, donde ciudad.lua pone las luces (mismas cuentas que allí)
 porn = {}
@@ -583,6 +620,6 @@ for v, c in COL.items(): mini[tipo == v] = c
 mini[sdf1 < 0] = (168, 153, 133); im = Image.fromarray(mini); pinta(agua, (77, 158, 189), im, 1); im.save(f'{D}/minimapa.png')
 SITIOS = dict(taxi=(-3.7038, 40.4172), reparto=(-3.7090, 40.4152), carrera=(-3.7058, 40.4200), fuga=(-3.7010, 40.4147), bus=(-3.6935, 40.4188), taller1=(-3.7100, 40.4122), taller2=(-3.7095, 40.4188), taller3=(-3.6990, 40.4180), taller4=(-3.6993, 40.4125))
 o.append('sitios={'+','.join('%s={%d,%d}' % (k, (lo-LON0)*KX, (LAT1-la)*KY) for k, (lo, la) in SITIOS.items())+'},')
-o.append('fuente={%d,%d},' % (W/2, H/2)); o.append('postales={'+','.join('{%s,%s,"%s"}' % (f2(x), f2(y), n_) for x, y, n_ in postales)+'},'); o.append('metro={'+','.join('{%s,%s,"%s"}' % (f2(x), f2(y), n_) for x, y, n_ in bocas)+'},'); o.append('focos={'+','.join('{%s,%s,%s}' % (f2(x), f2(y), f2(z)) for x, y, z in focos)+'}}')
+o.append('fuente={%d,%d},' % (W/2, H/2)); o.append('pisos={'+','.join('{%s,%s}' % (f2(x), f2(y)) for x, y in pisos)+'},'); o.append('postales={'+','.join('{%s,%s,"%s"}' % (f2(x), f2(y), n_) for x, y, n_ in postales)+'},'); o.append('metro={'+','.join('{%s,%s,"%s"}' % (f2(x), f2(y), n_) for x, y, n_ in bocas)+'},'); o.append('focos={'+','.join('{%s,%s,%s}' % (f2(x), f2(y), f2(z)) for x, y, z in focos)+'}}')
 open(f'{D}/plano.lua', 'w').write('\n'.join(o)+'\n')
 print(len(edif), 'edificios', n//3, 'triángulos', round(n*28/1e6, 1), 'MB', len(circ), 'círculos')
