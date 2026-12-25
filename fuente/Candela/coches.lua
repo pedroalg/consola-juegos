@@ -2,7 +2,8 @@
 local Q = require 'ciudad'
 local min, max, abs, sqrt, sin, cos, atan2, floor, pi, exp = math.min, math.max, math.abs, math.sqrt, math.sin, math.cos, math.atan2, math.floor, math.pi, math.exp
 local rnd = love.math.random
-local M = {lista = {}, cerca = {}, avisos = {}, trafico = 20}
+-- En red cada coche en marcha lo calcula una sola consola: c.rem = lo lleva la otra; c.o = veces que ha cambiado de dueña (manda el mayor); c.hum = lo conduce el otro jugador
+local M = {lista = {}, cerca = {}, avisos = {}, trafico = 20, por = {}}
 local X, Y, HR, DIR = Q.d.X, Q.d.Y, Q.d.media, Q.DIR
 local CARRIL, PARA = 2.0, HR + 5.3                      -- eje del carril y línea de detención, desde el centro del cruce
 
@@ -20,17 +21,22 @@ local PINTURA = {{.86, .16, .12}, {.95, .95, .93}, {.12, .13, .15}, {.62, .65, .
 local REPARTO = {1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 5, 5, 6}
 local function avisa(t, c, v, x, y) local a = M.avisos; a[#a + 1] = {t = t, c = c, v = v or 0, x = x or c.x, y = y or c.y} end
 
-local id = 0
-local function nuevo(mod, x, y, a)
-  id = id + 1
+local C2 = {{.95, .95, .93}, {.90, .16, .12}, {.90, .45, .10}, {.10, .45, .70}, {.20, .55, .30}, {.85, .18, .14}}
+PINTURA[13], PINTURA[14], PINTURA[15], PINTURA[16] = {.97, .95, .90}, {.93, .93, .90}, {.90, .22, .14}, {.16, .46, .80}   -- taxi, autobús y los dos coches de la salida
+local id, idt, salto = 0, 1000, 1
+local function nuevo(mod, x, y, a, num, ropa)
+  if not num then id = id + 1; num = id end
   local m = M.MODELOS[mod]
-  local c1, c2 = PINTURA[rnd(#PINTURA)], {.95, .95, .93}
-  if mod == 3 then c1, c2 = {.97, .95, .90}, {.90, .16, .12} elseif mod == 5 then c2 = ({{.90, .45, .10}, {.10, .45, .70}, {.20, .55, .30}})[rnd(3)] elseif mod == 7 then c1, c2 = {.93, .93, .90}, {.85, .18, .14} end
-  local c = {id = id, mod = mod, m = m, x = x, y = y, z = Q.altura(x, y), a = a, vx = 0, vy = 0, w = 0, v = 0, vf = 0, dir = 0, cab = 0, ala = 0, cz = 0, cvz = 0, desl = 0, c1 = c1, c2 = c2,
+  local p1, p2 = rnd(12), 1
+  if ropa then p1, p2 = floor(ropa / 10), ropa % 10
+  elseif mod == 3 then p1, p2 = 13, 2 elseif mod == 5 then p2 = 2 + rnd(3) elseif mod == 7 then p1, p2 = 14, 6 end
+  local c1, c2 = PINTURA[p1] or PINTURA[1], C2[p2] or C2[1]
+  local c = {id = num, o = 0, ropa = p1 * 10 + p2, mod = mod, m = m, x = x, y = y, z = Q.altura(x, y), a = a, vx = 0, vy = 0, w = 0, v = 0, vf = 0, dir = 0, cab = 0, ala = 0, cz = 0, cvz = 0, desl = 0, c1 = c1, c2 = c2,
     mando = 0, gas = 0, freno = 0, mano = false, golpe = 0, quieto = true, danio = 0}
-  M.lista[#M.lista + 1] = c
+  M.lista[#M.lista + 1] = c; M.por[num] = c
   return c
 end
+M.crea = nuevo
 
 -- Tráfico: cada coche sigue una lista de puntos que se alarga en cada cruce ------------------
 local function carril(i, j, d, s) local q = DIR[d]; return X[i] + q[1] * s - q[2] * CARRIL, Y[j] + q[2] * s + q[1] * CARRIL end
@@ -58,6 +64,33 @@ local function encamina(c, i, j, d)
     if DIR[d][2] == 0 then cx, cy = bx, ay end
     for k = 1, 4 do local t = k / 5; local u = 1 - t; r[#r + 1] = {u * u * ax + 2 * u * t * cx + t * t * bx, u * u * ay + 2 * u * t * cy + t * t * by} end
   end
+end
+-- vuelve a la circulación desde donde esté (coche que me pasa la otra consola)
+local function encarrila(c)
+  local mejor, bi, bj, bd = 1e9
+  for d = 1, 4 do
+    local q = DIR[d]
+    local g = abs((atan2(q[2], q[1]) - c.a + pi) % (2 * pi) - pi)
+    for i = 1, #X do for j = 1, #Y do
+      if Q.calles[i][j][d] then
+        local s = (c.x - X[i]) * q[1] + (c.y - Y[j]) * q[2]
+        local lat = abs(-(c.x - X[i]) * q[2] + (c.y - Y[j]) * q[1] - CARRIL)
+        local e = g * 5 + lat + max(0, -HR - s) * 2 + max(0, s - largo(i, j, d) + HR) * 2
+        if e < mejor then mejor, bi, bj, bd = e, i, j, d end
+      end
+    end end
+  end
+  c.ruta, c.k = {{c.x, c.y}}, 1
+  encamina(c, bi, bj, bd)
+  if (c.x - X[bi]) * DIR[bd][1] + (c.y - Y[bj]) * DIR[bd][2] > HR + .5 then table.remove(c.ruta, 2) end
+  c.espera, c.rodea, c.lado, c.pita, c.atras, c.crucero = 0, 0, 0, 0, 0, 7.5 + rnd() * 3
+  c.v = max(0, c.vx * cos(c.a) + c.vy * sin(c.a))
+end
+-- a partir de ahora este coche lo calculo yo
+function M.toma(c)
+  if not c.rem and not c.quieto then return end
+  c.o = c.o + 1
+  if c.rem then c.rem, c.hum = nil, nil; c.golpe = c.golpe or 0; if c.ia then encarrila(c) end end
 end
 local function enTrafico(c, i, j, d, s)
   c.ruta, c.k = {}, 1
@@ -90,20 +123,25 @@ local function sitio(px, py, d0, d1, vista)
 end
 
 function M.nueva(px, py)
-  id = 0
-  M.lista, M.avisos, M.yo = {}, {}, nil
+  id, idt, salto = 0, M.turno or 1000, M.turno and 2 or 1
+  M.lista, M.avisos, M.por, M.cerca, M.yo, M.con = {}, {}, {}, {}, nil, nil
   for _, p in ipairs(Q.d.aparcados) do
     if not (p[1] > 145 and p[1] < 162 and p[2] > 205 and p[2] < 226) then nuevo(REPARTO[rnd(#REPARTO)], p[1], p[2], p[3] + (rnd() - .5) * .05) end
   end
   nuevo(7, 154, 221, pi)                                -- el autobús, en la explanada del puerto
   M.refresca(px, py)
 end
-function M.aparca(mod, x, y, a, c1) local c = nuevo(mod, x, y, a); if c1 then c.c1 = c1 end; M.cerca[#M.cerca + 1] = c; return c end
+function M.aparca(mod, x, y, a, ropa) local c = nuevo(mod, x, y, a, nil, ropa); M.cerca[#M.cerca + 1] = c; return c end
+function M.quita(k)
+  local c = table.remove(M.lista, k)
+  M.por[c.id] = nil
+  for i, o in ipairs(M.cerca) do if o == c then table.remove(M.cerca, i) break end end
+end
 function M.refresca(px, py)
   local n = 0
   local L = M.cerca
   for _, c in ipairs(M.lista) do
-    if c.ia or c == M.yo or not c.quieto or (c.x - px) ^ 2 + (c.y - py) ^ 2 < 8100 then n = n + 1; L[n] = c end
+    if c.ia or c == M.yo or c == M.con or not c.quieto or (c.x - px) ^ 2 + (c.y - py) ^ 2 < 8100 then n = n + 1; L[n] = c end
   end
   for k = n + 1, #L do L[k] = nil end
 end
@@ -114,18 +152,20 @@ function M.repuebla(px, py, vista, ya)
     if c.ia then
       n = n + 1
       local lejos = (c.x - px) ^ 2 + (c.y - py) ^ 2 > 105 ^ 2
-      if n > M.trafico and not vista(c.x, c.y, 5) then c.sobra = true
+      if c.rem then
+      elseif n > M.trafico and not vista(c.x, c.y, 5) then c.sobra = true
       elseif (lejos or (c.espera or 0) > 16) and not vista(c.x, c.y, 5) then
         local i, j, d, s = sitio(px, py, 34, 95, vista)
-        if i then enTrafico(c, i, j, d, s); c.danio = 0 end
+        if i and not M.turno then enTrafico(c, i, j, d, s); c.danio = 0
+        elseif M.turno then c.sobra = true end               -- en red se quita y entra otro nuevo: el mismo número no puede saltar de sitio
       end
     end
   end
-  for k = #M.lista, 1, -1 do if M.lista[k].sobra then table.remove(M.lista, k) end end
+  for k = #M.lista, 1, -1 do if M.lista[k].sobra then M.quita(k) end end
   for _ = 1, ya and M.trafico or 1 do
     if n < M.trafico then
       local i, j, d, s = sitio(px, py, ya and 14 or 34, 95, ya and function() return false end or vista)
-      if i then local c = nuevo(REPARTO[rnd(#REPARTO)], 0, 0, 0); enTrafico(c, i, j, d, s); M.cerca[#M.cerca + 1] = c; n = n + 1 end
+      if i then idt = idt + salto; local c = nuevo(REPARTO[rnd(#REPARTO)], 0, 0, 0, idt); if M.turno then c.o = 1 end; enTrafico(c, i, j, d, s); M.cerca[#M.cerca + 1] = c; n = n + 1 end
     end
   end
 end
@@ -211,7 +251,7 @@ local function conduce(c, dt)
   if c.v < .4 and not parado then
     c.espera = c.espera + dt
     c.pita = c.pita - dt
-    if quien and (quien == M.yo or quien.jugador) and c.espera > 1.1 and c.pita <= 0 then c.pita = 2 + rnd() * 3; avisa('claxon', c) end
+    if quien and (quien == M.yo or quien.hum or quien.jugador) and c.espera > 1.1 and c.pita <= 0 then c.pita = 2 + rnd() * 3; avisa('claxon', c) end
     if quien and quien.m and c.espera > 3.5 and c.rodea <= 0 and not quien.ia then c.rodea = 5; c.atras = .9
     elseif c.espera > 5 and c.atras <= 0 then
       if quien and quien.ia and quien.id > c.id then c.fuerza = 1.5 end      -- se han bloqueado: pasa el de número menor
@@ -302,10 +342,25 @@ local function postura(c, dt)
   c.cz = max(-.10, min(.16, c.cz + c.cvz * dt))
 end
 
+-- coche que calcula la otra consola: sigue con su velocidad y se corrige poco a poco hacia lo último recibido
+local function remoto(c, dt)
+  local g = c.w * dt
+  local cg, sg = cos(g), sin(g)
+  c.vx, c.vy = c.vx * cg - c.vy * sg, c.vx * sg + c.vy * cg
+  local k = 1 - exp(-9 * dt)
+  c.x, c.y = c.x + c.vx * dt - c.ex * k, c.y + c.vy * dt - c.ey * k
+  c.a = (c.a + g - c.ea * k + pi) % (2 * pi) - pi
+  c.ex, c.ey, c.ea = c.ex * (1 - k), c.ey * (1 - k), c.ea * (1 - k)
+  c.vf = c.vx * cos(c.a) + c.vy * sin(c.a); c.v = c.vf
+  c.calla = c.calla + dt
+  if c.calla > .5 then local f = exp(-6 * dt); c.vx, c.vy, c.w = c.vx * f, c.vy * f, c.w * f end
+end
 local function chocan(a, b)
   local dx, dy = b.x - a.x, b.y - a.y
   local al, bl = a.m.l + a.m.r, b.m.l + b.m.r
   if dx * dx + dy * dy > (al + bl) ^ 2 then return end
+  -- quien conduce decide: si el otro jugador toca un coche mío, se lo queda él y yo no hago nada
+  if a.rem and (b.rem or b.quieto) or b.rem and a.quieto or a.hum and b ~= M.yo or b.hum and a ~= M.yo then return end
   local R = a.m.r + b.m.r
   local pa = b.m.m / (a.m.m + b.m.m); local pb = 1 - pa
   local na, nb = a.m.l > 2 and 2 or 1, b.m.l > 2 and 2 or 1
@@ -317,6 +372,9 @@ local function chocan(a, b)
       if d2 < R * R and d2 > .0001 then
         local d = sqrt(d2)
         local nx, ny, s = ex / d, ey / d, R - d
+        if a == M.yo and not b.hum then M.toma(b) elseif b == M.yo and not a.hum then M.toma(a)
+        elseif M.turno then if a.quieto then M.toma(a) end if b.quieto then M.toma(b) end end
+        local ra, rb = a.rem and {a.x, a.y, a.vx, a.vy, a.w}, b.rem and {b.x, b.y, b.vx, b.vy, b.w}     -- los de la otra consola no se tocan
         a.x, a.y, b.x, b.y = a.x - nx * s * pa, a.y - ny * s * pa, b.x + nx * s * pb, b.y + ny * s * pb
         local vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny
         if vn < 0 then
@@ -335,6 +393,8 @@ local function chocan(a, b)
             if o and o.ia and vn < -3 then avisa('protesta', o) end
           end
         end
+        if ra then a.x, a.y, a.vx, a.vy, a.w = unpack(ra) end
+        if rb then b.x, b.y, b.vx, b.vy, b.w = unpack(rb) end
       end
     end
   end
@@ -344,14 +404,15 @@ function M.paso(dt)
   local L, yo = M.cerca, M.yo
   for k = 1, #L do
     local c = L[k]
-    if c == yo then fisica(c, dt); paredes(c); postura(c, dt)
+    if c.rem then remoto(c, dt); postura(c, dt)
+    elseif c == yo then fisica(c, dt); paredes(c); postura(c, dt)
     elseif c.golpe > 0 or not c.ia and not c.quieto then
       c.golpe = max(0, c.golpe - dt)
       c.gas, c.mando = 0, 0; c.mano = true; c.freno = 0
       fisica(c, dt); paredes(c); postura(c, dt); c.mano = false
       if c.golpe <= 0 then
         if c.ia then c.v = max(-3, min(c.crucero, c.vf))
-        elseif c.vx * c.vx + c.vy * c.vy < .02 and abs(c.w) < .05 then c.quieto = true; c.vx, c.vy, c.w, c.v, c.vf, c.desl = 0, 0, 0, 0, 0, 0 end
+        elseif c.vx * c.vx + c.vy * c.vy < .02 and abs(c.w) < .05 then c.quieto = true; if M.alParar then M.alParar(c) end; c.vx, c.vy, c.w, c.v, c.vf, c.desl = 0, 0, 0, 0, 0, 0 end
       end
     elseif c.ia then conduce(c, dt); if c.lado > .3 or c.atras > 0 then paredes(c) end; postura(c, dt) end
   end

@@ -2,7 +2,7 @@
 local Q, M = require 'ciudad', require 'coches'
 local min, max, abs, sqrt, sin, cos, atan2, floor, pi, exp = math.min, math.max, math.abs, math.sqrt, math.sin, math.cos, math.atan2, math.floor, math.pi, math.exp
 local rnd = love.math.random
-local G = {lista = {}, cuantos = 34, cosas = {}, cerca = {}}
+local G = {por = {}, lista = {}, cuantos = 34, cosas = {}, cerca = {}}
 local X, Y, HR, DIR = Q.d.X, Q.d.Y, Q.d.media, Q.DIR
 local function avisa(t, c, v, x, y) local a = M.avisos; a[#a + 1] = {t = t, c = c, v = v or 0, x = x or c.x, y = y or c.y} end
 local function elige(l) return l[rnd(#l)] end
@@ -20,9 +20,18 @@ G.FRASES = {
   golpe = {'¡Mi parachoques!', '¡El seguro, el seguro!', '¿Pero tú qué miras?', '¡Recién pintado!'},
 }
 
-local function persona(tipo)
-  return {tipo = tipo, x = 0, y = 0, z = 0, a = 0, vx = 0, vy = 0, vz = 0, fase = rnd() * 6, amp = 0, corre = 0, brazos = 0, cab = 0, giro = 0, e = .94 + rnd() * .12, est = 'anda', t = 0,
-    c1 = elige(ROPA), c2 = elige(PANT), c3 = elige(PIEL), c4 = elige(PELO), paso = 1.15 + rnd() * .5}
+local EST = {'anda', 'salta', 'huye', 'protesta', 'vuela', 'suelo', 'levanta', 'pie'}
+G.EST, G.NEST, G.CLAVES = EST, {}, {'susto', 'caida', 'roba', 'roce', 'golpe'}
+for i, e in ipairs(EST) do G.NEST[e] = i end
+local idp, salto = 0, 1
+-- num y ropa llegan de la otra consola; si no, al azar
+local function persona(tipo, num, ropa)
+  if not num then idp = idp + salto; num = idp end
+  if not ropa then ropa = rnd(4) * 10000 + rnd(10) * 1000 - 1000 + rnd(5) * 100 + rnd(5) * 10 + rnd(5) end
+  tipo = tipo or TIPOS[floor(ropa / 10000)] or 'chico'
+  local function de(l, k) return l[floor(ropa / k) % 10] or l[1] end
+  return {id = num, o = 0, ropa = ropa, tipo = tipo, x = 0, y = 0, z = 0, a = 0, vx = 0, vy = 0, vz = 0, fase = rnd() * 6, amp = 0, corre = 0, brazos = 0, cab = 0, giro = 0, e = .94 + rnd() * .12, est = 'anda', t = 0,
+    c1 = ROPA[floor(ropa / 1000) % 10 + 1], c2 = de(PANT, 100), c3 = de(PIEL, 10), c4 = de(PELO, 1), paso = 1.15 + rnd() * .5}
 end
 
 -- Por dónde se anda: cada cruce tiene cuatro esquinas (sx, sy = ±1); se va de esquina a esquina por la acera o por el paso de cebra
@@ -68,15 +77,32 @@ local function reengancha(p)
   p.i, p.j, p.sx, p.sy, p.pi, p.cruza = bi, bj, p.x > X[bi] and 1 or -1, p.y > Y[bj] and 1 or -1, nil, nil
   p.mx, p.my = esquina(p, p.i, p.j, p.sx, p.sy); p.est = 'anda'
 end
-function G.dice(p, k, t) if not p.dice or p.dice.t < .2 then p.dice = {s = elige(G.FRASES[k]), t = t or 2.2} end end
+G.reengancha = reengancha
+function G.dice(p, k, t) if not p.dice or p.dice.t < .2 then local i = rnd(#G.FRASES[k]); p.dice = {s = G.FRASES[k][i], t = t or 2.2, k = k, i = i} end end
 
+-- los dos protagonistas: el de la consola que manda y el de la otra
+function G.viste(p, uno)
+  if uno then p.c1, p.c2, p.c3, p.c4 = {.10, .52, .56}, {.20, .22, .32}, {.88, .66, .50}, {.16, .11, .09}
+  else p.c1, p.c2, p.c3, p.c4 = {.96, .66, .14}, {.18, .30, .52}, {.66, .44, .31}, {.10, .08, .08} end
+end
+function G.pon(p) G.lista[#G.lista + 1] = p; G.por[p.id] = p; return p end
+function G.quita(k) G.por[table.remove(G.lista, k).id] = nil end
+function G.crea(num, ropa) return G.pon(persona(nil, num, ropa)) end
+function G.creaOtro(uno) local p = persona('heroe', -1); p.otro, p.rem, p.e, p.est = true, true, 1.04, 'pie'; G.viste(p, uno); return p end
+-- a partir de ahora esta persona la calculo yo
+function G.toma(p)
+  if not p.rem or p.otro then return end
+  p.o, p.rem, p.t = p.o + 1, nil, 0
+  if p.est == 'anda' then G.reengancha(p) end
+end
 function G.nueva(px, py)
-  G.lista = {}
+  G.lista, G.por, G.otro = {}, {}, nil
+  idp, salto = M.turno or 0, M.turno and 2 or 1
   G.cosas = {}
   for _, c in ipairs(Q.d.cosas) do G.cosas[#G.cosas + 1] = {t = c[1], x = c[2], y = c[3], a = c[4], z = Q.altura(c[2], c[3]), ox = c[2], oy = c[3], oa = c[4], cab = 0, ala = 0, r = c[1] == 'mesa' and .85 or c[1] == 'fruta' and .5 or .32} end
-  local yo = persona 'heroe'
+  local yo = persona('heroe', 0)
   yo.jugador, yo.x, yo.y, yo.e = true, px, py, 1.04
-  yo.c1, yo.c2, yo.c3, yo.c4 = {.10, .52, .56}, {.20, .22, .32}, {.88, .66, .50}, {.16, .11, .09}
+  G.viste(yo, not M.turno or M.turno % 2 == 0)
   yo.z = Q.altura(px, py); G.yo = yo
   G.refresca(px, py)
 end
@@ -93,15 +119,16 @@ function G.repuebla(px, py, vista, ya)
   for k = #G.lista, 1, -1 do
     local p = G.lista[k]
     local d = (p.x - px) ^ 2 + (p.y - py) ^ 2
-    if d > (radio + 12) ^ 2 or #G.lista > G.cuantos and not vista(p.x, p.y, 2) then table.remove(G.lista, k) end
+    if p.rem then
+    elseif d > (radio + 12) ^ 2 and not vista(p.x, p.y, 2) or #G.lista > G.cuantos and not vista(p.x, p.y, 2) then G.quita(k) end
   end
   for _ = 1, ya and 200 or 5 do
     if #G.lista >= G.cuantos then break end
     local i, j = rnd(#X), rnd(#Y)
     if abs(X[i] - px) < 110 and abs(Y[j] - py) < 95 then
-      local p = persona(elige(TIPOS))
+      local p = persona()
       coloca(p, i, j, rnd(2) * 2 - 3, rnd(2) * 2 - 3)
-      if (p.x - px) ^ 2 + (p.y - py) ^ 2 < radio ^ 2 and (ya or not vista(p.x, p.y, 2)) then G.lista[#G.lista + 1] = p end
+      if (p.x - px) ^ 2 + (p.y - py) ^ 2 < radio ^ 2 and (ya or not vista(p.x, p.y, 2)) then G.pon(p) end
     end
   end
 end
@@ -141,6 +168,7 @@ local function caido(p, dt)
   end
 end
 local function mueve(p, vx, vy, dt, tope)
+  p.vx2, p.vy2 = vx, vy
   local v = sqrt(vx * vx + vy * vy)
   if v > .05 then
     local d = (atan2(vy, vx) - p.a + pi) % (2 * pi) - pi
@@ -196,11 +224,11 @@ end
 
 -- El conductor se baja cuando le quitas el coche
 function G.baja(c)
-  local p = persona(elige(TIPOS))
+  local p = persona()
   local l = c.m.r + .55
   p.x, p.y = Q.choca(c.x + sin(c.a) * l, c.y - cos(c.a) * l, .35)
   p.z = Q.altura(p.x, p.y); p.a = c.a; p.sep = 2; p.est, p.t = 'protesta', 0
-  G.lista[#G.lista + 1] = p
+  G.pon(p)
   G.dice(p, 'roba', 3)
 end
 
@@ -234,12 +262,14 @@ local function atropella(p, dt)
         local nx, ny = (lon - l) / max(d, .01), lat / max(d, .01)
         local wx, wy = nx * ca - ny * sa, nx * sa + ny * ca
         local vn = c.vx * wx + c.vy * wy
+        if p.rem then if c ~= M.yo or p.otro or vn <= 3 then return end G.toma(p)
+        elseif c.hum and not p.jugador then return end             -- quien conduce decide a quién tira
         p.x, p.y = p.x + wx * (r - d), p.y + wy * (r - d)
         if vn > 3 then tira(p, c.vx, c.vy); if c == M.yo then c.vx, c.vy = c.vx * .93, c.vy * .93 end return end
       end
     end
     -- se aparta si le viene encima
-    if not p.jugador and v > 5 and d2 < 150 and p.est ~= 'salta' and (c == M.yo or c.golpe > 0) then
+    if not p.jugador and not p.rem and v > 5 and d2 < 150 and p.est ~= 'salta' and (c == M.yo or c.hum or c.golpe > 0) then
       local ux, uy = c.vx / v, c.vy / v
       local lon, lat = dx * ux + dy * uy, -dx * uy + dy * ux
       if lon > 0 and lon < v * .75 + 1.5 and abs(lat) < c.m.r + .8 then
@@ -282,7 +312,7 @@ local function cosa(o, dt)
           o.w1, o.w2, o.w3 = (rnd() - .5) * 14, (rnd() - .5) * 14, (rnd() - .5) * 9
           if not o.rota or v > 6 then avisa('trasto', o, v) end
           o.mueve, o.rota = true, true
-          c.vx, c.vy = c.vx * .985, c.vy * .985
+          if not c.rem then c.vx, c.vy = c.vx * .985, c.vy * .985 end
         end
       end
     end
@@ -310,7 +340,7 @@ local function jugador(p, dt, mx, my, corre)
   for _, q in ipairs(G.lista) do
     local dx, dy = q.x - p.x, q.y - p.y
     local d2 = dx * dx + dy * dy
-    if d2 < .42 and d2 > 1e-4 and (q.est == 'anda' or q.est == 'protesta') then
+    if d2 < .42 and d2 > 1e-4 and not q.rem and (q.est == 'anda' or q.est == 'protesta') then
       local d = sqrt(d2)
       q.x, q.y = q.x + dx / d * (.65 - d), q.y + dy / d * (.65 - d)
       if p.vx * dx + p.vy * dy > 0 and rnd() < .05 then G.dice(q, 'roce', 1.6) end
@@ -318,11 +348,25 @@ local function jugador(p, dt, mx, my, corre)
   end
 end
 
+-- persona que calcula la otra consola
+local function remoto(p, dt)
+  local k = 1 - exp(-9 * dt)
+  local x, y, z, v = p.x - p.ex * k, p.y - p.ey * k, p.z, sqrt(p.vx * p.vx + p.vy * p.vy)
+  p.x, p.y = x, y
+  mueve(p, p.vx, p.vy, dt)
+  p.a = p.a + ((p.ta - p.a + pi) % (2 * pi) - pi) * k; p.z = z + (p.tz - z) * (1 - exp(-16 * dt))
+  p.ex, p.ey = p.ex * (1 - k), p.ey * (1 - k)
+  p.cab, p.brazos = p.cab + (p.tcab - p.cab) * k, p.brazos + (p.tbrazos - p.brazos) * k
+  if v < .05 or p.cab > .3 then p.amp = p.amp * (1 - k) end
+  p.calla = p.calla + dt
+  if p.calla > .5 then p.vx, p.vy = 0, 0 end
+end
 function G.paso(dt, mx, my, corre)
-  G.apie = not M.yo
+  G.apie = not M.yo and not M.con
   G.objetivo = M.yo or G.yo
   for _, p in ipairs(G.lista) do
-    paseante(p, dt); atropella(p, dt)
+    if p.rem then remoto(p, dt) else paseante(p, dt) end
+    atropella(p, dt)
     if p.dice then p.dice.t = p.dice.t - dt; if p.dice.t <= 0 then p.dice = nil end end
   end
   if G.apie then jugador(G.yo, dt, mx, my, corre); atropella(G.yo, dt) end

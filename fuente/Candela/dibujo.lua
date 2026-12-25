@@ -14,6 +14,11 @@ local F_OBJ = {{'VertexPosition', 'float', 3}, {'Normal', 'byte', 4}, {'VertexCo
 
 local LUZ = [[
   uniform vec3 cSol; uniform vec3 cSuelo; uniform vec3 cCielo; uniform vec3 sol; uniform highp vec3 ojo;
+  uniform vec3 cFarola; uniform vec4 bruma; uniform highp float lejos; uniform sampler2D tNubes; uniform highp vec4 nube;
+  // sombra de las nubes que pasan
+  float claro(highp vec2 p) { return 1.0 - nube.w * smoothstep(0.42, 0.86, texture2D(tNubes, p * nube.z + nube.xy).r); }
+  // bruma: lo que está más lejos que el jugador se va fundiendo con el aire
+  vec3 aire(vec3 c, highp vec3 p) { highp float d = max(length(p - ojo) - lejos, 0.0); return mix(c, bruma.rgb, bruma.a * (1.0 - exp(-d * 0.016))); }
   vec3 cielo(float nz) { return mix(cSuelo, cCielo, nz * 0.5 + 0.5); }
   vec3 revela(vec3 c) { c = c * 1.10; c = c / (1.0 + max(c - 0.65, vec3(0.0)) * 0.55); return sqrt(clamp(c, 0.0, 1.0)); }
 ]]
@@ -33,22 +38,37 @@ local SUELO = V_CIU .. [[
     vec3 a = texture2D(tx, tc).rgb * col.rgb;
     a *= 0.90 + 0.20 * texture2D(tGrano, vP.xy * 0.017).r;
     a *= a;
-    vec2 l = texture2D(tLuz, (vP.xy - rLuz.xy) * rLuz.zw).rg;
+    vec3 l = texture2D(tLuz, (vP.xy - rLuz.xy) * rLuz.zw).rgb;
     highp vec2 su = (vP.xy - zs.xy) * zs.z + 0.5;
-    float s = 1.0;
+    float s = 1.0, faro = 0.0;
     if (su.x > 0.0 && su.x < 1.0 && su.y > 0.0 && su.y < 1.0) {
       float e = 0.0009;
-      s = 1.0 - 0.25 * (texture2D(tSombra, su + vec2(e, e)).r + texture2D(tSombra, su + vec2(-e, e)).r + texture2D(tSombra, su + vec2(e, -e)).r + texture2D(tSombra, su + vec2(-e, -e)).r);
+      vec2 s0 = texture2D(tSombra, su + vec2(e, e)).rg; faro = s0.g;
+      s = 1.0 - 0.25 * (s0.r + texture2D(tSombra, su + vec2(-e, e)).r + texture2D(tSombra, su + vec2(e, -e)).r + texture2D(tSombra, su + vec2(-e, -e)).r);
     }
     vec3 n = normalize(vN.xyz);
-    vec3 c = a * (cSol * max(dot(n, sol), 0.0) * min(l.r, s) + cielo(n.z) * l.g * (0.75 + 0.25 * s));
-    return vec4(revela(c), col.a);
+    vec3 c = a * (cSol * max(dot(n, sol), 0.0) * min(l.r, s) * claro(vP.xy) + cielo(n.z) * l.g * (0.75 + 0.25 * s) + cFarola * (l.b * (0.45 + 0.55 * s) + faro * 1.7));
+    return vec4(revela(aire(c, vP)), col.a);
   }
   #endif
 ]]
 -- HUECO: abre un agujero suave en lo que queda entre la cámara y el jugador
-local CIUDAD = V_CIU .. [[
+local CIUDAD = [[
+  varying highp vec3 vP; varying mediump vec4 vN; varying mediump float vE;
+  #ifdef VERTEX
+  uniform highp mat4 vp; uniform float prende;
+  attribute vec4 Normal;
+  vec4 position(mat4 tp, vec4 v) {
+    vP = v.xyz; vN = vec4(Normal.xyz * 2.0 - 1.0, Normal.w);
+    // a u se le suma dos veces el turno de encendido de cada ventana
+    float k = floor(max(VertexTexCoord.x, 0.0) * 0.5);
+    vE = k < prende ? 1.0 - 0.06 * k : 0.0;
+    VaryingTexCoord.x = VertexTexCoord.x - 2.0 * k;
+    return vp * vec4(v.xyz, 1.0);
+  }
+  #endif
   #ifdef PIXEL
+  uniform sampler2D tLuces; uniform float noche; uniform sampler2D tLuz; uniform highp vec4 rLuz;
   #ifdef HUECO
   uniform highp vec4 eje; uniform float abre;
   #endif
@@ -67,8 +87,12 @@ local CIUDAD = V_CIU .. [[
     if (tc.x > -0.5) { vec4 t4 = texture2D(tx, tc); a = t4.rgb * mix(vec3(1.0), col.rgb, t4.a); }
     a *= a;
     vec3 n = normalize(vN.xyz);
-    vec3 c = a * (cSol * max(dot(n, sol), 0.0) * smoothstep(0.25, 0.75, col.a) + cielo(n.z) * vN.w);
-    return vec4(revela(c), 1.0);
+    vec3 c = a * (cSol * max(dot(n, sol), 0.0) * smoothstep(0.25, 0.75, col.a) * claro(vP.xy) + cielo(n.z) * vN.w);
+    if (noche > 0.01) {
+      if (vP.z < 9.0) c += a * cFarola * texture2D(tLuz, (vP.xy + n.xy * 1.2 - rLuz.xy) * rLuz.zw).b * (0.75 - 0.35 * n.z) * (1.0 - smoothstep(3.0, 9.0, vP.z));
+      if (tc.x > -0.5) { vec3 e = texture2D(tLuces, tc).rgb; c += e * e * vE * noche * 1.7; }
+    }
+    return vec4(revela(aire(c, vP)), 1.0);
   }
   #endif
 ]]
@@ -80,7 +104,8 @@ local MUEVE = [[
     float z = p.z - z0; p = vec3(p.x * c - z * s, p.y, z0 + z * c + p.x * s); n = vec3(n.x * c - n.z * s, n.y, n.z * c + n.x * s);
   }
   void anima(inout vec3 p, inout vec3 n, float pieza) {
-    if (tipo > 1.5) {
+    if (tipo > 2.5) p.z += abs(p.y) * (pose.x + 0.35 * pose.x * abs(p.y));      // gaviota: aletea
+    else if (tipo > 1.5) {
       float f = pose.x, am = pose.y;
       if (pieza > 0.55 && pieza < 0.9) {
         float s = pieza > 0.7 ? 1.0 : -1.0;
@@ -117,7 +142,7 @@ local OBJETO = [[
   #endif
   #ifdef PIXEL
   uniform vec3 c1; uniform vec3 c2; uniform vec3 c3; uniform vec3 c4; uniform float persona; uniform float destello;
-  uniform sampler2D tLuz; uniform highp vec4 rLuz;
+  uniform sampler2D tLuz; uniform highp vec4 rLuz; uniform sampler2D tSombra; uniform highp vec4 zs; uniform float noche; uniform float faros;
   ]] .. LUZ .. [[
   vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) {
     vec3 a = col.rgb * mix(vec3(1.0), c1, vM.r) * mix(vec3(1.0), c2, vM.g);
@@ -125,14 +150,21 @@ local OBJETO = [[
     a *= a;
     vec3 n = normalize(vN.xyz), v = normalize(vec3(ojo - vP));
     if (dot(n, v) < 0.0) n = -n;
-    float som = smoothstep(0.15, 0.85, texture2D(tLuz, (vP.xy - rLuz.xy) * rLuz.zw).r);
+    vec2 lu = texture2D(tLuz, (vP.xy - rLuz.xy) * rLuz.zw).rb;
+    float som = (vP.z > 9.0 ? 1.0 : smoothstep(0.15, 0.85, lu.r)) * claro(vP.xy);
     vec3 c = a * (cSol * max(dot(n, sol), 0.0) * som + cielo(n.z) * vN.w);
+    if (noche > 0.01 && vP.z < 9.0) {
+      highp vec2 su = (vP.xy - zs.xy) * zs.z + 0.5;
+      float f = (su.x > 0.0 && su.x < 1.0 && su.y > 0.0 && su.y < 1.0) ? texture2D(tSombra, su).g : 0.0;
+      c += a * cFarola * (lu.y * (0.45 + 0.55 * max(n.z, 0.0)) + f * 0.9 * (1.0 - 0.6 * max(n.z, 0.0)) * (1.0 - smoothstep(0.7, 1.8, vP.z)));
+    }
     if (persona < 0.5) {
       float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-      c += vM.b * (cSol * 0.8 * pow(max(dot(n, normalize(v + sol)), 0.0), 50.0) * som + cCielo * (0.06 + 0.5 * fr) * max(n.z + 0.35, 0.0));
-      c += a * vM.a * (0.9 + destello * step(vM.a, 0.4));
-    } else { float fr = 1.0 - max(dot(n, v), 0.0); c += a * fr * fr * 0.35; }
-    return vec4(revela(c), 1.0);
+      c += vM.b * (cSol * 0.45 * pow(max(dot(n, normalize(v + sol)), 0.0), 50.0) * som + cCielo * (0.06 + 0.5 * fr) * max(n.z + 0.35, 0.0));
+      if (noche > 0.01) c += vM.b * cFarola * lu.y * (0.10 + 0.6 * fr);
+      c += a * vM.a * (0.9 + destello * step(vM.a, 0.4) + faros * 2.2);
+    } else { float fr = 1.0 - max(dot(n, v), 0.0); c += a * fr * fr * 0.35 * cCielo * 1.6; }
+    return vec4(revela(aire(c, vP)), 1.0);
   }
   #endif
 ]]
@@ -167,29 +199,78 @@ local MAR = V_CIU .. [[
     vec3 c = mix(vec3(0.17, 0.50, 0.50), vec3(0.02, 0.17, 0.29), sqrt(fondo));
     c *= 0.85 + (o1.x + o2.y) * 0.9;
     float fr = 0.05 + 0.6 * pow(1.0 - max(dot(n, v), 0.0), 3.0);
+    vec3 dia = min((cSol + cCielo * 1.4) * vec3(0.48, 0.52, 0.52), vec3(1.15)); c *= dia;
     c = mix(c, cCielo * 1.1, fr) + cSol * pow(max(dot(n, normalize(v + sol)), 0.0), 90.0) * 0.8;
     float ola = vP.y - 284.6 - sin(t * 0.7 + vP.x * 0.05) * 0.8 - (o1.x + o2.x) * 3.0;
     float esp = (1.0 - smoothstep(0.0, 0.9, abs(ola))) * 0.8 + (1.0 - smoothstep(0.0, 0.5, abs(ola - 3.2 - sin(t * 0.5) * 0.6))) * 0.35;
-    c = mix(c, vec3(0.92, 0.96, 0.95), clamp(esp * arena, 0.0, 1.0));
-    return vec4(revela(c), 1.0);
+    c = mix(c, vec3(0.92, 0.96, 0.95) * dia, clamp(esp * arena, 0.0, 1.0));
+    return vec4(revela(aire(c, vP)), 1.0);
   }
   #endif
 ]]
 local ACABADO = [[
-  uniform vec2 inv;
+  uniform vec2 inv; uniform sampler2D tBrillo; uniform float brillo; uniform vec3 tono;
   vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) {
     vec3 c = Texel(tx, tc).rgb;
     vec2 q = sc * inv - 0.5;
+    if (brillo > 0.0) { vec3 b = Texel(tBrillo, tc).rgb * brillo; c = c + b * (1.0 - c * 0.6); }
+    c *= tono;
     c = mix(c, c * c * (3.0 - 2.0 * c), 0.30);
     c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.12);
     c *= 1.0 - dot(q, q) * 0.36;
     return vec4(c, 1.0);
   }
 ]]
-Mu.SHADERS = {SUELO, CIUDAD, '#define HUECO\n' .. CIUDAD, OBJETO, SOMBRA, MAR, ACABADO}
+-- resplandor: primero se queda con lo que brilla y se reduce; después se difumina en dos pasadas
+local CRIBA = [[
+  uniform float corte;
+  vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) { vec3 c = Texel(tx, tc).rgb; float m = max(c.r, max(c.g, c.b)); return vec4(c * smoothstep(corte, 1.0, m), 1.0); }
+]]
+local DIFUMINA = [[
+  uniform vec2 d;
+  vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) {
+    vec3 c = Texel(tx, tc).rgb * 0.227;
+    c += (Texel(tx, tc + d * 1.385).rgb + Texel(tx, tc - d * 1.385).rgb) * 0.316;
+    c += (Texel(tx, tc + d * 3.231).rgb + Texel(tx, tc - d * 3.231).rgb) * 0.0705;
+    return vec4(c, 1.0);
+  }
+]]
+-- halos de farolas y faros: cuadros que miran a la cámara (Normal.x = tamaño, uv = esquina)
+local HALO = [[
+  varying mediump vec2 vQ;
+  #ifdef VERTEX
+  uniform highp mat4 vp; uniform highp mat4 modelo; uniform highp vec3 der; uniform highp vec3 arr; uniform float fuerza;
+  attribute vec4 Normal;
+  vec4 position(mat4 tp, vec4 v) {
+    highp vec4 q = modelo * vec4(v.xyz, 1.0);
+    vQ = VertexTexCoord.xy; VaryingColor = VertexColor * fuerza;
+    q.xyz += (der * vQ.x + arr * vQ.y) * Normal.x * 10.0;
+    return vp * q;
+  }
+  #endif
+  #ifdef PIXEL
+  vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) { float r = max(0.0, 1.0 - length(vQ)); return vec4(col.rgb * r * r * (0.5 + 1.5 * r * r * r), 1.0); }
+  #endif
+]]
+-- luz de los faros en el suelo, dentro del lienzo de las sombras (canal verde)
+local HAZ = [[
+  #ifdef VERTEX
+  uniform highp vec4 zv; uniform highp vec2 suelo; uniform highp mat4 modelo;
+  vec4 position(mat4 tp, vec4 v) { highp vec4 q = modelo * vec4(v.xy, 0.0, 1.0); return vec4((q.xy - zv.xy) * suelo.y * 2.0, 0.0, 1.0); }
+  #endif
+  #ifdef PIXEL
+  vec4 effect(vec4 col, Image tx, vec2 tc, vec2 sc) {
+    float x = tc.x, y = abs(tc.y);
+    float l = smoothstep(0.0, 0.08, x) * (1.0 - x) * (1.0 - x) * (1.0 - y * y) * (1.0 - y * y) * 0.8;
+    return vec4(0.0, l, 0.0, 1.0);
+  }
+  #endif
+]]
+Mu.SHADERS = {SUELO, CIUDAD, '#define HUECO\n' .. CIUDAD, OBJETO, SOMBRA, MAR, ACABADO, CRIBA, DIFUMINA, HALO, HAZ}
 
 local sG, sC, sH, sO, sS, sM, sA, tex, ciudad, suelos, modelos, mar, frenadas, loteP
-local lienzo, fondo, lSombra, blanco
+local sB, sD, sL, sZ, halos, haloCoche, haz, gaviota, destelloFaro
+local lienzo, fondo, lSombra, blanco, bri1, bri2
 local lw, lh, lms = 0, 0, 0
 local function malla(f, forma, paso)
   local d = love.filesystem.newFileData('datos/' .. f)
@@ -197,15 +278,16 @@ local function malla(f, forma, paso)
   m:setVertices(d)
   return m
 end
-local COL = {sol = {1.42, 1.22, .92}, suelo = {.34, .28, .24}, cielo = {.50, .60, .76}, fondo = {.30, .50, .58}}
+local A = require 'aire'
 
 function Mu.carga()
   sG, sC, sH, sO, sS, sM, sA = lg.newShader(SUELO), lg.newShader(CIUDAD), lg.newShader('#define HUECO\n' .. CIUDAD), lg.newShader(OBJETO), lg.newShader(SOMBRA), lg.newShader(MAR), lg.newShader(ACABADO)
+  sB, sD, sL, sZ = lg.newShader(CRIBA), lg.newShader(DIFUMINA), lg.newShader(HALO), lg.newShader(HAZ)
   tex = {}
-  for n, e in pairs{atlas = 'png', luz = 'png', polvo = 'png', grano = 'png', ondas = 'png', asfalto = 'jpg', acera = 'jpg', hierba = 'jpg', arena = 'jpg', plaza = 'jpg'} do
+  for n, e in pairs{atlas = 'png', luz = 'png', polvo = 'png', grano = 'png', nubes = 'png', luces = 'jpg', ondas = 'png', asfalto = 'jpg', acera = 'jpg', hierba = 'jpg', arena = 'jpg', plaza = 'jpg'} do
     local i = lg.newImage('datos/' .. n .. '.' .. e, {mipmaps = n ~= 'luz'})
     i:setFilter('linear', 'linear', 4)
-    if n ~= 'atlas' and n ~= 'luz' and n ~= 'polvo' then i:setWrap('repeat', 'repeat') end
+    if n ~= 'atlas' and n ~= 'luz' and n ~= 'luces' and n ~= 'polvo' then i:setWrap('repeat', 'repeat') end
     if n == 'atlas' then i:setMipmapFilter('linear', .4) end
     tex[n] = i
   end
@@ -229,10 +311,45 @@ function Mu.carga()
   lSombra = lg.newCanvas(RS, RS, {dpiscale = 1})
   loteP = lg.newSpriteBatch(tex.polvo, 500, 'stream')
   for _, s in ipairs{sG, sC, sH, sO, sM} do
-    for k, x in pairs{sol = P.sol, cSol = COL.sol, cSuelo = COL.suelo, cCielo = COL.cielo} do if s:hasUniform(k) then s:send(k, x) end end
+    s:send('sol', P.sol); if s:hasUniform 'tNubes' then s:send('tNubes', tex.nubes) end
   end
+  sC:send('tLuces', tex.luces); sH:send('tLuces', tex.luces)
+  -- halos: uno por farola; y por coche, dos faros blancos y dos pilotos rojos
+  local function cuadro(v, x, y, z, r, cr, cg, cb)
+    for _, q in ipairs{{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}} do v[#v + 1] = {x, y, z, r / 10, 0, 0, 1, cr, cg, cb, 1, q[1], q[2]} end
+  end
+  v = {}
+  for _, f in ipairs(P.focos) do cuadro(v, f[1], f[2], f[3], 1.5, 1, .74, .38) end
+  halos = lg.newMesh(F_CIU, v, 'triangles', 'static')
+  haloCoche = {}
+  for _, m in ipairs(M.MODELOS) do
+    v = {}
+    for i = -1, 1, 2 do cuadro(v, m.larg + .02, i * m.ye * .80, .70, .75, 1, .93, .72); cuadro(v, -m.larg - .02, i * m.ye * .85, .80, .5, .75, .06, .03) end
+    haloCoche[m.id] = lg.newMesh(F_CIU, v, 'triangles', 'static')
+  end
+  v = {}
+  for i = -1, 1, 2 do
+    local y, a = i * .55, i * .035
+    local function p(x, l) return {x, y + x * a + l * (.7 + x * .30), x / 17, l} end
+    for _, q in ipairs{{0, -1}, {17, -1}, {17, 1}, {0, -1}, {17, 1}, {0, 1}} do v[#v + 1] = p(q[1], q[2]) end
+  end
+  haz = lg.newMesh(v, 'triangles', 'static')
+  -- los dos haces del faro del puerto
+  v = {}
+  for i = -1, 1, 2 do for _, q in ipairs{{1, -1, .16}, {70, -8, 0}, {70, 0, 0}, {1, 0, .30}, {1, -1, .16}, {70, 0, 0}, {1, 1, .16}, {70, 8, 0}, {70, 0, 0}, {1, 0, .30}, {1, 1, .16}, {70, 0, 0}} do v[#v + 1] = {q[1] * i, q[2] * .55, q[1] * -.02, 0, 0, 0, 1, q[3], q[3] * .9, q[3] * .6, 1, 0, 0} end end
+  destelloFaro = lg.newMesh(F_CIU, v, 'triangles', 'static')
+  -- gaviota: cuerpo y dos alas que se doblan con |y|
+  v = {}
+  local function tri(a, b, c, k, ga) for _, q in ipairs{a, b, c} do v[#v + 1] = {q[1], q[2], q[3], .5, .5, 1, ga or 1, k, k, k, 1, 0, 0, 0, 0, -1, -1} end end
+  for i = -1, 1, 2 do
+    tri({.16, 0, .04}, {-.12, 0, .04}, {-.06, .55 * i, .04}, 1); tri({.16, 0, .04}, {-.06, .55 * i, .04}, {.12, .5 * i, .04}, 1)
+    tri({.12, .5 * i, .04}, {-.06, .55 * i, .04}, {-.14, 1.02 * i, .04}, .72); tri({-.14, 1.02 * i, .04}, {-.06, .55 * i, .04}, {-.20, 1.22 * i, .04}, .12)
+    tri({.46, 0, .06}, {.1, .10 * i, .05}, {-.45, 0, .05}, 1); tri({.46, 0, .03}, {.1, .10 * i, 0}, {-.45, 0, .03}, .7); tri({-.32, 0, .05}, {-.62, .13 * i, .05}, {-.58, 0, .05}, .95)
+  end
+  tri({.60, 0, .04}, {.44, .04, .05}, {.44, -.04, .05}, .8)
+  gaviota = lg.newMesh(F_OBJ, v, 'triangles', 'static')
   local r = {P.luz[1], P.luz[2], 1 / P.luz[3], 1 / P.luz[4]}
-  for _, s in ipairs{sG, sO} do s:send('rLuz', r); s:send('tLuz', tex.luz) end
+  for _, s in ipairs{sG, sO, sC, sH} do s:send('rLuz', r); s:send('tLuz', tex.luz) end
   sG:send('tGrano', tex.grano); sM:send('tOndas', tex.ondas); sM:send('playa', P.playa)
   -- cada manzana, con su esfera para saber si se ve; las piezas sueltas (edificios, árboles) van aparte para poder abrirlas
   Mu.bloques = {}
@@ -414,6 +531,20 @@ function Mu.estalla(t, x, y, v)
     for _ = 1, 6 do local a = rnd() * 6.28; part(1, x, y, z + .4, cos(a) * 1.5, sin(a) * 1.5, .8, .3, .6, ARENA, .45, 1.6) end
   end
 end
+-- agua de la fuente de la plaza
+local AGUA = {.86, .95, 1}
+function Mu.fuente(dt)
+  local f = P.fuente
+  if (f[1] - cam.x) ^ 2 + (f[2] - cam.y) ^ 2 < 2400 then
+    Mu.pf = (Mu.pf or 0) + dt * (Mu.calidad == 1 and 40 or 90)
+    while Mu.pf > 1 do
+      Mu.pf = Mu.pf - 1
+      local a = rnd() * 6.283
+      local v = rnd() < .5 and .5 or 1.5 + rnd() * .5
+      part(2, f[1], f[2], 2.7, cos(a) * v, sin(a) * v, v < 1 and 4.6 + rnd() or 4.2, .05 + rnd() * .04, v < 1 and .85 or 1.02, AGUA, .75)
+    end
+  end
+end
 function Mu.mueve(dt)
   local L, n = Mu.polvo, 0
   for i = 1, #L do
@@ -450,7 +581,72 @@ end
 local FASE = {'r', 'a', 'v'}
 local CLUZ = {r = {1, .16, .10}, a = {1, .72, .10}, v = {.15, .95, .42}}
 local lens = {}
+-- gaviotas: tres grupos que dan vueltas sin prisa por encima de los tejados
+local function gaviotas(t, cada)
+  for i = 1, 9 do
+    local g, k = floor((i - 1) / 3), i * 1.7
+    local w = .16 + g * .02
+    local f = t * w + g * 2.1 - (i % 3) * .16
+    local gx, gy = 208 + 130 * cos(g * 2.4 + t * .013), 200 + 62 * sin(g * 1.9 + t * .017)
+    local R1 = 24 + g * 7 + (i % 3) * 2.2
+    local x, y, z = gx + cos(f) * R1, gy + sin(f) * R1 * .8, 21 + g * 2.5 + (i % 3) + sin(t * .4 + k) * 1.2
+    local planea = sin(t * .5 + k) > .1
+    cada(x, y, z, f + pi / 2, planea and .16 + sin(t * 1.3 + k) * .05 or sin(t * 7 + k) * .42 + .1)
+  end
+end
+-- coches con las luces puestas: los que lleva alguien
+local function luces(c) return c.ia or c == M.yo or c == M.con or c.hum or c.rem and abs(c.v or 0) > .5 end
+local function brilla(w, h)                              -- resplandor a un sexto del tamaño
+  local bw, bh = max(8, floor(w / 6)), max(8, floor(h / 6))
+  if not bri1 or bri1:getWidth() ~= bw or bri1:getHeight() ~= bh then
+    if bri1 then bri1:release(); bri2:release() end
+    bri1, bri2 = lg.newCanvas(bw, bh, {dpiscale = 1}), lg.newCanvas(bw, bh, {dpiscale = 1})
+  end
+  lg.setBlendMode('replace', 'premultiplied')
+  lg.setCanvas(bri1); lg.setShader(sB); sB:send('corte', .80 - .28 * A.noche); lg.draw(lienzo, 0, 0, 0, bw / w, bh / h)
+  lg.setShader(sD)
+  for _ = 1, 2 do
+    sD:send('d', {1.25 / bw, 0}); lg.setCanvas(bri2); lg.draw(bri1)
+    sD:send('d', {0, 1.25 / bh}); lg.setCanvas(bri1); lg.draw(bri2)
+  end
+  return bri1
+end
+local function pintaHalos(t)                             -- encima de todo lo que no los tape
+  lg.setShader(sL); lg.setBlendMode('add', 'premultiplied'); lg.setDepthMode('lequal', false)
+  sL:send('vp', vp); sL:send('der', {Rx, Ry, 0}); sL:send('arr', {Ux, Uy, Uz})
+  sL:send('fuerza', A.noche * .75); sL:send('modelo', ID); lg.draw(halos)
+  for _, c in ipairs(M.cerca) do
+    if luces(c) and visible(c.x, c.y, .8, c.m.larg + 1) then
+      sL:send('fuerza', A.noche * (c.freno > 0 and 1.1 or .8)); sL:send('modelo', matriz(c.x, c.y, c.z + c.cz + .02, c.a, c.cab, c.ala, 1)); lg.draw(haloCoche[c.m.id])
+    end
+  end
+  if visible(34, 269, 12, 72) then sL:send('fuerza', A.noche); sL:send('modelo', matriz(34, 269, 13.9, t * .5, 0, 0, 1)); lg.draw(destelloFaro) end
+end
+local function pintaHaces(sx, sy, lado)                  -- los faros alumbran el suelo
+  lg.setShader(sZ); lg.setBlendMode('add', 'premultiplied'); sZ:send('zv', {sx, sy, 0, 0}); sZ:send('suelo', {0, 1 / lado})
+  for _, c in ipairs(M.cerca) do if luces(c) and abs(c.x - sx) < lado * .5 + 18 and abs(c.y - sy) < lado * .5 + 18 then sZ:send('modelo', matriz(c.x + cos(c.a) * c.m.larg, c.y + sin(c.a) * c.m.larg, 0, c.a, 0, 0, 1)); lg.draw(haz) end end
+  lg.setBlendMode('replace')
+end
+local function mandaLuz()
+  for _, s in ipairs{sG, sC, sH, sO, sM} do
+    for k, x in pairs{cSol = A.sol, cSuelo = A.suelo, cCielo = A.cielo, cFarola = A.farola, bruma = A.bruma, nube = A.nube, noche = A.noche, prende = A.prende, lejos = cam.dist * .92} do if s:hasUniform(k) then s:send(k, x) end end
+  end
+end
+local function pintaPolvo(w)
+  Mu.qP = Mu.qP or lg.newQuad(0, 0, 128, 128, 256, 128); Mu.qG = Mu.qG or lg.newQuad(128, 0, 128, 128, 256, 128)
+  for _, p in ipairs(Mu.polvo) do
+    local x, y, d = Mu.proyecta(p.x, p.y, p.z)
+    if x and x > -.1 and x < 1.1 and y > -.1 and y < 1.1 then
+      local s, f, c = p.r * kx * w * .5 / d, p.t / p.vida, p.c
+      if p.k == 1 then loteP:setColor(c[1] * Mu.lz, c[2] * Mu.lz, c[3] * Mu.lz, p.al * min(1, p.t * 9) * (1 - f)); loteP:add(Mu.qP, x * w, y * lg.getHeight(), p.g, s / 58, s / 58, 64, 64)
+      else loteP:setColor(c[1], c[2], c[3], p.al * min(1, (1 - f) * 3)); loteP:add(Mu.qG, x * w, y * lg.getHeight(), 0, s / 40, s / 40, 64, 64) end
+    end
+  end
+  lg.setColor(1, 1, 1); lg.draw(loteP)
+end
 function Mu.dibuja(t, quien, encoche, dt)
+  A.pon(Q.t, dt)
+  local NOCHE = A.noche > .01
   local w, h = lg.getDimensions()
   local k = lg.getDPIScale()
   local pw, ph = floor(w * k), floor(h * k)
@@ -482,9 +678,21 @@ function Mu.dibuja(t, quien, encoche, dt)
   sS:send('tipo', 0)
   for _, o in ipairs(G.cerca) do if cae(o, 1) then sS:send('suelo', {Q.altura(o.x, o.y), 1 / lado}); pintaCosa(o, sS) end end
 
+  local VUELAN = Mu.calidad > 1 and A.noche < .7
+  if VUELAN then
+    sS:send('tipo', 3)
+    gaviotas(t, function(x, y, z, a, al)
+      if abs(x - S[1] / S[3] * z - sx) < lado * .5 + 1 and abs(y - S[2] / S[3] * z - sy) < lado * .5 + 1 then
+        sS:send('suelo', {.15, 1 / lado}); sS:send('modelo', matriz(x, y, z, a, 0, 0, 1)); pose[1], pose[2], pose[3], pose[4] = al, 0, 0, 0; sS:send('pose', pose); lg.draw(gaviota)
+      end
+    end)
+  end
+  if NOCHE then pintaHaces(sx, sy, lado) end
+
   -- mundo
+  mandaLuz()
   lg.setCanvas{lienzo, depthstencil = fondo}
-  lg.clear(COL.fondo[1], COL.fondo[2], COL.fondo[3], 1, true, 1)
+  lg.clear(sqrt(A.bruma[1]), sqrt(A.bruma[2]), sqrt(A.bruma[3]), 1, true, 1)
   lg.setDepthMode('lequal', true)
   local ojo = {ex, ey, ez}
   lg.setShader(sG); sG:send('vp', vp); if sG:hasUniform 'ojo' then sG:send('ojo', ojo) end
@@ -516,8 +724,9 @@ function Mu.dibuja(t, quien, encoche, dt)
     end
   end
   -- coches, gente, cosas y luces de los semáforos
-  lg.setShader(sO); sO:send('vp', vp); sO:send('ojo', ojo); sO:send('persona', 0); sO:send('tipo', 1)
-  for _, c in ipairs(M.cerca) do if visible(c.x, c.y, .8, c.m.larg + .5) then pintaCoche(c, sO) end end
+  lg.setShader(sO); sO:send('vp', vp); sO:send('ojo', ojo); sO:send('persona', 0); sO:send('tipo', 1); sO:send('zs', {sx, sy, 1 / lado, 0}); sO:send('tSombra', lSombra)
+  for _, c in ipairs(M.cerca) do if visible(c.x, c.y, .8, c.m.larg + .5) then sO:send('faros', luces(c) and A.noche or 0); pintaCoche(c, sO) end end
+  sO:send('faros', 0)
   sO:send('tipo', 0); sO:send('c1', {1, 1, 1}); sO:send('c2', {1, 1, 1}); sO:send('destello', 0)
   for _, o in ipairs(G.cerca) do if visible(o.x, o.y, .5, 1) then pintaCosa(o, sO) end end
   for i = 1, #P.X do for j = 1, #P.Y do
@@ -540,6 +749,12 @@ function Mu.dibuja(t, quien, encoche, dt)
   sO:send('persona', 1); sO:send('tipo', 2); sO:send('destello', 0)
   for _, p in ipairs(G.lista) do if visible(p.x, p.y, 1, 1.2) then pintaPersona(p, sO) end end
   if not encoche then pintaPersona(quien, sO) end
+  if VUELAN then
+    sO:send('persona', 0); sO:send('tipo', 3); sO:send('c1', {1, 1, 1}); sO:send('c2', {1, 1, 1})
+    gaviotas(t, function(x, y, z, a, al)
+      if visible(x, y, z, 2) then sO:send('modelo', matriz(x, y, z, a, 0, 0, 1)); pose[1], pose[2], pose[3], pose[4] = al, 0, 0, 0; sO:send('pose', pose); lg.draw(gaviota) end
+    end)
+  end
   -- lo que tapa
   abre = abre + ((nt > 0 and 1 or 0) - abre) * (1 - exp(-(dt or .016) * 9))
   if nt > 0 then
@@ -548,23 +763,20 @@ function Mu.dibuja(t, quien, encoche, dt)
     lg.setShader(sH); sH:send('vp', vp); sH:send('ojo', ojo); sH:send('eje', {dx / d, dy / d, dz / d, d - .8}); sH:send('abre', max(.05, abre * (encoche and 5.5 or 3.6)))
     for i = 1, nt do ciudad:setDrawRange(tapan[i][1] + 1, tapan[i][2]); lg.draw(ciudad); tapan[i] = nil end
   end
-  lg.setCanvas(); lg.setDepthMode(); lg.setShader(sA)
+  if NOCHE then pintaHalos(t) end
+  lg.setDepthMode()
+  local bri = Mu.calidad > 1 and brilla(pw, ph)
+  lg.setCanvas(); lg.setShader(sA)
+  if bri then sA:send('tBrillo', bri) end
+  sA:send('brillo', bri and A.brillo or 0); sA:send('tono', A.tono)
   sA:send('inv', {1 / (w * k), 1 / (h * k)}); lg.setBlendMode('replace', 'premultiplied')
   lienzo:setFilter('linear', 'linear')
   lg.draw(lienzo, 0, 0, 0, w / pw, h / ph)
   lg.setShader(); lg.setBlendMode('alpha')
   -- humo y chispas por encima
   loteP:clear()
-  Mu.qP = Mu.qP or lg.newQuad(0, 0, 128, 128, 256, 128); Mu.qG = Mu.qG or lg.newQuad(128, 0, 128, 128, 256, 128)
-  for _, p in ipairs(Mu.polvo) do
-    local x, y, d = Mu.proyecta(p.x, p.y, p.z)
-    if x and x > -.1 and x < 1.1 and y > -.1 and y < 1.1 then
-      local s, f, c = p.r * kx * w * .5 / d, p.t / p.vida, p.c
-      if p.k == 1 then loteP:setColor(c[1], c[2], c[3], p.al * min(1, p.t * 9) * (1 - f)); loteP:add(Mu.qP, x * w, y * h, p.g, s / 58, s / 58, 64, 64)
-      else loteP:setColor(c[1], c[2], c[3], p.al * min(1, (1 - f) * 3)); loteP:add(Mu.qG, x * w, y * h, 0, s / 40, s / 40, 64, 64) end
-    end
-  end
-  lg.setColor(1, 1, 1); lg.draw(loteP)
+  Mu.lz = min(1, .30 + .55 * (A.sol[1] + A.sol[2] + A.sol[3]) / 3.56 + .15 * (1 - A.noche))
+  pintaPolvo(w)
   lg.pop()
 end
 return Mu

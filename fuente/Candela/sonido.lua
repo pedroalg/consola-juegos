@@ -1,16 +1,16 @@
 -- Motor, frenazos, ambiente y efectos.
-local M, G = require 'coches', require 'gente'
+local M, G, A = require 'coches', require 'gente', require 'aire'
 local S = {efectos = true}
 local fx, bucle = {}, {}
 local min, max, abs, sqrt = math.min, math.max, math.abs, math.sqrt
 local rnd = love.math.random
 function S.carga()
-  for n, k in pairs{golpe = 4, trasto = 4, claxon = 3, puerta = 2, eh1 = 2, eh2 = 2, paso = 3, menu = 2, ok = 1} do
+  for n, k in pairs{golpe = 4, trasto = 4, claxon = 3, puerta = 2, eh1 = 2, eh2 = 2, paso = 3, menu = 2, ok = 1, gaviota = 2} do
     local ok, s = pcall(love.audio.newSource, 'snd/' .. n .. '.ogg', 'static')
     if ok then fx[n] = {s}; for i = 2, k do fx[n][i] = s:clone() end end
   end
-  for _, n in ipairs{'motor1', 'motor2', 'rival', 'derrape', 'ambiente'} do
-    local ok, s = pcall(love.audio.newSource, 'snd/' .. n .. '.ogg', n == 'ambiente' and 'stream' or 'static')
+  for _, n in ipairs{'motor1', 'motor2', 'rival', 'derrape', 'ambiente', 'noche'} do
+    local ok, s = pcall(love.audio.newSource, 'snd/' .. n .. '.ogg', (n == 'ambiente' or n == 'noche') and 'stream' or 'static')
     if ok then s:setLooping(true); s:setVolume(0); bucle[n] = s end
   end
 end
@@ -29,14 +29,17 @@ local function vol(n, v, p)
   if not s:isPlaying() then s:play() end
 end
 function S.calla() for n in pairs(bucle) do vol(n, 0) end end
+local gav = 6
 local rpm, marcha, der, amb, pasos = .2, 1, 0, 0, 0
 local TOPE = {7, 13, 19, 26, 60}
 local TONO = {utilitario = 1.12, berlina = .95, taxi = .92, deportivo = 1.18, furgon = .78, camioneta = .82, autobus = .60}
 function S.paso(dt)
-  local c, y = M.yo, G.yo
+  local c, y = M.yo or M.con, G.yo
   amb = min(1, amb + dt)
-  vol('ambiente', (c and .26 or .42) * amb)
+  vol('ambiente', (c and .26 or .42) * amb * (1 - .65 * A.noche)); vol('noche', (c and .20 or .38) * amb * A.noche)
   local o = c or y
+  gav = gav - dt                                          -- gaviotas de día, más cerca del mar
+  if gav <= 0 then gav = 9 + rnd() * 16; if A.noche < .5 then S.toca('gaviota', (.08 + .20 * max(0, min(1, (o.y - 150) / 110))) * (c and .7 or 1), .9 + rnd() * .2) end end
   if c then
     local v = abs(c.vf or 0)
     if v > TOPE[marcha] and marcha < 5 then marcha = marcha + 1 elseif marcha > 1 and v < TOPE[marcha - 1] * .86 then marcha = marcha - 1 end
@@ -53,7 +56,7 @@ function S.paso(dt)
   vol('derrape', der, .92 + (c and min(.2, abs(c.vf) * .006) or 0))
   -- el coche en marcha más cercano
   local m, q = 1e9, nil
-  for _, r in ipairs(M.cerca) do if r.ia then local s = (r.x - o.x) ^ 2 + (r.y - o.y) ^ 2; if s < m then m, q = s, r end end end
+  for _, r in ipairs(M.cerca) do if r.ia or r.hum and r ~= c then local s = (r.x - o.x) ^ 2 + (r.y - o.y) ^ 2; if s < m then m, q = s, r end end end
   if q then vol('rival', .20 / (1 + m / 90), .45 + abs(q.v) * .03 + .05 * (q.id % 3)) else vol('rival', 0) end
   if not c and y.est == 'pie' then
     local v = sqrt(y.vx * y.vx + y.vy * y.vy)
@@ -61,7 +64,7 @@ function S.paso(dt)
   end
 end
 function S.aviso(a)
-  local o = M.yo or G.yo
+  local o = M.yo or M.con or G.yo
   local v = max(0, 1 - sqrt((a.x - o.x) ^ 2 + (a.y - o.y) ^ 2) / 42)
   if v <= .03 then return end
   local t = a.t

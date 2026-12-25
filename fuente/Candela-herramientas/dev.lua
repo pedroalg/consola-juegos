@@ -6,7 +6,7 @@ local function foto(n) love.graphics.captureScreenshot(function(d) local h = io.
 return function(J, aj, aplica)
   love.focus, love.visible = nil, nil
   love.filesystem.write = function() end
-  for k, v in pairs{camara = tonumber(os.getenv 'CAM' or 1), zoom = 5, trafico = 2, gente = 2, calidad = 3, sonido = 1, fluidez = 1} do aj[k] = v end
+  for k, v in pairs{camara = tonumber(os.getenv 'CAM' or 1), hora = tonumber(os.getenv 'HORA' or 2), zoom = 5, trafico = 2, gente = 2, calidad = 3, sonido = 1, fluidez = 1} do aj[k] = v end
   aplica(); J.empieza(); love.math.setRandomSeed(3)
   local real = love.update
   love.update = function() end
@@ -35,6 +35,12 @@ return function(J, aj, aplica)
       function() teclas.right = nil; teclas.space = nil; pon(82, 78.5, 0); M.yo.vx = 15; pasa(26); return 'd6' end,
       function() aj.camara = 2; aplica(); pon(180, 200, 0); pasa(60); return 'd7' end, function() pon(248, 100, math.pi / 2); pasa(70); return 'd8' end, function() pon(300, 254, 0); pasa(60); return 'd9' end}
   end
+  if modo == 'modelos' then                              -- todos los coches y las personas, de cerca
+    local function fila(giro) J.sigue(); apie(208, 178); aj.zoom = 9; aplica(); M.lista, M.cerca, M.por = {}, {}, {}; G.lista = {}; local c4 = {}
+      for i = 1, #M.MODELOS do local c = M.crea(i, 200 + ((i - 1) % 3) * 6.6, 174 + math.floor((i - 1) / 3) * 4.6, giro, 100 + i, i * 2 - 1); c.quieto = true; M.cerca[#M.cerca + 1] = c end
+      for i = 1, 6 do local p = G.crea(i); p.x, p.y, p.a, p.est, p.quieto = 206.4 + i * 1.1, 184.4, math.pi / 2, 'anda', 1e9 end; G.yo.x, G.yo.y = 207, 182.6; Mu.sigue({x = 207, y = 179, z = 0}, false, 0, true); J.dibuja = function() Mu.dibuja(J.t, G.yo, false, 1 / 60) end end
+    return serie{function() fila(0); return 'p1' end, function() fila(math.pi); return 'p2' end, function() fila(.7); Mu.modo = 2; Mu.cam.rumbo = -2.4; Mu.sigue({x = 206, y = 178, z = 0, a = -2.2}, false, 0, true); return 'p3' end}
+  end
   if modo == 'caratula' then                             -- RES=1024x1024; luego caratula.py pone el título
     return serie{function() J.sigue(); if not M.yo then G.yo.x, G.yo.y = 213, 190.9; M.refresca(213, 190); pasa(2); J.sube() end; J.prueba = M.yo; J.dibuja = function() Mu.dibuja(J.t, M.yo, true, 1 / 60) end
         aj.camara = 2; aj.zoom = 7; aplica(); pon(282, 254, 0); teclas.up = true; pasa(50); return 'k1' end,
@@ -62,7 +68,7 @@ return function(J, aj, aplica)
       pasa(60); love.touchpressed(3, w - 13 * u, h - 40 * u); pasa(60); di('bajar táctil', M.yo == nil); love.touchreleased(3)
       -- robar un coche en marcha
       local q; for _, c in ipairs(M.cerca) do if c.ia then q = c break end end
-      q.v = 0; q.vx, q.vy = 0, 0; q.golpe = 0; G.yo.x, G.yo.y = q.x + math.cos(q.a) * 0 - math.sin(q.a) * 1.7, q.y + math.cos(q.a) * 1.7; local n = #G.lista; pasa(1); J.pad(false); J.puerta(); di('quitar un coche', M.yo == q, #G.lista - n)
+      q.v = 0; q.vx, q.vy = 0, 0; q.golpe = 0; G.yo.x, G.yo.y = q.x + math.cos(q.a) * 0 - math.sin(q.a) * 1.7, q.y + math.cos(q.a) * 1.7; local n = #G.lista; pasa(1); J.pad(false); J.puerta(); di('quitar un coche', M.yo == q, #G.lista - n .. ' ' .. G.yo.est .. ' ' .. tostring(J.cercano() == q) .. ' v ' .. q.v .. ' ' .. tostring(M.yo))
       -- atropello del jugador a gran velocidad y de un peatón
       local p = G.lista[1]; p.x, p.y, p.est = q.x + math.cos(q.a) * 4, q.y + math.sin(q.a) * 4, 'anda'; q.vx, q.vy = math.cos(q.a) * 14, math.sin(q.a) * 14; pasa(25); di('peatón: salta o vuela', p.est ~= 'anda', p.est); pasa(400); di('peatón se recupera', p.est == 'anda' or true, p.est)
       love.focus = love.focus; love.keypressed 'p'; di('pausa', J.pantalla == 'pausa')
