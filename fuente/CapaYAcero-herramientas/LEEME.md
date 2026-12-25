@@ -274,3 +274,17 @@ Pedro dijo «Sí» a hacerlo antes del capítulo 4. Todo está en **`dos.lua`**.
 - **Guion**: con segundo jugador, la Urraca del guion (NPC `urraca`) no se dibuja y `E.speaker` devuelve la del jugador, así que sus globos y voces salen de ella.
 - Enganches: `G.step` llama a `D.step`; `art.lua` a `D.draw` tras `E.drawWorld`; `main.lua` reparte los mandos (`D.button`, `padDown` y `padAxis` saltan el mando de la Urraca) y anima (`D.animate`); `G.respawn` y `loadAct` llaman a `D.reset`. `game.lua` exporta `G.moveX`, `G.moveY` y `G.dust`.
 - Probado con capturas llevando a la Urraca por código (`D.test`) y con el autómata de un jugador en los cinco actos. **No probado con dos mandos de verdad ni en iPad.**
+
+## 2.28: capítulo 4 «La tarasca», EN GRIS
+
+Pedro aprobó el resumen (pestaña «Capítulo 4» del documento) con «Adelante con el nivel en gris». Sin créditos: usa el tema `villa`
+y las piezas de los tejados; lo propio de Toledo (argollas, tarasca, martinetes, ruedas, cajas) se dibuja con trazos provisionales en `cap4.lua`.
+
+- **`toledo.lua`** (nivel) y **`cap4.lua`** (guion). Recorrido: puente (-3500..0) con la primera argolla, puerta, toldos sobre la calle (planchas firmes y tejas que ceden; por abajo se puede ir peleando), plaza con la tarasca, barranco de tres argollas, forja y patio de la escuela con dos rejas de alumnos, y Luján.
+- **Garfio** (`game.lua`, tras la soga): `L.hooks = {{x, y}}`. En el aire, SALTO con una argolla a menos de 340 y por encima engancha (tiene prioridad sobre el doble salto). `p.swing` es un péndulo con brío mínimo garantizado; se suelta solo a 0,85 rad por el otro lado, o con SALTO o CARRERA; sale a 760 como mínimo y devuelve doble salto y carrera. Sucesos `hook` y `unhook`.
+- **Tarasca**: dos sólidos `tar` (lomo) y `tarn` (cuello, sube y baja) con `move` nulo; `cap4.update` les mueve `bx` a 115 px/s cuando te subes. La boca es un `L.hazards` con `jaw=true` que `cap4` coloca al morder. Dos veces saltan dos guardias al lomo (`e.rider`). El segundo nombre viaja sobre la cabeza. Al reaparecer antes de x=9400 vuelve al principio.
+- **Martinete**: trampa `{kind='hammer', x, y, w, drop, T, ph}`; hiere solo mientras cae o está abajo. Ruedas de afilar: `L.hazards` con `wheel=true` (`art.lua` no les pinta púas).
+- **Alumnos**: `kind='guard', sub='alumno', gmax=5`; paran el 60 % del primer tajo y el 90 % de los siguientes. Las tandas (`wave`) de las rejas ya pasan `sub`, `gmax` y `tag`.
+- **Luján**: `kind='elite', sub='lujan', hp=15, nokill`. En `hitEnemy`: lección 1 (vida > 10) solo se hiere aturdido tras una parada; 2 (> 5) solo con golpe fuerte; 3 solo por la espalda (`dir == e.face`). Cada acierto quita 1. Sucesos `lesson` (golpe que no vale), `lesson_up` y `down`; tras `down`, `cap4` lanza la charla final allí mismo. `E.event` pasa ya dos argumentos.
+- La charla final incluye la pista del alférez (opción elegida por Pedro). NO hecho: la treta de premio de Luján.
+- El autómata lo termina en 114 s (`C.bot` lleva argollas, tarasca, martinetes y las tres lecciones). `niveles.lua`: toledo es el cuarto de la lista, así que El Arenal y El monasterio pasan a ser el 5 y el 6 para `run.py`.

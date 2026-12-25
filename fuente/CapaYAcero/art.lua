@@ -151,7 +151,7 @@ local function heroPose(e, P, t)
       P.trail = {from=-2.8, to=P.swA, fade=fade}
     end
     P.rate = 50; P.exact = true
-  elseif e.rope then
+  elseif e.rope or e.swing then
     set(P, {hy=-52, lean=0.22, head=-0.15, f1x=2, f1y=-10, f2x=-20, f2y=-16, armA=2.3, swA=2.75, armL=22, ox=5, oy=-HIP-46+sin(t*30)*0.8, rate=30, tw=0.4})
   elseif e.hang then
     -- colgado de la cornisa: las dos manos arriba, el cuerpo suelto y las piernas buscando apoyo
@@ -1359,10 +1359,10 @@ function A.drawWorld(G, ui, t)
     end
   end
   for _, p in ipairs(L.props or {}) do if not p.back then K.prop[p.kind](p) end end
-  for _, h in ipairs(L.hazards or {}) do K.spikes(h.x, h.y, h.w, h.h, h.side) end
+  for _, h in ipairs(L.hazards or {}) do if not h.wheel and not h.jaw then K.spikes(h.x, h.y, h.w, h.h, h.side) end end
   if not L.kit then for _, lv in ipairs(L.levers or {}) do if not lv.candle then K.lever(lv.x, lv.y, G.flags and G.flags[lv.id]) end end end
   for _, pl in ipairs(L.plates or {}) do K.plate(pl, G.flags and G.flags[pl.id]) end
-  for _, tr in ipairs(L.traps or {}) do if tr.kind == 'pendulum' then K.pendulum(tr) else K.darts(tr) end end
+  for _, tr in ipairs(L.traps or {}) do if tr.kind == 'pendulum' then K.pendulum(tr) elseif tr.kind == 'darts' then K.darts(tr) end end
   K.shade = 1
   drawDoor(G, t)
   for i, c in ipairs(L.checkpoints) do

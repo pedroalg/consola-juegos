@@ -239,9 +239,9 @@ function E.start()
 end
 
 ---------------------------------------------------------------- sucesos del juego
-function E.event(name, a)
+function E.event(name, a, b)
   local on = E.story and E.story.on and E.story.on[name]
-  if on then return on(G, E, a) end
+  if on then return on(G, E, a, b) end
 end
 
 -- una vez por paso de simulación, con el juego en marcha
