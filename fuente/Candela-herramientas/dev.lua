@@ -60,13 +60,22 @@ return function(J, aj, aplica)
     local function busca(t, k) local n = 0; for _, c in ipairs(G.cosas) do if c.t == t then n = n + 1; if n == k then return c end end end end
     return serie{function() esc(207, 180); return 'q1' end, function() local c = busca('mesa', 2); esc(c.x, c.y); return 'q2' end, function() local c = busca('fruta', 2); esc(c.x, c.y); return 'q3' end, function() local c = busca('mesa', 5); esc(c.x, c.y); return 'q4' end}
   end
-  if modo == 'playa' then
-    return serie{function() J.sigue(); for n = 1, 3 do apie(140, 250); pasa(5); P.delito(3)
-      for s = 1, 12 do pasa(300); if P.preso > 0 then print('detenido', s * 5) break end
-        local t = {}; for _, c in ipairs(P.patrullas) do t[#t + 1] = string.format('(%.0f,%.0f v%.1f a%s)', c.x, c.y, c.vf, tostring(c.agente ~= nil)) end
-        for _, p in ipairs(G.lista) do if p.tipo == 'guardia' then t[#t + 1] = string.format('g[%.1f,%.1f %s %.1f]', p.x, p.y, p.est, p.t) end end
-        print(s * 5, P.nivel, P.cerco, P.preso, G.yo.est, table.concat(t, ' ')) end
-      pasa(300); P.limpia() end end}
+  if modo == 'golpes' then                               -- robar carteras y atracar locales
+    local Go = require 'golpes'
+    local function di(n, ok, x) print((ok and 'bien  ' or 'MAL   ') .. n .. (x and '  ' .. tostring(x) or '')) end
+    local L = Go.locales
+    local function ve(l) Go.fuera = true; G.yo.x, G.yo.y = l.px, l.py; pasa(3) end
+    return serie{function() J.sigue(); apie(L[1].px + 4, L[1].py - 1.5); pasa(40); return 'g1' end,
+      function() local v; for _, p in ipairs(G.lista) do if not p.fijo and not p.jugador and p.est == 'anda' and p.tipo ~= 'guardia' then v = p end end
+        apie(v.x + 1, v.y); pasa(2); di('hay a quien robar', Go.victima ~= nil); local d0 = Mi.dinero; J.puerta(); di('le quito la cartera', Mi.dinero > d0 and P.nivel == 1 and v.robado, Mi.dinero - d0); pasa(25); return 'g2' end,
+      function() pasa(60); P.limpia(); local l = L[1]; ve(l); di('entro en el súper', Go.dentro == l and math.abs(G.yo.x - l.x0 - 7) < 1, G.yo.x); pasa(40); return 'g3' end,
+      function() local l = L[1]; teclas.up = true; pasa(150); teclas.up = false; di('el mostrador o las estanterías me paran', G.yo.y > l.y0 + .5 and G.yo.y < l.y0 + 9, G.yo.y - l.y0)
+        G.yo.x, G.yo.y = l.x0 + l.t.punto[1], l.y0 + l.t.punto[2]; pasa(100); di('atracando', Go.atraco > 1 and l.p.manos and P.nivel == 0, Go.atraco); return 'g4' end,
+      function() local l, d0 = L[1], Mi.dinero; pasa(150); di('botín y dos estrellas', Go.hecho and Mi.dinero >= d0 + 90 and P.nivel == 2, Mi.dinero - d0); G.yo.x, G.yo.y = l.x0 + 7, l.y0 + 9.5; teclas.down = true; pasa(60); teclas.down = false
+        di('salgo por la puerta', Go.dentro == nil and math.abs(G.yo.x - l.px) < 2 and math.abs(G.yo.y - l.py) < 4, G.yo.x .. ' ' .. G.yo.y); pasa(30); ve(l); di('cerrado tras el atraco', Go.dentro == nil and l.cerrado > 200); return 'g5' end,
+      function() P.limpia(); ve(L[2]); di('joyería', Go.dentro == L[2]); pasa(40); return 'g6' end,
+      function() Go.sale(); pasa(5); P.limpia(); ve(L[3]); di('banco', Go.dentro == L[3]); local l = L[3]; G.yo.x, G.yo.y = l.x0 + l.t.punto[1], l.y0 + l.t.punto[2]; pasa(200); return 'g7' end,
+      function() pasa(240); di('banco: tres estrellas', Go.hecho and P.nivel == 3, P.nivel); Go.sale(); pasa(5); di('fuera me buscan con tres estrellas', P.nivel == 3 and not Go.dentro); pasa(420); di('llegan las patrullas', #P.patrullas > 0 or P.preso > 0, #P.patrullas); return 'g8' end}
   end
   if modo == 'poli' then                                 -- persecuciones, detención, fuga y los cuatro encargos
     local function di(n, ok, x) print((ok and 'bien  ' or 'MAL   ') .. n .. (x and '  ' .. x or '')) end

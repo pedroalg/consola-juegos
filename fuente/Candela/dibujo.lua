@@ -398,7 +398,7 @@ function Mu.carga()
     local a, b = 1e9, 0
     local c, d = 1e9, 0
     for _, p in ipairs(m.p) do a, b = min(a, p[1]), max(b, p[1] + p[2]); if p.h then c, d = min(c, p.h[1]), max(d, p.h[1] + p.h[2]) end end
-    Mu.bloques[k] = {a = a + 1, n = b - a, ha = c + 1, hn = max(0, d - c), p = m.p, x = (m.r[1] + m.r[3]) / 2, y = (m.r[2] + m.r[4]) / 2, r = sqrt((m.r[3] - m.r[1]) ^ 2 + (m.r[4] - m.r[2]) ^ 2) / 2 + 3, c = m.r}
+    Mu.bloques[k] = {a = a + 1, n = b - a, ha = c + 1, hn = max(0, d - c), p = m.p, x = (m.r[1] + m.r[3]) / 2, y = (m.r[2] + m.r[4]) / 2, r = sqrt((m.r[3] - m.r[1]) ^ 2 + (m.r[4] - m.r[2]) ^ 2) / 2 + 3, c = m.r, dentro = m.dentro or false}
   end
 end
 
@@ -790,7 +790,9 @@ local function pintaSombras(t, quien, encoche, sx, sy, lado, VUELAN)
   end
 end
 function Mu.dibuja(t, quien, encoche, dt)
+  A.dentro = Mu.interior
   A.pon(Q.t, dt)
+  local DEN = Mu.interior or false
   local NOCHE = A.noche > .01
   local w, h = lg.getDimensions()
   local k = lg.getDPIScale()
@@ -804,28 +806,30 @@ function Mu.dibuja(t, quien, encoche, dt)
   -- sombras de coches, gente y cosas
   local lado = Mu.modo == 2 and 76 or cam.dist * 1.15
   local sx, sy = cam.x + cos(cam.rumbo) * (Mu.modo == 2 and 22 or 3), cam.y + sin(cam.rumbo) * (Mu.modo == 2 and 22 or 3)
-  local VUELAN = Mu.calidad > 1 and A.noche < .7
+  local VUELAN = Mu.calidad > 1 and A.noche < .7 and not DEN
   pintaSombras(t, quien, encoche, sx, sy, lado, VUELAN)
   if NOCHE then pintaHaces(sx, sy, lado) end
 
   -- mundo
   mandaLuz()
   lg.setCanvas{lienzo, depthstencil = fondo}
-  lg.clear(sqrt(A.bruma[1]), sqrt(A.bruma[2]), sqrt(A.bruma[3]), 1, true, 1)
+  if DEN then lg.clear(.045, .045, .055, 1, true, 1) else lg.clear(sqrt(A.bruma[1]), sqrt(A.bruma[2]), sqrt(A.bruma[3]), 1, true, 1) end
   lg.setDepthMode('lequal', true)
   local ojo = {ex, ey, ez}
   lg.setShader(sG); sG:send('vp', vp); if sG:hasUniform 'ojo' then sG:send('ojo', ojo) end
   sG:send('zs', {sx, sy, 1 / lado, 0}); sG:send('tSombra', lSombra)
-  for i = 1, #suelos do lg.draw(suelos[i]) end
-  lg.setBlendMode('alpha'); lg.setDepthMode('lequal', false); lg.draw(calcos[1]); lg.draw(calcos[2]); lg.draw(frenadas); lg.setBlendMode('replace'); lg.setDepthMode('lequal', true)
-  if visible(cam.x, 300, 0, 40) then lg.setShader(sM); sM:send('vp', vp); sM:send('ojo', ojo); sM:send('t', t % 1000); lg.draw(mar) end
+  if not DEN then
+    for i = 1, #suelos do lg.draw(suelos[i]) end
+    lg.setBlendMode('alpha'); lg.setDepthMode('lequal', false); lg.draw(calcos[1]); lg.draw(calcos[2]); lg.draw(frenadas); lg.setBlendMode('replace'); lg.setDepthMode('lequal', true)
+  end
+  if not DEN and visible(cam.x, 300, 0, 40) then lg.setShader(sM); sM:send('vp', vp); sM:send('ojo', ojo); sM:send('t', t % 1000); lg.draw(mar) end
   -- ciudad: lo que tapa al jugador se dibuja al final con un agujero
   local qx, qy, qz = quien.x, quien.y, (quien.z or 0) + .6
   lg.setShader(sC); sC:send('vp', vp); if sC:hasUniform 'ojo' then sC:send('ojo', ojo) end
   local nt = 0
   Mu.triangulos = 0
   for _, b in ipairs(Mu.bloques) do
-    b.ve = visible(b.x, b.y, 4, b.r + 6)
+    b.ve = b.dentro == DEN and visible(b.x, b.y, 4, b.r + 6)
     if b.ve then
       local mx, my = (qx + ex) / 2, (qy + ey) / 2
       local cerca = abs(b.x - mx) < b.r + abs(ex - qx) / 2 + 4 and abs(b.y - my) < b.r + abs(ey - qy) / 2 + 4

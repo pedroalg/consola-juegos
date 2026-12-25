@@ -39,3 +39,9 @@ Empaquetar: `cd fuente/Candela && zip -9 -r -X ../../juegos/Candela.love . -x '.
 - El repintado viaja solo por la red: la cadena del coche ya lleva la pintura y `llegaCoche` llama a `M.pinta` si cambia.
 - **Encargo «Autobús»** (`bus = true`, posición fija con `pos`): cinco paradas con el autobús del muelle (modelo 7), 160 €.
 - Pruebas: `GZ=poli` (27 comprobaciones, con taller y autobús) y `probar_red.sh` (repintado visto por la invitada).
+
+## 0.7: robos y atracos
+
+- `golpes.lua`. **Carteras**: a pie, junto a un peatón (`Go.victima`), el botón de la puerta pasa a ser «Robar» (`J.puerta` → `Go.roba`): unos euros, el peatón salta y huye, una estrella (dos como mucho; robar a un guardia son dos de golpe). Si el peatón lo llevaba la otra consola, se adopta con `G.toma`.
+- **Atracos**: tres locales (`Q.d.puertas`: súper, joyería, banco) con toldo y felpudo en la fachada sur. Entrar a pie lleva al interior, que está fuera del plano (x 443 a 457, generado por `interior()` en ciudad.py, manzanas con `dentro=true` que solo se dibujan con `Mu.interior`; `A.dentro` fija la luz). Para la ciudad el jugador sigue en la puerta (`Go.proxy`, `enCalle()` en main.lua), así la policía acude allí y no detiene dentro. Plantarse junto al mostrador `t` segundos da el botín y las estrellas del local (2, banco 3); el local cierra 4 minutos. Se sale por el felpudo.
+- Cifras en `TIPO` de golpes.lua. Prueba: `GZ=golpes` (13 comprobaciones, fotos g1 a g8).
