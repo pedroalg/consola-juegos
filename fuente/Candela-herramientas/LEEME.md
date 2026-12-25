@@ -53,3 +53,14 @@ Empaquetar: `cd fuente/Candela && zip -9 -r -X ../../juegos/Candela.love . -x '.
 - `Q.zona` da el barrio y `Q.nombreCalle` la calle que se pisa (tablas `CH` y `CV` en ciudad.lua); sale bajo el minimapa.
 - ciudad.bin pasa de 24 a 44 MB (527.000 triángulos); se dibuja por manzanas como antes. `ritmo`: 0,73 ms por imagen.
 - Los monumentos son de cajas con textura de piedra: pendiente hacerlos de verdad (Cibeles, Puerta de Alcalá, Palacio, oso y madroño).
+
+## 0.9: que parezca Madrid (muestra)
+
+Pedro, tras la 0.8: «Yo no veo que se parezca. Madrid en nada». Cuatro láminas nuevas (720 créditos), originales en `imagenes-originales/madrid/`; las láminas se aplican desde una carpeta con todas (`python3 laminas.py <carpeta>`).
+
+- `fachadas.png` (balcones de hierro, miradores, portales de granito, taberna) y `suelos3.png` (losas de granito, albero, baldosa de taco, adoquín): sustituyen a las de costa si están en la carpeta.
+- `rotulos_m.png`: 16 rótulos sobre fondo magenta; `laminas.py` busca las tablas solas (primero la columna izquierda).
+- `monumentos.png`: cuatro fachadas enteras (Casa de Correos, Palacio Real, Prado, Puerta de Alcalá). Van al atlas debajo de las celdas (filas 2560 a 4096, 384 de alto cada una) y se usan con la celda `m0`..`m3` y el estilo `monumento` de `anade(..., mon=k, h=alto)`.
+- Tejados: celda nueva `pizarra` (centro y monumentos) y la teja se apaga y oscurece en `laminas.py`; las azoteas de baldosa pasan a gris. El sol del día es menos amarillo (`aire.lua`).
+- Todos los árboles son plátanos, el autobús es azul (pintura 17) y el estanque es más oscuro.
+- Sin hacer (pendiente del visto bueno de Pedro): Cibeles, oso y madroño, Metrópolis, bocas de Metro, taxis blancos con franja, Plaza Mayor con soportales, interiores.

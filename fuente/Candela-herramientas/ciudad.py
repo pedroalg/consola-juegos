@@ -35,6 +35,7 @@ class Trozo:
         """P: arriba-izq, arriba-der, abajo-der, abajo-izq, visto de frente"""
         P = np.asarray(P, float); q = np.cross(P[1]-P[0], P[3]-P[0]) if n is None else np.asarray(n, float); q = q/max(1e-9, np.linalg.norm(q))
         if cel is None: U = np.full((4, 2), -1.)
+        elif cel[0] == 'm' and cel[1:].isdigit(): b = 2560+int(cel[1:])*384; U = np.array([(4+2040*uv[0], b+4+376*uv[1]), (4+2040*uv[2], b+4+376*uv[1]), (4+2040*uv[2], b+4+376*uv[3]), (4+2040*uv[0], b+4+376*uv[3])])/ATLAS
         elif cel[0] == 'r' and cel[1:].isdigit(): k = int(cel[1:]); a, b = k % 4*512, 1024+k//4*128; U = np.array([(a+4, b+4), (a+508, b+4), (a+508, b+124), (a+4, b+124)])/ATLAS
         else:
             i = CEL[cel]; a, b = i % 8*256+6, i//8*256+6; w = 244; U = (np.array([a, b])+np.array([(uv[0], uv[1]), (uv[2], uv[1]), (uv[2], uv[3]), (uv[0], uv[3])])*w)/ATLAS
@@ -69,7 +70,7 @@ def proto(m, ao=None, arista=40):
 # Prototipos ------------------------------------------------------------------------------
 def arbol(k):
     """tronco con ramas, unas bolas oscuras por dentro y cartulinas de hojas por fuera, con la normal de la copa para que la luz sea suave"""
-    q = np.random.default_rng(100+k); m = Malla(); h = q.uniform(2.0, 2.6); cel = 1 if k in (1, 3) else 0
+    q = np.random.default_rng(100+k); m = Malla(); h = q.uniform(2.0, 2.6); cel = 0                                                    # plátanos de sombra: en Madrid no hay naranjos por la calle
     m.tri(tubo((0, 0, 0), (.06, 0, h*.8), .17, 7, .12), '#6b4a30')
     for i in range(4): a = i*1.6+q.uniform(0, .5); m.tri(tubo((.06, 0, h*.72), (np.cos(a)*.7, np.sin(a)*.7, h+.7), .08, 5, .04), '#5c3f2a')
     tono = np.array([(1.12, 1.12, 1.05), (1.15, 1.15, 1.1), (1.38, 1.18, .85), (1.0, 1.05, 1.05), (1.6, 1.12, .6)][k]); B = []
@@ -184,12 +185,12 @@ def raya(x0, y0, x1, y1, col=(1, 1, 1)): sq('marcas', [(x0, y0, .012), (x1, y0, 
 def hayV(i, j): return 0 <= i < len(X) and 0 <= j < len(Y)-1 and (i, j) not in QUITA_V
 def hayH(i, j): return 0 <= i < len(X)-1 and 0 <= j < len(Y) and (i, j) not in QUITA_H
 
-CAL = ['#f1dcb4', '#eec39a', '#e8a884', '#f4e8d0', '#dfb06a', '#e6cfc0', '#cfd8d4', '#f0b8a0', '#e9d9a0', '#d98f6c']
-CEN = ['#e6e0d4', '#d6cdbf', '#c9d2d8', '#e9d3b5', '#b9c4c4', '#dcc7b8']; PLA = ['#ffffff', '#f7f4ec', '#fdf0dc', '#e8f3f6', '#ffe9e0']; NAV = ['#c9d3d6', '#d9c49a', '#a9c4cc', '#d8a08a']
+CAL = ['#ead9b8', '#e2c59c', '#d9a585', '#efe6d2', '#d4aa6c', '#e2d0bd', '#d9d6cc', '#dba890', '#e6d7a6', '#c88466', '#c9705a', '#e8e0cf']    # ocres, cremas, salmón y almagre
+CEN = ['#ece7db', '#e0d8c8', '#d6d4cf', '#e9dcc4', '#cfcbc0', '#e3d2bf']; PLA = ['#ffffff', '#f7f4ec', '#fdf0dc', '#e8f3f6', '#ffe9e0']; NAV = ['#c9d3d6', '#d9c49a', '#a9c4cc', '#d8a08a']
 TOL = ['#c8382c', '#2f7a5a', '#2f6fa8', '#e0962a', '#7a3a6a']
 rotulo = [0]
-def anade(x0, y0, x1, y1, pisos, est, calles, techo=None, col=None, manz=None):
-    edif.append(dict(r=(x0, y0, x1, y1), pisos=pisos, est=est, calles=calles, techo=techo, col=col, manz=manz, h=(5.8 if est == 'nave' else 3.7+3.1*(pisos-1))))
+def anade(x0, y0, x1, y1, pisos, est, calles, techo=None, col=None, manz=None, mon=None, h=None):
+    edif.append(dict(r=(x0, y0, x1, y1), pisos=pisos, est=est, calles=calles, techo=techo, col=col, manz=manz, mon=mon, h=h or (5.8 if est == 'nave' else 3.7+3.1*(pisos-1))))
 def hilera(x0, y0, x1, y1, est, manz, lado, pisos, pat=0., horiz=True):
     """fila de casas pegadas; lado = por dónde da a la calle principal"""
     L0, L1 = (x0, x1) if horiz else (y0, y1); p = L0
@@ -244,13 +245,13 @@ def manzana(k, x0, y0, x1, y1, tipo):
     elif tipo == 'plaza':
         plano('plaza', a[0], a[1], a[2], a[3], Z+.012, esc=6.); cx, cy = (x0+x1)/2, (y0+y1)/2+6
         # iglesia al norte
-        w = 15; ix = cx-w/2; iy = a[1]+1; anade(ix, iy, ix+w, iy+24, 3, 'iglesia', 'NSEO', 'teja', '#f3e6c8', k); anade(ix+w, iy+16, ix+w+6.5, iy+22.5, 5, 'torre', 'NSEO', 'torre', '#f3e6c8', k)
+        w = min(48, a[2]-a[0]-4); ix = cx-w/2; iy = a[1]+1; anade(ix, iy, ix+w, iy+15, 3, 'monumento', 'NSEO', 'pizarra', '#f3e6c8', k, 0, w/5.3)      # la Real Casa de Correos, con el reloj
         for sx in (-1, 1):
             for sy in (-1, 1):
                 gx0, gx1 = sorted((cx+sx*6.5, cx+sx*22)); gy0, gy1 = sorted((cy+4+sy*6.5, cy+4+sy*18)); m.caja(gx0-.25, gy0-.25, Z, gx1+.25, gy1+.25, Z+.22, '#d9cdb4', ao=.9); sq('hierba', [(gx0, gy0, Z+.235), (gx1, gy0, Z+.235), (gx1, gy1, Z+.235), (gx0, gy1, Z+.235)])
                 for fx, fy in ((.22, .3), (.78, .3), (.5, .75)): en_arbol(b, gx0+(gx1-gx0)*fx, gy0+(gy1-gy0)*fy, 1.12)
                 xb = cx+sx*14; m.pon(BA, xb, cy+4+sy*5.6, Z, 0 if sy > 0 else np.pi); cajas.append((xb-.9, cy+4+sy*5.6-.3, xb+.9, cy+4+sy*5.6+.3))
-        mr = 8.6; suelo['medallon'].quad([(cx-mr, cy+4-mr, Z+.03), (cx+mr, cy+4-mr, Z+.03), (cx+mr, cy+4+mr, Z+.03), (cx-mr, cy+4+mr, Z+.03)], None, (1, 1, 1), (0, 0, 1), ao=1.); suelo['medallon'].v[-1]['uv'] = np.array([(0, 0), (1, 0), (1, 1), (0, 1)])[[0, 1, 2, 0, 2, 3]]
+        mr = .5; suelo['medallon'].quad([(cx-mr, cy+4-mr, Z+.03), (cx+mr, cy+4-mr, Z+.03), (cx+mr, cy+4+mr, Z+.03), (cx-mr, cy+4+mr, Z+.03)], None, (1, 1, 1), (0, 0, 1), ao=1.); suelo['medallon'].v[-1]['uv'] = np.array([(0, 0), (1, 0), (1, 1), (0, 1)])[[0, 1, 2, 0, 2, 3]]
         for sx in (-1, 1):
             for sy in (-1, 1): calco('rojas' if sx == sy else 'lavanda', cx+sx*14.2, cy+4+sy*12, Z+.25, 0, 4.6)
         m.pon(FU, cx, cy+4, Z); circ.append((cx, cy+4, 3.6)); fuentes.append((cx, cy+4)); charcoluz.append((cx, cy+4, 4., .5))
@@ -262,6 +263,7 @@ def manzana(k, x0, y0, x1, y1, tipo):
         plano('paseo', cx-2.2, a[1], cx+2.2, a[3], Z+.02, esc=8.); libres.append((cx-3.4, a[1], cx+3.4, a[3]))
         for yy in ([cy] if tipo == 'jardin' else [a[1]+H*.12, a[1]+H*.56, a[1]+H*.84]): plano('paseo', a[0], yy-2, a[2], yy+2, Z+.02, esc=8.); libres.append((a[0], yy-3.2, a[2], yy+3.2))
         if tipo == 'parque':
+            anade(a[0]+5, a[1]+4, a[0]+23, a[1]+7.4, 1, 'monumento', 'NSEO', 'liso', '#e6e2d6', k, 3, 5.2); libres.append((a[0]+2, a[1]+1, a[0]+26, a[1]+11)); plano('plaza', a[0]+2, a[1]+1.5, a[0]+26, a[1]+10, Z+.021, esc=8.)      # la Puerta de Alcalá
             e0, e1, f0, f1 = cx-17, cx+17, a[1]+H*.20, a[1]+H*.46; libres.append((e0-5, f0-9, e1+5, f1+5))
             plano('paseo', e0-4, f0-8, e1+4, f1+4, Z+.02, esc=8.)
             m.caja(e0-.5, f0-.5, Z, e1+.5, f1+.5, Z+.38, '#e6dfcc', ao=1.); cajas.append((e0-.5, f0-.5, e1+.5, f1+.5))
@@ -282,7 +284,7 @@ def manzana(k, x0, y0, x1, y1, tipo):
     elif tipo == 'plazamayor':                                 # cuatro lados de soportales rojos y la estatua en medio
         t_, g = 10., 7.; cx, cy = (x0+x1)/2, (y0+y1)/2; ROJO = '#b9583f'
         for q in ((a[0], a[1], cx-g/2, a[1]+t_), (cx+g/2, a[1], a[2], a[1]+t_), (a[0], a[3]-t_, cx-g/2, a[3]), (cx+g/2, a[3]-t_, a[2], a[3]),
-                  (a[0], a[1]+t_, a[0]+t_, cy-g/2), (a[0], cy+g/2, a[0]+t_, a[3]-t_), (a[2]-t_, a[1]+t_, a[2], cy-g/2), (a[2]-t_, cy+g/2, a[2], a[3]-t_)): anade(*q, 4, 'centro', 'NSEO', 'teja', ROJO, k)
+                  (a[0], a[1]+t_, a[0]+t_, cy-g/2), (a[0], cy+g/2, a[0]+t_, a[3]-t_), (a[2]-t_, a[1]+t_, a[2], cy-g/2), (a[2]-t_, cy+g/2, a[2], a[3]-t_)): anade(*q, 4, 'centro', 'NSEO', 'pizarra', ROJO, k)
         plano('plaza', a[0], a[1], a[2], a[3], Z+.012, esc=6.)
         tt = Trozo(); tt.caja(cx-1.7, cy-1.0, Z, cx+1.7, cy+1.0, Z+2.8, '#e2dccb', 'piedra'); tt.caja(cx-1.2, cy-.35, Z+2.8, cx+1.2, cy+.35, Z+4.2, '#4f5d4c'); tt.caja(cx-.3, cy-.3, Z+4.2, cx+.3, cy+.3, Z+5.4, '#4f5d4c')
         b.append((tt, (cx-1.7, cy-1, cx+1.7, cy+1, 5.4))); cajas.append((cx-1.7, cy-1.0, cx+1.7, cy+1.0))
@@ -292,14 +294,13 @@ def manzana(k, x0, y0, x1, y1, tipo):
     elif tipo in ('palacio', 'museo'):                         # un gran edificio de piedra con jardines delante
         plano('plaza' if tipo == 'palacio' else 'hierba', a[0], a[1], a[2], a[3], Z+.012, esc=6.); cx, cy = (x0+x1)/2, (y0+y1)/2
         if tipo == 'palacio':
-            anade(a[0]+1, a[1]+2, a[0]+25, a[3]-2, 3, 'iglesia', 'NSEO', 'teja', '#ebe7db', k); anade(a[0]+25, a[1]+2, a[0]+33, a[1]+11, 3, 'iglesia', 'NSEO', 'teja', '#ebe7db', k); anade(a[0]+25, a[3]-11, a[0]+33, a[3]-2, 3, 'iglesia', 'NSEO', 'teja', '#ebe7db', k)
-            gx0, gx1 = a[0]+37, a[2]-1
-            for sy in (-1, 1):
-                gy0, gy1 = sorted((cy+sy*4, cy+sy*(H/2-AC-2))); m.caja(gx0-.25, gy0-.25, Z, gx1+.25, gy1+.25, Z+.22, '#d9cdb4', ao=.9); sq('hierba', [(gx0, gy0, Z+.235), (gx1, gy0, Z+.235), (gx1, gy1, Z+.235), (gx0, gy1, Z+.235)]); cajas.append((gx0-.25, gy0-.25, gx1+.25, gy1+.25))
-                for fx in (.25, .75): en_arbol(b, gx0+(gx1-gx0)*fx, (gy0+gy1)/2, 1.05)
-            sx_ = (gx0+gx1)/2; tt = Trozo(); tt.caja(sx_-1.2, cy-1.2, Z, sx_+1.2, cy+1.2, Z+3.4, '#e2dccb', 'piedra'); tt.caja(sx_-.8, cy-.3, Z+3.4, sx_+.8, cy+.3, Z+4.9, '#4f5d4c'); b.append((tt, (sx_-1.2, cy-1.2, sx_+1.2, cy+1.2, 4.9))); cajas.append((sx_-1.2, cy-1.2, sx_+1.2, cy+1.2))
+            anade(a[0]+1, a[1]+1, a[2]-1, a[1]+17, 3, 'monumento', 'NSEO', 'liso', '#ebe7db', k, 1, (a[2]-a[0]-2)/4.6)      # el Palacio, con su fachada al sur
+            for sx in (-1, 1):
+                gx0, gx1 = sorted((cx+sx*5, cx+sx*(W/2-AC-2))); gy0, gy1 = a[1]+22, a[3]-2; m.caja(gx0-.25, gy0-.25, Z, gx1+.25, gy1+.25, Z+.22, '#d9cdb4', ao=.9); sq('hierba', [(gx0, gy0, Z+.235), (gx1, gy0, Z+.235), (gx1, gy1, Z+.235), (gx0, gy1, Z+.235)]); cajas.append((gx0-.25, gy0-.25, gx1+.25, gy1+.25))
+                for fy in (.25, .75): en_arbol(b, (gx0+gx1)/2, gy0+(gy1-gy0)*fy, 1.05)
+            sy_ = a[1]+32; tt = Trozo(); tt.caja(cx-1.2, sy_-1.2, Z, cx+1.2, sy_+1.2, Z+3.4, '#e2dccb', 'piedra'); tt.caja(cx-.8, sy_-.3, Z+3.4, cx+.8, sy_+.3, Z+4.9, '#4f5d4c'); b.append((tt, (cx-1.2, sy_-1.2, cx+1.2, sy_+1.2, 4.9))); cajas.append((cx-1.2, sy_-1.2, cx+1.2, sy_+1.2))
         else:
-            anade(a[0]+5, cy-9, a[2]-5, cy+7, 2, 'iglesia', 'NSEO', 'teja', '#e6dccb', k); anade(cx-7, cy-13, cx+7, cy-9, 3, 'iglesia', 'NSEO', 'teja', '#e6dccb', k)
+            anade(a[0]+4, cy-10, a[2]-4, cy+6, 2, 'monumento', 'NSEO', 'pizarra', '#e6dccb', k, 2, (a[2]-a[0]-8)/5.1)      # el Museo del Prado
             plano('paseo', a[0], cy+9, a[2], cy+13, Z+.02, esc=8.)
             for s_ in np.arange(a[0]+4, a[2]-3, 7.): en_arbol(b, s_, a[3]-3, 1.05); en_arbol(b, s_, a[1]+3, 1.05)
             tt = Trozo(); tt.caja(cx-1, cy+10, Z, cx+1, cy+12, Z+2.2, '#e2dccb', 'piedra'); tt.caja(cx-.45, cy+10.5, Z+2.2, cx+.45, cy+11.5, Z+4., '#4f5d4c'); b.append((tt, (cx-1, cy+10, cx+1, cy+12, 4.))); cajas.append((cx-1, cy+10, cx+1, cy+12))
@@ -521,18 +522,28 @@ alt = []                                                       # (x0,y0,x1,y1,z 
 for e in edif:
     x0, y0, x1, y1 = e['r']; est = e['est']; T = Trozo(); h = e['h']
     if e['col'] is None: e['col'] = elige({'viejo': CAL, 'mixto': CAL+CEN, 'centro': CEN, 'playa': PLA}[est])
-    e['col'] = tuple(np.array(hexc(e['col']))*u(.95, 1.03)); e['lad'] = est in ('mixto', 'centro') and R.random() < .3; e['vidrio'] = R.random() < .35; e['alt'] = R.random() < .5; e['toldo'] = elige(TOL)
+    e['col'] = tuple(np.array(hexc(e['col']))*u(.95, 1.03)); e['lad'] = est in ('mixto', 'centro', 'viejo') and R.random() < (.42 if est == 'mixto' else .22); e['vidrio'] = R.random() < .35; e['alt'] = R.random() < .5; e['toldo'] = elige(TOL)
     v = elige(['verde', 'azul', 'madera', 'persiana', 'arco']); v = [v, v, 'vceleste', 'vreja', 'volivo'][RT.integers(5)]; e['vent'] = {'viejo': [v, 'balcon'] if R.random() < .7 else [v], 'mixto': [elige(['persiana', 'moderna', 'verde']), 'balcon'], 'centro': [elige(['moderna', 'persiana'])]*3+['balcon'], 'playa': ['balcon', 'azul'] if R.random() < .6 else ['azul']}.get(est, ['azul'])
     e['bajo'] = [['tienda', 'tienda2'], ['cafe', 'cafe'], ['bajo', 'zocalo'], ['cierre', 'tienda'], ['tienda2', 'bajo']][R.integers(5)] if est != 'centro' else [['tienda', 'tienda2'], ['cafe', 'tienda2']][R.integers(2)]
     if RT.random() < .5: e['vent'] = [{'balcon': 'vbalcon', 'moderna': 'vcristal' if est == 'centro' else 'moderna', 'azul': 'vceleste'}.get(w, w) for w in e['vent']]
     if est in ('viejo', 'mixto', 'centro', 'playa'):           # tiendas distintas en cada bajo
         n = 4; e['bajo'] = [TIENDAS[RT.integers(len(TIENDAS))] if RT.random() < {'centro': .95, 'viejo': .62, 'mixto': .55, 'playa': .7}[est] else ['bajo', 'cierre', 'porton2', 'vreja'][RT.integers(4)] for _ in range(n)]
     e['puerta'] = ['portal', 'pverde', 'proja'][RT.integers(3)]
-    for l in 'NSEO': fachada(T, e, l, x0, y0, x1, y1)
+    if est == 'monumento':                                      # la fachada entera pintada, al sur y al norte; a los lados, un trozo de ella
+        k_ = 'm%d' % e['mon']; f = min(1., (y1-y0)/(x1-x0))
+        T.quad([(x0, y1, h), (x1, y1, h), (x1, y1, 0), (x0, y1, 0)], k_, '#ffffff', (0, 1, 0), ao=1.); T.quad([(x1, y0, h), (x0, y0, h), (x0, y0, 0), (x1, y0, 0)], k_, '#ffffff', (0, -1, 0), ao=1.)
+        T.quad([(x1, y1, h), (x1, y0, h), (x1, y0, 0), (x1, y1, 0)], k_, '#f2f2f2', (1, 0, 0), (0, 0, f, 1), ao=1.); T.quad([(x0, y0, h), (x0, y1, h), (x0, y1, 0), (x0, y0, 0)], k_, '#f2f2f2', (-1, 0, 0), (1-f, 0, 1, 1), ao=1.)
+        if e['mon'] == 0:                                       # la torre del reloj de la Casa de Correos
+            cx = (x0+x1)/2; T.caja(cx-2.3, y1-5.2, h, cx+2.3, y1-.6, h+5., '#efe9dc', 'piedra'); T.caja(cx-1.1, y1-.6, h+2.2, cx+1.1, y1-.5, h+4.4, '#f6f3ea'); T.caja(cx-.7, y1-.5, h+2.6, cx+.7, y1-.46, h+4., '#2c2f33')
+            for i in range(4): a_, b_ = [(cx-2.5, y1-5.4), (cx+2.5, y1-5.4), (cx+2.5, y1-.4), (cx-2.5, y1-.4)][i], [(cx+2.5, y1-5.4), (cx+2.5, y1-.4), (cx-2.5, y1-.4), (cx-2.5, y1-5.4)][i]; T.quad([(cx, y1-2.9, h+8.2), (cx, y1-2.9, h+8.2), (*b_, h+5.), (*a_, h+5.)], 'pizarra', '#ffffff', ((a_[0]+b_[0])/2-cx, (a_[1]+b_[1])/2-y1+2.9, 3), ao=1.)
+    else:
+        for l in 'NSEO': fachada(T, e, l, x0, y0, x1, y1)
     top = h
-    te = e['techo'] or ('teja' if est == 'viejo' and R.random() < .62 or est == 'mixto' and R.random() < .35 else 'plano')
-    if te == 'teja':
-        pend = .42 if est != 'iglesia' else .75; tc = elige(['#ffffff', '#f4dccc', '#ffe6d6', '#e6cfc4']); L, bm, hh = tejado2(T, x0, y0, x1, y1, h, 'teja', tc, pend, .45, 'pared', e['col']); top = h+hh
+    te = e['techo'] or ('teja' if est == 'viejo' and R.random() < .7 or est == 'mixto' and R.random() < .4 or est == 'centro' and R.random() < .55 else 'plano')
+    if te == 'liso': T.quad([(x0, y0, h), (x1, y0, h), (x1, y1, h), (x0, y1, h)], 'piedra', '#f0ece2', (0, 0, 1), ao=1.); T.caja(x0-.25, y0-.25, h-.5, x1+.25, y1+.25, h+.25, '#ebe6da', None, 'NSEO', ao=1.); top = h+.3; alt.append((x0, y0, x1, y1, h, True, 0, 0, 1))
+    elif te in ('teja', 'pizarra'):
+        piz = te == 'pizarra' or est == 'centro'; pend = .42 if est != 'iglesia' else .75; tc = '#ffffff' if piz else elige(['#ffffff', '#f4e6dc', '#ecdcd0'])      # pizarra en el centro y los monumentos, teja parda en los barrios
+        L, bm, hh = tejado2(T, x0, y0, x1, y1, h, 'pizarra' if piz else 'teja', tc, pend if est != 'monumento' else .3, .45, 'pared' if est != 'monumento' else 'piedra', e['col']); top = h+hh
         if est in ('viejo', 'mixto', 'chalet'):
             for _ in range(int(R.integers(1, 3))):
                 a = u(.2, .8); cx, cy = (x0+(x1-x0)*a, bm+u(-1.5, 1.5)) if L else (bm+u(-1.5, 1.5), y0+(y1-y0)*a); T.caja(cx-.35, cy-.3, h+hh-1.2, cx+.35, cy+.3, h+hh+.75, '#e8dcc8', ao=1.); T.caja(cx-.45, cy-.4, h+hh+.75, cx+.45, cy+.4, h+hh+.87, '#b06a4a', ao=1.)

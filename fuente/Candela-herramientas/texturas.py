@@ -14,7 +14,7 @@ r8 r9 r10 r11 r12 r13 r14 r15
 piscina contenedor pista cartel cartel2 ropa puertacasa ventanuco
 flores pescaderia libros barberia moda heladeria fruteria taberna
 vceleste vreja volivo vbalcon pverde proja vcristal porton2
-pared2 hiedra cartel3 cartel4""".split())}
+pared2 hiedra cartel3 cartel4 pizarra""".split())}
 NUEVAS = 64-8                                                  # desde esta celda, solo hay imagen generada: las pone laminas.py
 ROTULOS = [('PANADERÍA LOLA', '#8a3b1c', '#ffe9c4'), ('BAR EL ANCLA', '#143a5a', '#ffffff'), ('TALLER PACO', '#c9a21a', '#1c1c1c'), ('ULTRAMARINOS', '#1f5a3a', '#f7e7b0'),
            ('HOTEL CANDELA', '#7a1f3a', '#ffe3a0'), ('FARMACIA', '#0e8a4a', '#ffffff'), ('CINE MIRAMAR', '#b3261e', '#fff2c0'), ('PELUQUERÍA', '#d86a94', '#ffffff'),

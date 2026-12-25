@@ -22,7 +22,7 @@ return function(J, aj, aplica)
   local teclas = {}
   love.keyboard.isDown = function(...) for _, k in ipairs{...} do if teclas[k] then return true end end return false end
   if modo == 'fotos' then
-    local sitios = {{'sol', 198, 210}, {'plazamayor', 129, 210}, {'palacio', 96, 120}, {'retiro', 372, 110}, {'granvia', 200, 30}, {'prado', 300, 120}, {'atocha', 270, 270}, {'rio', 200, 324}, {'rastro', 129, 270}, {'borde', 32, 32}, {'esquina', 508, 322}}
+    local sitios = {{'sol', 198, 119}, {'plazamayor', 129, 210}, {'palacio', 70, 121}, {'alcala', 395, 56}, {'retiro', 372, 110}, {'granvia', 200, 30}, {'prado', 336, 131}, {'atocha', 270, 270}, {'rio', 200, 324}, {'rastro', 129, 270}, {'borde', 32, 32}, {'esquina', 508, 322}}
     local L = {function() pasa(30); love.keypressed 'return'; pasa(60); return 'a-inicio' end}
     for i, s in ipairs(sitios) do L[#L + 1] = function()
       if not M.yo then J.sube(); if not M.yo then G.yo.x, G.yo.y = 201, 202.9; pasa(2); J.sube() end end

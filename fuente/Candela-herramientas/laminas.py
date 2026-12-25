@@ -1,6 +1,6 @@
 """Pone en el atlas y en los suelos las láminas generadas con ElevenLabs. Uso, siempre después de texturas.py:
 python3 laminas.py <carpeta con las doce láminas: fachadas, fachadas2, materiales, materiales2, suelos, suelos2, rotulos, carteles, hojas, calcos, medallon, reflejo>"""
-import sys, numpy as np
+import sys, os, numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage
 from texturas import CEL, D, N, guarda, ruidop
@@ -27,6 +27,8 @@ MAT = {'teja': mat(0), 'baldosa': mat(1), 'grava': cose(mat(2), 90), 'ladrillo':
        'seto': cose(mat(6), 90), 'tablones': cose(mat(7), 60, (1,))}
 CON = {'teja': .95, 'baldosa': .7, 'grava': .42, 'hormigon': .8, 'seto': .7}
 for n, a in MAT.items(): pon(n, ajusta(a, A[celda(n)][..., :3].mean((0, 1)), CON.get(n, .9), .55))
+t = A[celda('teja')][..., :3].copy(); g = t.mean(2, keepdims=True)       # Madrid: teja vieja y parda, y pizarra para el centro y los monumentos
+A[celda('teja')][..., :3] = (t*.3+g*.7)*np.array([.86, .72, .68]); tb = A[celda('baldosa')][..., :3].copy(); A[celda('baldosa')][..., :3] = (tb*.2+tb.mean(2, keepdims=True)*.8)*np.array([.84, .82, .80]); A[celda('pizarra')] = A[celda('teja')]; A[celda('pizarra')][..., :3] = np.clip((g-g.mean())*1.2+g.mean(), 0, 255)*np.array([.52, .56, .62])
 pared = escala(ajusta(cose(mat(8), 120), (236, 234, 228), .5, .8), S, S)
 pon('pared', pared); LAD = escala(ajusta(MAT['ladrillo'], A[celda('ladrillo')][..., :3].mean((0, 1)), .9, .55), S, S)
 
@@ -73,9 +75,16 @@ coloca('vceleste', pieza2(8), .10, .14, .90, .82); coloca('vreja', pieza2(9), .2
 coloca('pverde', pieza2(12), .17, .08, .83, 1, zocalo=True); coloca('proja', pieza2(13), .22, .10, .78, 1, zocalo=True); coloca('vcristal', pieza2(14), .10, .08, .90, .96); coloca('porton2', pieza2(15), .03, .08, .97, 1)
 
 # rótulos pintados: dos columnas de ocho; primero los de la izquierda
-Rt = abre('rotulos'); ys = [int(v/658*2048) for v in (0, 75, 153, 229, 308, 387, 467, 549, 658)]
-for k in range(16):
-    c, f = k//8, k % 8; q = Rt[ys[f]+7:ys[f+1]-7, c*1024+(8 if c else 12):c*1024+1012]; y, x = 4*N+k//4*128, k % 4*512; A[y:y+128, x:x+512, :3] = escala(q, 512, 128); A[y:y+128, x:x+512, 3] = 0
+Rt = abre('rotulos_m' if os.path.exists(f'{O}/rotulos_m.png') else 'rotulos'); mgr = (np.minimum(Rt[..., 0], Rt[..., 2])-Rt[..., 1]) > 90
+if mgr.mean() > .04:                                           # lámina con fondo magenta: se buscan las 16 tablas, primero la columna izquierda
+    Lr, _ = ndimage.label(ndimage.binary_opening(~mgr, iterations=3)); tablas = [c for c in ndimage.find_objects(Lr) if c[1].stop-c[1].start > 500 and c[0].stop-c[0].start > 90]
+    assert len(tablas) == 16, len(tablas); tablas.sort(key=lambda c: (c[1].start > 700, c[0].start)); trozos = [Rt[c[0].start+4:c[0].stop-4, c[1].start+4:c[1].stop-4] for c in tablas]
+else:
+    ys = [int(v/658*2048) for v in (0, 75, 153, 229, 308, 387, 467, 549, 658)]; trozos = [Rt[ys[k % 8]+7:ys[k % 8+1]-7, k//8*1024+(8 if k//8 else 12):k//8*1024+1012] for k in range(16)]
+for k in range(16): y, x = 4*N+k//4*128, k % 4*512; A[y:y+128, x:x+512, :3] = escala(trozos[k], 512, 128); A[y:y+128, x:x+512, 3] = 0
+if os.path.exists(f'{O}/monumentos.png'):                      # cuatro fachadas enteras de 4:1, debajo de las celdas (filas 10 a 15)
+    Mo = abre('monumentos')
+    for k, (mx0, my0, mx1, my1) in enumerate([(0, 128, 2048, 514), (0, 584, 2048, 1030), (0, 1044, 2048, 1446), (310, 1624, 1740, 2036)]): A[2560+k*384:2944+k*384, :, :3] = escala(Mo[my0:my1, mx0:mx1], 2048, 384); A[2560+k*384:2944+k*384, :, 3] = 0
 Ca = abre('carteles')
 for k, n in enumerate(('cartel', 'cartel2', 'cartel3', 'cartel4')): pon(n, Ca[k//2*512+7:k//2*512+505, k % 2*512+7:k % 2*512+505], np.zeros((N, N)))
 
@@ -128,3 +137,12 @@ a = escala(np.tile(b, (2, 1, 1)), 1024, 1024); guarda(ajusta(a, (176, 170, 160),
 a = escala(cose(q(1), 160), 1024, 1024); guarda(ajusta(a, (172, 160, 146), .9, .6), 'adoquin')
 a = escala(ajusta(q(2), viejo('acera').mean((0, 1)), .85, .75), 1024, 1024); a = a-(ndimage.gaussian_filter(a, (110, 110, 0), mode='wrap')-a.mean((0, 1)))*.8; guarda(a, 'acera')
 v = viejo('arena').mean((0, 1)); a = cose(q(3), 170); a = a-ndimage.gaussian_filter(a, (150, 150, 0), mode='wrap')*.7; guarda(escala((a-a.mean((0, 1)))*.8+v, 1024, 1024), 'arena')
+
+# Madrid (0.9): granito en las plazas, albero en los paseos de los parques, baldosa de taco en las aceras y adoquín recto
+import os
+if os.path.exists(f'{O}/suelos3.png'):
+    G = abre('suelos3')
+    guarda(escala(ajusta(cose(q(0), 120), (178, 174, 166), .8, .6), 1024, 1024), 'plaza')
+    guarda(escala(ajusta(cose(q(1), 160), (198, 172, 122), .8, .6), 1024, 1024), 'paseo')
+    a = escala(ajusta(q(2), (168, 165, 158), .85, .7), 1024, 1024); a = a-(ndimage.gaussian_filter(a, (110, 110, 0), mode='wrap')-a.mean((0, 1)))*.8; guarda(a, 'acera')
+    guarda(escala(ajusta(cose(q(3), 100), (150, 147, 142), .9, .6), 1024, 1024), 'adoquin')
