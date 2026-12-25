@@ -142,6 +142,19 @@ return function(J, aj, aplica)
     for i, s in ipairs{{1500, 330}, {480, 1010}} do L[#L + 1] = function() aj.camara = 1; aplica(); local t, _, q = Q.tramoDe(s[1], s[2], true); local x, y, dx, dy = Q.punto(t, q); pon(x, y, math.atan2(dy, dx)); pasa(40); return 'alto' .. i end end
     return serie(L)
   end
+  if modo == 'iconos' then                               -- monumentos, estatuas y la Plaza Mayor, a pie
+    local function coche() if not M.yo then J.sube(); if not M.yo then M.aparca(4, G.yo.x + 2, G.yo.y, 0); pasa(2); J.sube() end end end
+    local L = {function() J.sigue(); pasa(5); return 'i0' end}
+    local S = {{731, 672, -1.57, 'pmayor1'}, {725, 672, 1.57, 'pmayor2'}, {770, 690, 0, 'soportal'}, {818, 638, 3.14, 'arco'}, {700, 670, 3.14, 'pmayor3'}, {1895, 242, 0, 'cibeles'}, {1690, 285, 3.14, 'metropolis'}, {1045, 500, 1.5, 'sol'}, {1035, 512, 0, 'oso'},
+      {1196, 218, -1.57, 'telefonica'}, {885, 132, 3.14, 'capitol'}, {1640, 625, -1.57, 'congreso'}, {135, 592, 1.57, 'almudena'}, {380, 360, 0, 'teatro'}, {1950, 850, 0, 'prado'}, {600, 714, -1.57, 'sanmiguel'}, {1815, 694, 0, 'neptuno'},
+      {1650, 298, 1.57, 'bellasartes'}, {1920, 345, 3.14, 'bancoesp'}, {700, 950, 0, 'sanisidro'}, {322, 395, -1.57, 'felipe4'}}
+    for _, s in ipairs(S) do L[#L + 1] = function() aj.camara = tonumber(os.getenv 'CAM' or 2); aplica(); coche(); local x, y = Q.choca(s[1], s[2], 1.5); pon(x, y, s[3]); pasa(45); return s[4] end end
+    L[#L + 1] = function() aj.camara = 1; aplica(); pon(731, 676, 0); pasa(30); return 'pmayor-arriba' end
+    L[#L + 1] = function() aj.camara = 2; aplica(); pon(731, 700, -1.57); pasa(40); return 'pmayor-detras' end
+    L[#L + 1] = function() aj.camara = 6; aplica(); pon(1045, 525, 0); pasa(40); return 'sol-inclinada' end
+    L[#L + 1] = function() aj.camara = 6; aplica(); pon(1930, 262, 0); pasa(30); return 'cibeles-arriba' end
+    return serie(L)
+  end
   if modo == 'menus' then
     return serie{function() pasa(200); return 'm1' end, function() J.sel = 2; love.keypressed 'return'; pasa(3); return 'm2' end, function() love.keypressed 'escape'; J.sel = 1; love.keypressed 'return'; J.pad(true); pasa(40); return 'm3' end,
       function() pasa(20); J.pad(true); return 'm4' end, function() J.sube(); teclas.up = true; pasa(100); J.pad(true); return 'm5' end, function() love.keypressed 'p'; return 'm6' end}

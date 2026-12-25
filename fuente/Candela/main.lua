@@ -9,7 +9,7 @@ local J = {pantalla = 'portada', t = 0}
 
 -- Ajustes ----------------------------------------------------------------------
 local FABRICA = {hora = 1, camara = 1, zoom = 5, trafico = 2, gente = 2, calidad = 3, sonido = 1, fluidez = 1}
-local LIM = {hora = {1, 4}, camara = {1, 6}, zoom = {1, 9}, trafico = {1, 3}, gente = {1, 3}, calidad = {1, 3}, sonido = {0, 1}, fluidez = {0, 1}}
+local LIM = {hora = {1, 4}, camara = {1, 7}, zoom = {1, 9}, trafico = {1, 3}, gente = {1, 3}, calidad = {1, 3}, sonido = {0, 1}, fluidez = {0, 1}}
 local aj = {}
 local function aplica()
   Mu.modo, Mu.zoom, Mu.calidad = J.pantalla == 'portada' and 1 or aj.camara, aj.zoom, aj.calidad
@@ -358,7 +358,7 @@ J.menus = {
     {n = 'Volver a la plaza', a = function() if R.dentro then planta(INICIO[1], INICIO[2]) else empieza(); sigue(); Mu.sigue(foco(), false, 0, true) end end}, {n = 'Salir', a = function() R.sal(true); empieza(); abre 'portada' end}},
   ajustes = {
     lista('Hora', 'hora', {'Pasa el día', 'Mañana', 'Atardecer', 'Noche'}, 'Pasa el día: un día entero dura 14 minutos'),
-    lista('Cámara', 'camara', {'Desde arriba', 'Detrás', 'Persecución', 'Arriba y gira', 'Cenital', 'Inclinada'}, 'Persecución: baja y pegada a ti, a ras de calle. Desde arriba, Cenital e Inclinada miran siempre al norte'),
+    lista('Cámara', 'camara', {'Desde arriba', 'Detrás', 'Persecución', 'Arriba y gira', 'Cenital', 'Inclinada', 'A ras de calle'}, 'Persecución: baja y pegada a ti, a ras de calle. Desde arriba, Cenital e Inclinada miran siempre al norte'),
     {n = 'Zoom', barra = true, ayuda = 'Más alto: la cámara se acerca', v = function() return aj.zoom end, c = function(d) aj.zoom = max(1, min(9, aj.zoom + d)) end},
     lista('Tráfico', 'trafico', {'Poco', 'Normal', 'Mucho'}, 'Coches en marcha a tu alrededor'),
     lista('Gente', 'gente', {'Poca', 'Normal', 'Mucha'}, 'Personas paseando a tu alrededor'),
@@ -682,7 +682,7 @@ function love.keypressed(k)
     if k == 'return' or k == 'kpenter' or k == 'e' or k == 'f' then J.puerta()
     elseif k == 'escape' or k == 'p' then pausa()
     elseif k == 'h' then J.claxon()
-    elseif k == 'c' then aj.camara = aj.camara % 6 + 1; tocado() end
+    elseif k == 'c' then aj.camara = aj.camara % 7 + 1; tocado() end
     return
   end
   if k == 'up' or k == 'w' then menuMueve(-1) elseif k == 'down' or k == 's' then menuMueve(1)
@@ -696,7 +696,7 @@ function love.gamepadpressed(j, b)
     if b == 'y' then J.puerta()
     elseif b == 'start' and not j:isGamepadDown 'back' then pausa()
     elseif b == 'leftshoulder' then J.claxon()
-    elseif b == 'rightstick' then aj.camara = aj.camara % 6 + 1; tocado() end
+    elseif b == 'rightstick' then aj.camara = aj.camara % 7 + 1; tocado() end
     return
   end
   if b == 'dpup' then menuMueve(-1) elseif b == 'dpdown' then menuMueve(1) elseif b == 'dpleft' then menuCambia(-1) elseif b == 'dpright' then menuCambia(1)

@@ -91,3 +91,15 @@ Pedro: «El trazado es claramente el de Madrid. […] le fallan las fachadas y e
 - Pesa más: 1,58 M de triángulos (ciudad.bin 133 MB sin comprimir). Sin medir en aparatos.
 - Pruebas (25-12): prueba 15/15, poli 27/27, golpes 13/13, ritmo 0,18 ms; red 46 bien y 1 fallo que va y viene («la invitada ve las patrullas», depende de dónde salgan). `GZ=madrid` y `GZ=camaras` sacan fotos.
 - Pedido por Pedro para después: edificios y estatuas icónicas (puede usarse Blender) y Plaza Mayor recorrible por dentro.
+
+## 0.13: Plaza Mayor por dentro, monumentos y estatuas
+Pedro: «añade edificios y estatuas icónicas. La Plaza Mayor también debería poderse recorrer por dentro. Usa Blender si es necesario». No hizo falta Blender: 15 láminas con fondo transparente (2.700 créditos) en `/mnt/project-files/candela/imagenes-originales/madrid3/`.
+- `iconos_tex.py`: recorta cada alzado por su alfa, los empaqueta en `datos/iconos.png` (4096 × 2048) y escribe `iconos.json` (u0, v0, u1, v1, ancho/alto). La lámina de estatuas es de 4 × 4 (`EST`). A la fachada de la Plaza Mayor le abre lo oscuro de entre los pilares.
+- `madrid_iconos.py` (lo ejecuta madrid.py tras las bocas de Metro): `icono(nombre, centro, hacia, ancho, alto)` pone una lámina de pie y `estatua(...)` dos en cruz; van en `iconos.bin`, que dibujo.lua pinta con el sombreador de las hojas (sin viento).
+- Plaza Mayor: los pasos que el plano marca como túnel (`pasos`) se abren en las casas (`CORTE`) y se añaden a la red de peatones; las casas del anillo (`anillo`) pasan a tres plantas con tejado de pizarra y su choque se retira 3,4 m (`gs`) para que se ande bajo el soportal; fachada pintada por vanos a lo largo de `PMI`, sin planta baja donde hay arco; galería con techo y tiendas; Casa de la Panadería, chapiteles de la Carnicería, Felipe III y cuatro farolas.
+- `MONU`: edificio del plano → (lámina, lados N/S/E/O o «?» para iglesias, altura de la lámina, plantas del cuerpo, estilo del resto de fachadas). La lámina va en el lado del rectángulo envolvente que mira a ese rumbo.
+- Estatuas en su sitio por longitud y latitud (`sitio()` busca hueco libre); Cibeles, Neptuno y Apolo, sobre su fuente del plano.
+- Cámara 7 «A ras de calle» (`Mu.VISTAS[7]`): es con la que se ven las torres; las demás miran demasiado al suelo.
+- Arreglo: en la 0.12 la línea del césped quedó dentro de un comentario y los parques salían azules.
+- `GZ=iconos CAM=7 sh probar.sh` saca fotos de cada sitio. Pruebas (25-12): prueba 15/15, poli 27/27, golpes 13/13, red 48 bien y ningún fallo. Con la máquina cargada alguna comprobación de tiempos falla y al repetir pasa.
+- Limitaciones: las láminas son planas (desde arriba se ven de canto), no se abren cuando tapan al jugador y de noche no encienden ventanas.
