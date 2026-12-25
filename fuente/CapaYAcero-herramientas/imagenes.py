@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 D = sys.argv[1]; AQ = os.path.dirname(os.path.abspath(__file__)); J = os.path.join(AQ, '..', 'CapaYAcero'); SAL = os.path.join(J, 'img')
 os.makedirs(SAL, exist_ok=True)
-for n in 'fondo_villa', 'fondo_arenal', 'fondo_alcazar', 'fondo_sierra', 'portada', 'fondo_plaza', 'fondo_taberna', 'fondo_minas', 'fondo_cocinas', 'fondo_galeria', 'fondo_obrador', 'fondo_archivo':
+for n in 'fondo_villa', 'fondo_arenal', 'fondo_alcazar', 'fondo_sierra', 'portada', 'fondo_plaza', 'fondo_taberna', 'fondo_minas', 'fondo_cocinas', 'fondo_galeria', 'fondo_obrador', 'fondo_archivo', 'fondo_toledo', 'fondo_calle', 'fondo_forja', 'fondo_patio':
     Image.open(f'{D}/{n}.png').convert('RGB').save(f'{SAL}/{n}.jpg', quality=90, subsampling=0)
 
 CONTRASTE = {'stone': .13, 'brick': .14, 'plaster': .055, 'rock': .13, 'wood': .13}

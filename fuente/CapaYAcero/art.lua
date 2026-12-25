@@ -11,6 +11,7 @@ require 'kit_puerto'
 require 'kit_palacio'
 require 'kit_sierra'
 require 'kit_taberna'
+require 'kit_toledo'
 local lg
 local sin, cos, pi, abs, min, max, floor, sqrt = math.sin, math.cos, math.pi, math.abs, math.min, math.max, math.floor, math.sqrt
 local atan2 = math.atan2

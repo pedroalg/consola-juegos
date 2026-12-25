@@ -106,4 +106,19 @@ x0, x1 = int(q[0]), int(q[0]+q[2]); cut = 660 + int(np.argmin((al[660:760, x0:x1
 s = s[:k] + 'globe={%g, %g, %g, %g}, portraitF={%g, %g, %g, %g}' % (q[0], q[1], q[2], cut-q[1], q[0], cut+1, q[2], q[1]+q[3]-cut-1) + s[k:][s[k:].index('}')+1:]
 s += hoja('cocinas', 'cocinas', ['fireplace', 'ktable', 'coppers', 'barrels3', 'sacks', 'kwell', 'game', 'kshelf', 'oven', 'crates', 'basket', 'cauldron',
           'kgrate', 'firewood', 'cupboard', 'tub'], 4, 1024)
+# capítulo 4 (2.30): Luján y el alumno de la escuela; la calle del Corpus, la forja, el patio y la tarasca (tres piezas sueltas en una lámina 3:1)
+for k in 'lujan', 'alumno':
+    if os.path.exists(f'{D}/{k}.png'): s += hoja(k, 'pj_'+k, PJ, 3, 512)
+s += hoja('toldos', 'toldos', ['awning', 'awningOld', 'ring', 'grapple', 'balcloth', 'garland', 'flowers', 'altar', 'crowd', 'drummers', 'crucifer', 'acolytes',
+          'giant', 'canopy', 'thyme', 'barrier'], 4, 1024)
+s += hoja('forja', 'forja', ['mace', 'mbeam', 'anvil', 'grind', 'trestle', 'quench', 'forge', 'bellows', 'blades', 'crates3', 'crate1', 'bars',
+          'tools', 'coal', 'hlamp', 'spark'], 4, 1024)
+s += hoja('patio', 'patio', ['panoply', 'dummy', 'pwell', 'tbench', 'orange', 'swords', 'pennon', 'target', 'lectern', 'jugs', 'gloves', 'wlantern',
+          'fountain', 'pstool', 'broom', 'pchest'], 4, 1024)
+a = np.asarray(Image.open(f'{D}/tarasca.png').convert('RGBA').resize((1920, 640), Image.LANCZOS)).copy(); a[a[..., 3] < 40] = 0
+lab, k = nd.label(nd.binary_dilation(a[..., 3] > 40, iterations=4)); bx = sorted(nd.find_objects(lab), key=lambda q: -(q[0].stop-q[0].start)*(q[1].stop-q[1].start))[:3]
+body = bx[0]; necks = sorted(bx[1:], key=lambda q: q[0].start)
+idx = nd.distance_transform_edt(a[..., 3] < 128, return_distances=False, return_indices=True); a[..., :3] = a[..., :3][idx[0], idx[1]]
+Image.fromarray(a).save(f'{J}/img/tarasca.png')
+s += '  tarasca = {%s},\n' % ', '.join('%s={%d, %d, %d, %d}' % (n, q[1].start, q[0].start, q[1].stop-q[1].start, q[0].stop-q[0].start) for n, q in zip(('tbody', 'tneckO', 'tneckC'), [body]+necks))
 open(f'{J}/piezas.lua', 'w').write(s+'}\n')

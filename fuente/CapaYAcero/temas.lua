@@ -90,6 +90,15 @@ return {
     },
   },
   -- La Sirena Tuerta (capítulo 2): interiores. Las paredes de cada estancia las pinta cap2.lua; el cielo solo se ve en la Plaza Mayor
+  -- Toledo, mañana del Corpus (capítulo 4): sol alto, cal y ocre. La lámina hace de cielo y de ciudad; las calles las pinta cap4.lua
+  toledo = {
+    painting = 'fondo_toledo', sheets = {'toldos', 'forja', 'patio', 'tarasca'},
+    sky = {{0, 0.16, 0.4, 0.78}, {0.5, 0.45, 0.66, 0.9}, {0.8, 0.95, 0.9, 0.78}, {1, 0.98, 0.9, 0.7}},
+    stars = false, cloud = false,
+    rim = {1, 0.96, 0.82}, shade = 1, music = 'corpus', ambient = 'fiesta',
+    colors = {stone={0.66, 0.6, 0.5}, trim={0.8, 0.74, 0.62}},
+    layers = {},
+  },
   taberna = {
     painting = 'fondo_plaza', sheets = {'taberna', 'minas', 'fuego'},
     sky = {{0, 0.22, 0.25, 0.42}, {0.6, 0.62, 0.5, 0.5}, {1, 0.95, 0.75, 0.55}},

@@ -297,3 +297,13 @@ Pedro: «El garfio no se entiende bien, sale la cuerda ahí como "de repente"» 
 - **La Urraca cruza primero** en la primera soga (`C.demo` en `cap4.update`: salto, péndulo y caída, tres tramos por tiempo) y dice «¿Ves? Salta a la soga y suéltate al otro lado».
 - **Tramo nuevo, el Tajo** (16300..18200): tres sogas seguidas y, al otro lado, una reja más con cinco alumnos. Todo lo que estaba de 16300 en adelante se movió 2600 a la derecha (ancho 21900).
 - El autómata tarda 127 s (114 antes).
+
+## 2.30: capítulo 4 pintado y con voces
+
+- **Tema `toledo`** (`temas.lua`): de día, con la lámina `fondo_toledo` de cielo y ciudad, sin planos compuestos. El nivel usa `L.kit = 'to'` (`kit_toledo.lua`): suelos de piedra (`ground = 'street' | 'forge' | 'patio'` en el sólido), toldos de lona (`awning=true` en los firmes; los `crumble` son el toldo raído) y lo demás del kit común.
+- **Dibujo del capítulo** (`cap4.lua`): `C.back` pone las paredes `fondo_calle` (2450 a 10120), `fondo_forja` y `fondo_patio`, la procesión y el decorado, y las maromas con sus postes (`LINES`) de las que cuelgan las sogas. `C.draw` pinta argollas y sogas, la tarasca (cuerpo, y el cuello partido en dos: la cabeza va entera y el cuello se estira), las ruedas de afilar y los martinetes. Ya no queda nada dibujado por código ni rótulos de figura.
+- **Láminas**: `toldos`, `forja`, `patio` (4×4) y `tarasca` (tres piezas sueltas en una lámina 3:1, `piezas.py` las separa). Personajes `pj_lujan` y `pj_alumno` (los enemigos con `sub` 'lujan' o 'alumno' los llevan solos). El espadero es la figura del matón sin arma.
+- **Voces**: bancos `vtu` (Urraca), `vtm` (Montiel), `vtl` (Luján), `vte` (espadero) y `va` (gritos de los alumnos, tres voces `va1`..`va3`). Voces de biblioteca nuevas: Luján = Juanjo UltraDeep `xDBQcgkcIkVTnR4ef6Cy`, espadero = David `hbNJ1Q84ZGIVAq61RTIq`, alumnos = Aritz `pjCNTMQJrTJWI36v5UQk`, Nico `jNzxYts3lTvsRegEHJUM` y Daniel `KU1CYCFsZtASTp1xujHS`. Cortadas por silencios sin oírlas (originales `voces/v230-*.mp3`).
+- **Música y ambiente**: `mus_corpus` (calles), `mus_esgrima` (desde la puerta de la escuela), `amb_fiesta` y `amb_forja`; `C.update` cambia de escena según la zona. Pasados con `lazo.py`.
+- Coste: 4.951 créditos (imágenes 3.096, voces 1.001, música 780, ambientes 74).
+- Prueba del autómata: Acto 4 en 132 s, sin muertes; los otros cinco actos siguen terminando.

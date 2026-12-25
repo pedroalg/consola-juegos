@@ -188,6 +188,7 @@ local function newEnemy(d)
   -- variantes (capítulo 2): sub = 'thug' (matón: arena y pincha), 'club' (garrote que no se para), 'twin' (los Cordero)
   if d.sub then
     e.sub, e.skin, e.sc, e.label, e.side = d.sub, d.skin, d.sc, d.label, d.side
+    if d.sub == 'lujan' or d.sub == 'alumno' then e.skin = d.sub end   -- capítulo 4: el maestro y sus alumnos tienen figura propia
     e.gmax = d.gmax or 0; e.guard = e.gmax
     if d.hp then e.hp = d.hp; e.maxhp = d.hp end
     e.sandCD = L.sand and (d.sub == 'twin' and 3 or 0) or 1e9   -- la arena a los ojos se quitó (no se entendía): solo si el nivel pone L.sand
@@ -284,12 +285,13 @@ local function setState(e, st) e.state = st; e.t = 0 end
 -- gritos con voz: cada guardia tiene una de tres voces; no hablan todos a la vez
 local function bark(e, kind, force)
   local thug = e.sub == 'thug' or e.sub == 'club'
-  if e.boss or (e.sub and not thug) or e.kind == 'elite' or e.kind == 'monk' then return end
-  if thug and not V.T.vt[kind] then return end
+  local bank = thug and 'vt' or (e.sub == 'alumno' and 'va' or 'vg')      -- matones, alumnos de la escuela (capítulo 4) o guardias
+  if e.boss or (e.sub and bank == 'vg') or e.kind == 'elite' or e.kind == 'monk' then return end
+  if bank ~= 'vg' and not V.T[bank][kind] then return end
   if S.voiceBusy() or (not force and gBark > 0) then return end
   local ln = E.line or (E.q and E.q[1])
   if not force and ln and ln.who == 'GUARDIA' then return end   -- ya habla un guardia en un globo de la historia
-  local txt = V.say(thug and 'vt' or 'vg', kind, e.voice)
+  local txt = V.say(bank, kind, e.voice)
   if e.state ~= 'dead' then e.shout = txt; e.shoutT = 1.3 end
   gBark = 2.4
   local p = G.p
