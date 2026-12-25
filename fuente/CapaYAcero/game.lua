@@ -318,9 +318,38 @@ local function hitEnemy(e, dmg, dir, heavy)
       return
     end
   end
+  if e.kind == 'guard' and e.hp == 1 and e.zone ~= 'jefe' and not e.chaser and E.story and rnd() < 0.7 then
+    -- el último de un grupo, malherido, tira la espada y se rinde
+    local alone = true
+    for _, o in ipairs(G.enemies) do if o ~= e and o.state ~= 'dead' and abs(o.x-e.x) < 520 and abs(o.y-e.y) < 260 then alone = false end end
+    if alone then
+      e.hp = 0; setState(e, 'dead'); e.yield = true; e.vx = dir*90; e.face = -dir; e.shout = nil
+      fx{kind='blade', x=cx, y=e.y+30, vx=-dir*160, vy=-380, life=1.0, max=1.0, grav=1500, size=26, rot=rnd()*6, spin=10*dir}
+      E.event('kill', e); E.event('yield', e)
+      return
+    end
+  end
   if e.hp <= 0 then
     E.event('kill', e)
     setState(e, 'dead'); e.vx = dir*320; e.vy = -340; e.ground = false
+    -- remate según el lugar: junto al borde sale volando del tejado; contra un muro, se estrella
+    local sup = e.support
+    if sup and not e.boss then
+      local edge = dir > 0 and (sup.x+sup.w - (e.x+e.w)) or (e.x - sup.x)
+      local wall = false
+      for _, s in ipairs(L.solids) do
+        if not s.gone and not s.oneway and s ~= sup and s.y < e.y+e.h-10 and s.y+s.h > e.y+10 then
+          local gap = dir > 0 and (s.x - (e.x+e.w)) or (e.x - (s.x+s.w))
+          if gap > -6 and gap < 90 then wall = true end
+        end
+      end
+      if wall then
+        e.how = 'wall'; e.vx = dir*520; e.vy = -150; e.wallT = 0.12
+      elseif edge < 130 then
+        e.how = 'edge'; e.vx = dir*560; e.vy = -470; e.fall = true
+      end
+      if e.how then E.event('remate', e) end
+    end
     S.play('thud', 0.6, 0.9+rnd()*0.2)
     e.deathKind = (dir == e.face) and 2 or (rnd() < 0.4 and 3 or 1)
     fx{kind='blade', x=cx, y=e.y+30, vx=dir*(140+rnd()*160), vy=-420-rnd()*160, life=1.0, max=1.0, grav=1500, size=e.kind == 'halberd' and 46 or 26, rot=rnd()*6, spin=(9+rnd()*8)*dir}
@@ -732,7 +761,13 @@ local function updateEnemy(e, dt)
     if e.t > 1.7 then setState(e, 'chase'); e.cool = 0.3 end
   elseif st == 'dead' then
     e.vx = approach(e.vx, 0, (e.ground and 1200 or 100)*dt)
-    if e.t > 0.9 then e.gone = true end
+    if e.wallT then
+      e.wallT = e.wallT - dt
+      if e.wallT <= 0 then e.wallT = nil; S.play('thud', 0.9, 0.7); S.play('crumble', 0.5, 1.2); G.shake = max(G.shake, 10); sparks(e.x+e.w/2, e.y+30, 10, -sign(e.vx ~= 0 and e.vx or 1)) end
+    end
+    if e.yield then if e.t > 2.8 then e.gone = true end
+    elseif e.fall then e.vx = sign(e.vx)*max(abs(e.vx), 300); if e.t > 2.2 or e.y > L.killY then e.gone = true end
+    elseif e.t > 0.9 then e.gone = true end
   elseif st == 'hurt' then
     e.vx = approach(e.vx, 0, 1500*dt)
     if e.t > 0.28 then setState(e, 'chase') end

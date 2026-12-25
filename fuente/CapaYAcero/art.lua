@@ -238,7 +238,11 @@ local function enemyPose(e, P, t)
   elseif st == 'dead' then
     local k, v = min(1, e.t/0.42), e.deathKind or 1
     P.noW = true; P.rate = 40
-    if v == 2 then      -- gira sobre sí y cae de bruces
+    if e.yield then     -- se rinde: de rodillas y manos en alto
+      set(P, {hy=-33, lean=-0.05, head=-0.25 + sin(t*14)*0.05, f1x=14, f1y=0, f2x=-20, f2y=0, armA=-2.6, swA=-2.6, armL=20, ox=6, oy=-96 + sin(t*16)*2, rate=20})
+    elseif e.fall then  -- sale volando del tejado, braceando
+      set(P, {rot=-k*0.9 - e.t*2.2, lean=-0.3, head=-0.4, armA=2.6 + sin(t*22)*0.5, f1x=16 + sin(t*20)*6, f1y=-8, f2x=-10 - sin(t*20)*6, ox=-18, oy=-70})
+    elseif v == 2 then  -- gira sobre sí y cae de bruces
       set(P, {rot=k*1.5, lean=0.3, head=0.4, armA=0.4, f1x=6, f1y=-6*(1-k), f2x=-18, ox=14, oy=-50, tw=k*2})
     elseif v == 3 then  -- se dobla por las rodillas
       set(P, {hy=-HIP+22*k, rot=k*k*1.35, lean=0.5*k, head=0.5, armA=1.4, f1x=12, f2x=-14, f2y=0, ox=4, oy=-40})
@@ -1322,8 +1326,10 @@ function A.drawWorld(G, ui, t)
     if e.x > x0-100 and e.x < x1+100 then
       if e.state == 'still' then
         A.fighter(e, 'flat', {0.36, 0.26, 0.17, 1})   -- quieto entre las figuras de madera: solo respira
+      elseif e.state == 'dead' and e.yield then
+        if e.t < 2.2 then A.fighter(e) else A.fighter(e, 'flat', {0.08, 0.05, 0.12, clamp01((2.8-e.t)/0.6)}) end
       elseif e.state == 'dead' then
-        A.fighter(e, 'flat', {0.08, 0.05, 0.12, clamp01(1-e.t/0.9)})
+        A.fighter(e, 'flat', {0.08, 0.05, 0.12, clamp01(1-e.t/(e.fall and 2.2 or 0.9))})
       elseif e.flash > 0 then
         A.fighter(e, 'flat', {1, 1, 1, 1})
       else

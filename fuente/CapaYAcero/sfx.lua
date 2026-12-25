@@ -5,6 +5,8 @@ local S = {on=false, src={}, muted=false, songs={}, ambs={}}
 local TOMAS = {
   clang=4, swish=4, dash=4, jump=4, hit=4, hurt=4, land=2, step=2, thud=2, block=2, lever=2, crumble=2, twang=2,
   thunder=2, splash=2, wind=2, coin=1, check=1, fanfare=1, gate=1, rope=1, bell=1, rewind=1,
+  -- voces (2.13): murmullos de Montiel, la Urraca, Bracamonte e Ibarra, y gritos de los guardias
+  vm=4, vu=4, vb=3, vi=2, vg_go=2, vg_alto=1, vg_wave=1, vg_yield=1,
 }
 
 function S.init()

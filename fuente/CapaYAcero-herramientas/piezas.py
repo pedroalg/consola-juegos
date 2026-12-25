@@ -68,4 +68,9 @@ s += '  franjas = {%s},\n' % ', '.join('%s={0, %d, 1024, %d}' % (k, y0, y1-y0) f
 s += hoja('tejados', 'tejados', ['shirt', 'sheet', 'breeches', 'doublet', 'dove', 'dovePeck', 'doveUp', 'doveDown', 'catSit', 'catRun',
           'bucket', 'pulley', 'scaffold', 'rope', 'coil', 'loft'], 4, 1024)
 s += hoja('marcador', 'marcador', ['cross', 'crossOff', 'doubloon', 'glass', 'glassOff', 'letter', 'quill', 'arrow', 'scroll'], 3, 768)
+# la cara del cronista (arriba) y la procesión (abajo, muchas figuras sueltas: un solo recuadro)
+a = np.asarray(Image.open(f'{D}/cronista.png').convert('RGBA')).copy(); a[a[..., 3] < 40] = 0; cut = 680; out = []
+for nm, y0, y1 in (('chronicler', 0, cut), ('procession', cut, a.shape[0])):
+    ys, xs = np.nonzero(a[y0:y1, :, 3] > 40); out.append('%s={%d, %d, %d, %d}' % (nm, xs.min(), y0+ys.min(), xs.max()-xs.min()+1, ys.max()-ys.min()+1))
+Image.fromarray(a).save(f'{J}/img/cronista.png'); s += '  cronista = {%s},\n' % ', '.join(out)
 open(f'{J}/piezas.lua', 'w').write(s+'}\n')

@@ -149,3 +149,13 @@ Pedro lo terminó en 3:49. Tres rejas nuevas antes de la torre (`h1` en la casa 
 de la torre) y refuerzos: una reja con `wave={...}` suelta una segunda tanda cuando cae el último de la primera (game.lua, suceso
 `wave`). Más guardias y alabarderos tras la torre. De noche, si el jugador se entretiene en un tejado, caen perseguidores a su
 espalda (cap1.lua, `C.chaseT`, hasta 5). El alguacil no se toca: a Pedro le pareció bien de dificultad.
+
+## 2.13: voces, premio, cronista y guion pendiente
+
+- Voces (ElevenLabs, eleven_v4, voces de biblioteca; originales en `sonidos-originales/voces/`, cortados a mano con ffmpeg a `snd/v*.ogg`):
+  `vm` Montiel, `vu` la Urraca, `vb` Bracamonte, `vi` Ibarra (murmullos) y `vg_alto`, `vg_go`, `vg_wave`, `vg_yield` (guardias).
+  `E.voice(who, txt)` suena al salir cada globo; el grito del guardia se elige por el texto (Alto, Refuerzos, rindo).
+- Premio: con los 4 nombres, una cruz más de vida (`C.allNames`) y una frase extra en el final.
+- `cronista.png`: cara del cronista (`chronicler`, medallón de la cinta) y procesión (`procession`, pasa de noche por el fondo, `C.back`).
+- Remates por lugar (game.lua, al morir): junto al borde sale volando del tejado (`e.fall`), contra un muro se estrella (`e.wallT`).
+- El último guardia de un grupo, con 1 de vida, puede rendirse (`e.yield`): cuenta como caído para las rejas.

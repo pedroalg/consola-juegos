@@ -121,6 +121,13 @@ function E.say(a, b, c)
     E.q[#E.q+1] = {who=a, txt=b, off=c}
   end
 end
+-- voz: un murmullo con el tono de quien habla, o el grito del guardia, al salir cada globo
+local VOZ = {MONTIEL='vm', ['LA URRACA']='vu', BRACAMONTE='vb', IBARRA='vi'}
+function E.voice(who, txt)
+  local n = VOZ[who]
+  if who == 'GUARDIA' then n = (txt:find('Alto') and 'vg_alto') or (txt:find('rindo') and 'vg_yield') or (txt:find('Refuerzos') and 'vg_wave') or 'vg_go' end
+  if n then S.play(n, who == 'GUARDIA' and 0.75 or 0.6, 0.96 + math.random()*0.08) end
+end
 -- objetivo: texto, a dónde apunta la flecha ({x=, y=}, un personaje o una función) y nombre corto para la flecha
 function E.setGoal(txt, at, short)
   E.goal, E.goalAt, E.goalShort, E.goalT = txt, at, short, 0
@@ -247,6 +254,7 @@ function E.step(dt)
   elseif E.q[1] then
     E.line = table.remove(E.q, 1)
     E.line.t = 0; E.line.dur = 1.3 + #E.line.txt*0.045
+    E.voice(E.line.who, E.line.txt)
   end
   if E.card then E.card.t = E.card.t + dt; if E.card.t > 6 then E.card = nil end end
   if not (E.line or E.q[1]) then E.goalT = E.goalT + dt end   -- primero hablan los personajes; luego el cronista dice el objetivo
@@ -259,6 +267,8 @@ function E.step(dt)
       E.found[nm.id] = true; writeFound()
       S.play('check', 0.6, 0.8); S.play('coin', 0.4, 0.7)
       E.card = {nm=nm, t=0}   -- tarjeta que no detiene el juego
+      local k, n = E.count()
+      if k == n and E.story.allNames then E.story.allNames(G, E, true) end
     end
   end
   -- disparadores por lugar
@@ -425,7 +435,7 @@ local function ribbon(A, W, txt, k, a, strong)
   -- medallón del cronista: pluma y tintero
   local mx, my, r = x - (sb and 30 or 12), y + h/2, 31
   lg.setColor(0, 0, 0, 0.35*a); lg.circle('fill', mx+3, my+5, r+3)
-  if K.icon('quill', mx, my, 2*r+10, nil, a) then return end
+  if K.icon('chronicler', mx, my, 2*r+18, nil, a) or K.icon('quill', mx, my, 2*r+10, nil, a) then return end
   lg.setColor(0, 0, 0, 0.35*a); lg.circle('fill', mx+3, my+5, r+3)
   lg.setColor(0.3, 0.2, 0.11, a); lg.circle('fill', mx, my, r+4)
   lg.setColor(0.78, 0.62, 0.3, a); lg.circle('fill', mx, my, r+1.5)
@@ -676,6 +686,7 @@ function E.draw(g, ui, t, A)
   elseif s.txt and s.who and E.speaker(s.who) then
     -- en el nivel: bocadillo sobre quien habla
     local who = E.speaker(s.who)
+    if E.voiced ~= s then E.voiced = s; E.voice(s.who, s.txt) end
     local sx, sy = who.x + who.w/2 - g.cam.x, who.y - 16 - g.cam.y
     sx = max(46, min(W-46, sx)); sy = max(190, min(600, sy))
     who.talkT = 0.25

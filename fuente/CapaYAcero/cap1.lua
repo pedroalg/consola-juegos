@@ -141,9 +141,11 @@ C.on = {
     if C.blocks % 4 == 3 then E.note('Párale la espada cuando grite y contraataca', 4.5) end
   end,
   parry = function(G, E, e) if e and e.boss then C.blocks = 0 end end,
+  yield = function(G, E, e) E.say('GUARDIA', '¡Me rindo! ¡Me rindo!') end,
+  remate = function(G, E, e) if e.how == 'edge' and E.once('remate') then E.say(M, 'Cuidado con el borde.') end end,
   wave = function(G, E, s)
     S.play('bell', 0.25, 1.6)
-    E.say('GUARDIA', ({h1='¡A mí, compañeros!', h2='¡Que no pase!', h3='¡Guardad la torre!', g1='¡Más hombres, aquí!', g2='¡Cerrad el paso!'})[s.name] or '¡Refuerzos!')
+    E.say('GUARDIA', '¡Refuerzos!')
   end,
   fase3 = function(G, E) E.q = {}; E.say(B, '¡Se acabaron las reglas!') end,
   bossdown = function(G, E)
@@ -159,10 +161,20 @@ C.on = {
     u.x = dx - 130 - u.w/2; u.y = -100 - u.h; u.face = 1
     p.x = dx + 6 - p.w/2; p.face = -1; p.vx = 0
     for _, e in ipairs(G.enemies) do if e.boss then e.x = min(e.x, dx - 300); e.face = 1 end end
+    -- con los cuatro nombres, Montiel ya sabe a quién busca
+    local k, n = E.count()
+    local f = C.scenes.final
+    if k == n and not f.extra then f.extra = true; table.insert(f, 5, say(M, 'Y tengo cuatro nombres. Uno de ellos me dirá quién paga.')) end
     E.setGoal(nil); return E.play('final') end,
 }
 
 ---------------------------------------------------------------- vida del capítulo
+-- premio por los cuatro nombres escondidos: una cruz más de vida
+function C.allNames(G, E, now)
+  local p = G.p
+  if p.maxhp < 6 then p.maxhp = 6; p.hp = 6 end
+  if now then S.play('fanfare', 0.4, 1.2); E.note('Los cuatro nombres. Ganas una cruz más.', 5) end
+end
 function C.setup(G, E)
   G.night = false; G.memo = 0; E.goal = nil
   C.urraca = E.npc('urraca', 8790, 380, 'sit', -1)
@@ -170,6 +182,7 @@ function C.setup(G, E)
   C.gi, C.climb = nil, {}
   C.nightT, C.bellT = 0, 0
   C.chaseT, C.chaseN = 0, 0
+  do local k, n = E.count(); if n > 0 and k == n then C.allNames(G, E) end end
   -- vida en los tejados: palomas, gatos y ropa tendida, repartidos por los tejados del nivel
   C.birds, C.cats, C.lines, C.lofts = {}, {}, {}, {}
   local roofs = {}
@@ -232,7 +245,7 @@ function C.update(G, E, dt)
             local e = G.addEnemy({x=sx, y=sd.y, kind='guard', minX=sd.x+24, maxX=sd.x+sd.w-24})
             e.y = e.y - 520; e.ground = false; e.vy = 200; e.state = 'chase'; e.alert = 0.8; e.chaser = true
             C.chaseN = (C.chaseN or 0) + 1; C.chaseT = 0
-            if E.once('chase') then E.say('GUARDIA', '¡Ahí va! ¡Por los tejados!') end
+            if E.once('chase') then E.say('GUARDIA', '¡Que no escape!') end
           end
           break
         end
@@ -309,7 +322,7 @@ function C.update(G, E, dt)
     C.spawnT = C.spawnT - dt
     if alive < 2 and C.spawnT <= 0 then
       C.climb[#C.climb+1] = {t=0}; C.spawnT = 3.6; alive = alive + 1   -- sube por la escalera; al llegar arriba, pelea
-      if E.once('suben') then E.say('GUARDIA', '¡Arriba! ¡Está arriba!') end
+      if E.once('suben') then E.say('GUARDIA', '¡A él! ¡Está arriba!') end
     end
     -- tajos a la soga
     local a = p.atk
@@ -501,6 +514,19 @@ function C.back(G, E, t, A)
       lg.setColor(1, 0.72, 0.32, 0.5*fl); lg.rectangle('fill', cam.x+sx, cam.y+sy, 4, 6)
       lg.setColor(1, 0.6, 0.25, 0.16*fl); lg.draw(A.glow, cam.x+sx-12, cam.y+sy-10, 0, 28/64)
     end
+  end
+  -- la procesión: pasa despacio por una calle del fondo, con sus cirios
+  do
+    local pw = 560
+    local sx = (t*9 - cam.x*0.16 + 700) % (W + pw + 500) - pw - 100
+    local sy = 596 - cam.y*0.06
+    lg.setBlendMode('alpha')
+    if K.icon('procession', cam.x+sx+pw/2, cam.y+sy + sin(t*2.4)*0.8, pw, nil, 0.92*k, 0, 0.5, 1) then
+      lg.setBlendMode('add')
+      lg.setColor(1, 0.7, 0.3, (0.3 + 0.08*sin(t*7))*k); lg.draw(A.glow, cam.x+sx+pw/2-90, cam.y+sy-150, 0, 180/64)
+      for q = 0, 6 do lg.setColor(1, 0.65, 0.25, (0.16 + 0.06*sin(t*9 + q*2))*k); lg.draw(A.glow, cam.x+sx+30+q*84-30, cam.y+sy-90, 0, 60/64) end
+    end
+    lg.setBlendMode('add')
   end
   -- rondas: filas de antorchas que recorren las calles
   for r = 1, 3 do
