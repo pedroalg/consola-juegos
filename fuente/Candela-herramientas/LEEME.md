@@ -162,3 +162,18 @@ Pedro sobre la 0.20: «la postura es rara, como echados hacia delante», la carr
 - Animaciones por cuerpo (`anim_h.bin`, `anim_m.bin`): las ROTACIONES de la librería sobre los huesos propios de cada cuerpo (solo la pelvis se traslada), con la inversa de su piel ya dentro: el juego no multiplica nada. Parado se endereza un 80 % hacia la postura recta (el maniquí espera agachado y abierto de piernas) y al andar el tronco un 45 %.
 - Mallas con índices de 16 bits (`m_<tipo>.idx`): 9.000 a 12.000 vértices y 15.000 a 18.000 triángulos por persona (antes 5.400 triángulos). Si en el iPhone va lento, lo primero es aligerar estas mallas o quitarles la sombra lejos.
 - Los muñecos de antes (0.20) están en `/mnt/project-files/candela/modelos-rigidos/` y `gente-0.20/`.
+
+## 0.22: vuelven los muñecos pintados
+
+Pedro sobre la 0.21: «Están fatal, vuelve a poner los que hiciste tú». `fuente/Candela` vuelve a ser la de la 0.20 (los doce muñecos pintados con esqueleto por cercanía, `piel.py`, `anim.bin`). `cuerpos.py` se queda en herramientas, descartado: NO pasarlo (pisa gente.jpg, mascara.png y los m_<persona>.bin). El apartado 0.21 de este archivo describe algo que ya no está en el juego.
+
+## 0.23: fuera el esqueleto de internet
+
+Pedro (25-12, 23:42): «Quiero realmente los personajes que hiciste tú enteros, con tu esqueleto, no el que bajamos de internet». `fuente/Candela` vuelve a ser la de la 0.17: muñecos pintados de piezas rígidas movidas en el sombreador (`MUEVE` en dibujo.lua) y las velocidades a pie de entonces. Los apartados 0.18 a 0.22 describen cosas que YA NO están en el juego; `esqueleto.py`, `piel.py` y `cuerpos.py` quedan en herramientas sin usar (no pasarlos: pisan los m_<persona>.bin).
+
+## 0.24: los brazos ya no se salen
+
+Sobre el sistema propio (piezas rígidas en `MUEVE`, dibujo.lua). La causa de «los brazos se salen del cuerpo»: la pieza suelta es solo el ANTEBRAZO (el brazo va fundido al cuerpo) y se giraba desde el hombro (z 1,42), así que al levantarlo se separaba; además la inclinación al correr partía la pieza por z 0,9.
+- Ahora el antebrazo solo dobla por el CODO (`pose2` = alto y separación del codo de cada muñeco, tabla `CODO`), y va entero con el cuerpo cuando este se inclina. Manos arriba (`pose.w`): codos pegados, antebrazos levantados (2,8 rad) y algo abiertos.
+- Al correr, la zancada es más corta (antes se abría de piernas casi 50° por lado).
+- Pruebas: `GZ=piel` (los doce en cada gesto, de frente y de lado) y `GZ=cine` (100 fotos seguidas del protagonista para montar un GIF).

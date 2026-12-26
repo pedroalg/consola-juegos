@@ -126,16 +126,6 @@ local MUEVE = [[
     float c = cos(a), s = sin(a);
     float z = p.z - z0; p = vec3(p.x * c - z * s, p.y, z0 + z * c + p.x * s); n = vec3(n.x * c - n.z * s, n.y, n.z * c + n.x * s);
   }
-#ifdef PIEL
-  // personas: cada vértice lleva hasta cuatro huesos (Mat) y sus pesos (VertexColor); hueso[] trae 3 filas por hueso
-  uniform vec4 hueso[69];
-  void anima(inout vec3 p, inout vec3 n, float pieza) {
-    vec4 w = VertexColor, a = vec4(0.0), b = vec4(0.0), c = vec4(0.0);
-    for (int k = 0; k < 4; k++) { int i = int(Mat[k] * 255.0 + 0.5) * 3; a += hueso[i] * w[k]; b += hueso[i + 1] * w[k]; c += hueso[i + 2] * w[k]; }
-    vec4 q = vec4(p, 1.0);
-    p = vec3(dot(a, q), dot(b, q), dot(c, q)); n = vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n));
-  }
-#else
   void anima(inout vec3 p, inout vec3 n, float pieza) {
     if (tipo > 2.5) p.z += abs(p.y) * (pose.x + 0.35 * pose.x * abs(p.y));      // gaviota: aletea
     else if (tipo > 1.5) {
@@ -144,14 +134,20 @@ local MUEVE = [[
         float s = pieza > 0.7 ? 1.0 : -1.0;
         float t = sin(f) * s, sube = max(0.0, cos(f) * s);
         if (p.z < 0.47) gira(p, n, 0.47, -(am * (0.35 + 1.25 * sube) * (0.8 + 0.5 * pose.z)));
-        gira(p, n, 0.90, am * t * 0.95 + pose.z * sube * 0.25);
+        gira(p, n, 0.90, am * t * (0.82 - 0.22 * pose.z) + pose.z * sube * 0.25);    // al correr, zancada más corta: antes se abría de piernas
       } else if (pieza < 0.55) {
+        // el antebrazo es una pieza suelta y el brazo va pegado al cuerpo: todo lo que hace lo hace doblando el CODO (pose2.x alto, pose2.y a qué lado),
+        // nunca girando desde el hombro, que es lo que lo arrancaba del cuerpo
         float s = pieza > 0.4 ? -1.0 : 1.0;
         float t = sin(f) * s;
-        if (p.z < 1.15) gira(p, n, 1.15, 0.18 + 1.25 * pose.z + 0.25 * am);
-        gira(p, n, 1.42, am * t * 0.85 + pose.w * 2.7);
+        float a = 0.10 + 0.22 * am + 1.05 * pose.z * am + am * t * (0.55 - 0.2 * pose.z);
+        a = mix(a, 2.8, pose.w);                               // manos arriba: codos pegados y antebrazos levantados
+        gira(p, n, pose2.x, a);
+        float lado = p.y > 0.0 ? 1.0 : -1.0, y0 = lado * pose2.y, b = lado * pose.w * 0.30, cb = cos(b), sb = sin(b);   // y se abren un poco
+        float y = p.y - y0, z = p.z - pose2.x; p.y = y0 + y * cb + z * sb; p.z = pose2.x + z * cb - y * sb; n = vec3(n.x, n.y * cb + n.z * sb, n.z * cb - n.y * sb);
+        gira(p, n, 0.9, -(0.05 + 0.24 * pose.z) * am);         // y va con el cuerpo, entero, cuando este se echa adelante
       }
-      if (p.z > 0.9) gira(p, n, 0.9, -(0.05 + 0.24 * pose.z) * am);      // el cuerpo se echa adelante al correr
+      if (pieza > 0.9 && p.z > 0.9) gira(p, n, 0.9, -(0.05 + 0.24 * pose.z) * am);      // el cuerpo se echa adelante al correr
       p.z += (abs(cos(f)) - 0.6) * (0.06 + 0.05 * pose.z) * am;
     } else if (tipo > 0.5 && pieza < 0.9) {
       vec2 e = vec2(pose.y, p.y > 0.0 ? pose.z : -pose.z);
@@ -159,7 +155,6 @@ local MUEVE = [[
       p.xy = e + vec2(q.x * c - q.y * s, q.x * s + q.y * c); n.xy = vec2(n.x * c - n.y * s, n.x * s + n.y * c);
     }
   }
-#endif
 ]]
 local OBJETO = [[
   varying highp vec3 vP; varying mediump vec4 vN; varying mediump vec4 vM;
@@ -222,7 +217,7 @@ local OBJETO = [[
 local SOMBRA = [[
   #ifdef VERTEX
   uniform highp vec4 zv; uniform highp vec2 suelo;
-  attribute vec4 Normal; attribute vec4 Mat;
+  attribute vec4 Normal;
   ]] .. MUEVE .. [[
   vec4 position(mat4 tp, vec4 v) {
     vec3 n = Normal.xyz, p = v.xyz;
@@ -319,7 +314,6 @@ local HAZ = [[
 ]]
 Mu.SHADERS = {SUELO, CIUDAD, '#define HUECO\n' .. CIUDAD, '#define HOJA\n' .. CIUDAD, '#define HOJA\n#define HUECO\n' .. CIUDAD, OBJETO, '#define ROPA\n' .. OBJETO, '#define COSA\n' .. OBJETO, SOMBRA, MAR, ACABADO, CRIBA, DIFUMINA, HALO, HAZ}
 
-local sSP
 local sG, sC, sH, sO, sS, sM, sA, tex, ciudad, suelos, modelos, mar, frenadas, loteP
 local sF, sFH, hojas, calcos, sR, sT, letreros, iconos, dentro                 -- hojas (con y sin hueco), ropa de la gente y cosas sueltas
 local sB, sD, sL, sZ, halos, haloCoche, haz, gaviota, destelloFaro
@@ -336,7 +330,7 @@ local A = require 'aire'
 function Mu.carga()
   sG, sC, sH, sO, sS, sM, sA = lg.newShader(SUELO), lg.newShader(CIUDAD), lg.newShader('#define HUECO\n' .. CIUDAD), lg.newShader(OBJETO), lg.newShader(SOMBRA), lg.newShader(MAR), lg.newShader(ACABADO)
   sF, sFH = lg.newShader('#define HOJA\n' .. CIUDAD), lg.newShader('#define HOJA\n#define HUECO\n' .. CIUDAD)
-  sR, sT = lg.newShader('#define ROPA\n#define PIEL\n' .. OBJETO), lg.newShader('#define COSA\n' .. OBJETO); sSP = lg.newShader('#define PIEL\n' .. SOMBRA)
+  sR, sT = lg.newShader('#define ROPA\n' .. OBJETO), lg.newShader('#define COSA\n' .. OBJETO)
   sB, sD, sL, sZ = lg.newShader(CRIBA), lg.newShader(DIFUMINA), lg.newShader(HALO), lg.newShader(HAZ)
   tex = {}
   for n, e in pairs{atlas = 'png', luz = 'png', polvo = 'png', grano = 'png', nubes = 'png', luces = 'jpg', ondas = 'png', asfalto = 'jpg', acera = 'jpg', hierba = 'jpg', arena = 'jpg', plaza = 'jpg', adoquin = 'jpg', paseo = 'jpg', reflejo = 'jpg', hojas = 'png', calcos = 'png', medallon = 'png', gente = 'jpg', mascara = 'png', cosas = 'png'} do
@@ -363,7 +357,7 @@ function Mu.carga()
   for i, n in ipairs{'medallon', 'calcos'} do local m = malla('suelo_' .. n .. '.bin', F_CIU, 28); m:setTexture(tex[n]); calcos[i] = m end
   modelos = {}
   for _, m in ipairs(M.MODELOS) do modelos[m.id] = malla('m_' .. m.id .. '.bin', F_OBJ, 32) end
-  for _, n in ipairs(G.TODOS) do modelos[n] = malla('m_' .. n .. '.bin', F_OBJ, 32); modelos[n]:setVertexMap(love.filesystem.newFileData('datos/m_' .. n .. '.idx'), 'uint16'); modelos[n]:setTexture(tex.gente) end
+  for _, n in ipairs(G.TODOS) do modelos[n] = malla('m_' .. n .. '.bin', F_OBJ, 32); modelos[n]:setTexture(tex.gente) end
   for _, n in ipairs{'caja', 'cubo', 'maceta', 'maceta2', 'maceta3', 'maceta4', 'mesa', 'fruta', 'fruta2', 'fruta3', 'luz'} do modelos[n] = malla('m_' .. n .. '.bin', F_OBJ, 32); modelos[n]:setTexture(tex.cosas) end
   local v = {}
   for i = 0, floor((P.lim[3] - P.lim[1] + 240) / 60) do   -- el río, en franjas para que el reparto de vértices sea fino
@@ -523,20 +517,15 @@ local function pintaCoche(c, s, som)
   end
   lg.draw(modelos[c.m.id])
 end
-local Hu = require 'huesos'
-local ESC = {}; for k, v in pairs(Hu.tipo) do ESC[k] = v.e end   -- escala de cada tipo de persona
-local cuadro, dtCuadro = 0, 0
-local BLANCO = {1, 1, 1}
-local QUIETO = {vuela = true, suelo = true, levanta = true}
+-- dónde tiene el codo cada muñeco: alto y separación del centro (un poco por debajo del borde de la pieza del antebrazo, para que no se abra hueco)
+local CODO = {heroe = {1.07, .25}, chico = {1.16, .235}, mujer = {1.11, .17}, vestido = {1.12, .19}, senor = {1.07, .32}, traje = {1.12, .245}, abuela = {.96, .215}, rizos = {.88, .25},
+  camarero = {1.14, .24}, turista = {1.04, .26}, corredora = {1.06, .18}, guardia = {1.09, .25}}
+for _, v in pairs(CODO) do v[3], v[4] = 0, 0 end
 local function pintaPersona(p, s, som)
-  if p.cuadro ~= cuadro then                              -- una vez por imagen: avanza su animación
-    p.cuadro = cuadro
-    local vx, vy = p.vx2 or 0, p.vy2 or 0
-    p.clipFijo = p.clipDev or p.saluda and not QUIETO[p.est] and 'habla' or nil
-    Hu.paso(p, dtCuadro, QUIETO[p.est] and 0 or sqrt(vx * vx + vy * vy), (ESC[p.tipo] or 1) * (p.e or 1))
-  end
-  s:send('modelo', matriz(p.x, p.y, p.z + (p.cab > .3 and .14 * p.cab or 0), p.a, p.cab, p.giro or 0, (p.e or 1) * (ESC[p.tipo] or 1)))
-  s:send('hueso', unpack(p.pose or Hu.quieta, 1, Hu.N))
+  local inc = p.est == 'anda' and .03 or p.corre * .16
+  s:send('modelo', matriz(p.x, p.y, p.z + (p.cab > .3 and .14 * p.cab or 0), p.a, p.cab - inc, p.giro or 0, p.e))
+  pose[1], pose[2], pose[3], pose[4] = p.fase, p.amp, p.corre, p.brazos
+  s:send('pose', pose); s:send('pose2', CODO[p.tipo] or CODO.heroe)
   if not som then s:send('c1', p.c1); s:send('c2', p.c2); s:send('c3', p.c3); s:send('c4', p.c4) end
   lg.draw(modelos[p.tipo])
 end
@@ -779,7 +768,7 @@ end
 local function pintaPeaton(ojo, zs, quien, encoche)
   local antes = lg.getShader()
   for i, s in ipairs{sT, sR} do
-    lg.setShader(s); s:send('vp', vp); s:send('ojo', ojo); s:send('persona', i - 1); if s:hasUniform('tipo') then s:send('tipo', i == 1 and 0 or 2) end
+    lg.setShader(s); s:send('vp', vp); s:send('ojo', ojo); s:send('persona', i - 1); s:send('tipo', i == 1 and 0 or 2)
     if s:hasUniform 'zs' then s:send('zs', zs); s:send('tSombra', lSombra) end
     if i == 1 then
       s:send('c1', {1, 1, 1}); s:send('c2', {1, 1, 1}); if s:hasUniform 'destello' then s:send('destello', 0) end; if s:hasUniform 'faros' then s:send('faros', 0) end
@@ -816,10 +805,10 @@ local function pintaSombras(t, quien, encoche, sx, sy, lado, VUELAN)
   sS:send('zv', {sx, sy, -S[1] / S[3], -S[2] / S[3]})
   sS:send('tipo', 1)
   for _, c in ipairs(M.cerca) do if cae(c, 3) then sS:send('suelo', {c.z, 1 / lado}); pintaCoche(c, sS, true) end end
-  lg.setShader(sSP); sSP:send('zv', {sx, sy, -S[1] / S[3], -S[2] / S[3]})
-  for _, p in ipairs(G.lista) do if cae(p, 1) then sSP:send('suelo', {Q.altura(p.x, p.y), 1 / lado}); pintaPersona(p, sSP, true) end end
-  if not encoche then sSP:send('suelo', {Q.altura(quien.x, quien.y), 1 / lado}); pintaPersona(quien, sSP, true) end
-  lg.setShader(sS); sS:send('tipo', 0)
+  sS:send('tipo', 2)
+  for _, p in ipairs(G.lista) do if cae(p, 1) then sS:send('suelo', {Q.altura(p.x, p.y), 1 / lado}); pintaPersona(p, sS, true) end end
+  if not encoche then sS:send('suelo', {Q.altura(quien.x, quien.y), 1 / lado}); pintaPersona(quien, sS, true) end
+  sS:send('tipo', 0)
   for _, o in ipairs(G.cerca) do if cae(o, 1) then sS:send('suelo', {Q.altura(o.x, o.y), 1 / lado}); pintaCosa(o, sS) end end
 
   if VUELAN then
@@ -849,7 +838,6 @@ function Mu.dibuja(t, quien, encoche, dt)
   local lado = Mu.gira and 76 or cam.dist * 1.15
   local sx, sy = cam.x + cos(cam.rumbo) * (Mu.gira and 22 or 3), cam.y + sin(cam.rumbo) * (Mu.gira and 22 or 3)
   local VUELAN = Mu.calidad > 1 and A.noche < .7 and not DEN
-  cuadro, dtCuadro = cuadro + 1, dt or 0
   pintaSombras(t, quien, encoche, sx, sy, lado, VUELAN)
   if NOCHE then pintaHaces(sx, sy, lado) end
 
