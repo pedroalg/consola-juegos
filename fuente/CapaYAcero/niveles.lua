@@ -1,4 +1,4 @@
--- La lista de niveles del juego. Los cinco primeros son capítulos de la historia (L.story en su archivo);
+-- La lista de niveles del juego. Los seis primeros son capítulos de la historia (L.story en su archivo);
 -- los demás son escenarios sueltos, a la espera de sus capítulos. Para añadir uno: un archivo nivelN.lua (solo datos) y una línea aquí.
 local N = {}
 N.list = {
@@ -7,7 +7,7 @@ N.list = {
   {file='alcazar', num='3', name='El Alcázar duerme', ruta=3},
   {file='toledo', num='4', name='La tarasca'},
   {file='camino', num='5', name='El camino real'},
-  {file='nivel2', num='6',  name='El Arenal', ruta=2},
+  {file='arenal', num='6', name='El Arenal'},
   {file='nivel4', num='9',  name='El monasterio', ruta=4},
 }
 function N.load(i)

@@ -134,10 +134,12 @@ local function updatePlatforms(dt)
       local alive = false
       if s.lever then alive = not G.flags[s.lever]
       else for _, e in ipairs(G.enemies) do if e.zone == s.zone and e.state ~= 'dead' then alive = true; break end end end
-      if not alive and s.wave and not s.waved then
-        -- refuerzos: caen al tejado cuando cae el último de la primera tanda, y la reja sigue cerrada
+      local wv = (not s.waved and s.wave) or (s.waved and not s.waved2 and s.wave2)
+      if not alive and wv then
+        -- refuerzos: caen al tejado cuando cae el último de la tanda anterior, y la reja sigue cerrada (wave2: tercera tanda)
+        if s.waved then s.waved2 = true end
         s.waved = true; alive = true
-        for _, d in ipairs(s.wave) do
+        for _, d in ipairs(wv) do
           local e = G.addEnemy({x=d.x, y=d.y, kind=d.kind, zone=s.zone, sub=d.sub, gmax=d.gmax, tag=d.tag, minX=d.minX or s.x-460, maxX=d.maxX or s.x-30})
           e.y = e.y - 520; e.ground = false; e.vy = 200; e.state = 'chase'; e.alert = 0.8
         end
@@ -199,6 +201,7 @@ local function newEnemy(d)
   e.lamp = d.lamp                                                      -- corchete con linterna
   -- capítulo 3: watch = centinela de ronda que solo ve lo que alumbra; nokill = vencido, se arrodilla; tag = rótulo provisional
   e.watch, e.tag, e.nokill = d.watch, d.tag, d.nokill
+  e.seeY, e.crane = d.seeY, d.crane                                    -- capítulo 6: el tirador de la grúa ve (y tira) desde arriba
   if d.sc then e.sc = d.sc end
   if d.face then e.face = d.face end
   if d.watch then e.sus = 0 end
@@ -229,7 +232,7 @@ end
 function G.reset()
   for _, s in ipairs(L.solids) do
     s.bx, s.by = s.bx or s.x, s.by or s.y
-    s.x, s.y = s.bx, s.by; s.gone = false; s.ct = nil; s.open = nil; s.openT = nil; s.waved = nil
+    s.x, s.y = s.bx, s.by; s.gone = false; s.ct = nil; s.open = nil; s.openT = nil; s.waved = nil; s.waved2 = nil
   end
   G.p = newPlayer()
   G.enemies = {}
@@ -248,7 +251,7 @@ function G.reset()
   G.shake, G.hitstop, G.flash, G.fade, G.red = 0, 0, 0, 0, 0
   G.t = 0; G.doorOpen = not boss; G.doorT = boss and 0 or 1; G.endT = 0; G.windNow = 0
   G.hintSeen = {}
-  G.night = false; G.dusk = nil; G.memo = 0
+  G.night = false; G.dusk = nil; G.hasGun = nil; G.gunN = 0; G.memo = 0
   E.load()
 end
 
@@ -265,7 +268,7 @@ function G.respawn(full)
   for _, s in ipairs(L.solids) do if s.crumble then s.gone = false; s.ct = nil end end
   G.hist = {}; G.rew = nil
   if full then
-    p.hp = p.maxhp; G.rewN = G.rewMax
+    p.hp = p.maxhp; G.rewN = G.rewMax; if G.hasGun then G.gunN = 1 end
     for _, e in ipairs(G.enemies) do
       if e.state ~= 'dead' then
         e.hp = e.maxhp; e.state = e.still and 'still' or 'patrol'; e.t = 0; e.vx = 0; e.chain = 0
@@ -724,6 +727,39 @@ local function updatePlayer(dt, I)
     if mx ~= 0 then p.face = mx end
     S.play('swish', 0.25, 1.5)
   end
+  -- pistola de rueda (capítulo 6): un tiro por farol. Apunta sola al enemigo más cercano que tengas delante
+  p.gunT = max(0, (p.gunT or 0)-dt)
+  if I.gunP and G.hasGun and can and p.dashT <= 0 and not p.hang and not p.climb then
+    if (G.gunN or 0) > 0 then
+      G.gunN = G.gunN - 1; p.atk = nil; p.atkQ = false; p.gunT = 0.4
+      if mx ~= 0 then p.face = mx end
+      local ox, oy = p.x+p.w/2+p.face*30, p.y+30
+      local best, bd
+      for _, e in ipairs(G.enemies) do
+        if e.state ~= 'dead' and e.state ~= 'kneel' then
+          local ex, ey = e.x+e.w/2-ox, e.y+e.h*0.4-oy
+          if ex*p.face > 20 and abs(ex) < 1000 and abs(ey) < 460 and abs(ey) < abs(ex)*1.7 + 40 then
+            local d = abs(ex) + abs(ey)*1.5
+            if not bd or d < bd then best, bd = {ex, ey}, d end
+          end
+        end
+      end
+      local vx, vy = p.face*1700, 0
+      if best then local d = math.sqrt(best[1]^2 + best[2]^2); vx, vy = best[1]/d*1700, best[2]/d*1700 end
+      G.bolts[#G.bolts+1] = {x=ox, y=oy, vx=vx, vy=vy, life=0.9, from='player', shot=true, gun=true}
+      for i = 1, 10 do fx{kind='gold', x=ox, y=oy, vx=p.face*(120+rnd()*260), vy=(rnd()-0.5)*200, life=0.25, max=0.25, grav=200, size=2.5} end
+      p.vx = p.vx - p.face*160
+      S.play('thunder', 0.8, 1.8); G.flash = max(G.flash, 0.3); G.shake = max(G.shake, 10)
+      -- el tiro se oye en toda la zona: los que estén cerca vienen a por ti
+      for _, e in ipairs(G.enemies) do
+        if e.state ~= 'dead' and abs(e.x - p.x) < 1300 and abs(e.y - p.y) < 300 and not e.deaf then e.hunt = true end
+      end
+      if VERBOSE then print('GUN', floor(ox), floor(oy), floor(vx), floor(vy), best and 'aim' or 'recto') end
+      E.event('gun', p)
+    else
+      S.play('block', 0.4, 2.2); E.event('gunempty', p)
+    end
+  end
   -- guardia: con el botón de parar mantenido aguanta los golpes de frente (sin aturdir al rival; eso es de la parada a tiempo)
   p.guarding = I.parry and can and p.ground and not p.atk and p.dashT <= 0 and not p.hang and not p.climb or false
   if p.guarding and p.parryT <= 0 and mx ~= 0 then p.face = mx end
@@ -1024,7 +1060,7 @@ local function updateEnemy(e, dt)
   e.flash = max(0, e.flash-dt); e.cool = max(0, e.cool-dt); e.alert = max(0, e.alert-dt)
   local cx, pcx = e.x+e.w/2, p.x+p.w/2
   local dx, dy = pcx-cx, (p.y+p.h)-(e.y+e.h)
-  local sees = not p.dead and abs(dx) < (e.hunt and 2400 or 560) and abs(dy) < 150   -- hunt: viene a por ti desde lejos
+  local sees = not p.dead and abs(dx) < (e.hunt and 2400 or 560) and abs(dy) < (e.seeY or 150)   -- hunt: viene a por ti desde lejos
   local st = e.state
   e.shoutT = max(0, (e.shoutT or 0)-dt); e.tell = max(0, (e.tell or 0)-dt); e.sandCD = max(0, (e.sandCD or 0)-dt)
   if st ~= 'windup' then e.told = nil end
@@ -1038,7 +1074,7 @@ local function updateEnemy(e, dt)
   if (e.kind == 'archer' or sailor) and st ~= 'dead' and st ~= 'hurt' and st ~= 'stun' then
     -- ballestero: apunta (avisa con una línea), dispara y recarga
     e.vx = approach(e.vx, 0, 2000*dt)
-    local seesA = not p.dead and abs(dx) < (sailor and 560 or 780) and abs(dy) < 300
+    local seesA = not p.dead and abs(dx) < (sailor and 560 or 780) and abs(dy) < (e.seeY or 300)
     if st == 'aim' then
       if e.t < 0.62 then
         if dx ~= 0 then e.face = sign(dx) end
@@ -1411,7 +1447,19 @@ function G.step(dt, I)
     elseif not dead and b.from == 'player' then
       for _, e in ipairs(G.enemies) do
         if e.state ~= 'dead' and e.state ~= 'kneel' and b.x > e.x-4 and b.x < e.x+e.w+4 and b.y > e.y and b.y < e.y+e.h then
-          hitEnemy(e, 3, sign(b.vx), true); dead = true; break
+          if b.gun then
+            -- la bala: tumba a un enemigo corriente y le rompe la guardia al fuerte
+            local d = sign(b.vx)
+            if e.kind == 'elite' or e.boss then
+              e.guard = 0; if e.state ~= 'wait' then setState(e, 'stun'); e.t = -0.6 end
+              ring(e.x+e.w/2, e.y+30, 44); sparks(e.x+e.w/2, e.y+30, 12, -d, true); S.play('clang', 0.8, 0.7)
+              E.event('gunhit', e)
+            else
+              e.guard = 0; e.lamp = false; if e.state ~= 'still' and e.state ~= 'wait' then setState(e, 'stun') end
+              hitEnemy(e, e.hp, d, 'big'); E.event('gunhit', e)
+            end
+          else hitEnemy(e, 3, sign(b.vx), true) end
+          dead = true; break
         end
       end
     end
@@ -1483,7 +1531,7 @@ function G.step(dt, I)
   for i = G.cp+1, #L.checkpoints do
     local c = L.checkpoints[i]
     if pcx > c.x-70 and p.ground and not p.dead and (not c.near or abs((p.y+p.h)-c.y) < c.near) and (not c.ride or (p.support and p.support.name == c.ride)) then
-      G.cp = i; p.hp = p.maxhp; G.cpFlash = 1.2; G.rewN = G.rewMax
+      G.cp = i; p.hp = p.maxhp; G.cpFlash = 1.2; G.rewN = G.rewMax; if G.hasGun then G.gunN = 1 end
       ring(c.x, c.y-70, 50)
       S.play('check', 0.5)
     end

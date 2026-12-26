@@ -337,3 +337,22 @@ Nivel jugable en gris (`camino.lua` + `cap5.lua`, tema provisional `camino` en `
 - Los bandoleros toman figura por voz (`bandolero`, `bandolero2`, `bandolero`) y gritan con el banco `vb` (tres voces: Damián, Leónidas, Marcos Vidal). La Serrana habla con la voz «Laura» (`tDswH7a7ZrRe2vorUfDe`), banco `vqs`; Urraca `vqu`, Montiel `vqm`. Voces 880 créditos.
 - Música `mus_camino` y `mus_serrana` (780) y ambientes `amb_chicharras` y `amb_venta` (74). `cap5.lua` cambia de escena al llegar a la venta y al empezar el duelo.
 - Total 4.551 créditos. Sin hacer: la pistola de Montiel.
+
+## 2.35: capítulo 6 «El Arenal», en borrador
+
+Sin imágenes, voces ni música nuevas (cero créditos): usa las piezas del puerto del antiguo Acto II.
+
+- `arenal.lua` (sustituye a `nivel2.lua` en `niveles.lua`; `nivel2.lua` queda sin usar) y `cap6.lua`. Recorrido de 17.500:
+  mercado (rejas m0, m1, m2), muelle de la grúa (gr), dos galeones, Aduana (b1, b2), río de barca en barca con dos pontones
+  (r1), galeón de las cajas, muelle final (q1) y emboscada de cuatro tandas por guion (`WAVES`, reja `lever='c6_fin'`).
+- Pistola de rueda de Montiel (`G.hasGun`, `G.gunN`): entrada `I.gunP` (botón táctil PISTOLA, teclas E/G/N, LB en el mando;
+  sin pistola, LB sigue parando). Un tiro que apunta solo al enemigo más cercano por delante; tumba a un enemigo corriente,
+  rompe la guardia al fuerte y pone `e.hunt` a los de alrededor. Se recarga en cada farol y al reaparecer. Sucesos `gun`,
+  `gunempty`, `gunhit`. Indicador provisional en el marcador (por código: pintarlo en la versión final).
+- El tirador de la grúa (`seeY`, `crane`) no se alcanza con la espada; si gastas el tiro, la Urraca recarga a los 5 s.
+- Rejas con tercera tanda: `wave2`.
+- Figuras provisionales con rótulo: Esperanza (piel de Inés), Nuño (guardia), Bracamonte (jefe), soldados «de gris».
+- Final: ganada la emboscada, charla de tres frases (Bracamonte prende a Montiel, Vela, la Urraca) y título del capítulo 7.
+- Autómata: 120 s, sin muertes (`rutas/arenal.lua`).
+- Pendiente para la versión final (≈3.400 créditos): Esperanza, Nuño, soldado de gris, pistola en la mano y en el marcador,
+  mercado y Aduana pintados, voces de las 15 frases, música.

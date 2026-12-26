@@ -97,6 +97,9 @@ local function heroPose(e, P, t)
     set(P, {hy=-20, lean=-0.95, head=0.55, f1x=40, f1y=-3, f2x=22, f2y=-10, armA=-0.5, armL=20, swA=-0.35, ox=-20, oy=-24, rate=60, tw=0.4})
   elseif e.dashT > 0 then
     set(P, {hy=-36, lean=1.08, head=-0.5, f1x=-4, f1y=-2, f2x=-38, f2y=-10, armA=0.02, armL=28, swA=0, ox=-22, oy=-44, thrust=1, rate=55, tw=1})
+  elseif (e.gunT or 0) > 0 then
+    -- tiro de pistola: brazo libre tendido, la espada atrás
+    set(P, {lean=-0.1, armA=2.2, swA=2.6, armL=18, f1x=14, f2x=-14, ox=28, oy=-64, rate=60, tw=-0.5})
   elseif e.parryT > 0 then
     -- parada: la hoja barre de abajo arriba y queda vertical, la capa recogida en la mano libre
     local k = min(1, (0.56 - e.parryT)/0.09)
@@ -1652,6 +1655,16 @@ function A.drawHud(G, ui, t)
       lg.setColor(0.45, 0.42, 0.4); lg.polygon('fill', rx-5.2, y+11, rx+5.2, y+11, rx, y+3)
     end
     end
+  end
+  if G.hasGun then
+    -- la pistola de rueda (provisional): cargada o gastada
+    local on = (G.gunN or 0) > 0
+    local px, py = gx + 4, y + 30
+    lg.setColor(0.05, 0.02, 0.1, 0.5); lg.rectangle('fill', px-12, py-9, 150, 22, 3, 3)
+    lg.setColor(on and 0.95 or 0.5, on and 0.8 or 0.48, on and 0.45 or 0.46)
+    lg.setLineWidth(3); lg.line(px-6, py-3, px+16, py-3); lg.line(px-6, py-3, px-9, py+7)
+    lg.circle('fill', px+2, py-1, 3)
+    shadowText(A.fSmall or A.fHud, on and 'Pistola cargada' or 'Pistola gastada', px+24, py-9, 130, 'left', on and 1 or 0.6, on and 0.92 or 0.6, on and 0.75 or 0.6)
   end
   if E.story then
     -- nombres escondidos del capítulo
