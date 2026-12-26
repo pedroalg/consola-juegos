@@ -358,7 +358,7 @@ function Mu.carga()
   modelos = {}
   for _, m in ipairs(M.MODELOS) do modelos[m.id] = malla('m_' .. m.id .. '.bin', F_OBJ, 32) end
   for _, n in ipairs(G.TODOS) do modelos[n] = malla('m_' .. n .. '.bin', F_OBJ, 32); modelos[n]:setTexture(tex.gente) end
-  for _, n in ipairs{'caja', 'cubo', 'maceta', 'maceta2', 'maceta3', 'maceta4', 'mesa', 'fruta', 'fruta2', 'fruta3', 'luz'} do modelos[n] = malla('m_' .. n .. '.bin', F_OBJ, 32); modelos[n]:setTexture(tex.cosas) end
+  for _, n in ipairs{'caja', 'cubo', 'maceta', 'maceta2', 'maceta3', 'maceta4', 'mesa', 'velador', 'silla', 'fruta', 'fruta2', 'fruta3', 'luz'} do modelos[n] = malla('m_' .. n .. '.bin', F_OBJ, 32); modelos[n]:setTexture(tex.cosas) end
   local v = {}
   for i = 0, floor((P.lim[3] - P.lim[1] + 240) / 60) do   -- el río, en franjas para que el reparto de vértices sea fino
     local x0, x1 = P.lim[1] - 120 + i * 60, P.lim[1] - 60 + i * 60
@@ -530,7 +530,7 @@ local function pintaPersona(p, s, som)
   lg.draw(modelos[p.tipo])
 end
 -- las cosas giran alrededor de su centro, no de la base
-local ALTO = {caja = .3, cubo = .45, maceta = .4, mesa = .4, fruta = .3}
+local ALTO = {caja = .3, cubo = .45, maceta = .4, mesa = .4, fruta = .3, velador = .37, silla = .43}
 local function pintaCosa(o, s)
   local h = ALTO[o.t]
   matriz(o.x, o.y, 0, o.a, o.cab, o.ala, 1)

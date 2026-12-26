@@ -25,6 +25,20 @@ for n, e in EST.items():
             x0, x1 = W+b*W/4, W+(b+1)*W/4; mx = (x1-x0)*M/(N-2*M); my = (Y1-Y0)*M/(N-2*M)
             c = Image.fromarray(a3).crop((int(x0-mx), int(max(0, Y0-my)), int(x1+mx), int(min(H, Y1+my)))).resize((N, N), Image.LANCZOS)
             A[k//8*N:k//8*N+N, k % 8*N:k % 8*N+N] = np.asarray(c); k += 1
+# más bajos comerciales y portales (0.25): dos láminas de 4 × 4 escaparates, cada uno un vano entero con su granito alrededor.
+# Los 8 primeros caben en la última fila de fachadas.jpg; los otros 24 van abajo a la izquierda, en atlas.png (y >= 3328, que Madrid no usaba).
+O3 = os.path.join(os.path.dirname(O.rstrip('/')), 'madrid3')
+BAJOS = ['taberna bodega churreria bar ultramarinos fruteria panaderia libreria merceria barberia alpargateria farmacia cierre ferreteria portal1 portal2'.split(),
+         'moda almacen cine hotel cafe joyeria perfumeria banco recuerdos bocadillos libros zapateria helados telefonia portal3 teatro'.split()]
+at = np.asarray(Image.open(f'{D}/atlas.png').convert('RGBA')).copy(); bajos = {}; kb = 120
+for hoja, nombres in zip(('bajos_castizos', 'bajos_comerciales'), BAJOS):
+    im = Image.open(f'{O3}/{hoja}.png').convert('RGB'); t = im.width//4
+    for i, nom in enumerate(nombres):
+        c = np.asarray(im.crop((i % 4*t+3, i//4*t+3, i % 4*t+t-3, i//4*t+t-3)).resize((N-2*M, N-2*M), Image.LANCZOS)); c = np.pad(c, ((M, M), (M, M), (0, 0)), mode='edge')
+        if kb < 128: A[kb//8*N:kb//8*N+N, kb % 8*N:kb % 8*N+N] = c
+        else: j = kb-128; y, x = 3328+j//8*N, j % 8*N; at[y:y+N, x:x+N, :3] = c; at[y:y+N, x:x+N, 3] = 255
+        bajos[nom] = kb; kb += 1
+Image.fromarray(at, 'RGBA').save(f'{D}/atlas.png'); print(len(bajos), 'bajos y portales nuevos')
 Image.fromarray(A).save(f'{D}/fachadas.jpg', quality=90); print(k, 'celdas de fachada')
 
 # mobiliario: dos láminas de 16 dibujos recortados, a la derecha de las hojas (hojas.png pasa a 2048 × 2048; se pintan como cartulinas)
@@ -42,4 +56,4 @@ for hoja, nombres in enumerate(MOB):
 a = np.asarray(o).astype('f4'); d = a[:, 1024:]; al = d[..., 3:]/255; rgb = d[..., :3]*al; den = al.copy()                # el color se extiende por fuera del borde, para que no salga un filo oscuro
 for s_ in (2, 6): g = ndimage.gaussian_filter(rgb, (s_, s_, 0)); dn = ndimage.gaussian_filter(den, (s_, s_, 0)); d[..., :3] = np.where(al > .5, d[..., :3], np.where(dn > .02, g/np.maximum(dn, 1e-4), d[..., :3]))
 a[:, 1024:] = d; Image.fromarray(np.clip(a, 0, 255).astype('u1'), 'RGBA').save(f'{D}/hojas.png')
-json.dump({'fachadas': info, 'mobiliario': mob}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'madrid_tex.json'), 'w'), indent=1); print('mobiliario', len(mob))
+json.dump({'fachadas': info, 'mobiliario': mob, 'bajos': bajos}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'madrid_tex.json'), 'w'), indent=1); print('mobiliario', len(mob))
