@@ -188,8 +188,9 @@ local function newEnemy(d)
   -- variantes (capítulo 2): sub = 'thug' (matón: arena y pincha), 'club' (garrote que no se para), 'twin' (los Cordero)
   if d.sub then
     e.sub, e.skin, e.sc, e.label, e.side = d.sub, d.skin, d.sc, d.label, d.side
+    if d.sub == 'bandolero' then e.skin = d.skin or 'thug' end           -- capítulo 5 (borrador): dispara una vez y luego saca la espada
     if d.sub == 'lujan' then e.skin = 'lujan' end                       -- capítulo 4: el maestro y sus alumnos tienen figura propia
-    if d.sub == 'alumno' then e.skin = ({'alumno', 'alumno2', 'alumno3'})[e.voice]; e.sc = ({1, 1.06, 0.95})[e.voice] end   -- tres alumnos distintos, cada uno con su voz
+    if d.sub == 'alumno' then e.skin = ({'alumno', 'alumno2', 'alumno3'})[e.voice]; e.sc = ({1, 1.07, 1.03})[e.voice] end   -- tres alumnos distintos, cada uno con su voz
     e.gmax = d.gmax or 0; e.guard = e.gmax
     if d.hp then e.hp = d.hp; e.maxhp = d.hp end
     e.sandCD = L.sand and (d.sub == 'twin' and 3 or 0) or 1e9   -- la arena a los ojos se quitó (no se entendía): solo si el nivel pone L.sand
@@ -247,7 +248,7 @@ function G.reset()
   G.shake, G.hitstop, G.flash, G.fade, G.red = 0, 0, 0, 0, 0
   G.t = 0; G.doorOpen = not boss; G.doorT = boss and 0 or 1; G.endT = 0; G.windNow = 0
   G.hintSeen = {}
-  G.night = false; G.memo = 0
+  G.night = false; G.dusk = nil; G.memo = 0
   E.load()
 end
 
@@ -285,7 +286,7 @@ local function setState(e, st) e.state = st; e.t = 0 end
 
 -- gritos con voz: cada guardia tiene una de tres voces; no hablan todos a la vez
 local function bark(e, kind, force)
-  local thug = e.sub == 'thug' or e.sub == 'club'
+  local thug = e.sub == 'thug' or e.sub == 'club' or e.sub == 'bandolero'
   local bank = thug and 'vt' or (e.sub == 'alumno' and 'va' or 'vg')      -- matones, alumnos de la escuela (capítulo 4) o guardias
   if e.boss or (e.sub and bank == 'vg') or e.kind == 'elite' or e.kind == 'monk' then return end
   if bank ~= 'vg' and not V.T[bank][kind] then return end
@@ -332,6 +333,30 @@ local function hitEnemy(e, dmg, dir, heavy)
     S.play('clang', 0.5, 1.8); E.event('lampout', e)
   end
   local big = heavy == 'big'
+  if e.sub == 'serrana' and e.state ~= 'stun' then
+    -- la Serrana (capítulo 5): solo se la hiere mientras recarga las pistolas o tras pararle la espada
+    e.flash = 0.05
+    sparks(e.x+e.w/2-dir*14, e.y+34, 6, -dir)
+    G.hitstop = max(G.hitstop, 0.05); G.shake = max(G.shake, 3)
+    if p.ground then p.vx = -dir*300 end
+    S.play('block', 0.7, 0.9+rnd()*0.2)
+    E.event('lesson', e, 0)
+    e.took = 0
+    return
+  end
+  if e.sub == 'serrana' then
+    -- cada acierto, una herida; a la cuarta seguida se zafa de un salto
+    e.hp = e.hp - 1; e.flash = 0.14; e.hurtDir = dir; e.took = (e.took or 0) + 1
+    sparks(e.x+e.w/2, e.y+e.h*0.4, 10, dir); G.hitstop = max(G.hitstop, 0.09); G.shake = max(G.shake, 7)
+    S.play('hit', 0.7, 0.9+rnd()*0.2)
+    if e.hp <= 0 then
+      e.hp = 0; setState(e, 'kneel'); e.vx = dir*120; e.shout = nil
+      G.flash = 0.3; S.play('fanfare', 0.5); E.event('down', e)
+    elseif e.took >= 4 then
+      e.took = 0; setState(e, 'recover'); e.t = -0.5; e.vx = dir*520; e.guard = e.gmax
+    end
+    return
+  end
   if e.sub == 'lujan' then
     -- el examen de Luján, en tres lecciones: 1) solo se le hiere tras pararle; 2) solo cede al golpe fuerte;
     -- 3) no ve por la izquierda: solo le entra lo que llega por la espalda
@@ -528,7 +553,7 @@ end
 local function attackBox(p)
   local a, cx = p.atk, p.x+p.w/2
   local reach, back, top, bot = 96, 6, p.y-24, p.y+p.h
-  if a.n == 'h' then reach = 140; top = p.y-34
+  if a.n == 'h' then reach = a.long and 185 or 140; top = p.y-34
   elseif a.n == 3 then reach = 128; top = p.y+8; bot = p.y+p.h-14
   elseif a.n == 'air' then reach = 96; back = 40; top = p.y-34; bot = p.y+p.h+22
   elseif a.n == 'down' then return cx-32, p.y+p.h-18, 64, 84 end
@@ -759,7 +784,8 @@ local function updatePlayer(dt, I)
       if p.charged and can and not p.atk and p.dashT <= 0 and p.slideT <= 0 then
         if mx ~= 0 then p.face = mx end
         p.atk = {n='h', t=0, dur=0.5, hit={}}; p.atkQ = false; p.parryT = 0
-        if p.ground then p.vx = p.face*320 end
+        p.atk.long = E.found and E.found.treta_lujan                    -- la estocada larga que enseña Luján: se tira a fondo y llega más lejos
+        if p.ground then p.vx = p.face*(p.atk.long and 640 or 320) end
         S.play('swish', 0.6, 0.6); E.event('heavy')
       end
       p.hold = 0; p.charged = false
@@ -1145,6 +1171,8 @@ local function updateEnemy(e, dt)
       and ((not e.shot and e.hp <= 3) or rnd() < dt*1.2) then
       if not e.shot and e.hp <= 3 then setState(e, 'pistol') else setState(e, 'charge'); e.wind = 0.5; e.struck = false end
       G.busy = e
+    elseif e.sub == 'bandolero' and not e.shot and e.cool <= 0 and not G.busy and abs(dy) < 60 and abs(dx) > 150 and abs(dx) < 520 then
+      setState(e, 'pistol'); G.busy = e                                  -- el bandolero: primero el tiro, con su aviso
     elseif abs(dx) > range then
       e.vx = approach(e.vx, e.face*(elite and 235 or (hal and 120 or (monk and 175 or 150))), 1500*dt)
     else

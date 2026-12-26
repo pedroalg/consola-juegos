@@ -312,3 +312,20 @@ Pedro: «El garfio no se entiende bien, sale la cuerda ahí como "de repente"» 
 
 - La forja empezaba y acababa en un corte seco contra el cielo. `C.back` pone ahora un hastial de piedra con dintel en 13400 y 16300: se entra y se sale por un portón.
 - Tres alumnos distintos: `piezas.py` saca de `pj_alumno` dos variantes (`pj_alumno2` rubio de verde, `pj_alumno3` pelirrojo de pardo) cambiando el pelo y el color de faja, calzas y capa. Cada alumno lleva la figura y la talla de su voz (`e.voice`). La cara es la misma: caras distintas pedirían dos hojas nuevas de ElevenLabs.
+
+## 2.32: alumnos con cara propia y la treta de Luján
+
+- `pj_alumno2` (grande, rubio, de verde) y `pj_alumno3` (veterano flaco con coleta, de ocre) son ya hojas pintadas propias (1.160 créditos), no recolores.
+- **La estocada larga**: al aprobar el examen, `E.learn('treta_lujan')` la guarda en `nombres.txt` con los nombres. Desde entonces el golpe fuerte se tira a fondo (`p.atk.long`: impulso 640 en vez de 320 y alcance 185 en vez de 140), en todos los niveles con `L.heavy`.
+
+## 2.33: capítulo 5 «El camino real», en borrador
+
+Nivel jugable en gris (`camino.lua` + `cap5.lua`, tema provisional `camino` en `temas.lua`), sin láminas, voces ni música propias. Resumen en la pestaña «Capítulo 5» del documento.
+
+- **Bandolero** (`sub='bandolero'`, figura del matón): en `chase`, si aún no ha disparado y estás a 150..520, entra en el estado `pistol` que ya tenía el alguacil (aviso de 0,95 s y un tiro); luego pelea a espada.
+- **Los carros** (`car1..3`): sólidos `plank` con `move` nulo; `cap5.lua` les cambia `bx` cuando te subes (como la tarasca). `BRANCH` son las ramas bajas (te dan si vas de pie en un carro; se parten de un tajo o se pasan con `p.low`), `BOARD` los momentos en que caen bandoleros a los carros.
+- **Ruedas** (`C.wheels`): salen de x=8300 cada 2,3 s mientras estás en 6680..8150.
+- **La Serrana** (`sub='serrana'`, figura provisional de Inés, `nokill`): en `hitEnemy` solo se la hiere en `stun` (una herida por acierto y a la cuarta seguida se zafa). `cap5.lua` la pone en `pistol` cada 6 s; el suceso `tiro` encadena el segundo disparo y después la deja en `stun` 2,6 s (recarga). Con 6 de vida llama a dos bandoleros.
+- `G.dusk` (0..1): anochecer gradual (art.lua lo multiplica como `G.night`); aquí sube al cruzar el barranco.
+- El nivel nuevo es el índice 5 de `niveles.lua`: el Arenal pasa a ser el 6 y el monasterio el 7 en `run.py`.
+- Autómata: Acto 5 fin=true en 142 s, 0 muertes. Sin hacer: la pistola de Montiel.

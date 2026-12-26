@@ -31,6 +31,8 @@ local function writeFound()
   table.sort(t)
   pcall(function() love.filesystem.write('nombres.txt', table.concat(t, '\n')) end)
 end
+-- tretas aprendidas (capítulo 4: la estocada larga de Luján): se guardan con los nombres
+function E.learn(id) if not E.found[id] then E.found[id] = true; writeFound(); return true end end
 
 -- al cargar o reiniciar un nivel
 function E.load()

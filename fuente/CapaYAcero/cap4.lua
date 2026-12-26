@@ -120,6 +120,7 @@ C.on = {
     E.q = {}; E.say{{LU, 'Aprobado. Tarde, pero aprobado.'}}
     E.setGoal(nil)
     C.endT = 2.6
+    if E.learn('treta_lujan') then C.tretaT = 1.4 end        -- el premio: la estocada larga, para siempre
   end,
   respawn = function(G, E, full) if G.p.x < 9400 then tarReset(G) end end,
   door = function(G, E) return true end,
@@ -209,6 +210,10 @@ function C.update(G, E, dt)
   local nm = C.names[2]
   nm.x = t.neck.x + 60; nm.y = t.neck.by - 170 - 50
 
+  if C.tretaT then
+    C.tretaT = C.tretaT - dt
+    if C.tretaT <= 0 then C.tretaT = nil; S.play('fanfare', 0.4, 1.2); E.note('Luján te enseña la estocada larga: el golpe fuerte llega más lejos', 6) end
+  end
   -- aprobado: la charla final, allí mismo
   if C.endT then
     C.endT = C.endT - dt

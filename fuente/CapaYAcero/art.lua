@@ -1587,7 +1587,10 @@ function A.drawWorld(G, ui, t)
     lg.setColor(0.5, 0.4, 0.24, 0.5*k)
     for i = 1, 60 do lg.circle('fill', hash(i, 3, floor(t*12))*W, hash(i, 5, floor(t*12))*720, 2 + hash(i, 9)*5) end
   end
-  if G.night then lg.setBlendMode('multiply', 'premultiplied'); lg.setColor(0.72, 0.77, 0.98); lg.rectangle('fill', 0, 0, W, 720); lg.setBlendMode('alpha') end
+  if G.night or G.dusk then
+    local k = G.night and 1 or G.dusk                                    -- G.dusk (0..1): anochece poco a poco (capítulo 5)
+    lg.setBlendMode('multiply', 'premultiplied'); lg.setColor(1-0.28*k, 1-0.23*k, 1-0.02*k); lg.rectangle('fill', 0, 0, W, 720); lg.setBlendMode('alpha')
+  end
   lg.setColor(1, 1, 1); lg.draw(A.vignette, 0, 0, 0, W/96, 720/54)
   if G.red > 0 then lg.setColor(0.8, 0.05, 0.05, G.red*0.5); lg.draw(A.vignette, 0, 0, 0, W/96, 720/54) end
   if G.flash > 0 then lg.setColor(1, 0.95, 0.85, G.flash*0.6); lg.rectangle('fill', 0, 0, W, 720) end
@@ -1677,7 +1680,7 @@ function A.drawHud(G, ui, t)
   do -- vida de los dos hermanos, una barra por cabeza
     local tw, up = {}, false
     for _, e in ipairs(G.enemies) do
-      if ((e.sub == 'twin' and abs(e.x-p.x) < 1000) or (e.sub == 'vogel' and abs(e.x-p.x) < 620)) and abs(e.y-p.y) < 320 then tw[#tw+1] = e; if e.state ~= 'kneel' and e.state ~= 'wait' then up = true end end
+      if ((e.sub == 'twin' and abs(e.x-p.x) < 1000) or ((e.sub == 'vogel' or e.sub == 'serrana') and abs(e.x-p.x) < 620)) and abs(e.y-p.y) < 320 then tw[#tw+1] = e; if e.state ~= 'kneel' and e.state ~= 'wait' then up = true end end
     end
     if up then
       shadowText(A.fHud, L.bossName or '', 0, 62, W, 'center', 1, 0.9, 0.75)
