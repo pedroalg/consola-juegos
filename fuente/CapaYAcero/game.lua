@@ -188,7 +188,7 @@ local function newEnemy(d)
   -- variantes (capítulo 2): sub = 'thug' (matón: arena y pincha), 'club' (garrote que no se para), 'twin' (los Cordero)
   if d.sub then
     e.sub, e.skin, e.sc, e.label, e.side = d.sub, d.skin, d.sc, d.label, d.side
-    if d.sub == 'bandolero' then e.skin = d.skin or 'thug' end           -- capítulo 5 (borrador): dispara una vez y luego saca la espada
+    if d.sub == 'bandolero' then e.skin = ({'bandolero', 'bandolero2', 'bandolero'})[e.voice]; e.sc = ({1, 1.06, 0.96})[e.voice] end   -- capítulo 5: dispara una vez y luego saca la espada
     if d.sub == 'lujan' then e.skin = 'lujan' end                       -- capítulo 4: el maestro y sus alumnos tienen figura propia
     if d.sub == 'alumno' then e.skin = ({'alumno', 'alumno2', 'alumno3'})[e.voice]; e.sc = ({1, 1.07, 1.03})[e.voice] end   -- tres alumnos distintos, cada uno con su voz
     e.gmax = d.gmax or 0; e.guard = e.gmax
@@ -286,8 +286,8 @@ local function setState(e, st) e.state = st; e.t = 0 end
 
 -- gritos con voz: cada guardia tiene una de tres voces; no hablan todos a la vez
 local function bark(e, kind, force)
-  local thug = e.sub == 'thug' or e.sub == 'club' or e.sub == 'bandolero'
-  local bank = thug and 'vt' or (e.sub == 'alumno' and 'va' or 'vg')      -- matones, alumnos de la escuela (capítulo 4) o guardias
+  local thug = e.sub == 'thug' or e.sub == 'club'
+  local bank = thug and 'vt' or (e.sub == 'alumno' and 'va' or (e.sub == 'bandolero' and 'vb' or 'vg'))      -- matones, alumnos de la escuela (capítulo 4) o guardias
   if e.boss or (e.sub and bank == 'vg') or e.kind == 'elite' or e.kind == 'monk' then return end
   if bank ~= 'vg' and not V.T[bank][kind] then return end
   if S.voiceBusy() or (not force and gBark > 0) then return end

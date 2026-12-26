@@ -15,9 +15,10 @@ local TOMAS = {
   vku_d=7, vkm_d=3, vkp_d=2, vki_d=2, vkv_d=3,
   -- capítulo 4 (2.30): la Urraca, Montiel, Luján y el espadero; los gritos de los alumnos se añaden abajo, una tanda por voz
   vtu_d=7, vtm_d=3, vtl_d=10, vte_d=1,
+  vqu_d=10, vqm_d=2, vqs_d=8,
 }
 for v = 1, 3 do
-  for kind, n in pairs{alert=2, atk=2, die=1} do TOMAS['va'..v..'_'..kind] = n end
+  for kind, n in pairs{alert=2, atk=2, die=1} do TOMAS['va'..v..'_'..kind] = n; TOMAS['vb'..v..'_'..kind] = n end
   for kind, n in pairs{alert=3, atk=3, wave=1, yield=1, die=2} do TOMAS['vg'..v..'_'..kind] = n end
 end
 

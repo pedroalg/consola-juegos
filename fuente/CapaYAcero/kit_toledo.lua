@@ -23,12 +23,14 @@ local GROUND = {
   street = {body={0.4, 0.35, 0.3}, top={0.66, 0.61, 0.53}, tex='stone', band=22},
   forge = {body={0.2, 0.18, 0.17}, top={0.36, 0.33, 0.31}, tex='stone', band=20},
   patio = {body={0.42, 0.27, 0.2}, top={0.72, 0.47, 0.34}, tex='brick', band=20},
+  road = {body={0.62, 0.47, 0.31}, top={0.93, 0.78, 0.54}, tex='plaster', btex='rock', band=16},      -- capítulo 5: la tierra del camino real
+  yard = {body={0.34, 0.3, 0.28}, top={0.56, 0.52, 0.47}, tex='stone', band=20},        -- y el empedrado de la venta
 }
 function O.roof(s, i)
   local x, y, w, h = clip(s)
   if w <= 0 or h <= 0 then return end
   local g = GROUND[s.ground or 'stone']
-  K.fill('stone', x, y, w, h, g.body, 1, 0, 0, 512)
+  K.fill(g.btex or 'stone', x, y, w, h, g.body, 1, 0, 0, 512)
   lg.setColor(0, 0, 0, 0.5); lg.draw(K.gradUp, x, s.y + g.band, 0, w, 260/64)               -- se oscurece hacia abajo
   if h > g.band + 260 then lg.setColor(0, 0, 0, 0.5); rect(x, s.y + g.band + 260, w, y + h - (s.y + g.band + 260)) end
   K.fill(g.tex, x, s.y, w, min(g.band, s.h), g.top, 1, 0, s.y, 256)
@@ -69,6 +71,14 @@ function O.crumble(s, i)
   local ox, oy = 0, 0
   if s.ct then ox = sin(K.t*70)*2.2; oy = (0.5 - s.ct)*10 end
   if not awning('awningOld', s, ox, oy) then K.solid.crumble(s, i) end
+end
+
+-- capítulo 5: sólidos que pinta el guion (carros, peñas, tablas) y el tronco cruzado que hace de reja en el camino
+function O.none() end
+function O.gate(s, i)
+  if not s.trunk then return K.solid.gate(s, i) end
+  local k = s.openT or 0
+  T.spr('trunk', s.x + s.w/2, s.y + s.h + 4 + k*60, 250, nil, 0.5, 1, 0, 1 - k, 1)
 end
 
 return O

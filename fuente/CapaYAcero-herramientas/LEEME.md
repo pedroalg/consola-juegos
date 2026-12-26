@@ -329,3 +329,11 @@ Nivel jugable en gris (`camino.lua` + `cap5.lua`, tema provisional `camino` en `
 - `G.dusk` (0..1): anochecer gradual (art.lua lo multiplica como `G.night`); aquí sube al cruzar el barranco.
 - El nivel nuevo es el índice 5 de `niveles.lua`: el Arenal pasa a ser el 6 y el monasterio el 7 en `run.py`.
 - Autómata: Acto 5 fin=true en 142 s, 0 muertes. Sin hacer: la pistola de Montiel.
+
+## 2.34: capítulo 5 «El camino real», versión final
+
+- **Imágenes** (2.817 créditos): `fondo_camino` (lámina del tema: Sierra Morena al atardecer), `fondo_venta` (fachada del patio, de noche), `fondo_encinar` (3:1 transparente; `piezas.py` saca de ella `encinar.png` y el roble suelto `roble.png` con los bordes difuminados), `carros` (3:1 transparente: `cart`, `mules`, `wagon`), hoja `camino` 4×4 (rueda, rama, muñón, tronco, poste del puente, peña, tablas, mojón, paja, pilón, farol, sacos, carro de heno, silla, hoguera, argolla) y tres personajes por edición: `bandolero`, `bandolero2`, `serrana`.
+- `camino.lua` usa `L.kit='to'`: suelos `road` (tierra, con `btex='rock'`) y `yard` en `kit_toledo.lua`; `kind='none'` son sólidos que pinta `cap5.lua` (carros, galeras, peñas, tablas y el encinar viejo que cierra por arriba cada tronco); las rejas del camino llevan `trunk=true` y `O.gate` las pinta como tronco cruzado.
+- Los bandoleros toman figura por voz (`bandolero`, `bandolero2`, `bandolero`) y gritan con el banco `vb` (tres voces: Damián, Leónidas, Marcos Vidal). La Serrana habla con la voz «Laura» (`tDswH7a7ZrRe2vorUfDe`), banco `vqs`; Urraca `vqu`, Montiel `vqm`. Voces 880 créditos.
+- Música `mus_camino` y `mus_serrana` (780) y ambientes `amb_chicharras` y `amb_venta` (74). `cap5.lua` cambia de escena al llegar a la venta y al empezar el duelo.
+- Total 4.551 créditos. Sin hacer: la pistola de Montiel.

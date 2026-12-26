@@ -124,4 +124,22 @@ body = bx[0]; necks = sorted(bx[1:], key=lambda q: q[0].start)
 idx = nd.distance_transform_edt(a[..., 3] < 128, return_distances=False, return_indices=True); a[..., :3] = a[..., :3][idx[0], idx[1]]
 Image.fromarray(a).save(f'{J}/img/tarasca.png')
 s += '  tarasca = {%s},\n' % ', '.join('%s={%d, %d, %d, %d}' % (n, q[1].start, q[0].start, q[1].stop-q[1].start, q[0].stop-q[0].start) for n, q in zip(('tbody', 'tneckO', 'tneckC'), [body]+necks))
+# capítulo 5 (2.34): bandoleros y la Serrana; piezas del camino; carro, mulas y galera (tres piezas en una lámina 3:1); el encinar y un roble suelto
+for k in 'bandolero', 'bandolero2', 'serrana':
+    if os.path.exists(f'{D}/{k}.png'): s += hoja(k, 'pj_'+k, PJ, 3, 512)
+s += hoja('camino', 'camino', ['wheel', 'branch', 'stump', 'trunk', 'bpost', 'ledge', 'deck', 'milestone', 'hay', 'trough', 'vlantern', 'sacks2',
+          'hayrack', 'saddle', 'campfire', 'ringbeam'], 4, 1024)
+a = np.asarray(Image.open(f'{D}/carros.png').convert('RGBA').resize((1920, 640), Image.LANCZOS)).copy(); a[a[..., 3] < 40] = 0
+lab, k = nd.label(nd.binary_dilation(a[..., 3] > 40, iterations=4)); bx = sorted(sorted(nd.find_objects(lab), key=lambda q: -(q[0].stop-q[0].start)*(q[1].stop-q[1].start))[:3], key=lambda q: q[1].start)
+idx = nd.distance_transform_edt(a[..., 3] < 128, return_distances=False, return_indices=True); a[..., :3] = a[..., :3][idx[0], idx[1]]
+Image.fromarray(a).save(f'{J}/img/carros.png')
+s += '  carros = {%s},\n' % ', '.join('%s={%d, %d, %d, %d}' % (n, q[1].start, q[0].start, q[1].stop-q[1].start, q[0].stop-q[0].start) for n, q in zip(('cart', 'mules', 'wagon'), bx))
+a = np.asarray(Image.open(f'{D}/fondo_encinar.png').convert('RGBA').resize((1920, 640), Image.LANCZOS)).copy(); a[a[..., 3] < 40] = 0
+idx = nd.distance_transform_edt(a[..., 3] < 128, return_distances=False, return_indices=True); a[..., :3] = a[..., :3][idx[0], idx[1]]
+Image.fromarray(a).save(f'{J}/img/encinar.png')
+s += '  encinar = {encinar={0, 0, 1920, 640}},\n'
+r = a[60:640, 480:1090].copy(); w = r.shape[1]; win = np.clip(np.minimum(np.arange(w), w-1-np.arange(w))/70.0, 0, 1)
+r[..., 3] = (r[..., 3]*win[None, :]).astype(np.uint8)
+Image.fromarray(r).save(f'{J}/img/roble.png')
+s += '  roble = {oak={0, 0, %d, %d}},\n' % (r.shape[1], r.shape[0])
 open(f'{J}/piezas.lua', 'w').write(s+'}\n')

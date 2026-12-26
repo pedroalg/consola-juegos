@@ -6,7 +6,7 @@ N.list = {
   {file='taberna', num='2', name='La Sirena Tuerta'},
   {file='alcazar', num='3', name='El Alcázar duerme', ruta=3},
   {file='toledo', num='4', name='La tarasca'},
-  {file='camino', num='5', name='El camino real (borrador)'},
+  {file='camino', num='5', name='El camino real'},
   {file='nivel2', num='6',  name='El Arenal', ruta=2},
   {file='nivel4', num='9',  name='El monasterio', ruta=4},
 }

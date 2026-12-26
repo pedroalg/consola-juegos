@@ -56,6 +56,18 @@ V.T = {
     atk   = {'¡Toma estocada!', '¡Ahí va!'},
     die   = {'¡Tocado!'},
   },
+  -- capítulo 5 (2.34): los bandoleros (tres voces) y los diálogos; el texto debe ser idéntico al de cap5.lua
+  vb = {
+    alert = {'¡Alto ahí!', '¡La bolsa o la vida!'},
+    atk   = {'¡Toma plomo!', '¡A él!'},
+    die   = {'¡Ay, Serrana!'},
+  },
+  vqu = {d = {'Nos llevan un día. Hay que correr.', '¡Cuidado! Ese lleva pistola.', 'Unos arrieros. Sube: en carro vamos más deprisa.', '¡Saltan desde las peñas!',
+    '¡Un tronco en el camino! Es una emboscada.', '¡Sueltan ruedas cuesta abajo! ¡Salta!', 'Han cortado el puente. La escolta no quiere que la sigan.',
+    'Soldados de la escolta. Los carros están cerca.', 'Los carros ya no están. Y esta gente no es de la escolta.', 'Capitán, antorchas detrás. Es Bracamonte.'}},
+  vqm = {d = {'No llevo plata.', '¿Han pasado unos carros con escolta?'}},
+  vqs = {d = {'Yo no robo caminos. Los cobro.', 'Entonces pagas con la espada.', '¡A mí, los míos!', 'Recargo…', 'Basta. Peleas limpio. Pasa.',
+    'Ayer. Pagaron el paso con vellón. Moneda mala.', 'A mi padre lo ahorcaron por una deuda en moneda así.', 'Llevaos dos mulas. Por la sierra les ganáis medio día.'}},
   vtu = {d = {'Registran a todos. Mejor por arriba.', '¿Ves? Salta a la soga y suéltate al otro lado.', '¡Ese toldo no aguanta!', 'Sube al dragón. Nadie mira ahí.',
     '¡Saltan desde los balcones!', 'El río, por las sogas de la barca.', 'Pues a Sevilla.'}},
   vtm = {d = {'¿Dónde está la plata?', '¿Quién os paga, maestro?', 'Por el camino real. Aún los alcanzamos.'}},
@@ -83,7 +95,7 @@ end
 
 -- suena la toma i de esa frase; voice (1 a 3) solo cuenta para los guardias
 function V.play(bank, kind, i, voice, vol)
-  local name = ((bank == 'vg' or bank == 'va') and (bank..(voice or math.random(3))) or bank)..'_'..kind
+  local name = ((bank == 'vg' or bank == 'va' or bank == 'vb') and (bank..(voice or math.random(3))) or bank)..'_'..kind
   S.voiceStop()
   S.voiceSet(S.take(name, i, vol or 0.8, (kind == 'fin' or kind == 'd') and 1 or 0.97 + math.random()*0.06))
 end

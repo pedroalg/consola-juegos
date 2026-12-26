@@ -1,9 +1,10 @@
--- Capítulo 5: El camino real. BORRADOR EN GRIS: guion, disparadores y sucesos sobre camino.lua (ver escena.lua).
--- Todo lo que se ve aquí (carros, ramas, ruedas, encinas, venta) son figuras provisionales dibujadas por código: se pintan al aprobar el nivel.
+-- Capítulo 5: El camino real. Guion, disparadores y sucesos sobre camino.lua (ver escena.lua).
+-- El dibujo: encinar, peñas, puente y venta pintados (C.back) y los carros, las ramas, las ruedas y las sogas (C.draw).
 -- Reglas del capítulo: la plata no se alcanza (llega a Sevilla en el capítulo 6); el alférez de los carros sigue sin nombre;
 -- la Serrana no muere: vencida, cede el paso y dos mulas. Bracamonte viene detrás y solo se le ve de lejos, al final.
 local S = require 'sfx'
 local K = require 'kit'
+local V = require 'voces'
 local lg = love.graphics
 local C = {}
 local abs, min, max, sin, cos, floor = math.abs, math.min, math.max, math.sin, math.cos, math.floor
@@ -102,7 +103,7 @@ C.on = {
     C.shots = (C.shots or 0) + 1
     if C.shots < 2 then e.shot = false; e.t = 0.35
     else
-      e.state = 'stun'; e.t = -0.9; e.guard = 0; e.shout = 'Recargo…'; e.shoutT = 1.2
+      e.state = 'stun'; e.t = -0.9; e.guard = 0; e.shout = 'Recargo…'; e.shoutT = 1.2; V.text(e.shout, nil, 0.9)
       if E.once('recarga') then E.note('Está recargando: ahora', 3) end
     end
   end,
@@ -148,6 +149,12 @@ function C.update(G, E, dt)
   local cs = carts(G)
   local u = C.urraca
   C.lesT = max(0, (C.lesT or 0) - dt)
+  -- música: la del camino hasta la venta (chicharras de día, grillos de noche) y la del duelo ante la Serrana
+  local sc = (C.duel or pcx > 16250) and 'serrana/venta' or (pcx > 11200 and 'camino/venta' or 'camino/chicharras')
+  if S.on and S.scene ~= sc then
+    S.setScene(sc:match('^(%a+)'), sc:match('/(%a+)$'))
+    S.setMusic(true)
+  end
   G.dusk = max(0, min(1, (pcx - 9000)/2200))               -- anochece mientras cruzas el barranco
 
   -- los carros echan a andar cuando te subes
@@ -165,7 +172,7 @@ function C.update(G, E, dt)
         C.board = k
         for i = 2, 3 do
           local c = cs[i]
-          local e = G.addEnemy{x=c.x + 170, y=c.y, kind='guard', sub='bandolero', tag='BANDOLERO', minX=c.x+10, maxX=c.x+c.w-40}
+          local e = G.addEnemy{x=c.x + 170, y=c.y, kind='guard', sub='bandolero', minX=c.x+10, maxX=c.x+c.w-40}
           e.y = e.y - 420; e.ground = false; e.vy = 200; e.state = 'chase'; e.alert = 0.8; e.cool = 0.9; e.rider = true
         end
         if k == 1 then E.say{{U, '¡Saltan desde las peñas!'}} end
@@ -181,6 +188,7 @@ function C.update(G, E, dt)
     u.x = cs[3].x + 270 - u.w/2; u.y = cs[3].y - u.h; u.face = -1; u.vx, u.vy = 0, 0; u.state = 'idle'; u.ground = true
   end
 
+  if C.carEnd then for _, e in ipairs(G.enemies) do if e.zone == 'em' then e.hunt = true end end end   -- parado el convoy, la partida entera se echa encima
   -- ramas bajas: dan a quien va de pie en un carro; se parten de un tajo o se pasan en barrido
   for i, bx in ipairs(BRANCH) do
     if not C.gone[i] and abs(bx - pcx) < 200 then
@@ -227,9 +235,9 @@ function C.update(G, E, dt)
   -- a media pelea llama a los suyos
   if s and C.duel and not C.called and s.hp <= 6 and s.state ~= 'kneel' then
     C.called = true
-    s.shout = '¡A mí, los míos!'; s.shoutT = 1.4
+    s.shout = '¡A mí, los míos!'; s.shoutT = 1.4; V.text(s.shout, nil, 0.9)
     for _, x in ipairs{16340, 17620} do
-      local e = G.addEnemy{x=x, y=720, kind='guard', sub='bandolero', gmax=2, tag='BANDOLERO', minX=16280, maxX=17680}
+      local e = G.addEnemy{x=x, y=720, kind='guard', sub='bandolero', gmax=2, minX=16280, maxX=17680}
       e.state = 'chase'; e.alert = 0.8; e.cool = 1.2; e.rider = true
     end
   end
@@ -313,109 +321,86 @@ function C.bot(G, I)
   return false
 end
 
----------------------------------------------------------------- dibujo propio del capítulo (provisional, en gris)
-local function label(A, txt, x, y)
-  lg.setFont(A.fSmall); lg.setColor(0, 0, 0, 0.5); lg.printf(txt, x-149, y+1, 300, 'center'); lg.setColor(0.95, 0.95, 1, 0.8); lg.printf(txt, x-150, y, 300, 'center')
-end
-
--- Detrás de los personajes: encinas, la venta y el barranco
+---------------------------------------------------------------- dibujo propio del capítulo
+-- Detrás de los personajes: el encinar, las peñas, el puente cortado y la venta con su patio
 function C.back(G, E, t, A)
-  local p = G.p
-  local cx = p.x
-  -- encinas del camino, hasta el barranco
-  for x = -4300, 9100, 430 do
-    if abs(x - cx) < 1300 then
-      local k = (x*7 % 90)
-      lg.setColor(0.3, 0.26, 0.22); lg.rectangle('fill', x-14, 500-k, 28, 220+k)
-      lg.setColor(0.36, 0.42, 0.34); lg.ellipse('fill', x, 440-k, 150, 95)
-      lg.setColor(0.31, 0.37, 0.3); lg.ellipse('fill', x+50, 480-k, 100, 60)
-    end
+  local T = K.tb
+  local v = K.view
+  local function on(a, b) return b > v.x0 - 200 and a < v.x1 + 200 end
+  local function P(name, x, y, w, h, m, flip) if on(x - 300, x + 300) then T.spr(name, x, y, w and (flip and -w or w), h, 0.5, 1, 0, 1, m or 1) end end
+  -- el encinar acompaña al camino hasta el barranco (la lámina se repite en espejo)
+  local TW = 1740
+  for k = 0, 8 do
+    local x = -4680 + k*TW
+    if x < 9200 and on(x, x + TW) then T.spr('encinar', x + TW/2, 726, (k % 2 == 0) and TW or -TW, 580, 0.5, 1, 0, 1, 0.92) end
   end
-  -- la venta: tapia con portón (el arco de la reja), cuadras y la casa al fondo
-  if cx > 11000 then
-    lg.setColor(0.4, 0.37, 0.33); lg.rectangle('fill', 12290, 300, 5510, 420)
-    lg.setColor(0.3, 0.27, 0.25); lg.rectangle('fill', 12290, 270, 5510, 34)
-    for x = 12500, 17600, 460 do
-      lg.setColor(0.2, 0.18, 0.17); lg.rectangle('fill', x, 520, 120, 200)
-      lg.setColor(0.95, 0.75, 0.4, 0.8); lg.rectangle('fill', x+250, 400, 46, 60)
-    end
-    label(A, 'LA VENTA (provisional)', 12900, 318)
+  if on(8800, 9500) then T.spr('oak', 9060, 726, 560, 560, 0.5, 1, 0, 1, 0.86) end
+  P('milestone', -4020, 724, nil, 120); P('milestone', 8990, 724, nil, 120, 1, true); P('hay', -520, 724, nil, 96); P('trough', -760, 724, 150)
+  -- donde un tronco corta el camino, un encinar viejo cierra el paso por arriba
+  for _, s in ipairs(G.L.solids) do
+    if s.oak and on(s.x - 300, s.x + 460) then T.spr('oak', s.x + 80, 726, 700, 690, 0.5, 1, 0, 1, 0.74) end
+    if s.ledge and on(s.x - 100, s.x + 250) then T.spr('ledge', s.x + s.w/2 + 6, s.y - 22, s.w + 60, nil, 0.5, 0, 0, 1, 1) end
   end
-  -- el puente cortado: los estribos y la maroma de la que cuelgan las sogas
-  if cx > 8300 and cx < 12000 then
-    lg.setColor(0.36, 0.3, 0.24)
-    lg.rectangle('fill', 9230, 250, 22, 470); lg.rectangle('fill', 11250, 250, 22, 470)
-    lg.rectangle('fill', 9180, 700, 120, 20); lg.rectangle('fill', 11200, 700, 120, 20)
-    K.ropeLine(9241, 262, 11261, 262, 9, 0.9)
-    label(A, 'PUENTE CORTADO', 9240, 214)
+  -- el puente cortado: los dos postes, cada uno con sus tablas colgando hacia el barranco, y la maroma de la que cuelgan las sogas
+  if on(9000, 11500) then
+    T.spr('bpost', 9255, 724, 300, 470, 0.3, 1, 0, 1, 1); T.spr('bpost', 11245, 724, -300, 470, 0.3, 1, 0, 1, 1)
+    K.ropeLine(9230, 268, 11270, 268, 9, 0.9)
   end
+  -- la venta: la fachada del patio, de la tapia de entrada a la puerta del fondo
+  if on(12290, 17800) then
+    T.backdrop('fondo_venta', 12290, 17800, 130, 610, 0.95)
+    local y = 724
+    P('hay', 12420, y, nil, 100); P('trough', 12910, y, 150); P('sacks2', 13720, y, nil, 96); P('saddle', 13960, y, nil, 110); P('hayrack', 14600, y, nil, 120)
+    P('sacks2', 15700, y, nil, 96, 1, true); P('hay', 16480, y, nil, 100); P('campfire', 17000, y, nil, 120); P('saddle', 17520, y, nil, 110, 1, true)
+  end
+  P('campfire', 11420, 724, nil, 104)
 end
 
 function C.draw(G, E, t, A, x0, x1)
+  local T = K.tb
   local p = G.p
   local function on(x, m) return x > x0 - (m or 300) and x < x1 + (m or 300) end
-  -- sogas del barranco
+  -- sogas del barranco: cada una cuelga de su argolla en la maroma
   for i, h in ipairs(G.L.hooks) do
     if on(h.x, 500) then
       local ex, ey = h.x + sin(t*1.3 + i)*9, h.y + h.len
       local taut = p.swing and p.swing.hook == h
       if taut then ex, ey = p.x + p.w/2, p.y + 8 end
-      K.ropeLine(h.x, h.y - 16, ex, ey, 7, 1)
+      K.ropeLine(h.x, h.y + 2, ex, ey, 7, 1)
       if not taut then K.ropeLine(ex, ey - 4, ex, ey + 16, 13, 0.9) end
+      lg.setColor(0.2, 0.17, 0.14); lg.setLineWidth(4); lg.circle('line', h.x, h.y - 4, 9); lg.setLineWidth(1)
     end
   end
-  -- los carros: caja, toldo recogido, ruedas y la lanza; delante del primero, las mulas
+  -- lo que queda del tablero del puente
+  for _, s in ipairs(G.L.solids) do
+    if (s.name == 'tabla1' or s.name == 'tabla2') and not s.gone and on(s.x, 400) then
+      local ox, oy = 0, 0
+      if s.ct then ox = sin(t*70)*2.2; oy = (0.5 - s.ct)*10 end
+      T.spr('deck', s.x + s.w/2 + ox, s.y - 26 + oy, s.w + 70, nil, 0.5, 0, 0, 1, 1)
+    elseif s.name and s.name:sub(1, 6) == 'carro_' and on(s.x, 500) then
+      T.spr('wagon', s.x - 14, s.y - 5, 330, nil, 0, 0, 0, 1, 1)                       -- galeras paradas en el patio: se pisa la lona
+    end
+  end
+  -- los carros de los arrieros, enganchados en reata, y las mulas delante del primero
   local cs = carts(G)
+  local a = (C.off or 0)/17
+  if on(cs[3].x + 500, 700) then T.spr('mules', cs[3].x + cs[3].w + 62 + sin(a*0.5)*2, 726, 300, nil, 0, 1, 0, 1, 1) end
   for i = 1, 3 do
     local c = cs[i]
-    if on(c.x, 600) then
-      lg.setColor(0.42, 0.34, 0.26); lg.rectangle('fill', c.x+6, c.y+20, c.w-12, 62)
-      lg.setColor(0.33, 0.27, 0.2); lg.rectangle('fill', c.x, c.y, c.w, 20)
-      lg.setColor(0.5, 0.42, 0.3); for k = 0, 2 do lg.rectangle('fill', c.x+30+k*100, c.y-34, 80, 34) end
-      for k = 0, 1 do
-        local wx, wy = c.x + 70 + k*(c.w-140), c.y + 86
-        lg.setColor(0.24, 0.2, 0.17); lg.circle('fill', wx, wy, 34)
-        lg.setColor(0.5, 0.42, 0.32); lg.circle('fill', wx, wy, 26)
-        lg.setColor(0.24, 0.2, 0.17); lg.setLineWidth(4)
-        local a = (C.off or 0)/34
-        for s = 0, 3 do lg.line(wx - cos(a+s*0.785)*26, wy - sin(a+s*0.785)*26, wx + cos(a+s*0.785)*26, wy + sin(a+s*0.785)*26) end
-        lg.circle('fill', wx, wy, 6)
-      end
-      lg.setColor(0.33, 0.27, 0.2); lg.rectangle('fill', c.x+c.w, c.y+40, 60, 8)
-      if i == 3 then
-        for k = 0, 1 do
-          local mx = c.x + c.w + 70 + k*110
-          lg.setColor(0.3, 0.26, 0.24); lg.ellipse('fill', mx+40, c.y+40, 52, 26); lg.rectangle('fill', mx+6, c.y+50, 10, 70); lg.rectangle('fill', mx+66, c.y+50, 10, 70)
-          lg.polygon('fill', mx+76, c.y+30, mx+112, c.y-6, mx+122, c.y+10, mx+92, c.y+44)
-        end
-        label(A, 'CARROS DE LOS ARRIEROS (provisional)', c.x-230, c.y-70)
-      end
+    if on(c.x, 700) then
+      T.spr('cart', c.x - 12, c.y - 5, 440, nil, 0, 0, 0, 1, 1)
+      for _, k in ipairs{0.215, 0.66} do T.spr('wheel', c.x - 12 + 440*k, 708, 40, 40, 0.5, 0.5, a, 1, 0.9) end
     end
   end
-  -- ramas bajas
+  -- ramas bajas sobre el camino (o su muñón, ya partidas)
   for i, bx in ipairs(BRANCH) do
     if on(bx, 500) then
-      if C.gone and C.gone[i] then
-        lg.setColor(0.3, 0.26, 0.22); lg.setLineWidth(16); lg.line(bx+150, 260, bx+70, 400)
-      else
-        lg.setColor(0.3, 0.26, 0.22); lg.setLineWidth(16); lg.line(bx+150, 260, bx+40, 470, bx-30, 520)
-        lg.setColor(0.36, 0.42, 0.34); lg.ellipse('fill', bx-10, 514, 62, 30)
-        lg.setColor(0.31, 0.37, 0.3); lg.ellipse('fill', bx+24, 496, 44, 22)
-      end
+      if C.gone and C.gone[i] then T.spr('stump', bx + 60, 250, 170, nil, 0, 0, 0, 1, 1)
+      else T.spr('branch', bx - 62, 556, 330, nil, 0, 1, sin(t*1.7 + i)*0.02, 1, 1) end
     end
   end
-  -- el tronco cruzado de la emboscada
-  if on(5520, 600) then
-    lg.setColor(0.33, 0.27, 0.2); lg.rectangle('fill', 5440, 650, 220, 70, 30, 30)
-    lg.setColor(0.45, 0.38, 0.28); lg.ellipse('fill', 5446, 685, 16, 34)
-  end
   -- ruedas cuesta abajo
-  for _, w in ipairs(C.wheels or {}) do
-    lg.setColor(0.24, 0.2, 0.17); lg.circle('fill', w.x, 690, 30)
-    lg.setColor(0.5, 0.42, 0.32); lg.circle('fill', w.x, 690, 22)
-    lg.setColor(0.24, 0.2, 0.17); lg.setLineWidth(4)
-    for s = 0, 3 do lg.line(w.x - cos(w.a+s*0.785)*22, 690 - sin(w.a+s*0.785)*22, w.x + cos(w.a+s*0.785)*22, 690 + sin(w.a+s*0.785)*22) end
-  end
+  for _, w in ipairs(C.wheels or {}) do T.spr('wheel', w.x, 690, 62, 62, 0.5, 0.5, w.a, 1, 1) end
   lg.setLineWidth(1); lg.setColor(1, 1, 1)
 end
 

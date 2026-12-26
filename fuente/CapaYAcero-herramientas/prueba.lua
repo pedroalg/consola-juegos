@@ -178,6 +178,7 @@ local function runAct(n)
     if G.st == 'end' then done = true; break end
   end
   if VERBOSE or not done then for _, l in ipairs(log) do print(l) end end
+  if not done then for _, e in ipairs(G.enemies) do if math.abs(e.x-G.p.x) < 1200 then print('  ENEM', e.kind, e.sub, e.zone, e.state, math.floor(e.x), math.floor(e.y), e.hp, e.hunt, math.floor(e.minX), math.floor(e.maxX), math.floor(G.p.x), math.floor(G.p.y)) end end end
   print(string.format('Acto %s: fin=%s  t=%.1fs  x máx=%d (y=%d)  doblones=%d/%d  faroles=%d/%d  muertes=%d  enemigos vivos=%d',
     L.num, tostring(done), G.t, maxX, G.p.y, G.gold, G.goldMax, G.cp, #L.checkpoints, deaths, #G.enemies))
   if ES.story then local t = {}; for k in pairs(ES.seen) do t[#t+1] = k end; table.sort(t); print('         escenas saltadas: '..(nScenes or 0)..'  de noche: '..tostring(G.night)..'  vistos: '..table.concat(t, ' ')) end
