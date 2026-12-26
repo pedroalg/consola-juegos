@@ -37,6 +37,9 @@ for A, B in zip(P_[:-1], P_[1:]):
         arco = CORTE.buffer(-.6).contains(Point(*(m-n*2.2)))
         uu = ((j % 4)/4, (j % 4+1)/4) if n[0]*d[1]-n[1]*d[0] < 0 else ((j % 4+1)/4, (j % 4)/4)
         icono('plazamayor', m, n, w+.02, HPM*(.785 if arco else 1.), HPM*.215 if arco else 0., uu, (0, .785 if arco else 1.)); nb_ += 1
+        if j % 3 == 1 and not arco and CORTE.distance(Point(*m)) > 5:           # las terrazas de la plaza, delante de los soportales
+            for s_ in (2.4, 4.2):
+                if libre(*(m+n*s_), .8): terraza(*(m+n*s_), math.atan2(d[1], d[0]))
 # la galería: techo, pared del fondo con sus tiendas y los puentes sobre los arcos
 T = Trozo(); gal = PMO.difference(PMI).intersection(anillo.buffer(.3))
 for p in polis(gal):
@@ -100,6 +103,19 @@ for e in monus:
         def hueco(l): return sum(libre(*(l[0]+l[1]*s), 1.) for s in (3, 6, 10, 15, 22))-(.5 if l[2] > 1.3*min(q[2] for q in ld) else 0)
         elegidos = [max(ld, key=hueco)]
     else: elegidos = [max(ld, key=lambda l: np.dot(l[1], RUMBO[r])) for r in rumbos]
+    if nom == 'capitol':                                        # planta en cuña con la proa hacia Callao: la lámina se dobla en tres (un lado, la proa, el otro lado), pegada a las fachadas, sin salirse a la Gran Vía
+        Q_ = np.asarray(orient(e['g'].simplify(1.5), 1.).exterior.coords); c_ = np.asarray(e['g'].centroid.coords[0]); ld = []
+        for A, B in zip(Q_[:-1], Q_[1:]):
+            d = B-A; L_ = np.hypot(*d); n = np.array([d[1], -d[0]])/L_; n = -n if np.dot((A+B)/2-c_, n) < 0 else n; ld.append((A, B, n, L_))
+        pr = Q_[:-1][np.argmax(Q_[:-1, 0])]; lad = sorted([l for l in ld if l[3] > 20 and min(np.hypot(*(l[0]-pr)), np.hypot(*(l[1]-pr))) < 9], key=lambda l: l[2][1])    # los dos lados largos que llegan a la proa: el del norte y el del sur
+        ex = [(l[0] if np.hypot(*(l[0]-pr)) < np.hypot(*(l[1]-pr)) else l[1], l[1] if np.hypot(*(l[0]-pr)) < np.hypot(*(l[1]-pr)) else l[0], l[2]) for l in (lad[0], lad[-1])]
+        hh = alto; an_ = hh*asp; pn, ps = ex[0][0], ex[1][0]; fr = np.hypot(*(pn-ps)); f_ = min(.5, fr/an_); ll = an_*(1-f_)/2; ne = np.array([1., 0.])
+        nt = np.array([(pn-ps)[1], -(pn-ps)[0]])/fr; nt = -nt if np.dot(nt, (pn+ps)/2-c_) < 0 else nt
+        V_ = np.asarray(e['g'].exterior.segmentize(.5).coords)
+        def fuera(C, n, an):                                    # la lámina, por delante de la pared de verdad (el contorno simplificado se come los picos)
+            t = np.array([n[1], -n[0]]); q = V_[np.abs((V_-C)@t) < an/2+.3]; return C+n*(max(0., float(((q-C)@n).max()) if len(q) else 0.)+.35)
+        for (p0, p1, n), uu in zip(ex, (((1+f_)/2, 1.), (0., (1-f_)/2))): d = (p1-p0)/np.hypot(*(p1-p0)); icono(nom, fuera(p0+d*ll/2, n, ll), n, ll, hh, 0., uu)
+        icono(nom, fuera((pn+ps)/2, nt, fr), nt, fr+1.2, hh, 0., ((1-f_)/2, (1+f_)/2)); postal(RENOMBRA.get(e['nombre'], e['nombre']), *((pn+ps)/2+nt*11)); print('  Capitol: proa en', np.round(pr, 1).tolist(), 'frente', round(fr, 1)); continue
     for k_, (m, n, L_) in enumerate(elegidos):
         if nom == 'sanmiguel': w, hh = L_+.6, alto
         else: w = min(L_+1., alto*asp*1.3); hh = min(alto, w/asp) if k_ == 0 else alto      # los demás lados, a la misma altura aunque se estrechen

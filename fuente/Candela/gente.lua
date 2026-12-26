@@ -126,7 +126,7 @@ function G.nueva(px, py)
   idp, salto = M.turno or 0, M.turno and 2 or 1
   G.cosas = {}
   local vari = {maceta = 4, fruta = 3}
-  for i, c in ipairs(Q.d.cosas) do local v = vari[c[1]] and i % vari[c[1]] or 0; G.cosas[i] = {t = c[1], m = c[1] .. (v > 0 and v + 1 or ''), x = c[2], y = c[3], a = c[4], z = Q.altura(c[2], c[3]), ox = c[2], oy = c[3], oa = c[4], cab = 0, ala = 0, r = c[1] == 'mesa' and .85 or c[1] == 'fruta' and .5 or .32} end
+  for i, c in ipairs(Q.d.cosas) do local v = vari[c[1]] and i % vari[c[1]] or 0; G.cosas[i] = {t = c[1], m = c[1] .. (v > 0 and v + 1 or ''), x = c[2], y = c[3], a = c[4], z = Q.altura(c[2], c[3]), ox = c[2], oy = c[3], oa = c[4], cab = 0, ala = 0, r = c[1] == 'mesa' and .85 or c[1] == 'fruta' and .5 or c[1] == 'velador' and .4 or c[1] == 'silla' and .27 or .32} end
   local yo = persona('heroe', 0)
   yo.jugador, yo.x, yo.y, yo.e = true, px, py, 1.04
   G.viste(yo, not M.turno or M.turno % 2 == 0)
@@ -373,7 +373,18 @@ local function jugador(p, dt, mx, my, corre)
     local dx, dy = p.x - o.x, p.y - o.y
     local r = o.r + .3
     local d2 = dx * dx + dy * dy
-    if d2 < r * r and d2 > 1e-4 and o.z < 1 then local d = sqrt(d2); p.x, p.y = p.x + dx / d * (r - d), p.y + dy / d * (r - d) end
+    if d2 < r * r and d2 > 1e-4 and o.z < 1 then
+      local d = sqrt(d2)
+      if o.t == 'silla' then                               -- las sillas de terraza no te paran: las apartas al pasar
+        if not o.mueve then
+          local v = max(1.6, sqrt(p.vx * p.vx + p.vy * p.vy))
+          o.vx, o.vy, o.vz = -dx / d * v * .9 + p.vx * .5, -dy / d * v * .9 + p.vy * .5, v > 4 and 1.6 or 0
+          o.w1, o.w2, o.w3 = v > 4 and (rnd() - .5) * 7 or 0, v > 4 and (rnd() - .5) * 7 or 0, (rnd() - .5) * 4
+          o.mueve, o.rota = true, true
+          if v > 4 then avisa('trasto', o, v * .5) end
+        end
+      else p.x, p.y = p.x + dx / d * (r - d), p.y + dy / d * (r - d) end
+    end
   end
   for _, q in ipairs(G.lista) do
     local dx, dy = q.x - p.x, q.y - p.y

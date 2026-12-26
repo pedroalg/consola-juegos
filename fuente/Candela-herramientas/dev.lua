@@ -54,6 +54,13 @@ return function(J, aj, aplica)
       for i = 1, 6 do local p = G.crea(i); p.x, p.y, p.a, p.est, p.quieto = 206.4 + i * 1.1, 184.4, math.pi / 2, 'anda', 1e9 end; G.yo.x, G.yo.y = 199, 194.6; Mu.sigue({x = 207, y = 179, z = 0}, false, 0, true); J.dibuja = function() Mu.dibuja(J.t, G.yo, false, 1 / 60) end end
     return serie{function() fila(0); return 'p1' end, function() fila(math.pi); return 'p2' end, function() fila(.7); Mu.modo = 2; Mu.cam.rumbo = -2.4; Mu.sigue({x = 206, y = 178, z = 0, a = -2.2}, false, 0, true); return 'p3' end}
   end
+  if modo == 'calles' then                               -- fotos a pie en los sitios de PUNTOS="x,y,cámara,rumbo;..." (para mirar mobiliario, placas y comercios)
+    local L = {function() J.sigue(); pasa(10) end}
+    for x, y, c, r in (os.getenv 'PUNTOS' or '700,672,3,0'):gmatch('([%d.]+),([%d.]+),(%d+),([%-%d.]+)') do
+      local n = #L; L[#L + 1] = function() c, r, x, y = tonumber(c), tonumber(r), tonumber(x), tonumber(y); if c >= 10 then c = c - 10; local t, _, q = Q.tramoDe(x, y, true); local dx, dy; x, y, dx, dy = Q.punto(t, q); r = math.atan2(dy, dx) + r end; aj.camara = c; aplica(); G.yo.a = r; apie(x, y); G.yo.a = r; Mu.cam.rumbo = r; Mu.sigue(G.yo, false, 0, true); pasa(40); return 'k' .. n end
+    end
+    return serie(L)
+  end
   if modo == 'cine' then                                 -- tira de fotos del héroe andando y corriendo, con la cámara de persecución y la de arriba
     local pasos = {function() J.sigue(); apie(700, 672); aj.camara = tonumber(os.getenv 'CAM' or 3); aplica(); pasa(30) end}
     for i = 1, 200 do pasos[#pasos + 1] = function() teclas.right = i > 8 and i < 185; teclas.z = i > 90 and i <= 160; pasa(1); if i % 2 == 0 then return 'f' .. string.format('%03d', i / 2) end end end
