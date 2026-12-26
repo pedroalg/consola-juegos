@@ -9,7 +9,7 @@ if not ok then BOX = {} end
 S.skin = {}
 -- centro de la cara dentro de la hoja
 local FACE = {hero={117, 95}, guard={127, 101}, archer={123, 84}, sailor={143, 76}, halberd={123, 92}, monk={128, 95}, elite={123, 95}, urraca={115, 92}, ibarra={105, 84},
-  vela={97, 86}, thug={92, 100}, blas={96, 100}, gil={96, 100}, vogel={128, 86}, ines={116, 80}, pintor={116, 76}, lujan={108, 72}, alumno={110, 80}, alumno2={110, 80}, alumno3={110, 80}}
+  vela={97, 86}, thug={92, 100}, blas={96, 100}, gil={96, 100}, vogel={128, 86}, ines={116, 80}, pintor={116, 76}, lujan={108, 72}, alumno={110, 80}, alumno2={98, 72}, alumno3={112, 66}}
 local HEAD = 0.25                                         -- escala de la cabeza y del talle
 local FOOT = 0.80                                         -- altura del tobillo en la bota
 

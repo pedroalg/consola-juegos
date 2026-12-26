@@ -189,7 +189,7 @@ local function newEnemy(d)
   if d.sub then
     e.sub, e.skin, e.sc, e.label, e.side = d.sub, d.skin, d.sc, d.label, d.side
     if d.sub == 'lujan' then e.skin = 'lujan' end                       -- capítulo 4: el maestro y sus alumnos tienen figura propia
-    if d.sub == 'alumno' then e.skin = ({'alumno', 'alumno2', 'alumno3'})[e.voice]; e.sc = ({1, 1.06, 0.95})[e.voice] end   -- tres alumnos distintos, cada uno con su voz
+    if d.sub == 'alumno' then e.skin = ({'alumno', 'alumno2', 'alumno3'})[e.voice]; e.sc = ({1, 1.07, 1.03})[e.voice] end   -- tres alumnos distintos, cada uno con su voz
     e.gmax = d.gmax or 0; e.guard = e.gmax
     if d.hp then e.hp = d.hp; e.maxhp = d.hp end
     e.sandCD = L.sand and (d.sub == 'twin' and 3 or 0) or 1e9   -- la arena a los ojos se quitó (no se entendía): solo si el nivel pone L.sand
@@ -528,7 +528,7 @@ end
 local function attackBox(p)
   local a, cx = p.atk, p.x+p.w/2
   local reach, back, top, bot = 96, 6, p.y-24, p.y+p.h
-  if a.n == 'h' then reach = 140; top = p.y-34
+  if a.n == 'h' then reach = a.long and 185 or 140; top = p.y-34
   elseif a.n == 3 then reach = 128; top = p.y+8; bot = p.y+p.h-14
   elseif a.n == 'air' then reach = 96; back = 40; top = p.y-34; bot = p.y+p.h+22
   elseif a.n == 'down' then return cx-32, p.y+p.h-18, 64, 84 end
@@ -759,7 +759,8 @@ local function updatePlayer(dt, I)
       if p.charged and can and not p.atk and p.dashT <= 0 and p.slideT <= 0 then
         if mx ~= 0 then p.face = mx end
         p.atk = {n='h', t=0, dur=0.5, hit={}}; p.atkQ = false; p.parryT = 0
-        if p.ground then p.vx = p.face*320 end
+        p.atk.long = E.found and E.found.treta_lujan                    -- la estocada larga que enseña Luján: se tira a fondo y llega más lejos
+        if p.ground then p.vx = p.face*(p.atk.long and 640 or 320) end
         S.play('swish', 0.6, 0.6); E.event('heavy')
       end
       p.hold = 0; p.charged = false

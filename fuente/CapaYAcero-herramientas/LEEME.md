@@ -312,3 +312,8 @@ Pedro: «El garfio no se entiende bien, sale la cuerda ahí como "de repente"» 
 
 - La forja empezaba y acababa en un corte seco contra el cielo. `C.back` pone ahora un hastial de piedra con dintel en 13400 y 16300: se entra y se sale por un portón.
 - Tres alumnos distintos: `piezas.py` saca de `pj_alumno` dos variantes (`pj_alumno2` rubio de verde, `pj_alumno3` pelirrojo de pardo) cambiando el pelo y el color de faja, calzas y capa. Cada alumno lleva la figura y la talla de su voz (`e.voice`). La cara es la misma: caras distintas pedirían dos hojas nuevas de ElevenLabs.
+
+## 2.32: alumnos con cara propia y la treta de Luján
+
+- `pj_alumno2` (grande, rubio, de verde) y `pj_alumno3` (veterano flaco con coleta, de ocre) son ya hojas pintadas propias (1.160 créditos), no recolores.
+- **La estocada larga**: al aprobar el examen, `E.learn('treta_lujan')` la guarda en `nombres.txt` con los nombres. Desde entonces el golpe fuerte se tira a fondo (`p.atk.long`: impulso 640 en vez de 320 y alcance 185 en vez de 140), en todos los niveles con `L.heavy`.
