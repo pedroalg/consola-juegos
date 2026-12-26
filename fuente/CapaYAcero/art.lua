@@ -1657,14 +1657,11 @@ function A.drawHud(G, ui, t)
     end
   end
   if G.hasGun then
-    -- la pistola de rueda (provisional): cargada o gastada
+    -- la pistola de rueda: cargada, o apagada cuando ya se ha gastado el tiro
     local on = (G.gunN or 0) > 0
-    local px, py = gx + 4, y + 30
-    lg.setColor(0.05, 0.02, 0.1, 0.5); lg.rectangle('fill', px-12, py-9, 150, 22, 3, 3)
-    lg.setColor(on and 0.95 or 0.5, on and 0.8 or 0.48, on and 0.45 or 0.46)
-    lg.setLineWidth(3); lg.line(px-6, py-3, px+16, py-3); lg.line(px-6, py-3, px-9, py+7)
-    lg.circle('fill', px+2, py-1, 3)
-    shadowText(A.fSmall or A.fHud, on and 'Pistola cargada' or 'Pistola gastada', px+24, py-9, 130, 'left', on and 1 or 0.6, on and 0.92 or 0.6, on and 0.75 or 0.6)
+    local px, py = gx + 22, y + 34
+    lg.setColor(0.05, 0.02, 0.1, 0.5); lg.rectangle('fill', px-30, py-13, 60, 26, 3, 3)
+    if on then K.icon('pistol', px, py, 52, nil, 1) else lg.setColor(0.35, 0.35, 0.4, 1); lg.draw(K.img.pistol, K.oq.pistol, px, py, 0, 52/K.box.pistol[3], 52/K.box.pistol[3], K.box.pistol[3]/2, K.box.pistol[4]/2) end
   end
   if E.story then
     -- nombres escondidos del capítulo

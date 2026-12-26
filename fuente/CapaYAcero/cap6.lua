@@ -1,9 +1,11 @@
--- Capítulo 6: El Arenal. Guion, disparadores y sucesos sobre arenal.lua (ver escena.lua). BORRADOR.
+-- Capítulo 6: El Arenal. Guion, disparadores y sucesos sobre arenal.lua (ver escena.lua).
 -- Reglas del capítulo: Montiel no pregunta por la flota (lo hace Vela, y esa pregunta lo delata); Nuño está vivo, viste de gris,
 -- dice siempre «mi capitán» y no pelea (el duelo es en el capítulo 8); Bracamonte dice la verdad; la emboscada se gana,
 -- pero a Montiel lo prenden después; la Urraca queda libre (capítulo 7: la Cárcel Real).
 -- Mecánica nueva: la pistola de rueda (game.lua, G.hasGun): un tiro, se recarga en cada farol.
 local S = require 'sfx'
+local K = require 'kit'
+local lg = love.graphics
 local V = require 'voces'
 local C = {}
 local abs, min, max, floor = math.abs, math.min, math.max, math.floor
@@ -126,10 +128,10 @@ function C.setup(G, E)
   G.night = false; E.goal = nil
   do local k, n = E.count(); if n > 0 and k == n then C.allNames(G, E) end end
   C.urraca = E.npc('urraca', POSTS[1][1], POSTS[1][2], 'idle', -1); C.post = 1
-  C.esp = E.npc('monk', 520, 520, 'idle', -1); C.esp.skin = 'ines'; C.esp.tag = 'ESPERANZA'
+  C.esp = E.npc('monk', 520, 520, 'idle', -1); C.esp.skin = 'esperanza'
   C.vela = E.npc('ibarra', 8900, 420, 'idle', -1); C.vela.skin = 'vela'; C.vela.sc = 1.08
-  C.nuno = E.npc('guard', 16260, 250, 'idle', -1); C.nuno.tag = 'NUÑO'; C.nuno.hidden = true
-  C.brac = E.npc('elite', 15500, 480, 'idle', 1); C.brac.tag = 'BRACAMONTE'; C.brac.hidden = true
+  C.nuno = E.npc('guard', 16260, 250, 'idle', -1); C.nuno.skin = 'nuno'; C.nuno.hidden = true
+  C.brac = E.npc('elite', 15500, 480, 'idle', 1); C.brac.hidden = true
   C.crane = nil
   for _, e in ipairs(G.enemies) do if e.crane then C.crane = e end end
   C.amb, C.ambT, C.endT, C.loadT, C.emptyT = nil, 0, nil, 0, 0
@@ -141,6 +143,12 @@ function C.update(G, E, dt)
   local p = G.p
   local pcx, feet = p.x + p.w/2, p.y + p.h
   local u = C.urraca
+  -- música: la del puerto, y la de la emboscada mientras dura
+  local sc = (C.amb and not G.flags.c6_fin) and 'emboscada/waves' or 'arenal/waves'
+  if S.on and S.scene ~= sc then
+    S.setScene(sc:match('^(%a+)'), sc:match('/(%a+)$'))
+    S.setMusic(true)
+  end
   C.emptyT = max(0, (C.emptyT or 0) - dt)
 
   -- la Urraca aparece en el siguiente sitio cuando no la ves llegar
@@ -171,7 +179,8 @@ function C.update(G, E, dt)
         else
           C.amb = C.amb + 1; C.ambT = 1.6
           for _, w in ipairs(WAVES[C.amb]) do
-            local e = G.addEnemy{x=w[1], y=480, kind=w[2], minX=X0, maxX=X1, tag='de gris'}
+            local e = G.addEnemy{x=w[1], y=480, kind=w[2], minX=X0, maxX=X1}
+            if w[2] == 'guard' then e.skin = 'gris' end
             e.state = 'chase'; e.alert = 0.8; e.cool = 0.8 + math.random()*0.6; e.amb = true; e.hunt = true
           end
           S.play('gate', 0.5, 0.8)
@@ -234,6 +243,36 @@ function C.bot(G, I)
     if not best then I.mx = pcx > 16100 and -1 or 0; return true end
   end
   return false
+end
+
+---------------------------------------------------------------- dibujo propio del capítulo
+-- Por delante del decorado y detrás de los personajes: los puestos del mercado, las cajas de Toledo, las atalayas y la pistola en la mano
+local PROPS = {
+  {'stallA', 640, 520, 190}, {'baskets', 800, 520, 84}, {'stallB', 1330, 520, 190}, {'handcart', 1560, 520, 100}, {'stallA', 2040, 520, 190, true},
+  {'nets', 2500, 520, 150}, {'amphorae', 2700, 520, 96}, {'sacks3', 3140, 520, 96}, {'anchor', 3800, 520, 104},
+  {'sacks3', 7700, 420, 96}, {'ctable', 8760, 420, 120}, {'tcrates', 9000, 420, 100}, {'tcrateOpen', 9110, 420, 84}, {'tcrates', 9330, 420, 100, true},
+  {'strongbox', 9480, 420, 90}, {'anchor', 9760, 420, 100},
+  {'nets', 14900, 480, 150}, {'tcrates', 15060, 480, 100}, {'tcrates', 15170, 480, 100, true}, {'amphorae', 15700, 480, 96},
+  {'tcrateOpen', 16560, 480, 84}, {'strongbox', 16680, 480, 90}, {'handcart', 17100, 480, 100},
+}
+function C.draw(G, E, t, A, x0, x1)
+  local T = K.tb
+  local p = G.p
+  for _, q in ipairs(PROPS) do
+    if q[2] > x0 - 300 and q[2] < x1 + 300 then T.spr(q[1], q[2], q[3] + 3, nil, q[4], 0.5, 1, 0, 1, 1) end
+  end
+  -- las atalayas: su suelo queda a la altura del sólido
+  for _, s in ipairs(G.L.solids) do
+    if (s.name == 'grua' or s.name == 'balcon') and s.x > x0 - 400 and s.x < x1 + 400 then
+      local base = s.name == 'grua' and 520 or 480
+      local h = (base - s.y)/0.66
+      T.spr('lookout', s.x + s.w/2, base + 2, nil, h, 0.5, 1, 0, 1, 1)
+    end
+  end
+  -- la pistola en la mano mientras dura el gesto del tiro
+  if (p.gunT or 0) > 0 and not p.dead then
+    T.spr('pistol', p.x + p.w/2 + p.face*34, p.y + 30, p.face*40, 18, 0.3, 0.5, 0, 1, 1)
+  end
 end
 
 return C

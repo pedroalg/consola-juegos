@@ -9,7 +9,7 @@ if not ok then BOX = {} end
 S.skin = {}
 -- centro de la cara dentro de la hoja
 local FACE = {hero={117, 95}, guard={127, 101}, archer={123, 84}, sailor={143, 76}, halberd={123, 92}, monk={128, 95}, elite={123, 95}, urraca={115, 92}, ibarra={105, 84},
-  vela={97, 86}, thug={92, 100}, blas={96, 100}, gil={96, 100}, vogel={128, 86}, ines={116, 80}, pintor={116, 76}, lujan={108, 72}, alumno={110, 80}, alumno2={98, 72}, alumno3={112, 66}, bandolero={100, 96}, bandolero2={104, 92}, serrana={98, 84}}
+  vela={97, 86}, thug={92, 100}, blas={96, 100}, gil={96, 100}, vogel={128, 86}, ines={116, 80}, pintor={116, 76}, lujan={108, 72}, alumno={110, 80}, alumno2={98, 72}, alumno3={112, 66}, bandolero={100, 96}, bandolero2={104, 92}, serrana={98, 84}, esperanza={120, 88}, nuno={116, 88}, gris={112, 100}}
 local HEAD = 0.25                                         -- escala de la cabeza y del talle
 local FOOT = 0.80                                         -- altura del tobillo en la bota
 
@@ -17,7 +17,7 @@ function S.init()
   lg = love.graphics
   for kind in pairs(FACE) do
     local box = BOX['pj_'..kind]
-    if box and (kind == 'ibarra' or kind == 'vela' or kind == 'ines' or kind == 'pintor' or kind == 'lujan' or kind:sub(1, 6) == 'alumno' or kind == 'bandolero2' or kind == 'serrana') then box.feather = nil end  -- la pluma de ganso no va en el bonete, ni el trapo en la cabeza
+    if box and (kind == 'ibarra' or kind == 'vela' or kind == 'ines' or kind == 'pintor' or kind == 'lujan' or kind:sub(1, 6) == 'alumno' or kind == 'bandolero2' or kind == 'serrana' or kind == 'esperanza' or kind == 'nuno' or kind == 'gris') then box.feather = nil end  -- la pluma de ganso no va en el bonete, ni el trapo en la cabeza
     local good, img = false, nil
     if box then good, img = pcall(lg.newImage, 'img/pj_'..kind..'.png', {mipmaps=true}) end
     if good then
@@ -132,7 +132,7 @@ end
 
 -- arma en la mano: px, py = punto de agarre dentro de la pieza
 local GRIP = {hero={0.36, 0.5, 0.15}, guard={0.33, 0.5, 0.15}, elite={0.36, 0.5, 0.155}, archer={0.4, 0.5, 0.26}, sailor={0.2, 0.5, 0.17}, halberd={0, 0.36, 0.3},
-  vogel={0, 0.42, 0.34}, urraca={0.2, 0.5, 0.15}, thug={0.17, 0.5, 0.2}, club={0.1, 0.5, 0.22}, blas={0.22, 0.5, 0.5}, gil={0.36, 0.5, 0.155}, lujan={0.3, 0.5, 0.155}, alumno={0.33, 0.5, 0.15}, alumno2={0.33, 0.5, 0.15}, alumno3={0.33, 0.5, 0.15}, bandolero={0.17, 0.5, 0.2}, bandolero2={0.17, 0.5, 0.2}, serrana={0.3, 0.5, 0.155}}
+  vogel={0, 0.42, 0.34}, urraca={0.2, 0.5, 0.15}, thug={0.17, 0.5, 0.2}, club={0.1, 0.5, 0.22}, blas={0.22, 0.5, 0.5}, gil={0.36, 0.5, 0.155}, lujan={0.3, 0.5, 0.155}, alumno={0.33, 0.5, 0.15}, alumno2={0.33, 0.5, 0.15}, alumno3={0.33, 0.5, 0.15}, bandolero={0.17, 0.5, 0.2}, bandolero2={0.17, 0.5, 0.2}, serrana={0.3, 0.5, 0.155}, nuno={0.36, 0.5, 0.15}, gris={0.36, 0.5, 0.15}}
 function S.weapon(kind, sk, x, y, a)
   local b, g = sk.box.weapon, GRIP[kind]
   if b and g then lg.draw(sk.wimg or sk.img, sk.q.weapon, x, y, a, g[3], g[3], b[3]*g[1], b[4]*g[2]) end

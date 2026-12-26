@@ -356,3 +356,17 @@ Sin imágenes, voces ni música nuevas (cero créditos): usa las piezas del puer
 - Autómata: 120 s, sin muertes (`rutas/arenal.lua`).
 - Pendiente para la versión final (≈3.400 créditos): Esperanza, Nuño, soldado de gris, pistola en la mano y en el marcador,
   mercado y Aduana pintados, voces de las 15 frases, música.
+
+## 2.36: capítulo 6 «El Arenal», versión final
+
+3.014 créditos de ElevenLabs: tres personajes por edición (580 × 3), una hoja de piezas (337), voces (547) y música (390).
+
+- Personajes: `esperanza`, `nuno`, `gris` (hojas 3×3 en `piezas.py`; FACE/GRIP en `figura.lua`). Los guardias de la emboscada
+  llevan `e.skin = 'gris'`; Bracamonte es la figura `elite` de siempre.
+- Hoja `arenal2` (4×4): pistol, stallA, stallB, baskets, tcrates, tcrateOpen, cargonet, lookout, anchor, sacks3, amphorae,
+  handcart, nets, ctable, strongbox, plantern. Las coloca `cap6.lua` (`PROPS`, `C.draw`). Las atalayas (`lookout`) van sobre
+  los sólidos `grua` y `balcon`, que ahora son `kind='none'` (`K.solid.none`). `cargonet` y `plantern` quedan sin usar.
+- Pistola pintada en el marcador (`K.icon('pistol')`, apagada cuando está gastada) y en la mano durante el tiro.
+- Voces (`voces.lua`): bancos `vru` 7 (Urraca), `vre` 2 (Esperanza = Clara Authentic bIxAp26IRo2XeKYVbKwX), `vrv` 2 (Vela),
+  `vrn` 2 (Nuño = Leónidas YKrm0N1EAM9Bw27j8kuD), `vrm` 2 (Montiel), `vrb` 1 (Bracamonte). Originales `v235-*.mp3`.
+- Música `mus_emboscada` mientras dura la emboscada; el resto, la del Arenal de siempre.

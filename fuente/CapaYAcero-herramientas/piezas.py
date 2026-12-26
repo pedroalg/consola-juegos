@@ -142,4 +142,9 @@ r = a[60:640, 480:1090].copy(); w = r.shape[1]; win = np.clip(np.minimum(np.aran
 r[..., 3] = (r[..., 3]*win[None, :]).astype(np.uint8)
 Image.fromarray(r).save(f'{J}/img/roble.png')
 s += '  roble = {oak={0, 0, %d, %d}},\n' % (r.shape[1], r.shape[0])
+# capítulo 6 (2.36): Esperanza, Nuño y el soldado de gris; pistola, puestos del mercado, cajas de Toledo, atalaya y trastos del puerto
+for k in 'esperanza', 'nuno', 'gris':
+    if os.path.exists(f'{D}/{k}.png'): s += hoja(k, 'pj_'+k, PJ, 3, 512)
+s += hoja('arenal2', 'arenal2', ['pistol', 'stallA', 'stallB', 'baskets', 'tcrates', 'tcrateOpen', 'cargonet', 'lookout', 'anchor', 'sacks3', 'amphorae', 'handcart',
+          'nets', 'ctable', 'strongbox', 'plantern'], 4, 1024)
 open(f'{J}/piezas.lua', 'w').write(s+'}\n')

@@ -1,5 +1,5 @@
--- Capítulo 6: El Arenal (el guion está en cap6.lua). BORRADOR: recorrido y mecánicas con las piezas del puerto que ya
--- existían (las del antiguo Acto II, nivel2.lua); Esperanza, Nuño y los soldados de gris son figuras provisionales con rótulo.
+-- Capítulo 6: El Arenal (el guion y el dibujo propio están en cap6.lua). Usa las piezas del puerto del antiguo Acto II (nivel2.lua)
+-- y la hoja arenal2 (puestos, cajas de Toledo, atalayas), que pinta cap6.lua; las atalayas son sólidos kind='none'.
 -- Recorrido: la muralla y el mercado (0..2900) -> el muelle de la grúa (2900..4140) -> los dos galeones (4800..7240) ->
 -- la Aduana (7540..9800) -> el río, de barca en barca (9900..12300) -> el galeón de las cajas (12520..13520) ->
 -- el muelle final: la guardia del muelle y la emboscada (13640..16400).
@@ -29,7 +29,7 @@ L.solids = {
   {x=2180, y=372, w=150, h=16, kind='pier', oneway=true, name='toldo'},                       -- primer nombre
   {x=2900, y=-200, w=160, h=600, kind='arch'},
   {x=2960, y=400, w=40,  h=120, kind='gate', zone='m2', name='g_m2', wave={{x=2450, y=520, kind='guard'}, {x=2700, y=520, kind='guard'}}, wave2={{x=2500, y=520, kind='sailor'}, {x=2650, y=520, kind='halberd'}, {x=2800, y=520, kind='guard'}}},
-  {x=3560, y=190, w=150, h=16, kind='pier', oneway=true, name='grua'},                        -- el tirador de la grúa: no se alcanza
+  {x=3560, y=190, w=150, h=16, kind='none', oneway=true, name='grua'},                        -- el tirador de la grúa: no se alcanza
   {x=3900, y=-200, w=160, h=600, kind='arch'},
   {x=3960, y=400, w=40,  h=120, kind='gate', zone='gr', name='g_gr'},
   {x=1200+O, y=540, w=180,  h=16, kind='pier', oneway=true, name='pi1'},
@@ -77,7 +77,7 @@ L.solids = {
   {x=14740, y=480, w=2760, h=D, kind='quay', name='qc'},
   {x=15340, y=-200, w=160, h=560, kind='arch'},
   {x=15400, y=360, w=40,  h=120, kind='gate', zone='q1', name='g_q1', wave={{x=14960, y=480, kind='guard'}, {x=15160, y=480, kind='halberd'}}, wave2={{x=15000, y=480, kind='guard'}, {x=15200, y=480, kind='guard'}, {x=15320, y=480, kind='sailor'}}},
-  {x=16160, y=250, w=200, h=16, kind='pier', oneway=true, name='balcon'},                     -- desde aquí habla Nuño
+  {x=16160, y=250, w=200, h=16, kind='none', oneway=true, name='balcon'},                     -- desde aquí habla Nuño
   {x=16800, y=-200, w=160, h=560, kind='arch'},
   {x=16860, y=360, w=40,  h=120, kind='gate', lever='c6_fin', name='g_fin'},
   {x=17500, y=-800, w=400, h=D+800, kind='tower', spire=true},
@@ -118,11 +118,11 @@ L.props = {
   {kind='torch', x=1716, y=450}, {kind='crates', x=2090, y=520}, {kind='pots', x=2380, y=520}, {kind='banner', x=2560, y=556, cloth='cloth4'},
   {kind='barrel', x=2760, y=520}, {kind='torch', x=2916, y=450},
   -- la grúa
-  {kind='crates', x=3200, y=520}, {kind='crane', x=3640, y=520}, {kind='barrel', x=3460, y=520}, {kind='torch', x=3916, y=450},
+  {kind='crates', x=3200, y=520}, {kind='crane', x=3390, y=520}, {kind='torch', x=3916, y=450},
   -- galeones y Aduana
   {kind='barrel', x=2540+O, y=480}, {kind='crates', x=4720+O, y=420}, {kind='barrel', x=4900+O, y=420}, {kind='crane', x=5320+O, y=420},
   {kind='banner', x=4860+O, y=456, cloth='cloth3'}, {kind='torch', x=5516+O, y=350}, {kind='ivy', x=5500+O, y=288, w=160, len=60},
-  {kind='crates', x=8840, y=420}, {kind='crates', x=8950, y=420}, {kind='crates', x=9060, y=420}, {kind='barrel', x=9240, y=420},
+  {kind='barrel', x=9240, y=420},
   {kind='crane', x=9460, y=420}, {kind='torch', x=9576, y=350}, {kind='crates', x=9730, y=420},
   -- el muelle final
   {kind='crates', x=15000, y=480}, {kind='barrel', x=15140, y=480}, {kind='torch', x=15356, y=410}, {kind='crane', x=15720, y=480},
@@ -156,7 +156,7 @@ L.enemies = {
   {x=2600, y=520, kind='halberd', zone='m2'},
   {x=2800, y=520, kind='sailor', zone='m2'},
   -- la grúa: el tirador de arriba no se alcanza con la espada
-  {x=3635, y=190, kind='archer', zone='gr', seeY=440, minX=3570, maxX=3690, tag='tirador', crane=true},
+  {x=3635, y=190, kind='archer', zone='gr', seeY=440, minX=3570, maxX=3690, crane=true},
   -- los galeones
   {x=2300+O, y=480, kind='guard'},
   {x=2620+O, y=480, kind='sailor'},

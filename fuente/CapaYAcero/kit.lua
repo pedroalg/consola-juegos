@@ -996,6 +996,7 @@ function K.solid.tower(s, i)
   if s.kind == 'arch' or s.spire then K.spire(s.x+s.w/2, s.y-2, s.w, s.w*1.6, i) end
 end
 K.solid.arch = K.solid.tower
+function K.solid.none() end      -- lo pinta el guion del capítulo
 
 -- tabla de madera sobre ménsulas
 function K.solid.plank(s, i)
