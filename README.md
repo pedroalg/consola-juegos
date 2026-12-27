@@ -5,21 +5,35 @@ La app lee `catalogo.json` desde:
 
     https://raw.githubusercontent.com/pedroalg/consola-juegos/main/catalogo.json
 
-y al pulsar **Actualizar** (arriba a la izquierda en la Biblioteca) descarga cada `.love` a su carpeta Documents.
-Una pulsación larga en ese botón permite cambiar la dirección del catálogo.
+y al pulsar **Actualizar** (arriba a la izquierda en Cartuchos) descarga a su carpeta Documents los `.love` nuevos o cambiados.
+La dirección del catálogo se cambia en **Ajustes** (el engranaje).
 
 ## Formato de `catalogo.json`
 
 ```json
 {
   "juegos": [
-    { "nombre": "Bigotes", "archivo": "juegos/Bigotes.love" }
+    {
+      "nombre": "Golazo",
+      "archivo": "juegos/Golazo.love",
+      "dobles": ["consolas", "aqui"],
+      "descripcion": "Fútbol con comentaristas. Partidos rápidos contra la máquina, contra otra persona o entre dos consolas."
+    }
   ]
 }
 ```
 
-`archivo` puede ser relativo a `catalogo.json` o una URL completa (`https://...`).
-Si ya existe un juego con el mismo nombre de archivo en el dispositivo, se sustituye.
+| Campo | Qué es |
+|---|---|
+| `nombre` | El que se ve en el cartucho y en la ficha. |
+| `archivo` | El `.love`: relativo a `catalogo.json` o una URL completa (`https://...`). Si ya hay uno con el mismo nombre de archivo en el dispositivo, se sustituye. |
+| `dobles` | Lista con las formas de jugar dos: `"consolas"` (cada uno en su consola, con `consola.red`) y `"aqui"` (los dos en el mismo aparato). `[]` si es solo de uno. Sale como chapa en el cartucho. Si falta, la Consola solo puede averiguar si el juego usa `consola.red`. |
+| `descripcion` | Una o dos frases: de qué va y cómo son las partidas (cortas, tranquilas…). Sale en la ficha, y con ella «¿A qué jugamos?» elige cartucho. |
+
+**No hay que poner** tamaño, fecha, versión ni hash: la Consola los averigua sola.
+- **Qué ha cambiado**: le pregunta al servidor si el `.love` es distinto del que tiene. Basta con subir el nuevo.
+- **Versión**: la lee de `version.lua`, en la raíz del `.love`, con una sola línea: `return '1.4'`. Súbela en cada publicación.
+- **Fecha y novedades**: las del último commit que tocó ese `.love`. La primera línea del mensaje se ve en la ficha, así que escríbela para quien juega: `Golazo 3.16: dos comentaristas y zoom de cámara`.
 
 ## Reglas para que un juego funcione bien en la Consola
 
@@ -116,14 +130,15 @@ end
    Debe funcionar con pantalla táctil, teclado y mando (`love.touchpressed`, `love.keypressed`, `love.gamepadpressed`).
 2. Empaquetar: `cd mi-juego && zip -9 -r -X ../juegos/MiJuego.love . -x '.*'`
    (`main.lua` tiene que quedar en la raíz del zip, no dentro de una subcarpeta).
-3. Añadir la entrada a `catalogo.json`.
+3. Añadir la entrada a `catalogo.json`, con `dobles` y `descripcion`.
 4. `git add -A && git commit -m "Añade MiJuego" && git push`
-5. En el iPad: Biblioteca → **Actualizar**. GitHub puede tardar hasta ~5 minutos en servir la versión nueva.
+5. En el iPad: Cartuchos → **Actualizar**. GitHub puede tardar hasta ~5 minutos en servir la versión nueva.
 
-Para una versión nueva de un juego existente, basta con sustituir su `.love` y hacer push.
+Para una versión nueva de un juego existente, basta con subir el número de `version.lua`, sustituir su `.love` y hacer push.
 
 ## Otras formas de instalar un `.love`
 
+- En la Consola: **Ajustes → Añadir un .love desde Archivos**.
 - En Archivos: **En mi iPad → Consola**, arrastrar o copiar el `.love` ahí.
 - Abrir un `.love` (descargado, AirDrop, Archivos) y elegir **Abrir en Consola**: se copia a la biblioteca.
-- En la lista, deslizar hacia abajo recarga los juegos locales; deslizar a la izquierda borra uno.
+- En la lista, deslizar hacia abajo recarga los juegos locales. Para borrar uno, mantenlo pulsado o abre su ficha (ⓘ).

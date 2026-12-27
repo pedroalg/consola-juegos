@@ -2,39 +2,57 @@
   "juegos": [
     {
       "nombre": "Bigotes",
-      "archivo": "juegos/Bigotes.love"
+      "archivo": "juegos/Bigotes.love",
+      "dobles": ["consolas"],
+      "descripcion": "Plataformas y aventura: un gato recorre de noche el barrio, el puerto, el desierto y las ruinas, entre perros y ratas."
     },
     {
       "nombre": "Invasores",
-      "archivo": "juegos/Invasores.love"
+      "archivo": "juegos/Invasores.love",
+      "dobles": ["consolas", "aqui"],
+      "descripcion": "Naves contra criaturas marinas del espacio. Niveles cortos en un mapa de mundos, con estrellas y mejoras para la nave."
     },
     {
       "nombre": "Golazo",
-      "archivo": "juegos/Golazo.love"
+      "archivo": "juegos/Golazo.love",
+      "dobles": ["consolas", "aqui"],
+      "descripcion": "Fútbol con comentaristas. Partidos rápidos contra la máquina, contra otra persona o entre dos consolas."
     },
     {
       "nombre": "El Capitán de las Sombras",
-      "archivo": "juegos/CapaYAcero.love"
+      "archivo": "juegos/CapaYAcero.love",
+      "dobles": ["aqui"],
+      "descripcion": "Capa y espada en la España del siglo XVII: acción y plataformas por capítulos, con historia y diálogos."
     },
     {
       "nombre": "Jaque Táctico",
-      "archivo": "juegos/JaqueTactico.love"
+      "archivo": "juegos/JaqueTactico.love",
+      "dobles": [],
+      "descripcion": "Entrenador de táctica de ajedrez: problemas cortos para pensar con calma, con explicación."
     },
     {
       "nombre": "Estrellas",
-      "archivo": "juegos/Estrellas.love"
+      "archivo": "juegos/Estrellas.love",
+      "dobles": ["consolas"],
+      "descripcion": "Juego mínimo para dos consolas: recoger estrellas. Partidas muy cortas y fáciles."
     },
     {
       "nombre": "Polvareda",
-      "archivo": "juegos/Polvareda.love"
+      "archivo": "juegos/Polvareda.love",
+      "dobles": ["consolas"],
+      "descripcion": "Carreras de todoterrenos por circuitos de tierra, con derrapes y saltos."
     },
     {
       "nombre": "Candela",
-      "archivo": "juegos/Candela.love"
+      "archivo": "juegos/Candela.love",
+      "dobles": ["consolas"],
+      "descripcion": "Ciudad abierta vista desde arriba: conducir, pasear, hacer encargos, comprar locales y escapar de la policía."
     },
     {
       "nombre": "Vidriera",
-      "archivo": "juegos/Vidriera.love"
+      "archivo": "juegos/Vidriera.love",
+      "dobles": ["consolas", "aqui"],
+      "descripcion": "Puzle de piezas de cristal que caen para completar líneas. Partidas cortas, solo o en pareja con un tablero compartido."
     }
   ]
 }
