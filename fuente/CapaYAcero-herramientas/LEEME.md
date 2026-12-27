@@ -370,3 +370,20 @@ Sin imágenes, voces ni música nuevas (cero créditos): usa las piezas del puer
 - Voces (`voces.lua`): bancos `vru` 7 (Urraca), `vre` 2 (Esperanza = Clara Authentic bIxAp26IRo2XeKYVbKwX), `vrv` 2 (Vela),
   `vrn` 2 (Nuño = Leónidas YKrm0N1EAM9Bw27j8kuD), `vrm` 2 (Montiel), `vrb` 1 (Bracamonte). Originales `v235-*.mp3`.
 - Música `mus_emboscada` mientras dura la emboscada; el resto, la del Arenal de siempre.
+
+## 2.37: capítulo 7 «La casa de los olvidados», en borrador
+
+Sin créditos: la Cárcel Real con las piezas del palacio (tema `alcazar`) y figuras provisionales con rótulo.
+
+- `carcel.lua` + `cap7.lua` (índice 7 en `niveles.lua`; el monasterio pasa al 8). 18.000 de largo: celda, corredores a
+  oscuras con porteros de ronda (`watch`), patio, cocina con el portero mayor, tejado, archivo, patio en motín y Mondragón.
+- Sin espada: `G.noSword` (número = fracción del alcance; 0,42 puños, 0,6 cuchillo desde la cocina). Sin parada, guardia ni
+  golpe fuerte; `p.noSword` quita el arma del dibujo. En el tejado la Urraca tira espada y pistola (`arm(G, true)`).
+- Pagar: agachado (`p.down`, nuevo en game.lua) junto al preso de la galería (5 doblones, `c7_pay1`) o los Cordero
+  (8, `c7_pa`; los presos comprados desaparecen). Sin pagar, el patio son tres tandas. `G.gold` baja al pagar.
+- Mondragón: `sub='mondragon'` (misma regla que la Serrana: solo se le hiere en `stun`, 4 heridas por vez); el guion lo deja
+  en `stun` tras cada carga y con el tiro; cada 9 s llama a dos presos de 1 de vida. `nokill`, suceso `down`.
+- `L.waveDrop`: altura desde la que caen los refuerzos de una reja (bajo techo, 150).
+- Autómata: 103 s, sin muertes (no usa el sigilo ni paga).
+- Pendiente para la versión final (≈5.000 créditos): escenario de cárcel, Mondragón con su caja, portero, presos,
+  pregonero, voces (en el resumen ponía «altavoz»: Mondragón grita desde una ventana), música.

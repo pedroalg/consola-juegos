@@ -141,7 +141,7 @@ local function updatePlatforms(dt)
         s.waved = true; alive = true
         for _, d in ipairs(wv) do
           local e = G.addEnemy({x=d.x, y=d.y, kind=d.kind, zone=s.zone, sub=d.sub, gmax=d.gmax, tag=d.tag, minX=d.minX or s.x-460, maxX=d.maxX or s.x-30})
-          e.y = e.y - 520; e.ground = false; e.vy = 200; e.state = 'chase'; e.alert = 0.8
+          e.y = e.y - (L.waveDrop or 520); e.ground = false; e.vy = 200; e.state = 'chase'; e.alert = 0.8
         end
         E.event('wave', s)
       end
@@ -251,7 +251,7 @@ function G.reset()
   G.shake, G.hitstop, G.flash, G.fade, G.red = 0, 0, 0, 0, 0
   G.t = 0; G.doorOpen = not boss; G.doorT = boss and 0 or 1; G.endT = 0; G.windNow = 0
   G.hintSeen = {}
-  G.night = false; G.dusk = nil; G.hasGun = nil; G.gunN = 0; G.memo = 0
+  G.night = false; G.dusk = nil; G.hasGun = nil; G.gunN = 0; G.noSword = nil; G.memo = 0
   E.load()
 end
 
@@ -336,7 +336,7 @@ local function hitEnemy(e, dmg, dir, heavy)
     S.play('clang', 0.5, 1.8); E.event('lampout', e)
   end
   local big = heavy == 'big'
-  if e.sub == 'serrana' and e.state ~= 'stun' then
+  if (e.sub == 'serrana' or e.sub == 'mondragon') and e.state ~= 'stun' then
     -- la Serrana (capítulo 5): solo se la hiere mientras recarga las pistolas o tras pararle la espada
     e.flash = 0.05
     sparks(e.x+e.w/2-dir*14, e.y+34, 6, -dir)
@@ -347,7 +347,7 @@ local function hitEnemy(e, dmg, dir, heavy)
     e.took = 0
     return
   end
-  if e.sub == 'serrana' then
+  if e.sub == 'serrana' or e.sub == 'mondragon' then
     -- cada acierto, una herida; a la cuarta seguida se zafa de un salto
     e.hp = e.hp - 1; e.flash = 0.14; e.hurtDir = dir; e.took = (e.took or 0) + 1
     sparks(e.x+e.w/2, e.y+e.h*0.4, 10, dir); G.hitstop = max(G.hitstop, 0.09); G.shake = max(G.shake, 7)
@@ -560,6 +560,7 @@ local function attackBox(p)
   elseif a.n == 3 then reach = 128; top = p.y+8; bot = p.y+p.h-14
   elseif a.n == 'air' then reach = 96; back = 40; top = p.y-34; bot = p.y+p.h+22
   elseif a.n == 'down' then return cx-32, p.y+p.h-18, 64, 84 end
+  if G.noSword then reach = reach*(type(G.noSword) == 'number' and G.noSword or 0.5) end                 -- capítulo 7: sin espada, un cuchillo de cocina
   local x0 = p.face > 0 and cx-back or cx-reach
   return x0, top, reach+back, bot-top
 end
@@ -722,13 +723,14 @@ local function updatePlayer(dt, I)
   end
 
   -- parada
-  if I.parryP and can and p.parryT <= 0 and p.parryCD <= 0 and p.dashT <= 0 then
+  if I.parryP and can and not G.noSword and p.parryT <= 0 and p.parryCD <= 0 and p.dashT <= 0 then
     p.parryT = PARRY_T; p.parryCD = 0.62; p.atk = nil; p.atkQ = false   -- se puede volver a parar casi al acabar el gesto
     if mx ~= 0 then p.face = mx end
     S.play('swish', 0.25, 1.5)
   end
   -- pistola de rueda (capítulo 6): un tiro por farol. Apunta sola al enemigo más cercano que tengas delante
   p.gunT = max(0, (p.gunT or 0)-dt)
+  p.down = I.down and p.ground and true or false          -- agachado: para pagar (capítulo 7)
   if I.gunP and G.hasGun and can and p.dashT <= 0 and not p.hang and not p.climb then
     if (G.gunN or 0) > 0 then
       G.gunN = G.gunN - 1; p.atk = nil; p.atkQ = false; p.gunT = 0.4
@@ -761,7 +763,7 @@ local function updatePlayer(dt, I)
     end
   end
   -- guardia: con el botón de parar mantenido aguanta los golpes de frente (sin aturdir al rival; eso es de la parada a tiempo)
-  p.guarding = I.parry and can and p.ground and not p.atk and p.dashT <= 0 and not p.hang and not p.climb or false
+  p.guarding = I.parry and can and not G.noSword and p.ground and not p.atk and p.dashT <= 0 and not p.hang and not p.climb or false
   if p.guarding and p.parryT <= 0 and mx ~= 0 then p.face = mx end
   -- barrido: abajo + carrera en el suelo. Pasa por debajo de tajos y virotes y derriba al guardia que pilla
   p.slideT = max(0, (p.slideT or 0)-dt); p.slideCD = max(0, (p.slideCD or 0)-dt)
@@ -810,7 +812,7 @@ local function updatePlayer(dt, I)
   end
   -- golpe fuerte (desde el capítulo 2): ESPADA mantenida medio segundo y soltar. Rompe la guardia de una vez
   -- y parte tinajas, tablones y cadenas; si falla, deja vendido un momento
-  if L.heavy then
+  if L.heavy and not G.noSword then
     if I.atk and can and p.dashT <= 0 and p.slideT <= 0 and not (p.atk and p.atk.n == 'h') then
       p.hold = (p.hold or 0) + dt
       if p.hold >= 0.5 and not p.charged and not p.atk then

@@ -422,7 +422,8 @@ function A.animate(e, dt)
   -- el salto y el aterrizaje sacuden la pluma
   N.wyv = N.wyv + ((N.hy or 0) - (P.hy or 0))*0.9
   N.trail, N.thrust, N.glint, N.guard, N.stars, N.rate, N.cold = Tg.trail, Tg.thrust, Tg.glint, Tg.guard, Tg.stars, Tg.rate, Tg.cold
-  N.hide, N.noW, N.pv = Tg.hide, Tg.noW, Tg.pv
+  N.hide, N.noW, N.pv = Tg.hide, Tg.noW or e.noSword, Tg.pv
+  if e.noSword then N.trail = nil end                     -- capítulo 7: sin espada
   e.P = N -- tabla nueva en cada fotograma: las imágenes fantasma conservan la suya
 end
 function A.pose(e) return e.P or A.target(e) end
@@ -1658,6 +1659,7 @@ function A.drawHud(G, ui, t)
   end
   if G.hasGun then
     -- la pistola de rueda: cargada, o apagada cuando ya se ha gastado el tiro
+    if not (K.box and K.box.pistol) then K.sheet('arenal2') end        -- la pistola sale de la hoja del Arenal
     local on = (G.gunN or 0) > 0
     local px, py = gx + 22, y + 34
     lg.setColor(0.05, 0.02, 0.1, 0.5); lg.rectangle('fill', px-30, py-13, 60, 26, 3, 3)
@@ -1690,7 +1692,7 @@ function A.drawHud(G, ui, t)
   do -- vida de los dos hermanos, una barra por cabeza
     local tw, up = {}, false
     for _, e in ipairs(G.enemies) do
-      if ((e.sub == 'twin' and abs(e.x-p.x) < 1000) or ((e.sub == 'vogel' or e.sub == 'serrana') and abs(e.x-p.x) < 620)) and abs(e.y-p.y) < 320 then tw[#tw+1] = e; if e.state ~= 'kneel' and e.state ~= 'wait' then up = true end end
+      if ((e.sub == 'twin' and abs(e.x-p.x) < 1000) or ((e.sub == 'vogel' or e.sub == 'serrana' or e.sub == 'mondragon') and abs(e.x-p.x) < 620)) and abs(e.y-p.y) < 320 then tw[#tw+1] = e; if e.state ~= 'kneel' and e.state ~= 'wait' then up = true end end
     end
     if up then
       shadowText(A.fHud, L.bossName or '', 0, 62, W, 'center', 1, 0.9, 0.75)
