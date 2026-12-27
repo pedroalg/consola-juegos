@@ -336,7 +336,7 @@ local function hitEnemy(e, dmg, dir, heavy)
     S.play('clang', 0.5, 1.8); E.event('lampout', e)
   end
   local big = heavy == 'big'
-  if (e.sub == 'serrana' or e.sub == 'mondragon') and e.state ~= 'stun' then
+  if (e.sub == 'serrana' or e.sub == 'mondragon' or e.sub == 'nuno') and e.state ~= 'stun' then
     -- la Serrana (capítulo 5): solo se la hiere mientras recarga las pistolas o tras pararle la espada
     e.flash = 0.05
     sparks(e.x+e.w/2-dir*14, e.y+34, 6, -dir)
@@ -347,7 +347,7 @@ local function hitEnemy(e, dmg, dir, heavy)
     e.took = 0
     return
   end
-  if e.sub == 'serrana' or e.sub == 'mondragon' then
+  if e.sub == 'serrana' or e.sub == 'mondragon' or e.sub == 'nuno' then
     -- cada acierto, una herida; a la cuarta seguida se zafa de un salto
     e.hp = e.hp - 1; e.flash = 0.14; e.hurtDir = dir; e.took = (e.took or 0) + 1
     sparks(e.x+e.w/2, e.y+e.h*0.4, 10, dir); G.hitstop = max(G.hitstop, 0.09); G.shake = max(G.shake, 7)

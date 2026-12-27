@@ -387,3 +387,19 @@ Sin créditos: la Cárcel Real con las piezas del palacio (tema `alcazar`) y fig
 - Autómata: 103 s, sin muertes (no usa el sigilo ni paga).
 - Pendiente para la versión final (≈5.000 créditos): escenario de cárcel, Mondragón con su caja, portero, presos,
   pregonero, voces (en el resumen ponía «altavoz»: Mondragón grita desde una ventana), música.
+
+## 2.38: capítulo 8 «Tres meses tarde», en borrador
+
+Sin créditos: el galeón «Buen Aire» con el tema `arenal` de noche (`G.night`) y tablas pintadas por código (provisional).
+
+- `galeon.lua` + `cap8.lua` (índice 8 en `niveles.lua`; el monasterio pasa al 9) y `rutas/galeon.lua`. 17.000 de largo, por
+  pisos: bodega (suelo 580), batería (300), cubierta (20) y arboladura (verga a -420). Las cubiertas son sólidos
+  `kind='none'` con `wood=true` que pinta `C.draw`; el forro interior y los palos, `C.back`.
+- Cañones sueltos (`CANNONS` en cap8.lua): ruedan todos a la vez con periodo `ROLL`; hieren a quien pillan en el suelo.
+- La bodega se inunda (`C.flood`, de 640 a 336 a 13 px/s) tras el disparador `alarma`; hiere con el agua 56 px por encima de los pies.
+- La cubierta arde (`C.front`, como la taberna) desde el disparador `farol`; `C.front2` = la toldilla bajo la verga durante el duelo.
+- Cámara: tras la charla del recibo entran tres hombres de Nuño (zona `ca`, skin `gris`); al caer se abre la reja `c8_recibo`.
+- Nuño: `sub='nuno'` (regla de la Serrana: solo se le hiere en `stun`). Con 3 de vida o menos el guion lo pone en estado
+  `talk`, habla, suena el tiro, la verga deja de ser sólida y Montiel sale despedido por la popa; al tocar el agua, escena final.
+- Autómata: 112-127 s (sus reglas propias: saltar cañones, volver a por los que quedan ante una reja, buscar a Nuño).
+- Pendiente para la versión final (≈4.300 créditos): fondo de Cádiz, piezas del barco, mosquetero y contramaestre, voces, música.

@@ -1692,7 +1692,7 @@ function A.drawHud(G, ui, t)
   do -- vida de los dos hermanos, una barra por cabeza
     local tw, up = {}, false
     for _, e in ipairs(G.enemies) do
-      if ((e.sub == 'twin' and abs(e.x-p.x) < 1000) or ((e.sub == 'vogel' or e.sub == 'serrana' or e.sub == 'mondragon') and abs(e.x-p.x) < 620)) and abs(e.y-p.y) < 320 then tw[#tw+1] = e; if e.state ~= 'kneel' and e.state ~= 'wait' then up = true end end
+      if ((e.sub == 'twin' and abs(e.x-p.x) < 1000) or ((e.sub == 'vogel' or e.sub == 'serrana' or e.sub == 'mondragon' or e.sub == 'nuno') and abs(e.x-p.x) < 620)) and abs(e.y-p.y) < 320 then tw[#tw+1] = e; if e.state ~= 'kneel' and e.state ~= 'wait' then up = true end end
     end
     if up then
       shadowText(A.fHud, L.bossName or '', 0, 62, W, 'center', 1, 0.9, 0.75)
