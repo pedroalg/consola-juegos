@@ -1,11 +1,11 @@
--- Capítulo 8: Tres meses tarde (el guion y el dibujo propio están en cap8.lua). BORRADOR: el galeón «Buen Aire» en la bahía
--- de Cádiz. Las cubiertas son sólidos kind='none' con wood=true que pinta cap8.lua con tablas provisionales.
+-- Capítulo 8: Tres meses tarde (el guion y el dibujo propio están en cap8.lua): el galeón «Buen Aire» en la bahía
+-- de Cádiz. Las cubiertas son sólidos kind='none' con wood=true que pinta cap8.lua con la madera y las piezas del galeón.
 -- El barco, por pisos: sollado/bodega (suelo 580), batería (300), cubierta (20) y la arboladura por encima.
 -- Recorrido: la barca y el casco (0..1500) -> la batería, con los cañones sueltos (1500..5200) -> la bodega, que se inunda
 -- (5200..7900) -> la cubierta, que arde (8700..12200) -> la cámara de popa (12200..13600) -> la toldilla y la arboladura:
 -- duelo con Nuño en la verga (13600..16700).
 local L = {}
-L.theme = 'arenal'
+L.theme = 'cadiz'
 L.story = 'cap8'
 L.heavy = true
 L.outro = 'Continuará en el capítulo 9: La sierra'
@@ -92,7 +92,7 @@ L.enemies = {
   -- la cubierta: mosqueteros en las cofas bajas
   {x=9200, y=20, kind='sailor', zone='c1'}, {x=9175, y=-110, kind='archer', tag='mosquetero', seeY=400}, {x=9850, y=20, kind='guard', zone='c1'},
   {x=10775, y=-110, kind='archer', tag='mosquetero', seeY=400}, {x=10500, y=20, kind='halberd'},
-  {x=11400, y=20, kind='guard', zone='cu'}, {x=11750, y=20, kind='sailor', zone='cu'}, {x=12050, y=20, kind='halberd', zone='cu'},
+  {x=11400, y=20, kind='guard', zone='cu'}, {x=11750, y=20, kind='sailor', zone='cu'}, {x=12050, y=20, kind='halberd', zone='cu', tag='contramaestre'},
   -- la cámara
   {x=12600, y=20, kind='guard'}, {x=12800, y=20, kind='halberd'},
   {x=13800, y=20, kind='sailor'}, {x=13950, y=20, kind='guard'},

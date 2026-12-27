@@ -147,4 +147,11 @@ for k in 'esperanza', 'nuno', 'gris':
     if os.path.exists(f'{D}/{k}.png'): s += hoja(k, 'pj_'+k, PJ, 3, 512)
 s += hoja('arenal2', 'arenal2', ['pistol', 'stallA', 'stallB', 'baskets', 'tcrates', 'tcrateOpen', 'cargonet', 'lookout', 'anchor', 'sacks3', 'amphorae', 'handcart',
           'nets', 'ctable', 'strongbox', 'plantern'], 4, 1024)
+# capítulo 8 (2.39): el galeón (batería, bodega, cubierta, jarcia y fuego), el mosquetero y el contramaestre
+for k in 'mosquetero', 'contra':
+    if os.path.exists(f'{D}/{k}.png'): s += hoja(k, 'pj_'+k, PJ, 3, 512)
+s += hoja('galeon', 'galeon', ['gcannon', 'silver', 'kegs', 'papers', 'hlantern', 'chtable', 'hammock', 'casks', 'coil', 'sladder', 'capstan', 'shipbell',
+          'leak', 'balls', 'sternlamp', 'cargo2'], 4, 1024)
+s += hoja('galeon2', 'galeon2', ['mastseg', 'shrouds', 'burnsail', 'rail', 'pinrail', 'plankpanel', 'cabindoor', 'brokenlamp', 'burnheap', 'swivel', 'decksteps', 'flagburg',
+          'bitts', 'pillar', 'spars', 'grating'], 4, 1024)
 open(f'{J}/piezas.lua', 'w').write(s+'}\n')

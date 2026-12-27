@@ -1091,9 +1091,16 @@ local function updateEnemy(e, dt)
         S.play('swish', 0.5, 1.5)
       elseif not sailor and e.t >= 0.95 and e.state == 'aim' then
         local a = e.aimL
+        if e.musket then                                    -- mosquetero (capítulo 8): bala rápida, fogonazo y trueno
+          G.bolts[#G.bolts+1] = {x=cx+e.face*46, y=e.y+26, vx=e.face*math.cos(a)*1000, vy=math.sin(a)*1000, life=1.6, from='enemy', shot=true}
+          for q = 1, 4 do fx{kind='dust', x=cx+e.face*(48+q*6), y=e.y+24, vx=e.face*(30+q*25), vy=-20-rnd()*40, life=0.5+rnd()*0.3, max=0.8, size=8+rnd()*8} end
+          setState(e, 'reload')
+          S.play('thunder', 0.5, 2.1); G.flash = max(G.flash, 0.12)
+        else
         G.bolts[#G.bolts+1] = {x=cx+e.face*30, y=e.y+26, vx=e.face*math.cos(a)*640, vy=math.sin(a)*640, life=2.2, from='enemy'}
         setState(e, 'reload')
         S.play('twang', 0.6, 0.9+rnd()*0.2)
+        end
       end
     elseif st == 'reload' then
       if e.t >= (sailor and 1.0 or 1.4) then setState(e, 'patrol') end

@@ -9,7 +9,7 @@ N.list = {
   {file='camino', num='5', name='El camino real'},
   {file='arenal', num='6', name='El Arenal'},
   {file='carcel', num='7', name='La casa de los olvidados (borrador)'},
-  {file='galeon', num='8', name='Tres meses tarde (borrador)'},
+  {file='galeon', num='8', name='Tres meses tarde'},
   {file='nivel4', num='9',  name='El monasterio', ruta=4},
 }
 function N.load(i)

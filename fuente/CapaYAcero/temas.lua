@@ -107,6 +107,15 @@ return {
     colors = {stone={0.66, 0.6, 0.5}, trim={0.8, 0.74, 0.62}},
     layers = {},
   },
+  -- La bahía de Cádiz de noche (capítulo 8): todo el horizonte es la lámina pintada, con su luna
+  cadiz = {
+    painting = 'fondo_cadiz', paintY = -150, sheets = {'puerto', 'casco', 'arenal2', 'galeon', 'galeon2', 'fuego'},
+    sky = {{0, 0.04, 0.06, 0.14}, {0.6, 0.1, 0.14, 0.26}, {1, 0.16, 0.2, 0.32}},
+    stars = false, birds = false, cloud = false,
+    rim = {0.62, 0.72, 1}, shade = 0.8, music = 'abordaje', ambient = 'barco',
+    front = {fog={0.3, 0.36, 0.5, 0.12}, silhouettes=false},
+    layers = {},
+  },
   taberna = {
     painting = 'fondo_plaza', sheets = {'taberna', 'minas', 'fuego'},
     sky = {{0, 0.22, 0.25, 0.42}, {0.6, 0.62, 0.5, 0.5}, {1, 0.95, 0.75, 0.55}},

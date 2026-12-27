@@ -403,3 +403,15 @@ Sin créditos: el galeón «Buen Aire» con el tema `arenal` de noche (`G.night`
   `talk`, habla, suena el tiro, la verga deja de ser sólida y Montiel sale despedido por la popa; al tocar el agua, escena final.
 - Autómata: 112-127 s (sus reglas propias: saltar cañones, volver a por los que quedan ante una reja, buscar a Nuño).
 - Pendiente para la versión final (≈4.300 créditos): fondo de Cádiz, piezas del barco, mosquetero y contramaestre, voces, música.
+
+## 2.39: capítulo 8 «Tres meses tarde», versión final
+
+Coste real en ElevenLabs: 3.454 créditos (4 fondos a 60, 2 hojas a 337, 2 personajes a 580, voces 526, 2 músicas a 390, 2 ambientes a 37).
+
+- **Tema `cadiz`** (`temas.lua`): la lámina `fondo_cadiz` (bahía de noche, con la luna pintada) hace de horizonte entero; por eso el capítulo usa `G.dusk = 1` (solo el tinte) y no `G.night`, que pintaría otra luna.
+- **El galeón** lo pinta `cap8.lua`: el casco es la lámina `hull` de siempre, con la proa espejada a la izquierda, el costado repetido en espejo y la popa a la derecha (`hull()`; la tapa de regala cae en y=20). Encima van las paredes pintadas de dentro con `K.tb.backdrop`: `fondo_bateria` (50..300), `fondo_bodega` (330..580) y `fondo_camara` (-232..20).
+- **Piezas** (`piezas.py`): hojas `galeon` (gcannon, silver, kegs, papers, hlantern, chtable, hammock, casks, coil, sladder, capstan, shipbell, leak, balls, sternlamp, cargo2) y `galeon2` (mastseg, shrouds, burnsail, rail, pinrail, plankpanel, cabindoor, brokenlamp, burnheap, swivel, decksteps, flagburg, bitts, pillar, spars, grating). `kegs` lleva calaveras pintadas y no se usa. El fuego de cubierta sale de la hoja `fuego` del capítulo 2.
+- **Personajes**: `pj_mosquetero` (los arqueros de las cofas: `e.musket` en `game.lua` les da bala rápida, humo y trueno) y `pj_contra` (el contramaestre: habla en proa, corre a popa y es el alabardero de la última reja, con 6 de vida). Los rótulos provisionales (`tag`) se quitan en `C.setup`.
+- **Voces**: bancos `vsm` (7), `vsn` (5), `vsu` (2), `vse`, `vsa` y `vsc`, cortados por silencios sin oírlos. Nuño = Leónidas, Esperanza = la del capítulo 6, marinero = Marcos Vidal, contramaestre = Damián.
+- **Música y ambiente**: `mus_abordaje`, `mus_duelo`, `amb_barco`, `amb_incendio`; `C.update` cambia de escena al prender el fuego y al empezar el duelo.
+- El autómata termina el acto 8 en 112,9 s sin muertes; los otros ocho actos siguen pasando.
