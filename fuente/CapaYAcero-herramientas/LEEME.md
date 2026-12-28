@@ -445,3 +445,8 @@ Coste real en ElevenLabs: 4.866 créditos (4 fondos a 60, 1 hoja a 337, 5 person
 - **Efectos pintados**: `img/esgrima.png` (hoja 3×3 de ElevenLabs, 337 créditos; original en imagenes-originales): 1 choque, 2 y 3 chispas, 4 a 6 estelas de tajo y estocada, 7 y 8 polvo, 9 onda. Se lanzan con `spr(casilla, x, y, tamaño, {life, sx, sy, rot, grow, a, delay, ride, dx, dy})` (partícula `kind='spr'`); las claras van en mezcla aditiva.
 - El tajo retrocediendo solo sale si ya se venía rompiendo distancia; si no, manda la dirección pulsada (hay palancas que cortar con un rival a la espalda).
 - Capítulo 7: los presos del patio que se quedan lejos vienen hacia ti (el autómata se atascaba a veces ante la reja). `prueba.lua` dice dónde se atasca y qué enemigos quedan.
+
+## 2.44
+- Prueba de animación pintada por fotogramas, SOLO en la sala de armas y solo para Montiel en la pelea (guardia, pasos, tajo, revés, estocada, golpe fuerte, parada). `film.lua` elige hoja y fotograma (`F.pick`) y `art.lua` lo llama si `L.sala`; si devuelve false (salto, herido, barrido, cornisa…) pinta el muñeco de piezas de siempre.
+- Las hojas `img/mt_*.png` y `film_datos.lua` las hace `animacion.py <carpeta de clips>` a partir de clips de 5 s sobre verde (ElevenLabs, kling-2.5-turbo, 1.060 créditos cada uno, partiendo de `animacion/montiel_guardia_verde.png`). Clips originales en /mnt/project-files/capa-y-acero/animacion/.
+- Para cambiar el ritmo de un golpe, tocar los tramos (TAJO, REVES…) de `film.lua`: {u0, u1, primer fotograma, último}. El revés salió como molinete con giro de cuerpo.

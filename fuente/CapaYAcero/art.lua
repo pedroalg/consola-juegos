@@ -1568,7 +1568,8 @@ function A.drawWorld(G, ui, t)
   -- héroe y sus imágenes fantasma
   for _, g in ipairs(G.ghosts) do A.fighter(g, 'flat', {0.95, 0.3, 0.28, g.life/0.26*0.45}) end
   if not (p.inv > 0 and not p.dead and floor(t*18) % 2 == 0 and p.hurtT <= 0 and G.st == 'play') then
-    A.fighter(p)
+    -- en la sala de armas, la pelea de Montiel va con la animación pintada por fotogramas (film.lua)
+    if not (L.sala and require('film').draw(p, G)) then A.fighter(p) end
   end
 
   -- partículas
