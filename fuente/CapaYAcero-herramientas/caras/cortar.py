@@ -8,6 +8,7 @@ NAMES = ('hero guard archer sailor halberd elite thug alumno alumno2 alumno3 ban
          'mondragon nuno gris mosquetero contra portero preso preso2').split()
 txt = open(os.path.join(G, 'piezas.lua'), encoding='utf8').read()
 PAD, W = 14, 1024
+TOPE = {('alumno3', 0): 126, ('mondragon', 0): 121, ('nuno', 0): 117}    # aquí la cabeza de abajo se mete bajo el cuello: corte a mano
 sheets = [cv2.imread(p) for p in sys.argv[1:3]]
 tiles = []
 for i, n in enumerate(NAMES):
@@ -45,8 +46,10 @@ for i, n in enumerate(NAMES):
         m = nd.binary_fill_holes(((diff > 20) & near) | core)
         lab, q = nd.label(nd.binary_opening(m, iterations=1)); m = lab == (1+np.argmax(nd.sum(m, lab, range(1, q+1))))
         # la punta del sombrero de la cabeza de abajo a veces roza el cuello: fuera
-        wd = m.sum(1); r0 = int(y0+(y1-y0)*.76); z = r0 + int(np.argmin(wd[r0:y1-3]))
-        if wd[z:].max() > wd[z]*1.6 + 3: m[z-1:] = False
+        wd = m.sum(1); r0 = int(y0+(y1-y0)*.74)
+        q, z = max(((wd[z:].max()+3)/(wd[z]+3), -z) for z in range(r0, y1-2))      # la fila más estrecha antes de volver a ensanchar
+        if q > 1.25: m[-z-1:] = False
+        if (n, s) in TOPE: m[TOPE[n, s]:] = False
         soft = np.clip((diff-14)/30, 0, 1)*m
         al = np.maximum(soft, nd.binary_erosion(m, iterations=3))*255
         al = cv2.GaussianBlur(al.astype(np.float32), (3, 3), 0)
