@@ -12,9 +12,10 @@ M.back = { x = 1052, y = 32, w = 160, h = 58, label = "Volver", action = "b", si
 local SUAVE = { 0.84, 0.86, 0.91 }
 
 -- Degradado oscuro con las esquinas inferiores redondeadas
-local mallaVelo
+local mallaVelo, veloW, veloH
 local function velo(w, h, r)
-  if mallaVelo then return mallaVelo end
+  if mallaVelo and veloW == w and veloH == h then return mallaVelo end
+  veloW, veloH = w, h
   local v = {}
   local function fila(y, a)
     local dx = 0
@@ -39,6 +40,13 @@ end
 function M.enter()
   cards = {}
   local x0, y0, w, h, gap = 68, 112, 277, 184, 12
+  COLS = 4
+  M.back.x, M.back.y, M.back.w, M.back.h, M.back.size = 1052, 32, 160, 58, 24
+  if A.vert then
+    COLS, x0, y0, w = 2, 30, 116, 344
+    h = math.floor(math.min(210, (A.H - y0 - 96) / math.ceil((#L + 1) / COLS) - gap))
+    M.back.x, M.back.y, M.back.w, M.back.h, M.back.size = 30, A.H - 86, 700, 74, 32
+  end
   for i, th in ipairs(L) do
     local list = M.byTheme(th.id)
     local done, stars = 0, 0
@@ -56,13 +64,15 @@ function M.enter()
   if focus > #cards then focus = 1 end
 end
 
+M.coloca = M.enter
+
 local function open(c)
   if c.mixed then A.go("puzzle", { mode = "train" }) else A.go("lesson", { theme = c.th }) end
 end
 
 function M.draw()
   Arte.fondo("menu", 0.62)
-  A.title("Academia de tácticas", 112, 26, 52)
+  if A.vert then A.title("Academia de tácticas", 410, 26, 52, "center") else A.title("Academia de tácticas", 112, 26, 52) end
   A.drawButton(M.back)
   for i, c in ipairs(cards) do
     local foc = A.mode ~= "touch" and i == focus
@@ -81,12 +91,14 @@ function M.draw()
     local tx, abajo = c.x + 18, c.y + c.h
     if c.mixed then
       A.text("Mezcla", tx, abajo - 74, 27, A.col.gold)
-      A.text("Todos los temas, al azar", tx, abajo - 38, 16, SUAVE)
+      A.text("Todos los temas, al azar", tx, abajo - 38, A.vert and 21 or 16, SUAVE)
     else
-      local title, size = i .. ". " .. c.th.title, 23
+      local title, size = i .. ". " .. c.th.title, A.vert and 28 or 23
       while size > 17 and A.font(size):getWidth(title) > c.w - 32 do size = size - 1 end
-      A.text(title, tx, abajo - 80 + (23 - size) * 0.8, size, A.col.text)
-      A.text(c.th.tag, tx, abajo - 49, 16, SUAVE)
+      A.text(title, tx, abajo - (A.vert and 88 or 80) + ((A.vert and 28 or 23) - size) * 0.8, size, A.col.text)
+      local tag = A.vert and 20 or 16
+      while tag > 13 and A.font(tag):getWidth(c.th.tag) > c.w - 32 do tag = tag - 1 end
+      A.text(c.th.tag, tx, abajo - (A.vert and 52 or 49), tag, SUAVE)
       -- barra de progreso
       local bw = c.w - 84
       A.rrect(tx, abajo - 20, bw, 8, 4, { 1, 1, 1 }, 0.18)

@@ -51,8 +51,21 @@ local function shuffle(t)
   end
 end
 
+function M.coloca()
+  board.x, board.y, board.sq, PX, PY, PW, PH = A.hueco()
+  btn = {
+    hint = { x = PX + 20, y = 524, w = 206, h = 62, label = "Pista", action = "x", size = 24 },
+    sol = { x = PX + 242, y = 524, w = 206, h = 62, label = "Solución", action = "l", size = 24 },
+    retry = { x = PX + 20, y = 598, w = 206, h = 62, label = "Repetir", action = "r", size = 24, style = "ghost" },
+    next = { x = PX + 242, y = 598, w = 206, h = 62, label = "Siguiente", action = "y", size = 24, style = "primary" },
+    pause = { x = PX + PW - 64, y = PY + 12, w = 50, h = 46, icon = true },
+  }
+  A.pie({ btn.hint, btn.sol, btn.retry, btn.next }, PX, PY, PW)
+end
+
 function M.enter(args)
   board = Bd.new(100, 44, 79)
+  M.coloca()
   S = { mode = args.mode, theme = args.theme, streak = 0 }
   if args.mode == "lesson" then
     S.list = {}
@@ -66,13 +79,6 @@ function M.enter(args)
     end
     shuffle(S.list)
   end
-  btn = {
-    hint = { x = PX + 20, y = 524, w = 206, h = 62, label = "Pista", action = "x", size = 24 },
-    sol = { x = PX + 242, y = 524, w = 206, h = 62, label = "Solución", action = "l", size = 24 },
-    retry = { x = PX + 20, y = 598, w = 206, h = 62, label = "Repetir", action = "r", size = 24, style = "ghost" },
-    next = { x = PX + 242, y = 598, w = 206, h = 62, label = "Siguiente", action = "y", size = 24, style = "primary" },
-    pause = { x = PX + PW - 64, y = PY + 12, w = 50, h = 46, icon = true },
-  }
   -- primer ejercicio sin resolver
   local start = 1
   if args.mode == "lesson" then

@@ -46,16 +46,30 @@ local function load(n)
   btn.prev.label = (n == 1) and "Salir" or "Atrás"
 end
 
+local place
+
 function M.enter(args)
   theme = args.theme
   board = Bd.new(100, 44, 79)
+  place()
+  load(args.page or 1)
+end
+
+function M.coloca()
+  local antes = btn
+  place()
+  for k, b in pairs(btn) do b.label, b.disabled = antes[k].label, antes[k].disabled end
+end
+
+function place()
+  board.x, board.y, board.sq, PX, PY, PW, PH = A.hueco()
   btn = {
     replay = { x = PX + 20, y = 524, w = 206, h = 62, label = "Repetir", action = "x", size = 24 },
     skip = { x = PX + 242, y = 524, w = 206, h = 62, label = "Ejercicios", action = "y", size = 24 },
     prev = { x = PX + 20, y = 598, w = 150, h = 62, label = "Atrás", action = "b", size = 24, style = "ghost" },
     next = { x = PX + 186, y = 598, w = 262, h = 62, label = "Siguiente", action = "a", style = "primary" },
   }
-  load(args.page or 1)
+  A.pie({ btn.prev, btn.replay, btn.skip, btn.next }, PX, PY, PW)
 end
 
 function M.update(dt)

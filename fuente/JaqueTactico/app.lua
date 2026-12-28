@@ -38,7 +38,15 @@ function A.resize()
   local sx, sy, sw, sh = 0, 0, w, h
   if love.window.getSafeArea then sx, sy, sw, sh = love.window.getSafeArea() end
   if not sw or sw <= 0 then sx, sy, sw, sh = 0, 0, w, h end
-  A.scale = math.min(sw / A.W, sh / A.H)
+  A.vert = h > w * 1.15 -- de pie: lienzo de 760 de ancho y alto variable, con el tablero arriba y el panel debajo
+  if A.vert then
+    A.W = 760
+    A.scale = math.min(sw / A.W, sh / 1290, 0.95)
+    A.H = sh / A.scale
+  else
+    A.W, A.H = 1280, 720
+    A.scale = math.min(sw / A.W, sh / A.H)
+  end
   A.ox = sx + (sw - A.W * A.scale) / 2
   A.oy = sy + (sh - A.H * A.scale) / 2
   local nd = math.max(1, math.min(4, A.scale * love.window.getDPIScale()))
@@ -51,6 +59,23 @@ end
 
 function A.toLogical(x, y)
   return (x - A.ox) / A.scale, (y - A.oy) / A.scale
+end
+
+-- Sitio del tablero y del panel lateral (de pie, debajo) en lecciones, ejercicios y partida
+function A.hueco()
+  if not A.vert then return 100, 44, 79, 772, 44, 468, 632 end
+  local ph = 562
+  local py = A.H - ph - 8
+  local sq = math.floor(math.min(83, (py - 92 - 14) / 9.1))
+  local alto = 9.1 * sq
+  return (A.W - 8 * sq) / 2, 92 + (py - 14 - 92 - alto) / 2 + 0.55 * sq, sq, 18, py, A.W - 36, ph
+end
+
+-- Botones del pie del panel: dos filas, o una sola con el aparato de pie
+function A.pie(lista, px, py, pw)
+  if not A.vert then return end
+  local w = (pw - 40 - (#lista - 1) * 12) / #lista
+  for i, b in ipairs(lista) do b.x, b.y, b.w, b.h = px + 20 + (i - 1) * (w + 12), py + 480, w, 66 end
 end
 
 function A.setColor(c, a)
@@ -158,6 +183,7 @@ function A.drawButton(b, focused)
   local tw = f:getWidth(label)
   local cw = 0
   if cap then cw = A.font(16):getWidth(cap) + 18 end
+  if cap and tw + cw + 26 > b.w then cap = nil end     -- si la tecla no cabe, solo el rótulo
   local tx = b.x + (b.w - tw - (cap and (cw + 10) or 0)) / 2
   love.graphics.setFont(f)
   A.setColor(tc, a)
