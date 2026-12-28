@@ -16,7 +16,7 @@ function R.activa() return R.quiero and R.otro and R.listo() and true or false e
 function R.nombre() return red and red.nombre() or "la otra consola" end
 
 function R.motivo()
-  if not red then return "Hace falta la Consola en un iPhone o iPad" end
+  if not red then return "Solo en la Consola de iPhone o iPad" end
   if red.estado() == "reconectando" then return "Se ha cortado. Reconectando…" end
   local ok, m = red.listo()
   if ok then

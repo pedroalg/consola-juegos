@@ -1,4 +1,5 @@
--- Aspecto en «modo gris»: formas simples y grises, y color solo en la luz (y en lo que la pide).
+-- Aspecto: mar de noche, latón y piedra (láminas de img/, ver Faro-herramientas/imagenes.py).
+-- El color vivo se guarda para la luz y para lo que la pide.
 local bit = require "bit"
 local M = require "motor"
 local g = love.graphics
@@ -8,6 +9,64 @@ local COMP = { { 1, .22, .2 }, { .1, .85, .3 }, { .2, .42, 1 } }
 local DUENO = { { 1, .45, .42 }, { .45, .62, 1 } }
 D.DUENO = DUENO
 local fuentes = {}
+local img = {}
+
+function D.carga()
+  for _, n in ipairs { "espejo", "medio", "prisma", "lente", "faro", "marco", "isla", "balsa", "isla8", "barco", "vela",
+    "gaviota1", "gaviota2", "roca1", "roca2", "concha", "ojo", "tabla", "losa", "rayo", "brillo" } do
+    img[n] = g.newImage("img/" .. n .. ".png", { mipmaps = n ~= "rayo" })
+  end
+  for _, n in ipairs { "mar1", "mar2", "mar3", "mar4", "portada" } do img[n] = g.newImage("img/" .. n .. ".jpg") end
+  local t = img.tabla
+  local w, h = t:getDimensions()
+  img.trozos = { g.newQuad(0, 0, h, h, w, h), g.newQuad(h, 0, w - 2 * h, h, w, h), g.newQuad(w - h, 0, h, h, w, h) }
+end
+
+-- Imagen centrada en x, y con el lado mayor a `l`
+local function pon(n, x, y, l, giro)
+  local i = img[n]
+  local w, h = i:getDimensions()
+  local e = l / math.max(w, h)
+  g.draw(i, x, y, giro or 0, e, e, w / 2, h / 2)
+end
+
+-- Fondo que llena la ventana entera (w, h en puntos), `ancla` 0..1 elige qué lado se recorta
+function D.fondo(n, w, h, ancla, luz, t)
+  local i = img[n]
+  local iw, ih = i:getDimensions()
+  local e = math.max(w / iw, h / ih) * (t and 1.05 or 1)
+  local x, y = (w - iw * e) * ancla, (h - ih * e) / 2
+  if t then x, y = x + math.sin(t * .13) * w * .012, y + math.sin(t * .17) * h * .012 end
+  g.setColor(luz, luz, luz); g.draw(i, x, y, 0, e, e)
+end
+
+-- Tabla de latón y madera de cualquier ancho
+function D.tabla(x, y, w, h, luz)
+  local ih = img.tabla:getHeight()
+  local e = h / ih
+  g.setColor(luz, luz, luz)
+  g.draw(img.tabla, img.trozos[1], x, y, 0, e, e)
+  g.draw(img.tabla, img.trozos[2], x + h, y, 0, (w - 2 * h) / (img.tabla:getWidth() - 2 * ih), e)
+  g.draw(img.tabla, img.trozos[3], x + w - h, y, 0, e, e)
+end
+
+function D.losa(x, y, w, h, luz)
+  g.setColor(luz, luz, luz)
+  g.draw(img.losa, x, y, 0, w / img.losa:getWidth(), h / img.losa:getHeight())
+end
+
+function D.ojo(x, y, l) g.setColor(1, 1, 1); pon("ojo", x, y, l) end
+
+local function brillo(x, y, l, c, a)
+  g.setBlendMode("add"); D.color(c, a); pon("brillo", x, y, l); g.setBlendMode("alpha")
+end
+
+-- Texto con sombra, para leerse sobre el mar
+function D.texto(t, x, y, w, al, v)
+  g.setColor(0, 0, .05, .75); g.printf(t, x + 2, y + 2, w, al)
+  v = v or 1
+  g.setColor(v, v * .96, v * .86); g.printf(t, x, y, w, al)
+end
 
 function D.fuente(t)
   if not fuentes[t] then fuentes[t] = g.newFont("font/baloo2-bold.ttf", t) end
@@ -70,29 +129,19 @@ end
 
 local P = {}
 
-function P.espejo(p, c)
-  g.push(); g.rotate(-math.pi / 4 + p.ang * math.pi / 2)
-  gris(.35); g.rectangle("fill", -c * .4, -c * .075, c * .8, c * .15, c * .05)
-  gris(.86); g.rectangle("fill", -c * .37, -c * .04, c * .74, c * .08, c * .03)
-  g.pop()
-end
+local function laton() g.setColor(.93, .74, .36) end
 
-function P.medio(p, c)
-  g.push(); g.rotate(-math.pi / 4 + p.ang * math.pi / 2)
-  gris(.35); g.rectangle("fill", -c * .4, -c * .075, c * .8, c * .15, c * .05)
-  gris(.8)
-  for i = -2, 2 do g.rectangle("fill", i * c * .155 - c * .05, -c * .045, c * .1, c * .09, c * .02) end
-  g.pop()
-end
+function P.espejo(p, c) g.setColor(1, 1, 1); pon("espejo", 0, 0, c * .92, -math.pi / 4 + p.ang * math.pi / 2) end
+function P.medio(p, c) g.setColor(1, 1, 1); pon("medio", 0, 0, c * .92, -math.pi / 4 + p.ang * math.pi / 2) end
 
 function P.prisma(p, c)
   g.push(); g.rotate(p.ang * math.pi / 2)
-  gris(.42); g.polygon("fill", c * .27, -c * .27, c * .27, c * .27, -c * .27, c * .27, -c * .27, -c * .27)
-  gris(.58); g.polygon("fill", c * .2, -c * .2, c * .2, c * .2, -c * .22, 0)
-  for l = 0, 3 do
+  g.setColor(1, 1, 1); pon("prisma", 0, 0, c * .62)
+  for l = 0, 3 do -- las caras: blanca, roja, verde y azul
     g.push(); g.rotate(l * math.pi / 2)
-    if l == 0 then gris(1) else D.color(2 ^ (l - 1)) end
-    g.rectangle("fill", c * .24, -c * .25, c * .1, c * .5, c * .03)
+    g.setColor(0, 0, 0, .55); g.rectangle("fill", c * .245, -c * .23, c * .13, c * .46, c * .04)
+    if l == 0 then g.setColor(1, 1, 1) else D.color(2 ^ (l - 1)) end
+    g.rectangle("fill", c * .262, -c * .213, c * .096, c * .426, c * .03)
     g.pop()
   end
   g.pop()
@@ -100,70 +149,67 @@ end
 
 function P.lente(p, c)
   g.push(); g.rotate(p.ang * math.pi / 2)
-  gris(.42); g.circle("fill", 0, 0, c * .3)
-  gris(.72); g.ellipse("fill", -c * .02, 0, c * .13, c * .27)
-  gris(.95); flecha(c * .33, 0, c * .11)
+  g.setColor(1, 1, 1); pon("lente", 0, 0, c * .64)
+  g.setColor(.1, .07, .02); flecha(c * .33, 0, c * .17)
+  laton(); flecha(c * .33, 0, c * .125)
   g.pop()
 end
 
 function P.vidrio(p, c)
-  gris(.4); g.rectangle("line", -c * .3, -c * .3, c * .6, c * .6, c * .06)
-  D.color(p.c, .4); g.rectangle("fill", -c * .3, -c * .3, c * .6, c * .6, c * .06)
-  D.color(p.c); g.setLineWidth(c * .05); g.rectangle("line", -c * .3, -c * .3, c * .6, c * .6, c * .06)
+  D.color(p.c, .45); g.rectangle("fill", -c * .28, -c * .28, c * .56, c * .56)
+  g.setColor(1, 1, 1, .25); g.polygon("fill", -c * .26, c * .05, c * .05, -c * .26, c * .16, -c * .26, -c * .26, c * .16)
+  g.setColor(1, 1, 1); pon("marco", 0, 0, c * .7)
 end
 
 function P.faro(p, c)
-  if M.gira(p) then
-    gris(.62); g.setLineWidth(c * .035)
-    for k = 0, 3 do g.arc("line", "open", 0, 0, c * .43, k * math.pi / 2 + .35, (k + 1) * math.pi / 2 - .35) end
+  if M.gira(p) then -- cuatro flechas: este se puede girar
+    for k = 0, 3 do
+      local a = k * math.pi / 2 + math.pi / 4
+      g.push(); g.rotate(a); g.translate(c * .47, 0); g.rotate(math.pi / 2)
+      g.setColor(0, 0, 0, .6); flecha(0, 0, c * .1)
+      laton(); flecha(0, 0, c * .07)
+      g.pop()
+    end
   end
-  gris(.5); g.circle("fill", 0, 0, c * .33)
-  gris(.3); g.circle("fill", 0, 0, c * .24)
+  g.setColor(1, 1, 1); pon("faro", 0, 0, c * .78)
   g.push(); g.rotate(p.ang * math.pi / 2)
-  D.color(p.c); g.arc("fill", 0, 0, c * .33, -.6, .6); g.circle("fill", 0, 0, c * .16)
+  D.color(p.c); g.arc("fill", 0, 0, c * .3, -.45, .45); g.circle("fill", 0, 0, c * .15)
   g.pop()
-  gris(1, .75); g.circle("fill", 0, 0, c * .07)
+  brillo(0, 0, c * 1.1, p.c, .5)
+  g.setColor(1, 1, 1, .85); g.circle("fill", 0, 0, c * .07)
 end
 
 function P.barco(p, c, luz, t)
   local ok = luz == p.c
   g.translate(0, math.sin(t * 1.6 + p.x) * c * .015)
-  if ok then
-    g.setBlendMode("add"); D.color(p.c, .16)
-    for k = 1, 3 do g.circle("fill", 0, 0, c * (.36 + k * .09)) end
-    g.setBlendMode("alpha")
+  if ok then brillo(0, -c * .05, c * (1.9 + math.sin(t * 2.2) * .08), p.c, .75) end
+  g.push(); g.translate(0, -c * .07); g.rotate(math.sin(t * 1.1 + p.x * 2) * .03)
+  local v = ok and 1 or .72
+  g.setColor(v, v, v); pon("barco", 0, 0, c * .84)
+  D.color(p.c, ok and 1 or .8); pon("vela", 0, 0, c * .84)
+  if not ok then g.setColor(0, 0, .04, .24); pon("vela", 0, 0, c * .84) end
+  g.pop()
+  if not ok then -- lo que pide, y lo que ya le llega
+    local n = 0
+    for i = 0, 2 do if bit.band(bit.bor(p.c, luz), 2 ^ i) > 0 then n = n + 1 end end
+    local w = c * (.1 + n * .19)
+    g.setColor(.02, .04, .1, .8); g.rectangle("fill", -w / 2, c * .335, w, c * .16, c * .08)
+    D.marcas(p.c, luz, 0, c * .415, c * .055)
   end
-  gris(ok and .75 or .42)
-  g.polygon("fill", -c * .36, c * .12, c * .36, c * .12, c * .22, c * .3, -c * .22, c * .3)
-  local vela = { -c * .22, c * .07, c * .26, c * .07, c * .02, -c * .4 }
-  if ok then D.color(p.c) else gris(.2) end
-  g.polygon("fill", vela)
-  D.color(p.c); g.setLineWidth(c * .045); g.setLineJoin("bevel"); g.polygon("line", vela)
-  if not ok then D.marcas(p.c, luz, 0, c * .4, c * .06) end
 end
 
 function P.gaviota(p, c, luz, t)
-  local despierta = luz > 0
-  gris(despierta and .95 or .5)
-  g.ellipse("fill", 0, c * .08, c * .26, c * .15)
-  g.circle("fill", c * .2, despierta and -c * .12 or c * .02, c * .11)
-  gris(despierta and .7 or .36)
-  if despierta then g.polygon("fill", -c * .05, c * .05, -c * .3, -c * .32, -c * .28, c * .08)
-  else g.ellipse("fill", -c * .06, c * .07, c * .16, c * .08) end
+  g.setColor(1, 1, 1)
+  if luz > 0 then pon("gaviota2", math.sin(t * 40) * c * .01, -c * .04, c * .86); return end
+  pon("gaviota1", 0, c * .06 + math.sin(t * 1.3 + p.x) * c * .012, c * .82)
   D.fuente(math.floor(c * .3))
-  if despierta then gris(1); g.print("!", -c * .02, -c * .5)
-  else
-    for k = 0, 1 do
-      local f = (t * .4 + k * .5) % 1
-      gris(.75, math.sin(f * math.pi)); g.print("z", c * .02 + f * c * .12, -c * .2 - f * c * .25, 0, .6 + f * .4)
-    end
+  for k = 0, 1 do
+    local f = (t * .35 + k * .5) % 1
+    g.setColor(.85, .92, 1, math.sin(f * math.pi)); g.print("z", -c * .14 + f * c * .14, -c * .28 - f * c * .24, 0, .6 + f * .4)
   end
 end
 
-function P.roca(p, c)
-  gris(.34); g.polygon("fill", -c * .4, c * .3, -c * .3, -c * .1, -c * .05, -c * .33, c * .25, -c * .2, c * .4, c * .3)
-  gris(.42); g.polygon("fill", -c * .05, -c * .33, c * .25, -c * .2, c * .1, c * .05)
-end
+function P.roca(p, c) g.setColor(1, 1, 1); pon((p.x + (p.y or 0)) % 2 == 0 and "roca1" or "roca2", 0, 0, c * .92) end
 
 function D.pieza(p, x, y, c, luz, t)
   g.push(); g.translate(x, y)
@@ -171,46 +217,44 @@ function D.pieza(p, x, y, c, luz, t)
   g.pop()
 end
 
--- Isleta donde va cada pieza que se gira: redonda la del 1, cuadrada la del 2, así no depende del color
+-- Isleta donde va cada pieza que se gira: piedra redonda la del 1, balsa cuadrada la del 2, así no depende del color
 local function isleta(p, x, y, c, dobles)
-  if not M.gira(p) then return end
-  local r = c * (.46 + (p.golpe or 0) * .04)
-  local function forma(m)
-    if p.d == 2 and dobles then g.rectangle(m, x - r, y - r, r * 2, r * 2, c * .08) else g.circle(m, x, y, r) end
+  if not M.gira(p) or p.k == "faro" and not p.d then return end
+  local e = 1 + (p.golpe or 0) * .07
+  local suya = dobles and p.d
+  g.setColor(1, 1, 1)
+  pon(suya and (p.d == 1 and "isla" or "balsa") or dobles and "isla8" or "isla", x, y, c * e * (p.d == 2 and .96 or 1))
+  if suya then
+    g.setLineWidth(c * .045); g.setColor(DUENO[p.d])
+    local r = c * .43 * e
+    if p.d == 2 then g.rectangle("line", x - r, y - r, r * 2, r * 2, c * .06) else g.circle("line", x, y, r) end
   end
-  gris(.235); forma("fill")
-  g.setLineWidth(c * .035)
-  if dobles and p.d then g.setColor(DUENO[p.d]) else gris(.4) end
-  forma("line")
 end
 
 function D.luz(J)
   local n = J.n
   local bx, by, c = D.caja(n)
+  local ih = img.rayo:getHeight()
   g.setBlendMode("add")
   for k, v in pairs(J.haz) do
     local key, b = math.floor(k / 2), k % 2
     local cas, d = math.floor(key / 4), key % 4
     local x = bx + ((cas - 1) % n.w + .5) * c
     local y = by + (math.floor((cas - 1) / n.w) + .5) * c
-    local dx, dy = M.DX[d] * c / 2, M.DY[d] * c / 2
-    local x1, y1, x2, y2
-    if b == 0 then x1, y1, x2, y2 = x - dx, y - dy, x, y else x1, y1, x2, y2 = x, y, x + dx, y + dy end
+    local dx, dy = M.DX[d], M.DY[d]
+    if b == 0 then x, y = x - dx * c / 2, y - dy * c / 2 end
     -- Dos luces de frente por el mismo sitio no se mezclan: se dibujan una al lado de la otra
-    if J.haz[(cas * 4 + (d + 2) % 4) * 2 + 1 - b] then
-      local ox, oy = -M.DY[d] * c * .05, M.DX[d] * c * .05
-      x1, y1, x2, y2 = x1 + ox, y1 + oy, x2 + ox, y2 + oy
-    end
+    local ancho = c * .52
+    if J.haz[(cas * 4 + (d + 2) % 4) * 2 + 1 - b] then x, y, ancho = x - dy * c * .06, y + dx * c * .06, c * .4 end
     local R, G, B = 0, 0, 0
     for i = 1, 3 do R, G, B = R + COMP[i][1] * v[i], G + COMP[i][2] * v[i], B + COMP[i][3] * v[i] end
-    g.setColor(R, G, B, .1); g.setLineWidth(c * .3); g.line(x1, y1, x2, y2)
-    g.setColor(R, G, B, .22); g.setLineWidth(c * .15); g.line(x1, y1, x2, y2)
-    g.setColor(R, G, B, .9); g.setLineWidth(c * .055); g.line(x1, y1, x2, y2)
+    local a, f = d * math.pi / 2, math.max(v[1], v[2], v[3])
+    g.setColor(R, G, B); g.draw(img.rayo, x, y, a, c / 2 / 4, ancho / ih, 0, ih / 2)
+    g.setColor(1, 1, 1, .45 * f); g.draw(img.rayo, x, y, a, c / 2 / 4, ancho * .28 / ih, 0, ih / 2)
     -- Un destello que corre enseña hacia dónde va
-    local f = (J.t * 1.6 + (b == 0 and .5 or 0)) % 1
-    if f < .5 then
-      g.setColor(1, 1, 1, .6 * math.max(v[1], v[2], v[3]))
-      g.circle("fill", x1 + (x2 - x1) * f * 2, y1 + (y2 - y1) * f * 2, c * .035)
+    local q = (J.t * 1.3 + (b == 0 and .5 or 0)) % 1
+    if q < .5 then
+      g.setColor(1, 1, 1, .8 * f); pon("brillo", x + dx * c * q, y + dy * c * q, c * .24)
     end
   end
   g.setBlendMode("alpha")
@@ -219,9 +263,10 @@ end
 function D.tablero(J, op)
   local n = J.n
   local bx, by, c = D.caja(n)
-  gris(.13); g.rectangle("fill", bx - 8, by - 8, n.w * c + 16, n.h * c + 16, 18)
-  gris(.2)
-  for x = 0, n.w do for y = 0, n.h do g.circle("fill", bx + x * c, by + y * c, 2) end end
+  g.setColor(.0, .02, .07, .42); g.rectangle("fill", bx - 8, by - 8, n.w * c + 16, n.h * c + 16, 18)
+  g.setColor(.93, .74, .36, .5); g.setLineWidth(2.5); g.rectangle("line", bx - 8, by - 8, n.w * c + 16, n.h * c + 16, 18)
+  g.setColor(.7, .85, 1, .16)
+  for x = 1, n.w - 1 do for y = 1, n.h - 1 do g.circle("fill", bx + x * c, by + y * c, 2) end end
   for _, p in ipairs(n.piezas) do
     local x, y = D.centro(n, p)
     isleta(p, x, y, c, op.dobles)
@@ -260,15 +305,8 @@ end
 
 -- Concha: el premio de cada nivel
 function D.concha(x, y, r, llena)
-  local pts = { x, y + r * .8 }
-  for i = 0, 8 do
-    local a = math.pi + math.pi * i / 8
-    pts[#pts + 1], pts[#pts + 2] = x + math.cos(a) * r, y + math.sin(a) * r * .9
-  end
-  if llena then gris(.93) else gris(.3) end
-  g.polygon("fill", pts)
-  gris(llena and .5 or .2); g.setLineWidth(r * .1)
-  for i = 1, 3 do local a = math.pi + math.pi * i / 4; g.line(x, y + r * .6, x + math.cos(a) * r * .85, y + math.sin(a) * r * .75) end
+  if llena then g.setColor(1, 1, 1) else g.setColor(.32, .4, .55, .55) end
+  pon("concha", x, y, r * 2.2)
 end
 
 return D

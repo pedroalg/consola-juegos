@@ -125,12 +125,12 @@ end
 local function hazBotones()
   botones = {}
   if pantalla == "titulo" then
-    boton(90, 300, 440, 76, "Jugar solo", function() entra("solo") end)
-    boton(90, 390, 440, 76, "A dobles en este aparato", function() entra("aqui") end)
-    boton(90, 480, 440, 76, "Con la otra consola", function()
+    boton(90, 296, 390, 76, "Jugar solo", function() entra("solo") end)
+    boton(90, 384, 390, 76, "A dobles en este aparato", function() entra("aqui") end)
+    boton(90, 472, 390, 76, "Con la otra consola", function()
       if R.listo() then entra("red"); R.pon(true) else di(R.motivo()) end
     end, { sub = R.motivo(), brilla = R.otro })
-    boton(90, 590, 440, 60, "Cómo funciona la luz", function() ve("ayuda") end)
+    boton(90, 578, 390, 64, "Cómo funciona la luz", function() ve("ayuda") end)
   elseif pantalla == "ayuda" then
     boton(1040, 36, 190, 60, "Volver", function() ve("titulo") end)
   elseif pantalla == "mapa" then
@@ -197,48 +197,54 @@ local function dibujaBoton(b, i)
   local f = entrada ~= "tactil" and i == foco
   if b.nivel then
     local v = progreso[grupo()][b.nivel]
-    D.gris(f and .42 or v and .27 or .19); g.rectangle("fill", b.x, b.y, b.w, b.h, 14)
-    D.gris(v and 1 or .75); D.fuente(46); g.printf(b.texto, b.x, b.y + 4, b.w, "center")
-    for k = 1, 3 do D.concha(b.x + b.w / 2 + (k - 2) * 34, b.y + 92, 13, (v or 0) >= k) end
+    D.losa(b.x, b.y, b.w, b.h, f and 1.25 or v and 1.1 or .8)
+    D.fuente(44); D.texto(b.texto, b.x, b.y + 10, b.w, "center", v and 1 or .85)
+    for k = 1, 3 do D.concha(b.x + b.w / 2 + (k - 2) * 31, b.y + 88, 12, (v or 0) >= k) end
   elseif b.icono then
     local cx, cy, r = b.x + b.w / 2, b.y + b.h / 2, b.w / 2
-    D.gris(1, .13); g.circle("fill", cx, cy, r)
-    D.gris(.9); g.setLineWidth(5); ICONO[b.icono](cx, cy, r * .6)
-    D.gris(.65); D.fuente(22); g.printf(b.texto, cx - 90, b.y + b.h - 2, 180, "center")
+    D.ojo(cx, cy, b.w)
+    g.setColor(1, .95, .82); g.setLineWidth(5); ICONO[b.icono](cx, cy, r * .5)
+    D.fuente(22); D.texto(b.texto, cx - 90, b.y + b.h - 2, 180, "center", .95)
   else
-    D.gris(f and .42 or .23); g.rectangle("fill", b.x, b.y, b.w, b.h, 16)
-    if b.brilla then D.gris(1, .5 + .5 * math.sin(reloj * 5)); g.setLineWidth(4); g.rectangle("line", b.x, b.y, b.w, b.h, 16) end
-    D.gris(1)
+    D.tabla(b.x, b.y, b.w, b.h, f and 1.35 or 1)
+    if b.brilla then g.setColor(1, .85, .4, .5 + .5 * math.sin(reloj * 5)); g.setLineWidth(5); g.rectangle("line", b.x, b.y, b.w, b.h, 14) end
     if b.sub then
-      D.fuente(28); g.printf(b.texto, b.x, b.y - 1, b.w, "center")
-      D.gris(.7); D.fuente(21); g.printf(b.sub, b.x + 6, b.y + 39, b.w - 12, "center")
-    else local fu = D.fuente(30); g.printf(b.texto, b.x, b.y + (b.h - fu:getHeight()) / 2, b.w, "center") end
+      D.fuente(27); D.texto(b.texto, b.x, b.y + 4, b.w, "center")
+      D.fuente(18); D.texto(b.sub, b.x + 20, b.y + 41, b.w - 40, "center", .8)
+    else local fu = D.fuente(29); D.texto(b.texto, b.x, b.y + (b.h - fu:getHeight()) / 2, b.w, "center") end
   end
-  if f then D.gris(1); g.setLineWidth(4); g.rectangle("line", b.x, b.y, b.w, b.h, 14) end
+  if f then g.setColor(1, .9, .55); g.setLineWidth(4); g.rectangle("line", b.x - 3, b.y - 3, b.w + 6, b.h + 6, 14) end
 end
 
-local demo -- el tablero que se mueve solo en la portada
 local function dibujaTitulo()
-  g.push(); g.translate(345, 30); g.scale(.89)
-  D.tablero(demo, { cursores = {} })
-  g.pop()
-  D.gris(.1, .92); g.rectangle("fill", 0, 0, 560, H)
-  D.gris(1); D.fuente(130); g.print("Faro", 88, 70)
-  D.gris(.7); D.fuente(23); g.print("Gira los espejos y lleva la luz a los barcos", 92, 232)
-  D.gris(.4); D.fuente(20); g.print("Borrador en gris  ·  " .. require "version", 92, 670)
+  D.fuente(140); D.texto("Faro", 88, 58, 460, "left")
+  D.fuente(24); D.texto("Gira los espejos y lleva la luz a los barcos", 94, 232, 500, "left", .85)
+  D.fuente(20); D.texto(require "version", 94, 672, 200, "left", .6)
+end
+
+-- El mar cambia con el capítulo; a dobles, cada tres niveles
+local function mar()
+  if pantalla ~= "juego" then return "mar1" end
+  return "mar" .. math.min(4, math.floor((J.num - 1) / (modo == "solo" and 6 or 3)) + 1)
+end
+
+local function dibujaFondo()
+  local w, h = g.getDimensions()
+  if pantalla == "titulo" then D.fondo("portada", w, h, 1, 1)
+  else D.fondo(mar(), w, h, .5, pantalla == "juego" and 1 or .7, reloj) end
 end
 
 local function dibujaAyuda()
-  D.gris(1); D.fuente(48); g.print("Cómo funciona la luz", 130, 26)
-  D.fuente(26); D.gris(.75); g.print("Al juntar luces, el color se aclara. No es como la pintura.", 130, 92)
+  D.fuente(48); D.texto("Cómo funciona la luz", 130, 26, 700, "left")
+  D.fuente(26); D.texto("Al juntar luces, el color se aclara. No es como la pintura.", 130, 92, 900, "left", .85)
   for i, m in ipairs { { 1, 2 }, { 1, 4 }, { 2, 4 }, { 3, 4 } } do
     local x, y = 60 + (i - 1) * 300, 146
-    D.gris(.17); g.rectangle("fill", x, y, 280, 150, 16)
+    g.setColor(0, .02, .07, .6); g.rectangle("fill", x, y, 280, 150, 16)
     for k = 1, 2 do D.color(m[k], .9); g.circle("fill", x + (k == 1 and 48 or 126), y + 60, 28) end
     D.color(m[1] + m[2]); g.circle("fill", x + 222, y + 60, 36)
-    D.gris(1); D.fuente(34); g.printf("+", x + 60, y + 36, 54, "center"); g.printf("=", x + 146, y + 36, 54, "center")
+    D.fuente(34); D.texto("+", x + 60, y + 36, 54, "center"); D.texto("=", x + 146, y + 36, 54, "center")
     D.marcas(m[1] + m[2], m[1] + m[2], x + 222, y + 122, 9)
-    D.gris(.8); D.fuente(24); g.print(({ "Amarillo", "Rosa", "Turquesa", "Blanco" })[i], x + 24, y + 104)
+    D.fuente(24); D.texto(({ "Amarillo", "Rosa", "Turquesa", "Blanco" })[i], x + 24, y + 104, 150, "left", .9)
   end
   local filas = {
     { { k = "espejo" }, "Espejo: dobla la luz. Refleja por las dos caras." },
@@ -248,30 +254,30 @@ local function dibujaAyuda()
     { { k = "vidrio", c = 2 }, "Vidrio: solo deja pasar su color." },
     { { k = "barco", c = 5 }, "Barco: pide justo el color de su vela, ni más ni menos." },
     { { k = "gaviota" }, "Gaviota: está dormida. Que no le dé la luz." },
-    { { k = "faro", c = 1, o = 0 }, "Faro: si tiene un aro partido, también se gira." },
+    { { k = "faro", c = 1, o = 0 }, "Faro: si tiene flechas alrededor, también se gira." },
   }
   for i, f in ipairs(filas) do
     local x, y = 110 + ((i - 1) % 2) * 610, 362 + math.floor((i - 1) / 2) * 96
     f[1].o = f[1].o or 0; f[1].ang = f[1].o; f[1].x = 1
     D.pieza(f[1], x, y, 76, 0, reloj)
-    D.gris(.9); D.fuente(25); g.printf(f[2], x + 54, y - 34, 500)
+    D.fuente(25); D.texto(f[2], x + 54, y - 34, 500, "left")
   end
 end
 
 local function dibujaMapa()
-  D.gris(1); D.fuente(48)
-  g.print(modo == "solo" and "Elige nivel" or modo == "aqui" and "A dobles aquí" or "Dos consolas", 130, 26)
+  D.fuente(48)
+  D.texto(modo == "solo" and "Elige nivel" or modo == "aqui" and "A dobles aquí" or "Dos consolas", 130, 26, 700, "left")
   if modo == "solo" then
-    for i, c in ipairs(CAPITULOS) do D.gris(.75); D.fuente(32); g.printf(c, 40, 130 + (i - 1) * 138 + 36, 230, "right") end
+    for i, c in ipairs(CAPITULOS) do D.fuente(32); D.texto(c, 40, 130 + (i - 1) * 138 + 36, 230, "right", .75) end
   else
-    D.gris(.75); D.fuente(26)
-    local t = "Cada uno gira las piezas de su color: las redondas y rojas son de uno, y las cuadradas y azules, del otro. Las grises, de los dos."
+    D.fuente(26)
+    local t = "Cada uno gira las piezas de su color: las redondas y rojas son de uno, y las cuadradas y azules, del otro. Las que no llevan color, de los dos."
     if modo == "red" then
       t = t .. "\n\n" .. (R.activa() and "Tú llevas las " .. (R.yo() == 1 and "rojas y redondas" or "azules y cuadradas") .. ". Si tocas una de " .. R.nombre() .. ", se la señalas."
         or "Esperando a que la otra consola elija también «Con la otra consola». Mientras, puedes practicar.")
     elseif entrada == "tactil" then t = t .. "\n\nCon el dedo podéis tocar los dos a la vez."
     else t = t .. "\n\nUno: WASD y espacio. Otro: flechas e Intro, o un mando. Con dos mandos, uno cada uno." end
-    g.printf(t, 90, 430, 1100, "center")
+    D.texto(t, 90, 430, 1100, "center", .95)
   end
 end
 
@@ -281,8 +287,8 @@ local function chuleta()
     or { { "Espacio", "girar" }, { "H", "pista" }, { "X", "deshacer" }, { "R", "reiniciar" }, { "Esc", "menú" } }
   for i, v in ipairs(t) do
     local y = 130 + (i - 1) * 76
-    D.gris(.95); D.fuente(27); g.printf(v[1], 1100, y, 170, "center")
-    D.gris(.6); D.fuente(22); g.printf(v[2], 1100, y + 30, 170, "center")
+    D.fuente(27); D.texto(v[1], 1100, y, 170, "center", .95)
+    D.fuente(22); D.texto(v[2], 1100, y + 30, 170, "center", .6)
   end
 end
 
@@ -297,31 +303,32 @@ local function dibujaJuego()
   if R.activa() and R.cursor then cur[#cur + 1] = { i = R.cursor, q = 3 - R.yo(), a = .6 } end
   D.tablero(J, { dobles = dobles, cursores = cur })
 
-  D.gris(1); D.fuente(34); g.print(J.num .. ". " .. J.def.nombre, 160, 20)
+  D.fuente(34); D.texto(J.num .. ". " .. J.def.nombre, 160, 20, 460, "left")
   local quienes = modo == "red" and R.activa() and ("Llevas las " .. (R.yo() == 1 and "rojas" or "azules")) or ""
   if quienes ~= "" then g.setColor(D.DUENO[R.yo()]); D.fuente(26); g.printf(quienes, 560, 25, 260, "center") end
-  D.gris(.8); D.fuente(26)
-  g.printf("Giros " .. J.toques .. "  ·  mejor " .. J.def.toques, 780, 25, 310, "right")
+  D.fuente(26)
+  D.texto("Giros " .. J.toques .. "  ·  mejor " .. J.def.toques, 712, 25, 310, "right", .9)
 
   if J.hecho then
     if J.t - J.tfin > .9 then
       for k = 1, 3 do D.concha(1155 + (k - 2) * 66, 196, 28, J.conchas >= k) end
-      D.gris(1); D.fuente(30); g.printf("¡Todos a salvo!", 1035, 240, 240, "center")
-      D.gris(.7); D.fuente(23)
-      g.printf(J.conchas == 3 and "Con menos giros es imposible" or J.ayudado and "Con pista, dos conchas como mucho" or "Se puede con " .. J.def.toques .. " giros", 1045, 288, 220, "center")
+      D.fuente(30); D.texto("¡Todos a salvo!", 1035, 240, 240, "center", 1)
+      D.fuente(23)
+      D.texto(J.conchas == 3 and "Con menos giros es imposible" or J.ayudado and "Con pista, dos conchas como mucho" or "Se puede con " .. J.def.toques .. " giros", 1045, 288, 220, "center", .85)
     end
   elseif J.def.texto then
-    D.gris(.85); D.fuente(26); g.printf(J.def.texto, 90, 672, 1000, "center")
+    D.fuente(26); D.texto(J.def.texto, 90, 674, 1000, "center")
   end
   if not J.hecho and not menu and entrada ~= "tactil" then chuleta() end
   if menu then
     D.gris(0, .7); g.rectangle("fill", -2000, -2000, 6000, 6000)
-    D.gris(1); D.fuente(60); g.printf("Menú", 0, 150, W, "center")
+    D.fuente(60); D.texto("Menú", 0, 150, W, "center", 1)
   end
 end
 
 function love.draw()
   medidas()
+  dibujaFondo()
   g.push(); g.translate(ox, oy); g.scale(esc)
   if pantalla == "titulo" then dibujaTitulo() elseif pantalla == "ayuda" then dibujaAyuda()
   elseif pantalla == "mapa" then dibujaMapa() elseif pantalla == "juego" then dibujaJuego() end
@@ -339,20 +346,10 @@ end
 -- LÖVE ---------------------------------------------------------------------
 
 function love.load()
-  g.setBackgroundColor(.1, .1, .105)
+  g.setBackgroundColor(.02, .04, .09)
   local so = love.system.getOS()
   if so == "iOS" or so == "Android" then entrada = "tactil" end
-  lee(); S.carga(); R.conecta(J, A)
-  demo = setmetatable({}, { __index = J })
-  demo.avisos = {}
-  -- La portada usa el mismo motor con su propio tablero
-  demo.def = { w = 9, h = 6, { "faro", 5, 6, o = 3, c = 7, fija = true }, { "prisma", 5, 4, o = 1 }, { "espejo", 8, 4, o = 0 },
-    { "espejo", 8, 2, o = 1 }, { "barco", 6, 2, c = 4 }, { "barco", 5, 1, c = 2 }, { "espejo", 4, 4, o = 1 }, { "barco", 4, 2, c = 1 } }
-  demo.n = M.crea(demo.def); demo.idx = M.indice(demo.n)
-  demo.t, demo.cambio, demo.haz, demo.hecho = 0, 0, {}, true
-  demo.pista, demo.senal = false, false
-  for _, p in ipairs(demo.n.piezas) do p.ang, p.meta, p.golpe = p.o, p.o, 0 end
-  demo.entra, demo.sale, demo.luz, demo.dist = M.luz(demo.n)
+  lee(); S.carga(); D.carga(); R.conecta(J, A)
   medidas(); hazBotones()
 end
 
@@ -371,7 +368,7 @@ function love.update(dt)
       if (p[J.num] or 0) < J.conchas then p[J.num] = J.conchas; guarda() end
       foco = 1
     end
-  elseif pantalla == "titulo" then demo.actualiza(dt, demo) end
+  end
   for i = 1, #J.avisos do S.toca(J.avisos[i][1], J.avisos[i][2]); J.avisos[i] = nil end
   if aviso then aviso.t = aviso.t - dt; if aviso.t <= 0 then aviso = nil end end
   hazBotones()

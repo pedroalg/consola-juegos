@@ -2,7 +2,6 @@
 # GZ=juega sh probar.sh                              juega los 36 niveles y prueba controles y guardado (SINJIT=1, como en iOS)
 # GZ=fotos SAL=/tmp/f RES=844x390 TACTIL=1 sh probar.sh   capturas (NIVELES="5 12")
 # GZ=red SAL=/tmp/r sh probar.sh                     dos copias con conexión simulada (RETARDO=.05)
-# GZ=cover SAL=/tmp/c sh probar.sh                  dibuja la carátula en SAL/cover.png
 here=$(cd "$(dirname "$0")" && pwd); export SAL=${SAL:-/tmp/faro}; mkdir -p "$SAL"; r=${RES:-1280x720}
 lanza() {
   tmp=$(mktemp -d); cp -r "$here/../Faro/." "$tmp/"; cp "$here/dev.lua" "$tmp/"
