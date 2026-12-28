@@ -143,4 +143,13 @@ T.ingenio.sheets = {'forja', 'minas', 'fuego', 'carcel', 'puerto'}
 T.ingenio.shade, T.ingenio.music, T.ingenio.ambient = 0.86, 'minas', 'waves'
 T.ingenio.front = {fog={0.2, 0.2, 0.26, 0.05}, silhouettes=false}
 T.ingenio.colors = {stone={0.5, 0.47, 0.44}, trim={0.6, 0.56, 0.5}, damask={0.26, 0.2, 0.17}, panel={0.2, 0.14, 0.1}}
+-- La casa de Valdehierro y la Plaza Mayor (capítulo 12): Madrid en diciembre, al anochecer
+T.valdehierro = {}
+for k, v in pairs(T.alcazar) do T.valdehierro[k] = v end
+T.valdehierro.painting = 'fondo_plaza'
+T.valdehierro.sheets = {'obrador', 'cocinas', 'minas', 'toldos', 'taberna'}
+T.valdehierro.sky = T.taberna.sky
+T.valdehierro.layers = {}
+T.valdehierro.particles, T.valdehierro.shade = 'snow', 0.78
+T.valdehierro.colors = {stone={0.42, 0.38, 0.4}, trim={0.6, 0.54, 0.5}, damask={0.2, 0.09, 0.1}, panel={0.2, 0.13, 0.1}}
 return T

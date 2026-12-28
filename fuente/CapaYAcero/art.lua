@@ -2103,6 +2103,7 @@ function A.drawWorld(G, ui, t)
     end
   end
   if L.water then K.water(x0, x1, L.water, t) end
+  if E.story and E.story.drawFront then E.story.drawFront(G, E, t, A, x0, x1) end      -- lo que el capítulo pinta por delante de los personajes (gentío del 12)
   lg.pop()
 
   if not L.kit then F.drawFront(G, t); F.particles(G, t) end
