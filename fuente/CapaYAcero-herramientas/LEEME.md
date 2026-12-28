@@ -433,3 +433,9 @@ Coste real en ElevenLabs: 4.866 créditos (4 fondos a 60, 1 hoja a 337, 5 person
 - **Sala de armas** (`armas.lua` + `capA.lua`, última entrada de `niveles.lua`, marcada `sala=true`): un patio llano (el de la escuela de Luján, sin imágenes nuevas) para probar las peleas. 18 rivales en `C.rivals` (10 enemigos, un grupo y 7 jefes) con los mismos datos que en su capítulo. Se cambia de rival llegando a un extremo del patio; el rival vuelve a salir al caer y la vida se repone siempre. Lo que en los capítulos hace el guion del jefe (pistolas de la Serrana, caja de Mondragón) está repetido en `capA.lua`: si se cambia allí, cambiarlo aquí. No están las ayudas de Vogel y la Serrana ni el final de Nuño.
 - El autómata no juega la sala (`prueba.lua` la salta) y al acabar el último escenario no se entra en ella.
 - **Peso**: el `.love` se hace ahora con `python3 empaquetar.py` (necesita `pip install imagequant`): pasa los PNG de color a paleta de 256 con tramado y los JPG a calidad 84, solo en el paquete; `fuente/` sigue sin pérdida. De 88 MB a 54 MB. Ya no se usa el `zip` a mano.
+
+## 2.42
+- **Juego de pies** (`game.lua`): `p.foeDir` = lado del rival que hace frente a menos de 230 px y a la misma altura. Con él: quieto, Montiel le mira; moverse en contra es romper distancia (`p.retreat`, 62 % de velocidad, sin girarse; a los 0,75 s de insistir se da la vuelta y corre); atacar hacia atrás es un tajo retrocediendo que sigue mirando al rival. Postura de pasos cortos en `art.lua` (rama `e.retreat`). No vale sin espada (capítulo 7).
+- **Golpes encadenados**: el siguiente golpe entra al 62 % del anterior (antes 70 %) y la serie aguanta 0,45 s entre golpes (antes 0,32).
+- Capítulo 7: se paga quedándose quieto 1,1 s junto al que cobra (o agachado 0,35 s); el aviso se repite mientras se esté a su lado.
+- Película de prueba: guion de `/tmp` no guardado; se hace llamando a `G.step(1/60, I)` desde `love.update` y capturando un fotograma de cada tres.

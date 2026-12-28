@@ -97,7 +97,7 @@ end
 function C.update(G, E, dt)
   local p = G.p
   local pcx, feet = p.x + p.w/2, p.y + p.h
-  if C.first then C.first = nil; spawn(G, E); E.note('Para cambiar de rival ve hasta un extremo del patio: a la derecha el siguiente, a la izquierda el anterior', 7) end
+  if C.first then C.first = nil; spawn(G, E); E.note('Ve a un extremo del patio para cambiar de rival', 7) end
 
   -- cambiar de rival: llegar a un extremo; se vuelve a armar al volver al centro
   if not p.dead then

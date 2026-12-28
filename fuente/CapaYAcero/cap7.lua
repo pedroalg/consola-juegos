@@ -64,11 +64,11 @@ C.triggers = {
   end},
   {id='preso', x0=1640, x1=1800, y0=510, y1=530, fn=function(G, E)
     E.say{{PS, 'Por cinco doblones te abro la galería. Por arriba no mira nadie.'}}
-    E.note('Para pagar, agáchate a su lado (ABAJO). Si no, sigue por abajo', 6)
+    E.note('Para pagar, quédate quieto a su lado. Si no, sigue por abajo', 6)
   end},
   {id='patio', x0=3700, x1=3860, y0=510, y1=530, fn=function(G, E)
     E.say{{BL, 'Aquí se paga por todo...'}, {GI, '...hasta por callar.'}}
-    E.note('Ocho doblones y los presos miran a otro lado: agáchate junto a los Cordero. O ábrete paso', 7)
+    E.note('Ocho doblones y los presos miran a otro lado: quédate quieto junto a los Cordero. O ábrete paso', 7)
     E.setGoal('Cruza el patio', {x=6200, y=460}, 'Cocina')
   end},
   {id='ventana', x0=4300, x1=4500, y0=510, y1=530, say={{MO, 'El aire es gratis. La ventana, no.'}}},
@@ -176,9 +176,16 @@ end
 local function pay(G, E, id, x, cost, pcx, feet, dt, ok)
   local p = G.p
   if G.flags[id] or abs(pcx - x) > 110 or abs(feet - 520) > 20 then return end
-  if not (p.down or p.low) then C.payT = 0; return end
+  -- se paga agachándose o quedándose quieto a su lado un momento (en táctil no hay botón de abajo)
+  local still = p.ground and abs(p.vx) < 20 and not p.atk and p.parryT <= 0 and not E.line
+  if not (p.down or p.low or still) then
+    C.payT = 0
+    C.payHint = (C.payHint or 0) - dt
+    if C.payHint <= 0 and p.ground and not E.line then C.payHint = 5; E.note('Para pagar, quédate quieto a su lado ('..cost..' doblones)', 4) end
+    return
+  end
   C.payT = C.payT + dt
-  if C.payT < 0.35 then return end
+  if C.payT < ((p.down or p.low) and 0.35 or 1.1) then return end
   C.payT = 0
   if G.gold >= cost then
     G.gold = G.gold - cost; G.flags[id] = true; S.play('coin', 0.7, 0.8); S.play('gate', 0.6)

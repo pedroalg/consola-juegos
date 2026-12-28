@@ -1,1 +1,1 @@
-return 'v2.41'
+return 'v2.42'

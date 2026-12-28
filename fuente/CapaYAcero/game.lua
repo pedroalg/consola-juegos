@@ -547,9 +547,12 @@ local function startAttack(p, mx, down)
   if not p.ground then n = down and 'down' or 'air' else n = (p.comboT > 0 and p.comboN < 3) and p.comboN+1 or 1 end
   if p.parryOk > 0 and p.ground then n = 3; p.parryOk = 0 end -- respuesta: tras parar, la estocada a fondo sale directa
   if mx ~= 0 then p.face = sign(mx) end
+  local away = p.ground and p.foeDir and mx == -p.foeDir          -- juego de pies: con el rival encima no se le da la espalda
+  if p.ground and p.foeDir then p.face = p.foeDir end
   p.atk = {n=n, t=0, dur=(n == 3 and 0.40) or (n == 'down' and 0.34) or 0.26, hit={}}
   p.atkQ = false; p.parryT = 0
-  if n == 3 then p.vx = p.face*560 elseif n ~= 'air' then p.vx = p.face*230 end
+  if away and n ~= 3 then p.vx = -p.face*150                      -- tajo retrocediendo
+  elseif n == 3 then p.vx = p.face*560 elseif n ~= 'air' then p.vx = p.face*230 end
   S.play('swish', 0.45, n == 3 and 0.8 or (0.95+rnd()*0.2))
 end
 
@@ -680,8 +683,15 @@ local function updatePlayer(dt, I)
   p.calmT = (p.calmT or 0) + dt
   if p.atk or p.parryT > 0 or p.hurtT > 0 or I.atkP or I.parryP or I.atk then p.calmT = 0; p.sheathK = 0 end
   local nearE, look = false, 0
+  local foeD = 230
+  p.foeDir = nil
   for _, e in ipairs(G.enemies) do
     local ddx, ddy = (e.x-p.x), (e.y-p.y)
+    -- el rival que tiene encima y le hace frente: Montiel no le pierde la cara (juego de pies)
+    if p.ground and abs(ddx) < foeD and abs(ddx) > 8 and abs(ddy) < 50 and not e.ko and e.state ~= 'dead' and e.state ~= 'kneel' and e.state ~= 'still'
+      and e.state ~= 'wait' and e.state ~= 'patrol' and e.state ~= 'talk' and not e.gone then
+      foeD = abs(ddx); p.foeDir = sign(ddx)
+    end
     if e.state ~= 'dead' and e.state ~= 'kneel' and e.state ~= 'still' and abs(ddx) < 560 and abs(ddy) < 240 then
       nearE = true
       if ddx*p.face > 0 then look = max(-0.6, min(0.6, math.atan2(ddy, abs(ddx)))) end
@@ -889,9 +899,9 @@ local function updatePlayer(dt, I)
         end
       end
     end
-    if (p.atkQ and f >= 0.7) or f >= 1 then
+    if (p.atkQ and f >= 0.62) or f >= 1 then
       local q = p.atkQ
-      if type(a.n) == 'number' then p.comboN = a.n; p.comboT = 0.32 else p.comboN = 0 end
+      if type(a.n) == 'number' then p.comboN = a.n; p.comboT = 0.45 else p.comboN = 0 end
       p.atk = nil
       if q then startAttack(p, mx, I.down) end
     end
@@ -921,10 +931,18 @@ local function updatePlayer(dt, I)
       -- impulso del salto de muro: sin control un instante
     elseif mx == 0 then
       p.vx = approach(p.vx, 0, (p.ground and FRIC or 1500)*dt)
+    elseif p.ground and p.foeDir and mx == -p.foeDir and (p.backT or 0) < 0.75 and not G.noSword then
+      -- rompe distancia: pasos cortos hacia atrás sin dejar de mirar al rival; si se insiste, se da la vuelta y corre
+      p.backT = (p.backT or 0) + dt; p.retreat = true
+      p.vx = approach(p.vx, mx*RUN*(p.charging and 0.4 or 0.62), ACC_G*dt)
+      if not p.atk then p.face = p.foeDir end
     else
       p.vx = approach(p.vx, mx*RUN*(p.charging and 0.5 or 1), (p.ground and ACC_G or ACC_A)*dt)
       if not p.atk then p.face = mx end
     end
+    if not (p.ground and p.foeDir and mx == -p.foeDir) then p.backT = 0 end
+    if p.backT == 0 or (p.backT or 0) >= 0.75 then p.retreat = false end
+    if mx == 0 and p.ground and p.foeDir and not p.atk and p.slideT <= 0 and p.lockT <= 0 and abs(p.vx) < 200 then p.face = p.foeDir end
     local g = p.vy < 0 and GRAV_UP or GRAV_DOWN
     if p.vy < 0 and not I.jump then g = g*2.4 end -- salto variable
     p.vy = min(p.vy + g*dt, MAXFALL)

@@ -186,6 +186,11 @@ local function heroPose(e, P, t)
   elseif e.braking and spd > 110 then
     -- frenada: cuerpo atrás y los talones clavados
     set(P, {hy=-45, lean=-0.28, head=0.1, f1x=23, f1y=0, f2x=5, f2y=0, armA=1.2, swA=1.7, ox=-15, oy=-68, rate=30, tw=-0.3})
+  elseif e.retreat and spd > 40 then
+    -- rompe distancia: pasos cortos hacia atrás, el pie de delante siempre delante y la punta al frente
+    local ph = e.runPh*1.5
+    set(P, {hy=-45 + abs(sin(ph))*1.6, lean=-0.07, head=0.04, f1x=18 + sin(ph)*8, f1y=-max(0, cos(ph))*6, f2x=-15 + sin(ph-1.3)*8, f2y=-max(0, cos(ph-1.3))*6,
+            armA=0.26, armL=26, swA=-0.2 + sin(ph)*0.04, ox=-14, oy=-74, tw=-0.55, rate=38})
   elseif spd > 40 then
     local k = clamp01(spd/430)
     runLegs(P, e.runPh, 14+10*k, 10+9*k)
