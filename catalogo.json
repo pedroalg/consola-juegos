@@ -53,6 +53,12 @@
       "archivo": "juegos/Vidriera.love",
       "dobles": ["consolas", "aqui"],
       "descripcion": "Puzle de piezas de cristal que caen para completar líneas. Partidas cortas, solo o en pareja con un tablero compartido."
+    },
+    {
+      "nombre": "Faro",
+      "archivo": "juegos/Faro.love",
+      "dobles": ["consolas", "aqui"],
+      "descripcion": "Puzle de luz para pensar con calma: gira espejos y prismas y mezcla colores hasta encender los barcos. Niveles cortos, solo o en pareja. Borrador en gris."
     }
   ]
 }
