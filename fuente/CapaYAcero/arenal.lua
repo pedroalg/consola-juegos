@@ -6,6 +6,7 @@
 local L = {}
 L.theme = 'arenal'
 L.story = 'cap6'
+L.soltura = true              -- movimientos de soltura.lua (2.60): toldos del mercado, caer desde las vergas, tirar al agua a quien está al borde
 L.heavy = true
 L.outro = 'Continuará en el capítulo 7: La Cárcel Real'
 L.width = 17500
@@ -89,6 +90,9 @@ L.ropes = {
   {x1=3780+O, y1=172, x2=4620+O, y2=300},
   {x1=14310, y1=210, x2=14920, y2=372},
 }
+
+-- toldos de lona de los puestos del mercado: hacen rebotar (el segundo sube al toldo del primer nombre)
+L.toldos = {{x=300, y=436, w=190}, {x=1960, y=440, w=180}}
 
 L.back = {
   {kind='house',  x=130,  top=250, w=420, h=1200, wall='plaster2'},
@@ -198,6 +202,7 @@ row(11380, 500, 3, 60); row(14000, 300, 1, 0); row(14360, 250, 4, 130, 32)
 row(15000, 440, 4, 60)
 
 L.hints = {
+  {x=180, y=380, txt='Salta sobre el toldo de lona: te lanza hacia arriba.\nSi caes sobre un guardia, lo derribas; al que está al borde del muelle, un golpe lo tira al agua'},
   {x=2250+O, y=250, txt='Trepa por las vergas hasta la cofa'},
   {x=2480+O, y=-40, txt='Salta hacia la soga para deslizarte'},
   {x=5000+O, y=250, id='gate'},

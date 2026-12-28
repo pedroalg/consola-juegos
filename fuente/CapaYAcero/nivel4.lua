@@ -1,6 +1,7 @@
 -- Acto IV: El monasterio. Subida por la sierra en plena ventisca: rachas de viento, peñas y un campanario.
 local L = {}
 L.theme = 'sierra'
+L.soltura = true              -- movimientos de soltura.lua (2.60): trepar corriendo por la peña, caer sobre un rival, tirarlo del risco
 L.outro = 'En lo alto del monasterio espera la verdad. Fin de la muestra… por ahora.'
 L.width = 5300
 L.killY = 1050

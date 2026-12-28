@@ -209,6 +209,7 @@ end
 
 ---------------------------------------------------------------- autómata de pruebas
 function C.bot(G, I)
+  if G.p.bar or G.p.barLast or G.p.zip or G.p.shim then return require('soltura').bot(G, I) end
   local p = G.p
   if VERBOSE and floor(G.t*120) % 600 == 0 then print('C6', floor(G.t), floor(p.x), floor(p.y+p.h), C.amb, C.endT, G.flags.c6_fin, G.st) end
   local pcx = p.x + p.w/2

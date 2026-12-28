@@ -296,6 +296,7 @@ end
 
 ---------------------------------------------------------------- autómata de pruebas
 function C.bot(G, I)
+  if G.p.bar or G.p.barLast or G.p.zip or G.p.shim then return require('soltura').bot(G, I) end
   local p = G.p
   if p.dead then return false end
   if C.duel and C.mon and G.hasGun and (G.gunN or 0) > 0 and C.mon.state == 'chase' and abs(C.mon.x - p.x) < 500 and abs(C.mon.x - p.x) > 120 then

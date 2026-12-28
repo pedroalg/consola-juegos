@@ -7,6 +7,7 @@
 local L = {}
 L.theme = 'cadiz'
 L.story = 'cap8'
+L.soltura = true              -- movimientos de soltura.lua (2.60): sogas que cuelgan de las vergas sobre la cubierta, caer sobre la marinería, tirarla al agua
 L.heavy = true
 L.outro = 'Continuará en el capítulo 9: La sierra'
 L.bossName = 'NUÑO SALCEDO, EL ALFÉREZ'
@@ -67,6 +68,10 @@ L.solids = {
   {x=17000, y=-1200, w=300, h=2400, kind='none'},
 }
 
+-- sogas que cuelgan de la verga baja de cada palo (y=-430) y del estay que va del uno al otro
+L.bars = {{x=9400, y=-220}, {x=9700, y=-220}, {x=10540, y=-220}}
+L.maromas = {{a={9454, -430}, b={10000, -418}, bars={2}}}
+
 L.start = {x=140, y=566}
 L.checkpoints = {
   {x=140,  y=566},
@@ -109,5 +114,7 @@ row(6940, 450, 2, 60); row(7200, 360, 2, 60); row(7460, 260, 2, 60); row(7800, 2
 row(8900, -20, 4, 70); row(9130, -150, 2, 60); row(10100, -20, 4, 70); row(10730, -150, 2, 60); row(11300, -20, 4, 70)
 row(12400, -20, 4, 70); row(13100, -20, 4, 70); row(13750, -20, 3, 70); row(14030, -140, 2, 60); row(14270, -250, 2, 60); row(14510, -360, 2, 60)
 
-L.hints = {}
+L.hints = {
+  {x=9060, y=-60, txt='Salta a las sogas que cuelgan de la verga: balancéate y suéltate con SALTO'},
+}
 return L

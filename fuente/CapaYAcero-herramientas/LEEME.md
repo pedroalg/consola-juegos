@@ -557,3 +557,12 @@ Pedro: «Ve metiendo los nuevos movimientos en los siguientes capítulos» (y qu
 - Capítulo 4 (`toledo.lua`): `L.soltura`; dos toldos de lona en la calle en lugar de los balcones de volver a subir; tirolina del balcón de 12480 a la puerta de la forja. No se ponen toldos en la plaza: la tarasca la cruza entera.
 - Capítulo 5 (`camino.lua`): `L.soltura`; tres ramas de encina para subir a las peñas de los tiradores y un toldo en la venta.
 - En cap4.bot y cap5.bot, si Montiel está en un asidero se ocupa `SO.bot`.
+
+## 2.60
+- Los movimientos de soltura llegan a los capítulos 6 a 9 (`L.soltura = true` en arenal, carcel, galeon y nivel4).
+- Capítulo 6 (arenal.lua): dos toldos de lona en el mercado (`L.toldos`) y un aviso al empezar.
+- Capítulo 7 (carcel.lua): cuatro barrotes de hierro rígidos en la cocina (`L.bars` con `piece='iron'`) y su aviso.
+- Capítulo 8 (galeon.lua): tres sogas en la cubierta alta, una colgada de una maroma (`L.maromas`) tendida de la verga al mamparo, y su aviso.
+- Capítulo 9 (nivel4.lua): solo los movimientos (no tiene historia, así que solturaP no dibuja piezas allí).
+- cap6, cap7 y cap8: el autómata cede a `soltura.bot` mientras cuelga. cap8.bot: si queda un enemigo de la tanda atrás, vuelve a por él aunque se aleje de la reja (`C.botGate`); antes se quedaba dando vueltas bajo el fuego del marinero.
+- Autómata: capítulos 6, 7 y 9 sin muertes; capítulo 8 entre 0 y 1 muerte en cuatro semillas (igual que antes de los cambios).

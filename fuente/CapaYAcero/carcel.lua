@@ -6,6 +6,7 @@
 local L = {}
 L.theme = 'carcel'
 L.story = 'cap7'
+L.soltura = true              -- movimientos de soltura.lua (2.60): barras de hierro sobre la ronda de la cocina, caer sobre un portero
 L.heavy = true
 L.stealth = true               -- porteros de ronda (watch) y velas que se apagan
 L.outro = 'Continuará en el capítulo 8: Tres meses tarde'
@@ -61,6 +62,9 @@ L.solids = {
   wall(17300), gate(17300, false, {lever='c7_mon', name='g_mon'}),
   {x=18000, y=-900, w=300, h=2400, kind='pwall'},
 }
+
+-- barras de hierro del techo de la cocina: se pasa colgado por encima de la ronda
+L.bars = {{x=6880, y=290, rigid=true, piece='iron'}, {x=7190, y=290, rigid=true, piece='iron'}, {x=7500, y=290, rigid=true, piece='iron'}, {x=7810, y=290, rigid=true, piece='iron'}}
 
 -- velas (candle): se apagan de un tajo; cap7.lua las dibuja y dice qué alumbran
 L.levers = {
@@ -118,5 +122,7 @@ row(6400, 480, 3, 70); row(7200, 480, 3, 70); row(8000, 480, 3, 70); row(8960, 4
 row(9650, 180, 4, 70); row(10490, 40, 2, 60); row(11000, 180, 2, 60); row(11400, 180, 4, 70); row(12200, 180, 4, 70)
 row(12850, 250, 2, 60); row(13050, 320, 2, 60); row(13250, 400, 2, 60); row(13600, 480, 4, 70); row(15600, 480, 4, 70); row(17400, 480, 3, 60)
 
-L.hints = {}
+L.hints = {
+  {x=6560, y=340, txt='Salta a la barra de hierro: Montiel se cuelga solo y pasa por encima de la ronda.\nSALTO para lanzarte a la siguiente; si caes sobre un portero, lo derribas'},
+}
 return L

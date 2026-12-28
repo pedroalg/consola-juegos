@@ -260,6 +260,7 @@ end
 
 ---------------------------------------------------------------- autómata de pruebas
 function C.bot(G, I)
+  if G.p.bar or G.p.barLast or G.p.zip or G.p.shim then return require('soltura').bot(G, I) end
   local p = G.p
   if p.dead then return false end
   local pcx, feet = p.x + p.w/2, p.y + p.h
@@ -273,7 +274,7 @@ function C.bot(G, I)
   end
   -- ante una reja cerrada: a por el que quede, o esperar a la tanda
   for _, g in ipairs(G.L.solids) do
-    if g.kind == 'gate' and g.zone and not g.gone and g.x - pcx > 0 and g.x - pcx < 260 and abs(g.y + g.h - feet) < 140 then
+    if g.kind == 'gate' and g.zone and not g.gone and g.x - pcx > 0 and (g.x - pcx < 260 or C.botGate == g) and abs(g.y + g.h - feet) < 140 then
       local best
       for _, e in ipairs(G.enemies) do
         if e.state ~= 'dead' and abs(e.y + e.h - (g.y + g.h)) < 100 and e.x < g.x and e.x > g.x - 1500 then
@@ -281,6 +282,7 @@ function C.bot(G, I)
           if not best or abs(d) < abs(best) then best = d end
         end
       end
+      C.botGate = best and g or nil   -- si queda alguno atrás, vuelve a por él aunque se aleje de la reja
       if not best then I.mx = -1; I.jump = false; return pcx > g.x - 200 end
       if abs(best) > 120 then I.mx = best > 0 and 1 or -1; I.jump = false; return true end
       return false
