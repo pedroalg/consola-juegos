@@ -15,6 +15,8 @@ local progreso = { solo = {}, dobles = {} }
 local aviso, menu = nil, false
 local esc, ox, oy, lado = 1, 0, 0, 84
 local reloj = 0
+local vert, VH = false, 1280       -- de pie, menús y botones usan un lienzo propio de 720 x VH dentro del área segura
+local ve_, vx, vy = 1, 0, 0       -- escala y rincón de ese lienzo
 local A = {}
 
 local CAPITULOS = { "Espejos", "Mezclas", "Prismas", "Lentes" }
@@ -113,6 +115,12 @@ end
 
 -- Los del lateral solo salen al jugar con el dedo; con teclas o mando sale la chuleta.
 local function lateral()
+  if vert then
+    for i, v in ipairs { { "Pista", "pista" }, { "Deshacer", "deshace" }, { "Reiniciar", "reinicia" }, { "Menú", "menu" } } do
+      boton(48 + (i - 1) * 168, VH - 180, 120, 120, v[1], function() if v[2] == "menu" then menu = true; foco = 1 else haz(v[2]) end end, { icono = v[2] })
+    end
+    return
+  end
   local x, s = 1184 - lado / 2, lado + 14
   local y = 150
   for _, v in ipairs { { "Pista", "pista" }, { "Deshacer", "deshace" }, { "Reiniciar", "reinicia" } } do
@@ -122,9 +130,44 @@ local function lateral()
   boton(x, y, lado, lado, "Menú", function() menu = true; foco = 1 end, { icono = "menu" })
 end
 
+local function botonesVertical()
+  if pantalla == "titulo" then
+    local y = VH - 452
+    boton(60, y, 600, 100, "Jugar solo", function() entra("solo") end)
+    boton(60, y + 112, 600, 100, "A dobles en este aparato", function() entra("aqui") end)
+    boton(60, y + 224, 600, 100, "Con la otra consola", function()
+      if R.listo() then entra("red"); R.pon(true) else di(R.motivo()) end
+    end, { sub = R.motivo(), brilla = R.otro })
+    boton(60, y + 336, 600, 88, "Cómo funciona la luz", function() ve("ayuda") end)
+  elseif pantalla == "ayuda" then boton(60, VH - 100, 600, 84, "Volver", function() ve("titulo") end)
+  elseif pantalla == "mapa" then
+    local l = J.lista(modo)
+    local paso = modo == "solo" and math.min(260, (VH - 230) / 4) or 150
+    for i in ipairs(l) do
+      local x, y = 24 + (i - 1) % 6 * 113, 150 + math.floor((i - 1) / 6) * paso
+      if modo == "solo" then y = y + 48 end
+      boton(x, y, 107, modo == "solo" and math.min(paso - 60, 130) or 126, tostring(i), function() haz("nivel", i) end, { nivel = i })
+    end
+    boton(60, VH - 100, 600, 84, "Portada", aTitulo)
+  elseif pantalla == "juego" then
+    if menu then
+      local y = VH / 2 - 150
+      boton(90, y, 540, 100, "Seguir", function() menu = false end)
+      boton(90, y + 116, 540, 100, "Reiniciar", function() haz("reinicia") end)
+      boton(90, y + 232, 540, 100, "Elegir nivel", function() haz("mapa") end)
+    elseif J.hecho then
+      if J.t - J.tfin > .9 then
+        boton(90, VH - 236, 540, 100, J.num < #J.lista(modo) and "Siguiente" or "Niveles", siguiente)
+        boton(90, VH - 122, 540, 100, "Repetir", function() haz("reinicia") end)
+      end
+    elseif entrada == "tactil" then lateral() end
+  end
+end
+
 local function hazBotones()
   botones = {}
-  if pantalla == "titulo" then
+  if vert then botonesVertical()
+  elseif pantalla == "titulo" then
     boton(90, 296, 390, 76, "Jugar solo", function() entra("solo") end)
     boton(90, 384, 390, 76, "A dobles en este aparato", function() entra("aqui") end)
     boton(90, 472, 390, 76, "Con la otra consola", function()
@@ -177,6 +220,11 @@ local function medidas()
   local w, h = g.getDimensions()
   esc = math.min(w / W, h / H)
   ox, oy = (w - W * esc) / 2, (h - H * esc) / 2
+  vert = h > w * 1.15
+  if vert then
+    local ax, ay, aw, ah = love.window.getSafeArea()
+    ve_ = math.min(aw / 720, ah / 1180, .9); VH = ah / ve_; vx, vy = ax + (aw - 720 * ve_) / 2, ay
+  end
   local u = math.min(math.min(w, h) / 100, 4.2)
   lado = math.max(72, math.min(96, 16 * u / esc)) -- botones limitados para que en iPad no sean enormes
 end
@@ -199,7 +247,7 @@ local function dibujaBoton(b, i)
     local v = progreso[grupo()][b.nivel]
     D.losa(b.x, b.y, b.w, b.h, f and 1.25 or v and 1.1 or .8)
     D.fuente(44); D.texto(b.texto, b.x, b.y + 10, b.w, "center", v and 1 or .85)
-    for k = 1, 3 do D.concha(b.x + b.w / 2 + (k - 2) * 31, b.y + 88, 12, (v or 0) >= k) end
+    for k = 1, 3 do D.concha(b.x + b.w / 2 + (k - 2) * b.w * .23, b.y + 88, 12, (v or 0) >= k) end
   elseif b.icono then
     local cx, cy, r = b.x + b.w / 2, b.y + b.h / 2, b.w / 2
     D.ojo(cx, cy, b.w)
@@ -209,14 +257,32 @@ local function dibujaBoton(b, i)
     D.tabla(b.x, b.y, b.w, b.h, f and 1.35 or 1)
     if b.brilla then g.setColor(1, .85, .4, .5 + .5 * math.sin(reloj * 5)); g.setLineWidth(5); g.rectangle("line", b.x, b.y, b.w, b.h, 14) end
     if b.sub then
-      D.fuente(27); D.texto(b.texto, b.x, b.y + 4, b.w, "center")
-      D.fuente(18); D.texto(b.sub, b.x + 20, b.y + 41, b.w - 40, "center", .8)
-    else local fu = D.fuente(29); D.texto(b.texto, b.x, b.y + (b.h - fu:getHeight()) / 2, b.w, "center") end
+      D.fuente(vert and 34 or 27); D.texto(b.texto, b.x, b.y + (vert and 6 or 4), b.w, "center")
+      D.fuente(vert and 24 or 18); D.texto(b.sub, b.x + 20, b.y + (vert and 54 or 41), b.w - 40, "center", .8)
+    else local fu = D.fuente(vert and 36 or 29); D.texto(b.texto, b.x, b.y + (b.h - fu:getHeight()) / 2, b.w, "center") end
   end
   if f then g.setColor(1, .9, .55); g.setLineWidth(4); g.rectangle("line", b.x - 3, b.y - 3, b.w + 6, b.h + 6, 14) end
 end
 
+-- Oscurece poco a poco hacia abajo para que se lean título y botones sobre la lámina
+local sombra
+local function sombraAbajo(y)
+  if not sombra then sombra = g.newMesh({ { 0, 0, 0, 0, 0, .03, .09, 0 }, { 1, 0, 0, 0, 0, .03, .09, 0 }, { 1, 1, 0, 0, 0, .03, .09, .8 }, { 0, 1, 0, 0, 0, .03, .09, .8 } }, "fan", "static") end
+  local w, h = g.getDimensions()
+  local x, abajo = -vx / ve_, (h - vy) / ve_
+  g.setColor(1, 1, 1); g.draw(sombra, x, y, 0, w / ve_, 260)
+  g.setColor(0, .03, .09, .8); g.rectangle("fill", x, y + 260, w / ve_, math.max(0, abajo - y - 260))
+end
+
 local function dibujaTitulo()
+  if vert then
+    local y = VH - 700
+    sombraAbajo(y - 60)
+    D.fuente(150); D.texto("Faro", 0, y - 12, 720, "center")
+    D.fuente(30); D.texto("Gira los espejos y lleva la luz a los barcos", 10, y + 188, 700, "center")
+    D.fuente(20); D.texto(require "version", 560, 20, 140, "right", .7)
+    return
+  end
   D.fuente(140); D.texto("Faro", 88, 58, 460, "left")
   D.fuente(24); D.texto("Gira los espejos y lleva la luz a los barcos", 94, 232, 500, "left", .85)
   D.fuente(20); D.texto(require "version", 94, 672, 200, "left", .6)
@@ -230,11 +296,44 @@ end
 
 local function dibujaFondo()
   local w, h = g.getDimensions()
-  if pantalla == "titulo" then D.fondo("portada", w, h, 1, 1)
+  if pantalla == "titulo" then D.fondo("portada", w, h, vert and .93 or 1, 1)
   else D.fondo(mar(), w, h, .5, pantalla == "juego" and 1 or .7, reloj) end
 end
 
+A.filas = {
+  { { k = "espejo" }, "Espejo: dobla la luz. Refleja por las dos caras." },
+  { { k = "medio" }, "Espejo calado: la dobla y también la deja pasar." },
+  { { k = "prisma" }, "Prisma: lo blanco entra por su cara blanca y sale en tres. Al revés, junta." },
+  { { k = "lente", o = 0 }, "Lente: junta lo que le llega y lo saca por la flecha." },
+  { { k = "vidrio", c = 2 }, "Vidrio: solo deja pasar su color." },
+  { { k = "barco", c = 5 }, "Barco: pide justo el color de su vela, ni más ni menos." },
+  { { k = "gaviota" }, "Gaviota: está dormida. Que no le dé la luz." },
+  { { k = "faro", c = 1, o = 0 }, "Faro: si tiene flechas alrededor, también se gira." },
+}
+
 local function dibujaAyuda()
+  if vert then
+    D.fuente(44); D.texto("Cómo funciona la luz", 100, 12, 600, "center")
+    D.fuente(25); D.texto("Al juntar luces, el color se aclara. No es como la pintura.", 40, 92, 640, "center", .85)
+    for i, m in ipairs { { 1, 2 }, { 1, 4 }, { 2, 4 }, { 3, 4 } } do
+      local x, y = 24 + (i - 1) % 2 * 342, 168 + math.floor((i - 1) / 2) * 146
+      g.setColor(0, .02, .07, .6); g.rectangle("fill", x, y, 330, 134, 16)
+      for k = 1, 2 do D.color(m[k], .9); g.circle("fill", x + (k == 1 and 52 or 146), y + 48, 27) end
+      D.color(m[1] + m[2]); g.circle("fill", x + 264, y + 48, 34)
+      D.fuente(34); D.texto("+", x + 72, y + 24, 54, "center"); D.texto("=", x + 178, y + 24, 54, "center")
+      D.marcas(m[1] + m[2], m[1] + m[2], x + 264, y + 108, 9)
+      D.fuente(25); D.texto(({ "Amarillo", "Rosa", "Turquesa", "Blanco" })[i], x + 26, y + 86, 190, "left", .9)
+    end
+    local paso = math.min(108, (VH - 110 - 470) / 8)
+    for i, f in ipairs(A.filas) do
+      local y = 470 + (i - .5) * paso
+      f[1].o = f[1].o or 0; f[1].ang = f[1].o; f[1].x = 1
+      D.pieza(f[1], 66, y, math.min(76, paso - 4), 0, reloj)
+      local fu = D.fuente(24); local _, l = fu:getWrap(f[2], 580)
+      D.texto(f[2], 122, y - #l * fu:getHeight() / 2, 580, "left")
+    end
+    return
+  end
   D.fuente(48); D.texto("Cómo funciona la luz", 130, 26, 700, "left")
   D.fuente(26); D.texto("Al juntar luces, el color se aclara. No es como la pintura.", 130, 92, 900, "left", .85)
   for i, m in ipairs { { 1, 2 }, { 1, 4 }, { 2, 4 }, { 3, 4 } } do
@@ -246,16 +345,7 @@ local function dibujaAyuda()
     D.marcas(m[1] + m[2], m[1] + m[2], x + 222, y + 122, 9)
     D.fuente(24); D.texto(({ "Amarillo", "Rosa", "Turquesa", "Blanco" })[i], x + 24, y + 104, 150, "left", .9)
   end
-  local filas = {
-    { { k = "espejo" }, "Espejo: dobla la luz. Refleja por las dos caras." },
-    { { k = "medio" }, "Espejo calado: la dobla y también la deja pasar." },
-    { { k = "prisma" }, "Prisma: lo blanco entra por su cara blanca y sale en tres. Al revés, junta." },
-    { { k = "lente", o = 0 }, "Lente: junta lo que le llega y lo saca por la flecha." },
-    { { k = "vidrio", c = 2 }, "Vidrio: solo deja pasar su color." },
-    { { k = "barco", c = 5 }, "Barco: pide justo el color de su vela, ni más ni menos." },
-    { { k = "gaviota" }, "Gaviota: está dormida. Que no le dé la luz." },
-    { { k = "faro", c = 1, o = 0 }, "Faro: si tiene flechas alrededor, también se gira." },
-  }
+  local filas = A.filas
   for i, f in ipairs(filas) do
     local x, y = 110 + ((i - 1) % 2) * 610, 362 + math.floor((i - 1) / 2) * 96
     f[1].o = f[1].o or 0; f[1].ang = f[1].o; f[1].x = 1
@@ -264,20 +354,32 @@ local function dibujaAyuda()
   end
 end
 
+function A.quien()                -- quién gira qué, a dobles
+  local t = "Cada uno gira las piezas de su color: las redondas y rojas son de uno, y las cuadradas y azules, del otro. Las que no llevan color, de los dos."
+  if modo == "red" then
+    t = t .. "\n\n" .. (R.activa() and "Tú llevas las " .. (R.yo() == 1 and "rojas y redondas" or "azules y cuadradas") .. ". Si tocas una de " .. R.nombre() .. ", se la señalas."
+      or "Esperando a que la otra consola elija también «Con la otra consola». Mientras, puedes practicar.")
+  elseif entrada == "tactil" then t = t .. "\n\nCon el dedo podéis tocar los dos a la vez."
+  else t = t .. "\n\nUno: WASD y espacio. Otro: flechas e Intro, o un mando. Con dos mandos, uno cada uno." end
+  return t
+end
+
 local function dibujaMapa()
+  if vert then
+    D.fuente(48); D.texto(modo == "solo" and "Elige nivel" or modo == "aqui" and "A dobles aquí" or "Dos consolas", 100, 12, 560, "center")
+    if modo == "solo" then
+      local paso = math.min(260, (VH - 230) / 4)
+      for i, c in ipairs(CAPITULOS) do D.fuente(32); D.texto(c, 28, 146 + (i - 1) * paso, 500, "left", .9) end
+    else D.fuente(28); D.texto(A.quien(), 40, 480, 640, "center", .95) end
+    return
+  end
   D.fuente(48)
   D.texto(modo == "solo" and "Elige nivel" or modo == "aqui" and "A dobles aquí" or "Dos consolas", 130, 26, 700, "left")
   if modo == "solo" then
     for i, c in ipairs(CAPITULOS) do D.fuente(32); D.texto(c, 40, 130 + (i - 1) * 138 + 36, 230, "right", .75) end
   else
     D.fuente(26)
-    local t = "Cada uno gira las piezas de su color: las redondas y rojas son de uno, y las cuadradas y azules, del otro. Las que no llevan color, de los dos."
-    if modo == "red" then
-      t = t .. "\n\n" .. (R.activa() and "Tú llevas las " .. (R.yo() == 1 and "rojas y redondas" or "azules y cuadradas") .. ". Si tocas una de " .. R.nombre() .. ", se la señalas."
-        or "Esperando a que la otra consola elija también «Con la otra consola». Mientras, puedes practicar.")
-    elseif entrada == "tactil" then t = t .. "\n\nCon el dedo podéis tocar los dos a la vez."
-    else t = t .. "\n\nUno: WASD y espacio. Otro: flechas e Intro, o un mando. Con dos mandos, uno cada uno." end
-    D.texto(t, 90, 430, 1100, "center", .95)
+    D.texto(A.quien(), 90, 430, 1100, "center", .95)
   end
 end
 
@@ -292,6 +394,31 @@ local function chuleta()
   end
 end
 
+-- Lo que rodea al tablero con el aparato de pie: el tablero queda en una franja en el centro.
+local function lienzo(v) g.pop(); g.push(); if v then g.translate(vx, vy); g.scale(ve_) else g.translate(ox, oy); g.scale(esc) end end
+function A.rotulosVertical()
+  lienzo(true)
+  local abajo = (oy + H * esc - vy) / ve_          -- donde acaba el tablero
+  if menu then
+    D.gris(0, .7); g.rectangle("fill", -2000, -2000, 6000, 6000)
+    D.fuente(76); D.texto("Menú", 0, VH / 2 - 290, 720, "center", 1)
+    return
+  end
+  D.fuente(40); D.texto(J.num .. ". " .. J.def.nombre, 100, 14, 590, "center")
+  D.fuente(28); D.texto("Giros " .. J.toques .. "  ·  mejor " .. J.def.toques, 100, 78, 590, "center", .9)
+  if modo == "red" and R.activa() then
+    g.setColor(D.DUENO[R.yo()]); D.fuente(30); g.printf("Llevas las " .. (R.yo() == 1 and "rojas" or "azules"), 0, 134, 720, "center")
+  end
+  if J.hecho then
+    if J.t - J.tfin > .9 then
+      for k = 1, 3 do D.concha(360 + (k - 2) * 90, 180, 36, J.conchas >= k) end
+      D.fuente(50); D.texto("¡Todos a salvo!", 0, 226, 720, "center", 1)
+      D.fuente(28)
+      D.texto(J.conchas == 3 and "Con menos giros es imposible" or J.ayudado and "Con pista, dos conchas como mucho" or "Se puede con " .. J.def.toques .. " giros", 20, 300, 680, "center", .85)
+    end
+  elseif J.def.texto then D.fuente(30); D.texto(J.def.texto, 40, abajo + 16, 640, "center") end
+end
+
 local function dibujaJuego()
   local dobles = modo ~= "solo"
   local cur = {}
@@ -303,6 +430,7 @@ local function dibujaJuego()
   if R.activa() and R.cursor then cur[#cur + 1] = { i = R.cursor, q = 3 - R.yo(), a = .6 } end
   D.tablero(J, { dobles = dobles, cursores = cur })
 
+  if vert then return A.rotulosVertical() end
   D.fuente(34); D.texto(J.num .. ". " .. J.def.nombre, 160, 20, 460, "left")
   local quienes = modo == "red" and R.activa() and ("Llevas las " .. (R.yo() == 1 and "rojas" or "azules")) or ""
   if quienes ~= "" then g.setColor(D.DUENO[R.yo()]); D.fuente(26); g.printf(quienes, 560, 25, 260, "center") end
@@ -329,11 +457,18 @@ end
 function love.draw()
   medidas()
   dibujaFondo()
-  g.push(); g.translate(ox, oy); g.scale(esc)
+  g.push(); lienzo(vert and pantalla ~= "juego")
   if pantalla == "titulo" then dibujaTitulo() elseif pantalla == "ayuda" then dibujaAyuda()
   elseif pantalla == "mapa" then dibujaMapa() elseif pantalla == "juego" then dibujaJuego() end
+  if vert then lienzo(true) end
   for i, b in ipairs(botones) do dibujaBoton(b, i) end
-  if aviso then
+  if aviso and vert then
+    local fu = D.fuente(30)
+    local _, l = fu:getWrap(aviso.texto, 580)
+    local a, y = math.min(1, aviso.t * 2), pantalla == "titulo" and 130 or 110
+    D.gris(.95, a); g.rectangle("fill", 40, y, 640, #l * fu:getHeight() + 28, 29)
+    D.gris(.1, a); g.printf(aviso.texto, 70, y + 14, 580, "center")
+  elseif aviso then
     local fu = D.fuente(28)
     local w = fu:getWidth(aviso.texto) + 60
     local a = math.min(1, aviso.t * 2)
@@ -377,9 +512,11 @@ end
 -- Dedo y ratón
 local function pulsa(x, y)
   entrada = "tactil"
+  local bx, by = (x - ox) / esc, (y - oy) / esc
+  if vert then bx, by = (x - vx) / ve_, (y - vy) / ve_ end
   x, y = (x - ox) / esc, (y - oy) / esc
   for _, b in ipairs(botones) do
-    if x >= b.x - 6 and x <= b.x + b.w + 6 and y >= b.y - 6 and y <= b.y + b.h + 6 then S.toca("mueve"); b.fn(); hazBotones(); return end
+    if bx >= b.x - 6 and bx <= b.x + b.w + 6 and by >= b.y - 6 and by <= b.y + b.h + 6 then S.toca("mueve"); b.fn(); hazBotones(); return end
   end
   if enTablero() then
     -- La pieza más cercana al dedo, con algo de margen
