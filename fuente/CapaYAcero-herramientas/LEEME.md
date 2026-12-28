@@ -457,3 +457,7 @@ Coste real en ElevenLabs: 4.866 créditos (4 fondos a 60, 1 hoja a 337, 5 person
 - Correr y trote: un ciclo exacto de la hoja por cada 2π de `runPh` (ciclo medido en el vídeo: 23 y 16 fotogramas).
 - Flojos, por si se rehacen: el barrido salió de cabeza (el juego lo pide con los pies por delante), el tajo en el aire solo tiene dos fotogramas buenos, colgado usa una mano arriba con los pies «en el suelo», la voltereta es el fotograma encogido girado por código, cuerda y pared reutilizan colgado y caída.
 - Coste: 4 clips a 1.060 y 6 a 2.121 créditos (se acabó el descuento) = 16.966.
+
+## 2.46
+- Pedro (28-12): la animación pintada por fotogramas se ve «más torpona» que el muñeco articulado. Se vuelve al articulado en todo el juego. Causas: pocos fotogramas por gesto, sin transición entre hojas, no reacciona al juego (inclinación, capa, zancada), ritmo de vídeo lento comprimido, la figura tiembla entre fotogramas.
+- `film.lua` y `film_datos.lua` quedan guardados en herramientas/animacion/juego/ y las hojas se regeneran con `animacion.py` desde los clips de /mnt/project-files/capa-y-acero/animacion/. No volver a proponer este sistema para el movimiento.
