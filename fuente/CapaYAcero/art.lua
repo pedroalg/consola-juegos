@@ -813,7 +813,7 @@ end
 local function wrap(d) return (d + pi) % (2*pi) - pi end   -- por el camino corto: la espada arma el golpe por detrás
 -- qué gesto es: cuando cambia, las posturas exactas (golpes) reparten el salto en unas centésimas
 local function gesture(e)
-  if e.kind == 'hero' then return e.atk or ((e.finT or 0) > 0 and 'fin') or ((e.rollT or 0) > 0 and 'roll') or (e.bar and 'bar') or (e.wr and 'wr') or (e.vrun and 'vrun') or (e.tap and 'tap') or ((e.parryT or 0) > 0 and 'parry') or ((e.flipT or 0) > 0 and 'flip') or 'libre' end
+  if e.kind == 'hero' then return e.atk or ((e.finT or 0) > 0 and 'fin') or ((e.rollT or 0) > 0 and 'roll') or (e.bar and 'bar') or (e.wr and 'wr') or (e.vrun and 'vrun') or (e.tap and 'tap') or (e.zip and 'zip') or (e.shim and 'shim') or ((e.parryT or 0) > 0 and 'parry') or ((e.flipT or 0) > 0 and 'flip') or 'libre' end
   return e.state
 end
 function A.animate(e, dt)

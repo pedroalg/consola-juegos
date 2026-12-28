@@ -24,6 +24,7 @@ C.on = {
   end,
 }
 function C.setup(G, E)
+  K.sheet('toldos')                                           -- la lona pintada del capítulo 4
   G.night = false; G.dusk = nil
   C.t, C.run, C.done, C.backT, C.best, C.n, C.showT, C.dir = 0, false, false, nil, 0, 0, 0, nil
   for _, z in ipairs(L.tapices or {}) do z.tear = nil end
@@ -57,6 +58,15 @@ function C.bot(G, I)
     elseif p.vrun and p.vrun.t > 0.24 then I.jumpP = true; C.dir = -p.vrun.d end
     return true
   end
+  if p.zip or p.shim then return true end
+  if cx > 11240 and cx < 12330 and (p.ground or true) then      -- los toldos: se deja caer y apunta al centro del que tiene delante
+    if p.ground then return true end
+    local tx
+    for _, z in ipairs(L.toldos) do if z.x + z.w > cx - 40 and not tx then tx = z.x + z.w/2 end end
+    if p.y < 560 and cx > 12000 then tx = nil end               -- del último, al tejado
+    if tx and p.vy > -200 then I.mx = cx < tx - 25 and 1 or (cx > tx + 25 and -1 or 0) end
+    return true
+  end
   if p.tap then
     if p.y > p.tap.z.y + p.tap.z.h - 230 then I.jumpP = true end
     return true
@@ -73,6 +83,7 @@ function C.bot(G, I)
     local near = false                                         -- segundo salto solo si no hay nada donde agarrarse
     for _, b in ipairs(L.bars) do if b.x > cx-20 and b.x < cx+260 and b.y > p.y-60 then near = true end end
     for _, z in ipairs(L.tapices or {}) do if z.x+z.w > cx and z.x < cx+420 then near = true end end
+    for _, z in ipairs(L.cornisas or {}) do if z[2] > cx and z[1] < cx+300 then near = true end end
     for _, s in ipairs(L.solids) do if cx+120 > s.x and cx < s.x+s.w and s.y >= p.y+p.h-6 and s.y < p.y+p.h+260 then near = true end end
     if not near then I.jumpP = true end
   end
@@ -82,22 +93,19 @@ end
 ---------------------------------------------------------------- dibujo propio
 -- maromas tendidas entre edificios, de las que cuelgan las sogas: {x, y} de cada amarre y las sogas (L.bars) que lleva
 local LINES = {
-  {a={2960, 130}, b={4215, 110}, bars={1, 2, 3}},
-  {a={6470, 150}, b={7190, 120}, bars={4, 5}},
-  {a={7890, 60},  b={8345, 0},   bars={6}},
+  {a={2960, 130}, b={4215, 110}, bars={3, 4, 5}},
+  {a={6470, 150}, b={7190, 120}, bars={8, 9}},
+  {a={7890, 60},  b={8345, 0},   bars={12}},
 }
 local WOOD = {0.36, 0.25, 0.16}
 
--- detrás de todo: las casas claras por cuya fachada se corre, y la sombra de Montiel sobre ellas
+-- detrás de todo: las casas de cuya fachada salen los palos
 function C.back(G, E, t, A)
   local lg = love.graphics
   local v = K.view
   K.shade, K.depth, K.haze = 0.74, 0.05, {0.2, 0.1, 0.24}
-  for i, z in ipairs(L.runwalls or {}) do
+  for i, z in ipairs(L.casas or {}) do
     if z.x < v.x1 and z.x+z.w > v.x0 then K.house(z.x, z.y - 46 + 1500, z.w, 1500, 40 + i*7, i == 2 and 'plaster2' or 'plaster1') end
-  end
-  if G.p.wr then
-    lg.push(); lg.translate(13, 17); A.fighter(G.p, 'flat', {0.05, 0.03, 0.1, 0.45}); lg.pop()
   end
   lg.setColor(1, 1, 1); lg.setLineWidth(1)
 end
@@ -124,8 +132,64 @@ function C.draw(G, E, t, A, x0, x1)
       K.ropeLine(px, py, ln.b[1], ln.b[2], 11, 0.8)
     end
   end
+  for _, z in ipairs(L.cornisas or {}) do                       -- la cornisa de la que se cuelga
+    if on(z[1], z[2]) then
+      lg.setColor(0.03, 0.02, 0.06, 0.4); lg.rectangle('fill', z[1] - 10, z[3] + 12, z[2] - z[1] + 20, 10)
+      K.shade = 1.05; K.cornice(z[1] - 14, z[3] - 5, z[2] - z[1] + 28); K.shade = 0.9
+    end
+  end
+  for _, z in ipairs(L.toldos or {}) do                         -- toldos de lona: se hunden y devuelven el salto
+    if on(z.x - 60, z.x + z.w + 60) then
+      local b = K.box and K.box.awning
+      local k = (z.t or 0)/0.4
+      local dip = k > 0 and math.sin(k*math.pi)*14*(k > 0.5 and 1 or -0.5) or 0
+      if b then
+        if not C.awnQ then local iw, ih = K.img.awning:getDimensions(); C.awnQ = lg.newQuad(b[1], b[2], b[3], b[4]*0.5, iw, ih) end
+        local w = z.w + 34
+        local sx = w/b[3]
+        local x, y = z.x - 17, z.y - b[4]*0.2*sx
+        K.ropeLine(x + 6, y + 6, x - 34, y - 78, 5, 0.9); K.ropeLine(x + w - 6, y + 6, x + w + 34, y - 78, 5, 0.9)
+        lg.setColor(1, 1, 1); lg.draw(K.img.awning, C.awnQ, x, y + dip*0.4, 0, sx, sx*1.25*(1 + dip/90))
+      else
+        lg.setColor(0.72, 0.2, 0.16); lg.polygon('fill', z.x - 12, z.y, z.x + z.w + 12, z.y, z.x + z.w, z.y + 26 + dip, z.x, z.y + 26 + dip)
+      end
+    end
+  end
+  for _, z in ipairs(L.tiros or {}) do                          -- tirolina: dos postes y la maroma tensa; la espada va cruzada encima
+    if on(z[1] - 40, z[3] + 40) then
+      for q = 1, 3, 2 do
+        local x, y = z[q], z[q+1]
+        local base = q == 1 and 190 or 600
+        K.fill('wood', x - 8, y - 14, 16, base - y + 14, WOOD, 0.95, x - 8, 0, 256)
+        lg.setColor(0, 0, 0, 0.3); lg.rectangle('fill', x + 3, y - 14, 5, base - y + 14)
+        lg.setColor(0.2, 0.15, 0.1); lg.circle('fill', x, y, 7)
+      end
+      K.ropeLine(z[1], z[2], z[3], z[4], 10, 1.05)
+      local w = G.p.zip
+      if w and w.z == z then
+        local hx, hy = G.p.x + G.p.w/2, G.p.y - 24 - w.ey*math.max(0, 1 - w.t/0.1)
+        local sl = math.atan2(z[4]-z[2], z[3]-z[1])
+        lg.push(); lg.translate(hx, hy - 3); lg.rotate(sl - 1.35)
+        lg.setColor(0.25, 0.25, 0.3); lg.setLineWidth(4); lg.line(-30, 0, 34, 0)
+        lg.setColor(0.9, 0.93, 1); lg.setLineWidth(2.2); lg.line(-30, 0, 34, 0)
+        lg.setColor(0.88, 0.66, 0.26); lg.circle('fill', -30, 0, 4.5)
+        lg.pop()
+      end
+    end
+  end
   for _, b in ipairs(L.bars or {}) do
-    if on(b.x - 260, b.x + 260) then
+    if b.rigid and on(b.x - 80, b.x + 80) then
+      -- palo que sale de la fachada: el madero viene de la pared hacia fuera, con su jabalcón de hierro y su sombra
+      local x, y = b.x, b.y
+      lg.setColor(0.03, 0.02, 0.06, 0.4); lg.polygon('fill', x-34, y-2, x-6, y+16, x+20, y+16, x-8, y-2)
+      lg.setColor(0.12, 0.1, 0.1); lg.setLineWidth(4); lg.line(x-30, y+26, x-8, y+6)
+      lg.setColor(0.23, 0.15, 0.09); lg.polygon('fill', x-36, y-24, x-22, y-30, x+2, y-11, x-4, y+10, x-12, y+10)
+      lg.setColor(0.4, 0.27, 0.15); lg.polygon('fill', x-36, y-24, x-22, y-30, x+2, y-11, x-10, y-8)
+      lg.setColor(0.3, 0.2, 0.11); lg.circle('fill', x, y, 11.5)
+      lg.setColor(0.62, 0.45, 0.26); lg.circle('fill', x, y, 9.5)
+      lg.setColor(0.42, 0.29, 0.16); lg.setLineWidth(1.4); lg.circle('line', x, y, 6); lg.circle('line', x, y, 2.6)
+      lg.setColor(1, 0.8, 0.55, 0.55); lg.arc('line', 'open', x, y, 10, -2.6, -0.9)
+    elseif not b.rigid and on(b.x - 260, b.x + 260) then
       local ay = b.y - SO.ROPE
       local hx, hy = SO.tip(b)
       local th = b.th or 0

@@ -776,7 +776,7 @@ local function updatePlayer(dt, I)
 
   if L.soltura then
     p.holdUp = max(0, (p.holdUp or 0) - dt); if p.holdUp > 0 then I.jump = true end
-    if p.wr or p.bar or p.vrun or p.vault or p.tap then p.airT = (p.airT or 0) + dt; p.calmT = 0; p.sheathK = 0; p.landT = 0 end
+    if p.wr or p.bar or p.vrun or p.vault or p.tap or p.zip or p.shim then p.airT = (p.airT or 0) + dt; p.calmT = 0; p.sheathK = 0; p.landT = 0 end
     if SO.step(p, I, dt, G.manos) then return end
   end
 

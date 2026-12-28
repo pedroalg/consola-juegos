@@ -526,3 +526,11 @@ Pedro: «Haz todo» a cinco mejoras de movimiento. Antes de tocar nada: el despe
 - Solo con `L.soltura`: voltereta al saltar desde la pared; giro en la soga soltando una mano (`bar.turnT`); cornisa de un tirón si viene enlazando (`hang.fast`, `climb.fast`); cada salto de muro deja volver a subir corriendo (`p.upUsed`), y así se trepa entre dos muros; vigas (`beam=true` en el sólido: 56 % de velocidad y postura de equilibrio); tapices (`L.tapices`, `p.tap`: baja a 330 px/s rasgando, SALTO suelta).
 - El recorrido ya no es gris: tema `villa` y piezas del capítulo 1. capR.lua pinta las casas del fondo por las que se corre (más claras que el resto del fondo), maromas y sogas (`LINES`), la viga y el tapiz (K.banner con su rasgón). Tres tramos nuevos al final: entre dos muros, viga y tapiz. El autómata lo acaba en 26,4 s.
 - Ojo: el LÖVE simulado de las pruebas no tiene `love.math.triangulate`.
+
+## 2.55
+Pedro: «Lo de correr por la pared no queda bien»; propuso «palos que salgan» para ir «escalando o balanceando», y a las alternativas dijo «Haz todo». La carrera por la pared del fondo se quita del recorrido (el código de `p.wr` y `L.runwalls` sigue en soltura.lua, sin usar): visto de lado parece correr en el aire. No volver a proponerla.
+- Palos: entradas de `L.bars` con `rigid=true` (la punta no cede). `L.casas` son las casas del fondo de las que salen (solo decorado).
+- Tirolina: `L.tiros = {{x0, y0, x1, y1}}`, `p.zip`. Se agarra sola al pasar bajo la maroma; acelera hasta 760 px/s; SALTO suelta.
+- Cornisa: `L.cornisas = {{x0, x1, y}}`, `p.shim`. 190 px/s mano sobre mano; al llegar al extremo se suelta; SALTO sube.
+- Toldos: `L.toldos = {{x, y, w}}` (zonas, no sólidos): rebote de 1150. Usan la lona de img/toldos.png (se carga en C.setup).
+- El recorrido tiene 10 tramos y el autómata lo acaba en 31,5 s.

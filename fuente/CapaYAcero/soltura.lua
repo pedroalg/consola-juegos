@@ -1,8 +1,11 @@
 -- Soltura: moverse por el escenario sin pararse. Solo actúa en los niveles que ponen L.soltura = true.
 --   p.wr     carrera por la pared del fondo (paneles L.runwalls = {{x, y, w, h}})
 --   p.vrun   carrera hacia arriba por un muro, unos pasos, hasta agarrar el borde
---   p.bar    colgado de una soga (L.bars = {{x, y}}, la punta en reposo): la soga cede y se balancea con él, y SALTO lo lanza
+--   p.bar    colgado de un palo que sale de la fachada (rigid=true) o de una soga (L.bars = {{x, y}}, la punta en reposo): la soga cede y se balancea con él, y SALTO lo lanza
 --   p.tap    baja por un tapiz clavando la daga (L.tapices = {{x, y, w, h}}): lo rasga y frena la caída; SALTO lo suelta
+--   p.zip    tirolina (L.tiros = {{x0, y0, x1, y1}}, cuesta abajo): pasa la espada por encima de la maroma y baja cogiendo velocidad
+--   p.shim   colgado de una cornisa de la fachada (L.cornisas = {{x0, x1, y}}): la recorre mano sobre mano; SALTO lo sube y lo suelta
+--   toldos   L.toldos = {{x, y, w}}: la lona lo devuelve hacia arriba
 --   vigas    sólidos con beam=true: se cruzan despacio, haciendo equilibrio
 --   p.vault  brinco por encima de cajas y escalones bajos, sin pulsar nada
 --   p.brio   movimientos enlazados (0 a 5): cada uno da un poco más de carrera; se pierde al pararse
@@ -17,11 +20,12 @@ M.WR_T, M.WR_V = 0.95, 480            -- cuánto dura y a qué velocidad va la c
 M.ROPE = 210                          -- largo de cada soga, del amarre a la punta
 -- dónde está ahora la punta de una soga (b.th = cuánto se ha apartado de la plomada)
 function M.tip(b)
+  if b.rigid then return b.x, b.y end                         -- un palo que sale de la fachada: no cede
   local th = b.th or 0
   return b.x + M.ROPE*sin(th), b.y - M.ROPE + M.ROPE*cos(th)
 end
 
-function M.clear(p) p.wr, p.vrun, p.bar, p.vault, p.wrLast, p.tap = nil, nil, nil, nil, nil, nil end
+function M.clear(p) p.wr, p.vrun, p.bar, p.vault, p.wrLast, p.tap, p.zip, p.shim = nil, nil, nil, nil, nil, nil, nil, nil end
 
 -- cuenta un movimiento enlazado
 function M.link(p, name)
@@ -64,8 +68,56 @@ function M.step(p, I, dt, H)
     p.brioT = (p.brioT or 0) + dt
     if p.brioT > 0.4 then p.brio, p.brioN = 0, 0 end
   else p.brioT = 0 end
-  if p.ground then p.wrLast = nil; p.upUsed = false; p.barLast = nil; p.tapLast = nil end
+  if p.ground then p.wrLast = nil; p.upUsed = false; p.barLast = nil; p.tapLast = nil; p.zipLast = nil end
   if M.beam(p) then p.brioT = 0 end                          -- en la viga va despacio, pero no pierde el hilo
+
+  ---------------------------------------------------------------- toldos
+  for _, z in ipairs(L.toldos or {}) do
+    z.t = max(0, (z.t or 0) - dt)
+    local feet = p.y + p.h
+    if not p.ground and p.vy > 60 and not (p.bar or p.zip or p.tap or p.shim or p.vault) and cx > z.x - 6 and cx < z.x + z.w + 6 and feet > z.y - 4 and feet < z.y + 30 then
+      p.y = z.y - p.h; p.vy = -1150; p.jumps = 1; p.airDash = true; p.flipT = 0; p.holdUp = 0.45; z.t = 0.4
+      p.wrLast, p.barLast, p.tapLast, p.zipLast = nil, nil, nil, nil
+      H.dust(cx, z.y, 6, 0); S.play('land', 0.5, 0.7); S.play('jump', 0.4, 0.8); M.link(p, 'toldo')
+    end
+  end
+
+  ---------------------------------------------------------------- cornisa
+  p.shimCD = max(0, (p.shimCD or 0) - dt)
+  if p.shim then
+    local w = p.shim
+    local z = w.z
+    w.t = w.t + dt
+    local v = mx*190
+    local nx = cx + v*dt
+    if I.jumpP then
+      p.shim = nil; p.shimCD = 0.4; p.vx = mx*430; p.vy = -820; p.lockT = 0.1; p.jumps = 1; p.airDash = true; p.buf = 0; p.holdUp = 0.25
+      S.play('jump', 0.4, 1.1); if w.d > 150 then M.link(p, 'cornisa') end; I.jumpP = false
+      return
+    end
+    if nx < z[1] or nx > z[2] or I.down then
+      p.shim = nil; p.shimCD = 0.4; p.vx = v; p.vy = 0; if w.d > 150 then M.link(p, 'cornisa') end
+      return
+    end
+    local ph0 = w.ph
+    w.ph = w.ph + abs(v)*dt/26; w.d = w.d + abs(v)*dt
+    if math.floor(w.ph/pi) ~= math.floor(ph0/pi) then S.play('step', 0.2, 1.4) end
+    if mx ~= 0 then p.face = mx end
+    local e = max(0, 1 - w.t/0.1)
+    p.x = nx - p.w/2; p.y = z[3] + 24 + w.ey*e; p.vx, p.vy = 0, 0; p.ground = false; p.support = nil; p.jumps = 1; p.airDash = true
+    w.mv = mx ~= 0
+    face(p, p.face)
+    return true
+  end
+  if not p.ground and L.cornisas and p.shimCD <= 0 and p.vy > -260 and p.dashT <= 0 and not p.hang and not p.climb and not p.bar then
+    for _, z in ipairs(L.cornisas) do
+      if cx > z[1] and cx < z[2] and z[3] - p.y > -60 and z[3] - p.y < 50 then
+        M.clear(p); p.shim = {z=z, t=0, ph=0, d=0, ey=p.y - z[3] - 24}; p.flipT = 0; p.atk = nil
+        S.play('land', 0.3, 1.5); H.dust(cx, z[3], 3, 0); E.event('cornisa', z)
+        return true
+      end
+    end
+  end
 
   ---------------------------------------------------------------- brinco
   if p.vault then
@@ -177,6 +229,42 @@ function M.step(p, I, dt, H)
     end
   end
 
+  ---------------------------------------------------------------- tirolina
+  if p.zip then
+    local w = p.zip
+    local z = w.z
+    local d = z[3] > z[1] and 1 or -1
+    local sl = (z[4]-z[2])/abs(z[3]-z[1])
+    w.t = w.t + dt
+    w.v = min(760, w.v + 520*dt)
+    local nx = cx + d*w.v*dt
+    local out = (nx - z[3])*d >= 0
+    if I.jumpP or out then
+      p.zip = nil; p.zipLast = z; p.vx = d*w.v; p.lockT = 0.12; p.jumps = 1; p.airDash = true; p.buf = 0
+      if I.jumpP then p.vy = -700; p.flipT = 0.38; p.holdUp = 0.25; S.play('jump', 0.45, 1.15) else p.vy = w.v*sl*0.5 end
+      M.link(p, 'tirolina'); I.jumpP = false
+      return
+    end
+    local e = max(0, 1 - w.t/0.1)
+    p.x = nx - p.w/2; p.y = z[2] + (nx - z[1])*d*sl + 24 + w.ey*e
+    p.vx, p.vy = d*w.v, w.v*sl; p.ground = false; p.support = nil; face(p, d); p.jumps = 1; p.airDash = true
+    if math.random() < dt*30 then H.dust(nx, p.y - 24, 1, -d) end
+    return true
+  end
+  if not p.ground and L.tiros and p.vy > -300 and p.dashT <= 0 and not p.hang and not p.climb then
+    for _, z in ipairs(L.tiros) do
+      local d = z[3] > z[1] and 1 or -1
+      if z ~= p.zipLast and (cx - z[1])*d > 0 and (z[3] - cx)*d > 60 then
+        local ly = z[2] + (cx - z[1])*d*(z[4]-z[2])/abs(z[3]-z[1])
+        if ly - p.y > -70 and ly - p.y < 50 then
+          M.clear(p); p.zip = {z=z, t=0, v=max(300, abs(p.vx)), ey=p.y - ly - 24}; p.flipT = 0; p.atk = nil
+          face(p, d); S.play('rope', 0.6, 1.2); E.event('tirolina', z)
+          return true
+        end
+      end
+    end
+  end
+
   ---------------------------------------------------------------- tapiz
   if p.tap then
     local w = p.tap
@@ -244,6 +332,21 @@ function M.pose(e, P, set, gait, t)
     gait(P, e.runPh, 380)
     P.rot = -0.95; P.pv = 34; P.hx = (P.hx or 0) - 12; P.f1x = P.f1x*0.8 - 12; P.f2x = P.f2x*0.8 - 12; P.lean = 0.3; P.bend = 0.12; P.head = -0.1; P.armA = 0.5 + sin(e.runPh)*0.5; P.armL = 24; P.swA = 0.5; P.ox = 20 - 8*sin(e.runPh); P.oy = -78 - 10*sin(e.runPh)
     P.noW = true; P.rate = 60; P.tw = cos(e.runPh)*0.8
+    return true
+  elseif e.zip then
+    -- colgado de la espada cruzada sobre la maroma: los brazos arriba y el cuerpo y las piernas se quedan atrás
+    local k = min(1, (e.zip.v - 300)/460)
+    local sw = sin(t*11)*0.03
+    set(P, {rot=0.18 + 0.22*k + sw, pv=114, hy=-50, lean=0.06, bend=0.08, head=-0.3, f1x=2, f1y=-8 - 6*k, f2x=-12, f2y=-3, f1a=0.5, f2a=0.8,
+      hx=-9, armA=-1.2, swA=-1.2, armL=29, ox=3, oy=-109, rate=60, tw=0, noW=true, exact=true})
+    return true
+  elseif e.shim then
+    -- colgado de la cornisa: una mano se adelanta, luego la otra, y el cuerpo se mece de lado a lado
+    local w = e.shim
+    local sw, cw = sin(w.ph), cos(w.ph)
+    local m = w.mv and 1 or 0.2
+    set(P, {hy=-50, hx=-6 + 4*sw*m, lean=0.04 + 0.07*sw*m, bend=0.05, head=-0.3, f1x=8 + 7*cw*m, f1y=-12 - 4*max(0, sw)*m, f2x=-6 - 7*cw*m, f2y=-5 - 4*max(0, -sw)*m, f1a=0.5, f2a=0.7,
+      armA=-1.35 + 0.22*sw*m, swA=-1.35, armL=29, ox=4 - 11*sw*m, oy=-109 + 4*abs(cw)*m, rate=60, tw=0.25*cw*m, noW=true, exact=true})
     return true
   elseif e.tap then
     -- colgado de la daga clavada en el tapiz: el brazo arriba, el cuerpo a plomo y las piernas buscando la tela
