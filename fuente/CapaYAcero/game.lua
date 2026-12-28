@@ -24,6 +24,9 @@ local DASH, DASH_T = 950, 0.18
 local PARRY_T, PARRY_WIN = 0.56, 0.42
 G.PARRY_T = PARRY_T
 
+-- píxeles que avanza el cuerpo por cada radián de zancada; la misma cuenta que A.stride en art.lua, para que los pies no patinen
+local function stride(v) return min(27, 8 + abs(v)*0.0442) end
+
 ---------------------------------------------------------------- efectos
 local function fx(t) G.fx[#G.fx+1] = t; return t end
 local function dust(x, y, n, dir)
@@ -276,7 +279,7 @@ function G.respawn(full)
   D.reset()
   p.dead = false; p.inv = 1.5; p.hurtT = 0; p.atk = nil; p.dashT = 0; p.parryT = 0; p.ground = true
   p.jumps = 1; p.airDash = true; p.cape = nil; p.capeO = nil; p.P = nil; p.face = 1; p.rope = nil; p.swing = nil; p.splashed = nil; p.hang = nil; p.climb = nil
-  p.hold = 0; p.charged = false; p.blindT = 0; p.slideT = 0
+  p.hold = 0; p.charged = false; p.blindT = 0; p.slideT = 0; p.lock = nil; p.capaT = 0; p.finT = 0
   if c.ride then for _, s in ipairs(L.solids) do if s.name == c.ride then p.y = c.y + (s.y-s.by) - p.h end end end
   G.fade = 1
   G.bolts = {}
@@ -495,6 +498,8 @@ local function hitEnemy(e, dmg, dir, heavy)
       local last = true
       for _, o in ipairs(G.enemies) do if o ~= e and o.state ~= 'dead' and o.state ~= 'kneel' and o.state ~= 'still' and abs(o.x-e.x) < 600 and abs(o.y-e.y) < 260 then last = false end end
       if last then G.finish(cx, e.y+30, 0.38, 1.16, 0.9); G.flash = max(G.flash, 0.18) end
+      e.last = last and abs(e.x-p.x) < 170
+      for _, o in ipairs(G.enemies) do if o ~= e and o.state ~= 'dead' and abs(o.x-e.x) < 420 and abs(o.y-e.y) < 200 then o.flinchT = 0.3 + rnd()*0.15 end end
     end
     if rnd() < 0.55 then bark(e, 'die', true) end
     pbark('kill', 0.4)
@@ -521,6 +526,15 @@ local function hitEnemy(e, dmg, dir, heavy)
     e.deathKind = (dir == e.face and 2) or (e.hitN == 'h' and 5) or (e.hitN == 3 and 6) or (e.hitN == 2 and 4) or (rnd() < 0.4 and 3 or 1)
     fx{kind='blade', x=cx, y=e.y+30, vx=dir*(140+rnd()*160), vy=-420-rnd()*160, life=1.0, max=1.0, grav=1500, size=e.kind == 'halberd' and 46 or 26, rot=rnd()*6, spin=(9+rnd()*8)*dir}
     p.killT = 1.5
+    if e.last and p.ground and not e.fall0 then
+      -- el último cae con un remate propio: junto a un borde o un muro, patada; a los de arma pesada les da la espalda; al resto los desarma
+      local style = e.how and 'patada' or ((e.kind == 'halberd' or e.sub == 'thug' or e.sub == 'club' or e.hitN == 2) and 'espalda' or 'desarme')
+      p.finK = style; p.finT = 0.95; p.endAtk = true
+      if style == 'patada' then e.vx = e.vx*1.15; S.play('thud', 0.7, 1.2); dust(e.x+e.w/2, e.y+50, 6, dir) end
+    end
+    if e.kind == 'halberd' and e.sub ~= 'club' then   -- el asta se parte en dos
+      fx{kind='blade', wood=true, x=cx+dir*10, y=e.y+40, vx=dir*(150+rnd()*90), vy=-250-rnd()*90, life=0.9, max=0.9, grav=1500, size=30, rot=rnd()*6, spin=-9*dir}
+    end
     if e.boss or e.kind == 'elite' then p.bowT = 2.3 end           -- reverencia (empieza cuando se queda quieto)
     local n = e.kind == 'elite' and 14 or 5
     sparks(cx, cy, n, dir, true)
@@ -536,7 +550,7 @@ end
 
 local function hurtPlayer(dir)
   local p = G.p
-  p.hurtN = (p.hurtN or 0) + 1; p.hurtBack = dir == p.face
+  p.hurtN = (p.hurtN or 0) + 1; p.hurtBack = dir == p.face; p.lock = nil; p.capaT = 0; p.finT = 0
   p.hp = p.hp - 1; p.atk = nil; p.hold = 0; p.charged = false; p.dashT = 0; p.parryT = 0; p.hang = nil; p.climb = nil
   G.shake = max(G.shake, 12); G.hitstop = max(G.hitstop, 0.08); G.red = 0.5
   sparks(p.x+p.w/2, p.y+30, 8, dir)
@@ -561,13 +575,30 @@ local function startRewind(auto)
   G.rewN = G.rewN - 1
   G.rew = {n=0, acc=0, auto=auto}
   local p = G.p
-  p.dead = false; p.atk = nil; p.dashT = 0; p.parryT = 0; p.rope = nil; p.swing = nil; p.hurtT = 0; p.sliding = false; p.splashed = nil; p.hang = nil; p.climb = nil
+  p.dead = false; p.lock = nil; p.capaT = 0; p.finT = 0; p.atk = nil; p.dashT = 0; p.parryT = 0; p.rope = nil; p.swing = nil; p.hurtT = 0; p.sliding = false; p.splashed = nil; p.hang = nil; p.climb = nil
   G.rew.snd = S.play('rewind', 0.6)
   E.event('rewind', auto)
   return true
 end
 
 ---------------------------------------------------------------- jugador
+-- empieza un forcejeo (solo donde el nivel lo permite: L.lock)
+local function startLock(p, e)
+  if not L.lock or p.lock or (p.lockCD or 0) > 0 or not p.ground or not e.ground or e.kind ~= 'elite' or not e.sub or e.sub == 'mondragon' or G.noSword then return false end
+  if abs((p.y+p.h)-(e.y+e.h)) > 6 then return false end
+  local hard = e.boss or e.nokill or e.sub == 'twin'
+  local first = not G.lockSeen; G.lockSeen = true                 -- la primera vez el aro va despacio, para verlo venir
+  p.lock = {e=e, t=0, lead=first and 1.7 or 0.72, at=first and 1.85 or 0.85, win=first and 0.22 or 0.15, left=hard and 2 or 1, push=1}
+  p.atk = nil; p.atkQ = false; p.guarding = false; p.parryT = 0; p.dashT = 0; p.hold = 0; p.charged = false; p.vx = 0
+  p.face = sign(e.x-p.x) ~= 0 and sign(e.x-p.x) or p.face; e.face = -p.face
+  setState(e, 'lock'); e.vx = 0; e.chain = 0; e.struck = true
+  local want = p.x+p.w/2 + p.face*78 - e.w/2                     -- a la distancia justa para que las hojas se crucen; el rival cede el sitio
+  moveX(e, max(-60, min(60, want - e.x)))
+  G.finish(p.x+p.w/2+p.face*39, p.y+10, 0.12, 1.24, (hard and 2.1 or 1.2) + (first and 1 or 0))
+  E.event('lock', e)
+  return true
+end
+
 local function startAttack(p, mx, down)
   local n
   if not p.ground then n = down and 'down' or 'air' else n = (p.comboT > 0 and p.comboN < 3) and p.comboN+1 or 1 end
@@ -623,6 +654,33 @@ local function updatePlayer(dt, I)
   p.flipT = max(0, (p.flipT or 0)-dt); p.kickT = max(0, (p.kickT or 0)-dt); p.clashT = max(0, (p.clashT or 0)-dt)
   p.blockT = max(0, (p.blockT or 0)-dt); p.crouchT = max(0, (p.crouchT or 0)-dt)
   if p.ground or p.atk or p.hang or p.climb or p.rope or p.swing or p.dashT > 0 or p.hurtT > 0 or p.sliding then p.flipT = 0 end
+
+  p.capaT = max(0, (p.capaT or 0)-dt); p.capaCD = max(0, (p.capaCD or 0)-dt); p.finT = max(0, (p.finT or 0)-dt); p.lockCD = max(0, (p.lockCD or 0)-dt)
+  if p.lock then
+    -- espadas trabadas: aguantan pecho contra pecho hasta que el aro se cierra. Quien acierta (ESPADA a tiempo) empuja al otro
+    local lk, e = p.lock, p.lock.e
+    lk.t = lk.t + dt; lk.push = max(0, (lk.push or 0) - dt*3)
+    p.vx = 0; p.inv = max(p.inv, 0.1); p.atk = nil; p.atkQ = false; p.runPh = 0
+    if e.state ~= 'lock' or e.gone or p.dead then p.lock = nil; return end
+    if rnd() < dt*26 then sparks(p.x+p.w/2+p.face*39, p.y+4, 1, rnd() < 0.5 and 1 or -1) end
+    local hit = I.atkP and abs(lk.t - lk.at) < lk.win
+    if hit and lk.left > 1 then
+      -- a los jefes hay que ganarles dos veces
+      lk.left = lk.left - 1; lk.t = 0; lk.lead = 0.55; lk.at = 0.6; lk.push = 1
+      sparks(p.x+p.w/2+p.face*39, p.y+4, 10, p.face, true); S.play('clang', 0.6, 1.4); G.shake = max(G.shake, 6)
+    elseif hit then
+      p.lock = nil; p.lockCD = 5; p.vx = p.face*160; p.parryOk = 0.6
+      setState(e, 'stun'); e.t = e.kind == 'elite' and 0.5 or 0.3; e.guard = 0; e.vx = p.face*430; e.chain = 0
+      spr(1, p.x+p.w/2+p.face*39, p.y+4, 240, {life=0.32, grow=0.5, rot=rnd()*6}); sparks(p.x+p.w/2+p.face*39, p.y+4, 14, p.face, true)
+      G.hitstop = 0.1; G.shake = max(G.shake, 10); S.play('clang', 0.8, 0.8); E.event('lockwin', e); pbark('parry', 0.6)
+    elseif (I.atkP and lk.t > 0.12) or lk.t > lk.at + lk.win then
+      -- a destiempo: el que sale empujado es él. No quita vida, pero queda vendido un momento
+      p.lock = nil; p.lockCD = 5; p.vx = -p.face*520; p.clashT = 0.4; p.lockT = 0
+      setState(e, 'chase'); e.cool = 0.25; e.vx = p.face*0
+      sparks(p.x+p.w/2+p.face*39, p.y+4, 8, -p.face); G.shake = max(G.shake, 7); S.play('block', 0.8, 0.8); E.event('locklose', e)
+    end
+    return
+  end
 
   if p.dead then
     p.deadT = p.deadT - dt
@@ -745,6 +803,7 @@ local function updatePlayer(dt, I)
     end
   end
   if nearE then p.calmT = 0 end
+  if p.finT > 0 and (I.jumpP or I.dashP or I.parryP or not p.ground or p.hurtT > 0 or (p.finT < 0.7 and mx ~= 0)) then p.finT = 0 end
   -- gestos: saluda con la espada al rival que le sale al paso; cualquier acción los corta
   p.noFoeT = p.foeDir and 0 or (p.noFoeT or 9) + dt
   if p.foeDir and (p.lastFoeGap or 9) > 2.5 and p.ground and not p.atk and not G.noSword then p.saluteT = 0.8 end
@@ -783,6 +842,33 @@ local function updatePlayer(dt, I)
         S.play('jump', 0.3, 0.8); E.event('climb')
         return
       else return end
+    end
+  end
+
+  -- golpe de capa: PARADA dos veces seguidas. Ciega un momento a los que tenga delante y barre los virotes; a los jefes solo los aparta
+  if I.parryP and can and p.ground and not G.noSword and p.parryT > 0 and p.parryT < PARRY_T-0.05 and p.capaCD <= 0 and p.dashT <= 0 and p.slideT == 0 and not p.under then
+    p.capaT = 0.42; p.capaCD = 3; p.capaHit = false; p.parryT = 0; p.parryCD = 0.3; p.atk = nil; p.atkQ = false; p.inv = max(p.inv, 0.16)
+    if mx ~= 0 then p.face = mx end
+    S.play('dash', 0.5, 0.8); I.parryP = false
+  end
+  if p.capaT > 0 and (not p.ground or p.dashT > 0 or p.hurtT > 0) then p.capaT = 0 end
+  if p.capaT > 0 and p.capaT < 0.26 and not p.capaHit then
+    p.capaHit = true
+    local cx = p.x+p.w/2
+    dust(cx+p.face*50, p.y+p.h, 4, p.face)
+    for _, e in ipairs(G.enemies) do
+      local d = (e.x+e.w/2-cx)*p.face
+      if d > -10 and d < 125 and abs(e.y-p.y) < 70 and e.state ~= 'dead' and e.state ~= 'kneel' and e.state ~= 'still' and e.state ~= 'wait' then
+        if e.boss or e.nokill or e.sub == 'twin' then
+          if e.state == 'chase' or e.state == 'recover' then e.vx = p.face*260 end
+        else
+          setState(e, 'stun'); e.t = 0.7; e.capaT = 1.0; e.vx = p.face*110; e.chain = 0; e.lamp = false
+          S.play('thud', 0.35, 1.5); E.event('capa', e)
+        end
+      end
+    end
+    for _, b in ipairs(G.bolts) do
+      if b.from == 'enemy' and (b.x-cx)*p.face > -10 and (b.x-cx)*p.face < 130 and abs(b.y-p.y-40) < 70 then b.life = 0; sparks(b.x, b.y, 5, p.face) end
     end
   end
 
@@ -827,7 +913,7 @@ local function updatePlayer(dt, I)
     end
   end
   -- guardia: con el botón de parar mantenido aguanta los golpes de frente (sin aturdir al rival; eso es de la parada a tiempo)
-  p.guarding = I.parry and can and not G.noSword and p.ground and not p.atk and p.dashT <= 0 and not p.hang and not p.climb or false
+  p.guarding = p.capaT <= 0 and I.parry and can and not G.noSword and p.ground and not p.atk and p.dashT <= 0 and not p.hang and not p.climb or false
   if p.guarding and p.parryT <= 0 and mx ~= 0 then p.face = mx end
   -- barrido: abajo + carrera en el suelo. Pasa por debajo de tajos y virotes y derriba al guardia que pilla
   p.slideT = max(0, (p.slideT or 0)-dt); p.slideCD = max(0, (p.slideCD or 0)-dt)
@@ -896,7 +982,8 @@ local function updatePlayer(dt, I)
   end
   p.charging = (p.hold or 0) > 0.2 and not p.atk
   -- espada
-  if I.atkP and can and p.dashT <= 0 and not p.under then
+  if I.atkP and can and p.dashT <= 0 and not p.under and p.capaT <= 0.1 then
+    p.capaT = 0; p.finT = 0
     p.slideT = 0
     if p.atk then p.atkQ = true else startAttack(p, mx, I.down) end
   end
@@ -954,7 +1041,8 @@ local function updatePlayer(dt, I)
         end
       end
     end
-    if (p.atkQ and f >= 0.62) or f >= 1 then
+    if p.endAtk then p.endAtk = nil; p.atk = nil; p.atkQ = false; p.comboN = 0; p.comboT = 0 end     -- último golpe: sigue el remate
+    if p.atk and ((p.atkQ and f >= 0.62) or f >= 1) then
       local q = p.atkQ
       if type(a.n) == 'number' then p.comboN = a.n; p.comboT = 0.45 else p.comboN = 0 end
       p.atk = nil
@@ -977,7 +1065,7 @@ local function updatePlayer(dt, I)
     end
     if p.dashT <= 0 then p.vx = p.dashDir*RUN; p.dashCD = 0.28 end
   else
-    local groundAct = p.ground and ((p.atk and p.atk.n ~= 'air') or p.parryT > 0)
+    local groundAct = p.ground and ((p.atk and p.atk.n ~= 'air') or p.parryT > 0 or p.capaT > 0)
     if p.slideT > 0 then
       p.vx = p.slideDir*(260 + 620*(p.slideT/0.48))
     elseif groundAct then
@@ -1082,7 +1170,7 @@ local function updatePlayer(dt, I)
       if vy0 > 500 then dust(p.x+p.w/2, p.y+p.h, 7); S.play('land', min(0.6, vy0/2200)) end
     end
     local ph0 = p.runPh
-    p.runPh = p.runPh + abs(p.vx)*dt/27
+    p.runPh = p.runPh + abs(p.vx)*dt/stride(p.vx)
     if floor(p.runPh/math.pi) ~= floor(ph0/math.pi) and abs(p.vx) > 150 then S.play('step', 0.22, 0.85+rnd()*0.3) end
     if abs(p.vx) > 300 and rnd() < dt*9 then dust(p.x+p.w/2-p.face*8, p.y+p.h, 1, -p.face) end
   else
@@ -1137,7 +1225,8 @@ local function updateEnemy(e, dt)
   local dx, dy = pcx-cx, (p.y+p.h)-(e.y+e.h)
   local sees = not p.dead and abs(dx) < (e.hunt and 2400 or 560) and abs(dy) < (e.seeY or 150)   -- hunt: viene a por ti desde lejos
   local st = e.state
-  e.clashT = max(0, (e.clashT or 0)-dt); e.ring = nil
+  e.clashT = max(0, (e.clashT or 0)-dt); e.capaT = e.state == 'stun' and max(0, (e.capaT or 0)-dt) or 0; e.flinchT = max(0, (e.flinchT or 0)-dt); e.cheer = p.dead and abs(e.x-p.x) < 700
+  e.ring = nil
   e.shoutT = max(0, (e.shoutT or 0)-dt); e.tell = max(0, (e.tell or 0)-dt); e.sandCD = max(0, (e.sandCD or 0)-dt)
   if st ~= 'windup' then e.told = nil end
   e.look = (e.look or 0) + ((sees and max(-0.5, min(0.5, math.atan2(dy, abs(dx)))) or 0) - (e.look or 0))*min(1, dt*6)
@@ -1184,6 +1273,9 @@ local function updateEnemy(e, dt)
         if e.cool <= 0 then setState(e, 'aim'); e.alert = 0.5 end
       end
     end
+  elseif st == 'lock' then
+    e.vx = 0
+    if not p.lock or p.lock.e ~= e then setState(e, 'chase'); e.cool = 0.3 end
   elseif st == 'still' then
     e.vx = 0
     if not p.dead and abs(dx) < 62 and abs(dy) < 60 then setState(e, 'chase'); e.alert = 0.6; bark(e, 'alert') end
@@ -1228,6 +1320,7 @@ local function updateEnemy(e, dt)
     if e.t > 1.7 then setState(e, 'chase'); e.cool = 0.3 end
   elseif st == 'dead' then
     e.vx = approach(e.vx, 0, (e.ground and 1200 or 100)*dt)
+    if e.ground and not e.thump and e.t > 0.36 and not e.yield then e.thump = true; dust(e.x+e.w/2, e.y+e.h, (e.sc or 1) > 1.03 and 8 or 4); if (e.sc or 1) > 1.03 then G.shake = max(G.shake, 5) end end
     if e.wallT then
       e.wallT = e.wallT - dt
       if e.wallT <= 0 then e.wallT = nil; S.play('thud', 0.9, 0.7); S.play('crumble', 0.5, 1.2); G.shake = max(G.shake, 10); sparks(e.x+e.w/2, e.y+30, 10, -sign(e.vx ~= 0 and e.vx or 1)) end
@@ -1377,7 +1470,8 @@ local function updateEnemy(e, dt)
           for i = 1, 3 do sparks((cx+pcx)/2, p.y+24+i*4, 8, i % 2 == 0 and 1 or -1, true) end
           spr(1, (cx+pcx)/2, p.y+28, 230, {life=0.34, grow=0.5, rot=rnd()*6})
           S.play('clang', 0.7, 1.25)
-          if e.gmax > 0 and e.guard <= 0 and not e.boss then setState(e, 'stun') else setState(e, 'recover') end
+          if startLock(p, e) then
+          elseif e.gmax > 0 and e.guard <= 0 and not e.boss then setState(e, 'stun') else setState(e, 'recover') end
         elseif p.parryT > PARRY_T-PARRY_WIN then
           e.struck = true
           setState(e, 'stun'); e.vx = -e.face*220; e.chain = 0; e.guard = 0
@@ -1395,6 +1489,7 @@ local function updateEnemy(e, dt)
           sparks(pcx+p.face*24, p.y+28, 7, p.face)
           G.hitstop = max(G.hitstop, 0.05); G.shake = max(G.shake, 4)
           S.play('block', 0.7, 1.0+rnd()*0.2)
+          startLock(p, e)
         elseif p.dashT <= 0 and p.inv <= 0 then
           e.struck = true
           hurtPlayer(e.face)
@@ -1429,7 +1524,7 @@ local function updateEnemy(e, dt)
     if e.x > e.maxX then e.x = e.maxX; if e.state == 'patrol' then e.face = -1 end end
   end
   moveY(e, e.vy*dt)
-  if e.ground then e.runPh = e.runPh + e.vx*e.face*dt/27 end            -- hacia atrás, las piernas andan hacia atrás
+  if e.ground then e.runPh = e.runPh + e.vx*e.face*dt/stride(e.vx) end            -- hacia atrás, las piernas andan hacia atrás
 end
 
 ---------------------------------------------------------------- paso de simulación
@@ -1516,6 +1611,47 @@ function G.step(dt, I)
     local e = G.enemies[i]
     if abs(e.x-p.x) < 1700 then updateEnemy(e, dt) end
     if e.gone then table.remove(G.enemies, i) end
+  end
+
+  -- los cuerpos no se atraviesan: si se meten uno en otro se apartan sin brusquedad (con CARRERA, barrido o por el aire se pasa)
+  do
+    local pc = p.x+p.w/2
+    local solid = p.ground and not p.dead and p.dashT <= 0 and p.slideT <= 0 and not p.lock and not p.hang and not p.climb
+    for i, e in ipairs(G.enemies) do
+      local st = e.state
+      if e.ground and not e.ko and (st == 'chase' or st == 'windup' or st == 'strike' or st == 'recover' or st == 'feint' or st == 'block' or st == 'stun' or st == 'hurt' or st == 'reload' or st == 'aim') and abs(e.x-p.x) < 700 then
+        local ec = e.x+e.w/2
+        if solid and abs((e.y+e.h)-(p.y+p.h)) < 30 then
+          local d = ec - pc
+          local gap = 54 - abs(d)
+          if gap > 0 then
+            local s = d ~= 0 and sign(d) or p.face
+            local v = min(620, gap*36)*dt
+            local x0, vx = e.x, p.vx
+            moveX(e, s*v*0.62); e.x = max(e.minX, min(e.maxX, e.x))
+            -- si el rival ya no puede ceder (muro o borde) y Montiel empuja, se le cuela por el lado: nadie se queda encerrado
+            if not (abs(e.x-x0) < 0.01 and vx*s > 0) then
+              moveX(p, -s*v*0.38); if p.vx == 0 and vx*s < 0 then p.vx = vx end
+              if vx*s > 150 and gap > 6 then p.vx = s*150 end          -- cuerpo contra cuerpo no se corre: se empuja
+            end
+          end
+        end
+        if st == 'chase' or st == 'recover' then
+          for j = i+1, #G.enemies do
+            local o = G.enemies[j]
+            if o.ground and (o.state == 'chase' or o.state == 'recover') and abs((o.y+o.h)-(e.y+e.h)) < 20 then
+              local d = o.x - e.x
+              local gap = 40 - abs(d)
+              if gap > 0 then
+                local s = d ~= 0 and sign(d) or 1
+                local v = min(160, gap*8)*dt
+                e.x = max(e.minX, min(e.maxX, e.x - s*v)); o.x = max(o.minX, min(o.maxX, o.x + s*v))
+              end
+            end
+          end
+        end
+      end
+    end
   end
 
   -- virotes: hieren, se cortan con la espada o se devuelven con la parada
