@@ -1,0 +1,263 @@
+-- Acequia: gira canales y abre compuertas para que el agua llegue a los huertos. Borrador en gris.
+-- Reglas en juego.lua, niveles en niveles.lua, máquina en ia.lua, dibujo en dibujo.lua, dos consolas en red.lua.
+local J, IA, N, D, S, R = require 'juego', require 'ia', require 'niveles', require 'dibujo', require 'sonido', require 'red'
+local g = love.graphics
+local W, H = 1280, 720
+local ox, oy, esc = 0, 0, 1
+local floor, min, max, abs = math.floor, math.min, math.max, math.abs
+local BLANCO, GRIS, AMAR = { .95, .95, .92 }, { .66, .66, .66 }, { 1, .84, .36 }
+
+local st = 'menu'                       -- menu, niveles, duelo, ayuda, juego, fin
+local modo, tipo, nivel = 'solo', 'solo', 1   -- tipo: solo, maquina, aqui, red
+local prog = { solo = {}, equipo = {} }
+local pausa, prisa, acum, reloj, tfin = false, false, 0, 0, 0
+local aviso, teclas, sel = nil, false, 1      -- teclas: se juega con teclado o mando (se ve el cursor)
+local cur = { { x = 1, y = 1 }, { x = 1, y = 1 } }
+local habil, eIA = 2, 0
+local HAB = { { 'Tranquila', 2.6 }, { 'Normal', 1.5 }, { 'Rápida', .8 } }
+local zonas = {}
+local espera                             -- la otra consola aún no ha contestado
+
+local function di(s, t) aviso = { s = s, t = t or 3.5 } end
+local function invitada() return tipo == 'red' and R.activa and not R.anfitrion() end
+local function yo() return invitada() and 2 or 1 end
+local function lee() local s = love.filesystem.read('progreso.txt'); for m, k, e in (s or ''):gmatch('(%a+) (%d+) (%d)') do if prog[m] and N[m][tonumber(k)] then prog[m][tonumber(k)] = min(3, tonumber(e)) end end end
+local function guarda() local t = {}; for _, m in ipairs{ 'solo', 'equipo' } do for k = 1, #N[m] do if prog[m][k] then t[#t + 1] = m .. ' ' .. k .. ' ' .. prog[m][k] end end end; love.filesystem.write('progreso.txt', table.concat(t, '\n')) end
+local function va(a) st = a; sel = (a == 'niveles' or a == 'duelo') and 2 or 1; zonas = {}; reloj = 0; espera = nil end
+
+---------------------------------------------------------------- empezar y acabar
+local function arranca(m, i, t)
+  modo, nivel, tipo = m, i, t; J.nueva(N[m][i], m); D.nuevo(); pausa, prisa, acum, tfin, eIA = false, false, 0, 0, 2
+  for j = 1, 2 do cur[j].x = m == 'solo' and floor(J.cx) or j == 1 and floor(J.cx) - 1 or math.ceil(J.cx) + 1; cur[j].y = math.ceil(J.H / 2) end
+  va('juego')
+end
+local function lanza(m, i, t)            -- t = 'red' necesita a la otra consola
+  if t ~= 'red' then R.activa = false; arranca(m, i, t); return end
+  if not R.listo() then di(not R.hay and 'Esta versión de la Consola no puede conectarse con otra.' or R.motivo() == 'otra version' and 'La otra consola tiene otra versión de Acequia. Actualízala.' or 'Conecta la otra consola desde los cartuchos (botón de las dos personas) y abre Acequia en las dos.', 6); return end
+  if R.anfitrion() then local p = R.partida % 1000 + 1; R.empieza(p); R.envia{ t = 'nueva', p = p, m = m, i = i }; arranca(m, i, 'red')
+  else R.envia{ t = 'pide', m = m, i = i }; di('Pidiendo la partida a ' .. R.nombre() .. '…', 2) end
+end
+local function ocupada() return st == 'juego' and tipo ~= 'red' end
+local function vale(m) return (m.m == 'equipo' or m.m == 'duelo') and R.num(m.i, 1, #N[m.m]) and m.i % 1 == 0 end
+R.al('nueva', function(m) if R.anfitrion() or not vale(m) or not R.num(m.p, 0, 1e6) then return end
+  if ocupada() then R.envia{ t = 'ocupada', p = m.p }; di(R.nombre() .. ' quiere jugar contigo. Sal de esta partida para entrar.'); return end
+  R.empieza(m.p); arranca(m.m, m.i, 'red') end)
+R.al('pide', function(m) if not R.anfitrion() or not vale(m) then return end
+  if ocupada() then R.envia{ t = 'ocupada' }; di(R.nombre() .. ' quiere jugar contigo. Sal de esta partida para empezar.'); return end
+  lanza(m.m, m.i, 'red') end)
+R.al('ocupada', function() di(R.nombre() .. ' está en otra partida.'); if tipo == 'red' and R.activa then R.activa = false; va('menu') end end)
+R.al('pausa', function(m) if tipo == 'red' and R.activa and m.p == R.partida and st == 'juego' then pausa = m.v == true; sel = 1 end end)
+R.al('sale', function(m) if tipo == 'red' and R.activa and m.p == R.partida then R.activa = false; va('menu'); di(R.nombre() .. ' ha dejado la partida.') end end)
+R.al('corte', function()                -- sin la otra consola: cada una sigue por su cuenta con lo que había
+  local inv = invitada(); R.activa = false; if tipo ~= 'red' then return end
+  if st == 'juego' and not J.fin then
+    if modo == 'duelo' and not inv then tipo = 'maquina'; di('Se ha cortado la conexión. Sigues contra la máquina.', 5)
+    elseif modo == 'equipo' then tipo = 'aqui'; J.libre = true; di('Se ha cortado la conexión. Ahora puedes tocar los dos lados.', 5)
+    else tipo = 'aqui'; va('menu'); di('Se ha cortado la conexión.', 5) end
+  else tipo = 'aqui'; if st == 'fin' or st == 'juego' then va('menu') end; di('Se ha cortado la conexión.', 5) end
+end)
+local function ponPausa(v) if st ~= 'juego' or J.fin or pausa == v then return end; pausa = v; sel = 1; if tipo == 'red' then R.envia{ t = 'pausa', p = R.partida, v = v } end end
+local function deja() if tipo == 'red' and R.activa then R.envia{ t = 'sale', p = R.partida }; R.activa = false end; pausa = false
+  va(modo == 'duelo' and 'duelo' or 'niveles') end
+local function termina()
+  va('fin'); S.suena(((J.fin == 'gana') or (J.fin == yo()) or (tipo == 'aqui' and modo == 'duelo')) and 'gana' or 'pierde')
+  if modo ~= 'duelo' then local e = J.estrellas(); if e > (prog[modo][nivel] or 0) then prog[modo][nivel] = e; guarda() end end
+end
+
+---------------------------------------------------------------- piezas de pantalla
+local function zona(x, y, w, h, f, i) zonas[#zonas + 1] = { x, y, w, h, f, i } end
+local function boton(x, y, w, h, s, f, o)     -- o: { sub, color, t }
+  o = o or {}; local n = #zonas + 1; local si = teclas and sel == n; local c = o.color or { .32, .34, .38 }
+  g.setColor(c[1], c[2], c[3]); g.rectangle('fill', x, y, w, h, 14); if si then g.setColor(AMAR); g.setLineWidth(5); g.rectangle('line', x - 3, y - 3, w + 6, h + 6, 16) end
+  D.texto(s, x + w / 2, o.sub and y + h * .36 or y + h / 2, o.t or 30, 'center'); if o.sub then D.texto(o.sub, x + w / 2, y + h * .72, 20, 'center', { .8, .8, .8 }) end
+  zona(x, y, w, h, f)
+end
+local function velo(a) g.setColor(.08, .08, .09, a); g.rectangle('fill', -ox / esc, -oy / esc, W + 2 * ox / esc, H + 2 * oy / esc) end
+local function atrasBoton(f) boton(1080, 24, 160, 56, 'Volver', f, { t = 26 }) end
+
+local function menu()
+  D.texto('ACEQUIA', 640, 120, 96, 'center'); D.texto('Lleva el agua a los huertos antes de que se sequen', 640, 196, 28, 'center', GRIS)
+  boton(400, 250, 480, 88, 'Jugar solo', function() modo, tipo = 'solo', 'solo'; va('niveles') end, { sub = #N.solo .. ' niveles', color = { .22, .42, .58 } })
+  boton(400, 354, 480, 88, 'En equipo', function() modo, tipo = 'equipo', R.listo() and 'red' or 'aqui'; va('niveles') end, { sub = 'Dos personas y la misma agua', color = { .28, .46, .32 } })
+  boton(400, 458, 480, 88, 'Duelo', function() modo, tipo = 'duelo', R.listo() and 'red' or 'maquina'; va('duelo') end, { sub = 'Quítale el agua al otro', color = { .55, .36, .24 } })
+  boton(400, 562, 232, 64, 'Cómo se juega', function() va('ayuda') end, { t = 26 }); boton(648, 562, 232, 64, S.on and 'Sonido: sí' or 'Sonido: no', function() S.on = not S.on end, { t = 26 })
+  D.texto('Borrador ' .. require 'version' .. ': dibujos y sonidos provisionales', 640, 676, 20, 'center', GRIS)
+end
+local QUIEN = { aqui = 'En este aparato', red = 'Dos consolas', maquina = 'Contra la máquina' }
+local function eligeQuien(l, y) local n = #l; for k, t in ipairs(l) do boton(640 - n * 150 + (k - 1) * 300 + 8, y, 284, 58, QUIEN[t], function() tipo = t; if t == 'red' and not R.listo() then lanza(modo == 'duelo' and 'duelo' or 'equipo', 1, 'red') end end, { t = 25, color = tipo == t and { .30, .50, .66 } or nil }) end end
+local function niveles()
+  D.texto(modo == 'solo' and 'Elige nivel' or 'En equipo', 640, 52, 44, 'center'); atrasBoton(function() va('menu') end)
+  local y0, col = 110, 5; if modo == 'equipo' then eligeQuien({ 'aqui', 'red' }, 100); y0, col = 196, 4 end
+  local l = N[modo]; local filas = math.ceil(#l / col); local w = 1160 / col; local h = min(150, (H - y0 - 24) / filas)
+  for k, nv in ipairs(l) do local x, y = 60 + (k - 1) % col * w, y0 + floor((k - 1) / col) * h; local e = prog[modo][k]
+    boton(x + 6, y + 6, w - 12, h - 12, '', function() lanza(modo, k, tipo) end, { color = e and { .24, .38, .30 } or nil })
+    D.texto(k, x + w / 2, y + h * .27, 34, 'center'); D.texto(nv.n, x + w / 2, y + h * .54, min(20, 20 * (w - 28) / D.ancho(nv.n, 20)), 'center', { .85, .85, .85 })
+    for i = 1, 3 do D.estrella(x + w / 2 + (i - 2) * 32, y + h * .78, 12, e and i <= e and AMAR or { .2, .2, .22 }) end end
+end
+local function pantallaDuelo()
+  D.texto('Duelo', 640, 52, 44, 'center'); atrasBoton(function() va('menu') end)
+  eligeQuien({ 'maquina', 'aqui', 'red' }, 110)
+  if tipo == 'maquina' then boton(500, 186, 280, 54, 'Máquina: ' .. HAB[habil][1]:lower(), function() habil = habil % 3 + 1 end, { t = 24 }) end
+  local SUB = { 'Una fuente en el centro', 'Más huertos y más cruces', 'Con topos que tapan canales' }
+  for k, nv in ipairs(N.duelo) do boton(100 + (k - 1) * 370, 270, 340, 170, nv.n, function() lanza('duelo', k, tipo) end, { sub = SUB[k], color = { .55, .36, .24 }, t = 34 }) end
+  D.texto('Cada uno tiene los huertos de su lado. Gana quien más cestas recoja en ' .. J.DUELO .. ' segundos.', 640, 520, 26, 'center', BLANCO)
+  D.texto('Los canales del centro los puede girar cualquiera, pero quedan fijos un momento.', 640, 562, 26, 'center', GRIS)
+end
+local function ayuda()
+  D.texto('Cómo se juega', 640, 52, 44, 'center'); atrasBoton(function() va('menu') end)
+  local l = { 'Toca un canal para girarlo y une la fuente con los huertos.', 'Toca la fuente para abrir el agua. Antes de eso, los huertos casi no se secan.',
+    'La barra de cada huerto es su agua. Si pasa de la raya blanca, la planta crece.', 'Cuando termina de crecer se cosecha sola. Si un huerto se seca del todo, pierdes.',
+    'En los cruces el agua se reparte. Por las bocas sueltas se derrama.', 'Cuanta menos agua derrames, más estrellas.', 'Las compuertas cortan el agua sin derramarla. Los canales oscuros no giran.' }
+  for i, s in ipairs(l) do g.setColor(.30, .50, .66); g.circle('fill', 130, 90 + i * 62, 20); D.texto(i, 130, 90 + i * 62, 24, 'center'); D.texto(s, 170, 90 + i * 62, 26) end
+  D.texto('Teclado: flechas y espacio (X gira al revés, F va más deprisa). Mando: cruceta o palanca y A (X gira al revés).', 640, 610, 22, 'center', GRIS)
+  D.texto('Dos en este aparato: cada uno toca su mitad. Con teclado, WASD y espacio, o flechas e Intro.', 640, 650, 22, 'center', GRIS)
+end
+local function reloj2(t) t = max(0, math.ceil(t)); return ('%d:%02d'):format(floor(t / 60), t % 60) end
+local function marcador()
+  if modo == 'duelo' then
+    for j = 1, 2 do local x = j == 1 and 400 or 880; local c = D.COL[j]; g.setColor(c[1] * .4, c[2] * .4, c[3] * .4); g.rectangle('fill', x - 110, 14, 220, 54, 14); g.setColor(c); g.setLineWidth(3); g.rectangle('line', x - 110, 14, 220, 54, 14); D.cesta(x - 62, 40, 18); D.texto(J.puntos[j], x - 26, 41, 38)
+      D.texto(tipo == 'red' and (j == yo() and 'Tú' or 'Rival') or tipo == 'maquina' and (j == 1 and 'Tú' or 'Máquina') or 'Jug. ' .. j, x + 98, 41, 20, 'right') end
+    D.texto(reloj2(J.DUELO - J.t), 640, 41, 44, 'center', J.DUELO - J.t < 11 and { 1, .5, .4 } or BLANCO)
+  else
+    D.texto(nivel .. '. ' .. J.nv.n, 120, 41, 28); local a, b = J.limites(); local l = J.litros(); local e = l <= a and 3 or l <= b and 2 or 1
+    D.gota(640, 41, 17); D.texto('Derramada: ' .. l .. ' L', 668, 41, 26); for i = 1, 3 do D.estrella(890 + i * 34, 41, 14, i <= e and AMAR or { .3, .3, .32 }) end
+  end
+  if J.sol > 0 then local s = J.sol == 1 and 'Llega el solano' or '¡Solano!'; g.setColor(.85, .45, .12, .95); g.rectangle('fill', 530, 72, 220, 34, 12); D.texto(s, 640, 89, 22, 'center') end
+end
+local function botonera()                 -- pausa y deprisa, arriba a la derecha
+  g.setColor(.32, .34, .38); g.rectangle('fill', 1192, 14, 64, 54, 12); g.setColor(BLANCO); g.rectangle('fill', 1211, 26, 9, 30); g.rectangle('fill', 1228, 26, 9, 30)
+  if not pausa then zona(1180, 0, 100, 80, function() ponPausa(true) end) end
+  if modo ~= 'duelo' and tipo ~= 'red' then g.setColor(prisa and { .30, .50, .66 } or { .32, .34, .38 }); g.rectangle('fill', 1112, 14, 64, 54, 12); g.setColor(BLANCO); for i = 0, 1 do g.polygon('fill', 1127 + i * 17, 27, 1127 + i * 17, 55, 1144 + i * 17, 41) end
+    if not pausa then zona(1100, 0, 80, 80, function() prisa = not prisa end) end end
+end
+local function consejo()
+  local s = J.nv.txt; if J.fin then return end
+  if modo == 'duelo' and J.t < 8 then s = 'El centro es de los dos: gíralo para llevarte el agua' end
+  if s then local w = D.ancho(s, 24); local e = min(1, 1180 / w); D.texto(s, 640, 699, 24 * e, 'center', { .9, .88, .7 }) end
+end
+local function finPantalla()
+  velo(.72)
+  if modo == 'duelo' then
+    local s = J.fin == 0 and 'Empate' or tipo == 'aqui' and 'Gana el jugador ' .. J.fin or J.fin == yo() and '¡Has ganado!' or tipo == 'maquina' and 'Gana la máquina' or 'Gana ' .. R.nombre()
+    D.texto(s, 640, 190, 72, 'center', AMAR); for j = 1, 2 do local x = j == 1 and 500 or 780; D.cesta(x - 40, 310, 30); D.texto(J.puntos[j], x + 10, 312, 64, 'left', D.COL[j]) end
+  elseif J.fin == 'gana' then local e = J.estrellas(); local a, b = J.limites()
+    D.texto('¡Todo regado!', 640, 170, 72, 'center', AMAR); for i = 1, 3 do local q = min(1, max(0, reloj * 3 - i * .6)); D.estrella(640 + (i - 2) * 110, 280, 46, { .25, .25, .27 }); if i <= e and q > 0 then D.estrella(640 + (i - 2) * 110, 280, 46 * q, AMAR) end end
+    D.texto('Has derramado ' .. J.litros() .. ' litros' .. (e < 3 and '. Con ' .. (e == 2 and a or b) .. ' o menos, otra estrella.' or ''), 640, 364, 26, 'center')
+  else local q; for _, h in ipairs(J.huertos) do if h.estado == 'seco' then q = h end end
+    D.texto('Se ha secado un huerto', 640, 190, 64, 'center', { 1, .6, .45 }); D.texto(q and (q.planta == 't' and 'Los ' or 'Las ') .. J.PLANTAS[q.planta].nombre .. ' se han quedado sin agua.' or '', 640, 270, 28, 'center') end
+  local l = {}
+  if modo ~= 'duelo' and J.fin == 'gana' and N[modo][nivel + 1] then l[#l + 1] = { 'Siguiente nivel', function() lanza(modo, nivel + 1, tipo) end } end
+  l[#l + 1] = { modo == 'duelo' and 'Revancha' or 'Repetir', function() lanza(modo, nivel, tipo) end }; l[#l + 1] = { modo == 'duelo' and 'Cambiar tablero' or 'Niveles', deja }
+  if reloj > .4 then for i, b in ipairs(l) do boton(440, 400 + (i - 1) * 84, 400, 70, b[1], b[2]) end end
+end
+
+local function medidas()
+  local w, h = g.getDimensions(); local ax, ay, aw, ah = 0, 0, w, h; if love.window.getSafeArea then ax, ay, aw, ah = love.window.getSafeArea() end
+  esc = min(aw / W, ah / H); ox, oy = ax + (aw - W * esc) / 2, ay + (ah - H * esc) / 2; D.esc = esc
+end
+local function cursores() if not teclas or pausa or J.fin then return end
+  if tipo == 'aqui' then return { { x = cur[1].x, y = cur[1].y, c = D.COL[1] }, { x = cur[2].x, y = cur[2].y, c = D.COL[2] } } end
+  local q = cur[yo()]; return { { x = q.x, y = q.y, c = modo == 'solo' and AMAR or D.COL[yo()] } } end
+function love.draw()
+  medidas(); zonas = {}; g.clear(.17, .17, .18); g.push(); g.translate(ox, oy); g.scale(esc)
+  if st == 'menu' then menu() elseif st == 'niveles' then niveles() elseif st == 'duelo' then pantallaDuelo() elseif st == 'ayuda' then ayuda()
+  else D.tablero(cursores()); marcador(); if st == 'juego' then botonera(); consejo() end
+    if J.previo > 0 and st == 'juego' then D.texto(math.ceil(J.previo), 640, 360, 200, 'center', BLANCO, .9) end
+    if st == 'fin' then zonas = {}; finPantalla() elseif pausa then zonas = {}; velo(.86); D.texto('Pausa', 640, 180, 72, 'center')
+      boton(440, 270, 400, 74, 'Seguir', function() ponPausa(false) end); boton(440, 360, 400, 74, 'Empezar de nuevo', function() lanza(modo, nivel, tipo) end); boton(440, 450, 400, 74, 'Dejar la partida', deja) end
+  end
+  if aviso then local t = min(24, 24 * 1140 / D.ancho(aviso.s, 24)); local w = D.ancho(aviso.s, t) + 60; g.setColor(.1, .1, .12, .95 * min(1, aviso.t * 3)); g.rectangle('fill', 640 - w / 2, 640, w, 48, 16); D.texto(aviso.s, 640, 664, t, 'center', AMAR, min(1, aviso.t * 3)) end
+  if sel > #zonas then sel = max(1, #zonas) end
+  g.pop()
+end
+
+---------------------------------------------------------------- bucle
+function love.load()
+  love.keyboard.setKeyRepeat(true); S.carga(); lee(); medidas()
+  local so = love.system.getOS(); teclas = not (so == 'iOS' or so == 'Android')
+  if love.filesystem.getInfo('dev.lua') then require 'dev' { J = J, D = D, R = R, N = N, S = S, st = function() return st end, va = va, tipo = function(t) if t then tipo = t end; return tipo end, modo = function(m) if m then modo = m end; return modo end,
+    lanza = lanza, pausa = function() return pausa end, prog = prog, aviso = function() return aviso and aviso.s end, cur = cur, invitada = invitada, teclas = function(v) if v ~= nil then teclas = v end; return teclas end,
+    aPantalla = function(x, y) return ox + x * esc, oy + y * esc end } end
+end
+local function avisos() for _, a in ipairs(J.avisos) do D.aviso(a); if a.t ~= 'fin' then S.suena(a.t) end end; J.avisos = {} end
+local palancas
+function love.update(dt)
+  dt = min(dt, .1); reloj = reloj + dt; if aviso then aviso.t = aviso.t - dt; if aviso.t <= 0 then aviso = nil end end
+  R.mueve(); palancas(dt)
+  local corre = 0
+  if st == 'juego' and not pausa then
+    if invitada() then avisos()
+    else acum = min(acum + dt * (prisa and 3 or 1), .35)
+      while acum >= 1 / 60 do acum = acum - 1 / 60
+        if tipo == 'maquina' and J.previo <= 0 then eIA = eIA - 1 / 60; if eIA <= 0 then eIA = HAB[habil][2]; local c = IA.jugada(2); if c then J.toca(2, c) end end end
+        J.paso(1 / 60) end
+      if tipo == 'red' then R.apunta(J.avisos) end; avisos() end
+    if J.abierta then for _, k in pairs(J.fl) do corre = corre + k end; corre = min(1, corre / (J.nv.q * 8)) end
+    if J.fin then tfin = tfin + dt; if tfin > 1.1 then termina() end end
+  end
+  if tipo == 'red' and R.activa and R.anfitrion() and (st == 'juego' or st == 'fin') then R.manda(dt) end
+  if J.cas and (st == 'juego' or st == 'fin') then D.mueve(dt) end
+  S.corre(corre, dt)
+end
+
+---------------------------------------------------------------- entradas
+local function enJuego() return st == 'juego' and not pausa and not J.fin end
+local function gira(j, c, s)
+  if not c or not J.cas[c] or J.previo > 0 then return end; local k = J.cas[c]
+  if not J.abre[k.tipo] and k.tipo ~= 'fuente' then return end
+  if not J.puede(j, c) then D.aviso{ t = 'ajena', c = c }; S.suena('fijo'); return end
+  if invitada() then R.envia{ t = 'tap', p = R.partida, c = c, s = s }; if not k.fijo and k.cerrojo == 0 then D.aviso{ t = 'gira', c = c, a = 2 } end else J.toca(j, c, s) end
+end
+local function mueveCur(j, dx, dy) local q = cur[j]; local x, y = q.x + dx, q.y + dy; local a, b = 1, J.W
+  if modo ~= 'solo' and not J.libre then if j == 1 then b = floor(J.cx) else a = math.ceil(J.cx) end end
+  q.x, q.y = max(a, min(b, x)), max(1, min(J.H, y)) end
+local function mueveSel(dx, dy)
+  local z = zonas[sel]; if not z then sel = 1; return end; local cx, cy = z[1] + z[3] / 2, z[2] + z[4] / 2; local m, mejor
+  for i, q in ipairs(zonas) do if i ~= sel then local x, y = q[1] + q[3] / 2 - cx, q[2] + q[4] / 2 - cy; local a = x * dx + y * dy; local l = abs(x * dy) + abs(y * dx)
+    if a > 5 and (dx == 0 or l < z[4] / 2 + q[4] / 2) then local d = a + l * 2; if not m or d < m then m, mejor = d, i end end end end
+  if mejor then sel = mejor; S.suena('gira') end
+end
+local function acepta() local z = zonas[sel]; if z then S.suena('compuerta'); z[5]() end end
+local function atras() if st == 'juego' then ponPausa(not pausa) elseif st == 'fin' then deja() elseif st ~= 'menu' then va('menu') end end
+local function jugador(cual) if tipo == 'aqui' then return cual end; return yo() end
+local DIR = { left = { -1, 0, 2 }, right = { 1, 0, 2 }, up = { 0, -1, 2 }, down = { 0, 1, 2 }, a = { -1, 0, 1 }, d = { 1, 0, 1 }, w = { 0, -1, 1 }, s = { 0, 1, 1 } }
+function love.keypressed(k, _, rep)
+  local antes = teclas; teclas = true
+  if k == 'escape' or k == 'p' then if not rep then atras() end; return end
+  local d = DIR[k]
+  if enJuego() then
+    if d then mueveCur(jugador(d[3]), d[1], d[2])
+    elseif rep then return
+    elseif k == 'space' or k == 'z' then local j = jugador(1); gira(j, (cur[j].y - 1) * J.W + cur[j].x)
+    elseif k == 'return' or k == 'kpenter' then local j = jugador(2); gira(j, (cur[j].y - 1) * J.W + cur[j].x)
+    elseif k == 'x' then local j = jugador(1); gira(j, (cur[j].y - 1) * J.W + cur[j].x, -1)
+    elseif k == 'f' and modo ~= 'duelo' and tipo ~= 'red' then prisa = not prisa end
+  elseif d then if antes then mueveSel(d[1], d[2]) end elseif not rep and (k == 'space' or k == 'z' or k == 'return' or k == 'kpenter') then acepta() end
+end
+local function mandos() local l = {}; for _, j in ipairs(love.joystick and love.joystick.getJoysticks() or {}) do if j:isGamepad() then l[#l + 1] = j end end; return l end
+local function deMando(j) if tipo ~= 'aqui' then return yo() end; local l = mandos(); return (#l == 1 or l[1] ~= j) and 2 or 1 end
+function love.gamepadpressed(m, b)
+  if b == 'dpup' or b == 'dpdown' or b == 'dpleft' or b == 'dpright' then return end        -- la cruceta se lee en palancas()
+  teclas = true
+  if b == 'start' then if st == 'juego' then ponPausa(not pausa) else acepta() end
+  elseif enJuego() then local j = deMando(m); local c = (cur[j].y - 1) * J.W + cur[j].x
+    if b == 'a' then gira(j, c) elseif b == 'x' or b == 'b' then gira(j, c, -1) elseif (b == 'rightshoulder' or b == 'y') and modo ~= 'duelo' and tipo ~= 'red' then prisa = not prisa end
+  elseif b == 'a' then acepta() elseif b == 'b' then atras() end
+end
+local rep = {}
+function palancas(dt)
+  for _, m in ipairs(mandos()) do local x, y = m:getGamepadAxis('leftx'), m:getGamepadAxis('lefty'); local dx, dy = 0, 0
+    if m:isGamepadDown('dpleft') then dx = -1 elseif m:isGamepadDown('dpright') then dx = 1 elseif m:isGamepadDown('dpup') then dy = -1 elseif m:isGamepadDown('dpdown') then dy = 1
+    elseif max(abs(x), abs(y)) > .55 then if abs(x) > abs(y) then dx = x > 0 and 1 or -1 else dy = y > 0 and 1 or -1 end end
+    local r = rep[m] or { t = 0, k = 0 }; rep[m] = r; local k = dx + dy * 3
+    if k == 0 then r.k = 0 else r.t = r.t - dt; if k ~= r.k or r.t <= 0 then r.t = k ~= r.k and .32 or .12; r.k = k; teclas = true; if enJuego() then mueveCur(deMando(m), dx, dy) else mueveSel(dx, dy) end end end end
+end
+local function toca(px, py)
+  local x, y = (px - ox) / esc, (py - oy) / esc
+  for i = #zonas, 1, -1 do local z = zonas[i]; if x >= z[1] and x <= z[1] + z[3] and y >= z[2] and y <= z[2] + z[4] then if not enJuego() then S.suena('compuerta') end; z[5](); return end end
+  if enJuego() then local c = D.casilla(x, y); if c then local j = yo(); if tipo == 'aqui' and modo ~= 'solo' then j = J.xy(c) > J.cx and 2 or 1 end; gira(j, c) end end
+end
+function love.touchpressed(_, x, y) teclas = false; toca(x, y) end
+function love.mousepressed(x, y, b, dedo) if not dedo and b == 1 then teclas = false; toca(x, y) end end
+function love.focus(f) if not f then ponPausa(true) end end
+function love.visible(v) if not v then ponPausa(true) end end

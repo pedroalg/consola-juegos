@@ -59,6 +59,12 @@
       "archivo": "juegos/Faro.love",
       "dobles": ["consolas", "aqui"],
       "descripcion": "Puzle de luz para pensar con calma: gira espejos y prismas y mezcla colores hasta encender los barcos. Niveles cortos, solo o en pareja. Borrador en gris."
+    },
+    {
+      "nombre": "Acequia",
+      "archivo": "juegos/Acequia.love",
+      "dobles": ["consolas", "aqui"],
+      "descripcion": "Puzle de agua en borrador: gira canales y abre compuertas para regar los huertos antes de que se sequen. Niveles de un minuto, solo, en equipo o en duelo."
     }
   ]
 }
