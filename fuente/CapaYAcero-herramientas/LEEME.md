@@ -590,3 +590,10 @@ Capítulo 10 «San Blas de la Nieve» en borrador jugable (`monasterio.lua` + `c
 - `L.indoor = {{x0, x1}}`: tramos bajo techo, sin nieve. Tema `monasterio`.
 - Provisional: Lesage usa bandolero2 y Bernabé el fraile, con rótulo.
 - Los diez capítulos terminan con el autómata; el 10 en unos 135-150 s.
+
+## 2.64
+Capítulo 11 «El Ingenio» en borrador jugable (`ingenio.lua` + `cap11.lua`), sin imágenes, voces ni música nuevas.
+- Ruedas: `L.wheels` genera las palas (sólidos con `move={R, cx, cy, T, ph, on, off}`; game.lua las hace girar; `on`/`off` = bandera que la mueve o la para). Compuertas: `L.levers` s1 (da agua a las ruedas 2 y 3) y s2 (corta el túnel `FLOWT` segundos; la rueda 4 se para mientras).
+- Chorros de metal: `JETS`; fosos: `PITS` (mandan al jugador a `killY`). Fuego de la huida: `C.front`, `FLAMES`.
+- Nuño: a 3 de vida baja la espada (`truth`), deja de ser rival (`sub='salcedo'`) y sujeta la viga. Su nombre es el tercero del capítulo.
+- Tema `ingenio`: horizonte de Toledo, provisional. Autómata: unos 115 s, sin muertes.

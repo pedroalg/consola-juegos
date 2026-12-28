@@ -136,4 +136,11 @@ T.monasterio.sheets = {'obrador', 'cocinas', 'minas', 'fuego', 'arenal2'}
 T.monasterio.colors = {leaf={0.1, 0.19, 0.17}, tile={0.36, 0.33, 0.38}, stone={0.4, 0.4, 0.45}, damask={0.2, 0.2, 0.24}, panel={0.24, 0.17, 0.12}, trim={0.56, 0.56, 0.62}}
 T.monasterio.shade = 0.72
 T.monasterio.lightning = false
+-- El Real Ingenio de Segovia (capítulo 11): ladrillo tiznado, agua y hornos. BORRADOR: el horizonte es el de Toledo
+T.ingenio = {}
+for k, v in pairs(T.toledo) do T.ingenio[k] = v end
+T.ingenio.sheets = {'forja', 'minas', 'fuego', 'carcel', 'puerto'}
+T.ingenio.shade, T.ingenio.music, T.ingenio.ambient = 0.86, 'minas', 'waves'
+T.ingenio.front = {fog={0.2, 0.2, 0.26, 0.05}, silhouettes=false}
+T.ingenio.colors = {stone={0.5, 0.47, 0.44}, trim={0.6, 0.56, 0.5}, damask={0.26, 0.2, 0.17}, panel={0.2, 0.14, 0.1}}
 return T
