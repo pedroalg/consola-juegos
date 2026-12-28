@@ -1,6 +1,6 @@
 -- Invasores: criaturas marinas del espacio. juego.lua calcula, dibujo.lua pinta; aquí van pantallas, controles y sonido.
 io.stdout:setvbuf('no')
-VERSION = '2.1'
+VERSION = require 'version'
 local J, D, R, MUNDOS = require 'juego', require 'dibujo', require 'red', require 'niveles'
 local g = love.graphics
 local W, H = 1280, 720
@@ -17,6 +17,7 @@ local function enRed() return modo == 'red' and R.listo() end
 local function invitada() return enRed() and not R.anfitrion() end
 local function dice(s, t) nota, notaT = s, t or 4 end
 local botones, foco = {}, 1
+local V = { on = false, H = 1080 }                      -- con el aparato de pie, los menús usan un lienzo de 640 de ancho y alto V.H
 local S, mus, sonando = {}, {}, nil
 
 ---------------------------------------------------------------- letras (se crean al tamaño exacto de la pantalla)
@@ -278,6 +279,28 @@ function love.focus(f) if not f then pausa(); if sonando then mus[sonando]:pause
 function love.visible(v) if not v then pausa() end end
 
 ---------------------------------------------------------------- dibujo de pantallas
+local function lienzo(menu)                            -- el del campo (1280x720) o, de pie, el de los menús
+  local w, h = g.getDimensions(); V.on = menu and h > w*1.15
+  if V.on then
+    local x, y, aw, ah = love.window.getSafeArea()
+    esc = min(aw/640, ah/1080); V.H = ah/esc; ox, oy = x+(aw-640*esc)/2, y
+  else esc = min(w/W, h/H); ox, oy = (w-W*esc)/2, (h-H*esc)/2 end
+  g.origin(); g.translate(ox, oy); g.scale(esc)
+end
+local NODOSV = { { 110, 880 }, { 290, 800 }, { 490, 860 }, { 535, 700 }, { 345, 640 }, { 135, 690 }, { 110, 510 }, { 390, 400 } }
+local function coloca()                                -- los botones, en su sitio de cada lienzo
+  if V.on == V.puesto and V.H == V.alto and botones == V.de and #botones == V.n then return end
+  V.puesto, V.alto, V.de, V.n = V.on, V.H, botones, #botones
+  for i, b in ipairs(botones) do
+    b.o = b.o or { b.x, b.y, b.w, b.h }; b.x, b.y, b.w, b.h = unpack(b.o)
+    if V.on then
+      if b.nodo then local n = NODOSV[b.nodo]; b.x, b.y = n[1], 270+(n[2]-400)*(V.H-600)/480; if b.nodo == 8 then b.w, b.h = 280, 220 else b.w, b.h = 112, 112 end
+      elseif b.modo then b.x, b.y, b.w, b.h = 320, V.H-58, 440, 78
+      elseif st == 'pausa' then b.x, b.y, b.w, b.h = 320, V.H*.36+(i-1)*112, 540, 90
+      else b.x, b.y, b.w, b.h = 320, V.H-90-(#botones-i)*112, 540, 90 end
+    end
+  end
+end
 local function estrella(x, y, r, llena, a)
   local p = {}; for i = 0, 9 do local q = i%2 == 0 and r or r*.46; local an = -math.pi/2+i*math.pi/5; p[#p+1] = x+cos(an)*q; p[#p+1] = y+sin(an)*q end
   if llena then g.setColor(1, .82, .25, a or 1) else g.setColor(.2, .18, .4, .85*(a or 1)) end
@@ -332,7 +355,22 @@ local function dibujaMandos()
     else g.setColor(1, 1, 1, J.nave.bombas > 0 and not J.nave.caida and .9 or .3); D.pon(D.img.m_bomba, b.x, b.y, b.r*1.35) end
   end
 end
+local function reina(x, y, ancho, a)
+  local s = D.sh; g.setShader(s); s:send('t', D.t%(2*math.pi)); s:send('modo', 3); s:send('golpe', 0); g.setColor(a and .75 or 1, a and .7 or 1, a and .85 or 1); D.pon(D.img.jefe, x, y, ancho); g.setShader()
+end
+local function portadaV()
+  local t, A = D.t, V.H
+  for i, q in ipairs{ { 'm', 'medusa', 120, .57, 190 }, { 'r', 'raya', 500, .55, 230 }, { 'n', 'nautilus', 520, .73, 190 }, { 'c', 'cangrejo', 125, .75, 200 } } do
+    local y = A*q[4]+sin(t*1.4+i)*14
+    g.setBlendMode('add'); D.luzEn(q[3], y, q[5]*.9, i == 1 and RO or i == 2 and CI or i == 3 and { .7, .45, 1 } or { 1, .55, .25 }, .35); g.setBlendMode('alpha')
+    D.criatura(q[1], q[2], q[3], y, q[5], i, 0, sin(t+i)*.05) end
+  reina(320, A*.22+sin(t)*7, 600, true); D.nave(320, A*.79+sin(t*2)*6, 170, 0)
+  letra('INVASORES', 320, A*.35, 112, BL, 'c')
+  if sin(t*4) > -.5 then letra(mostrar and 'Toca la pantalla' or 'Pulsa Intro o A', 320, A-120, 46, AM, 'c') end
+  letra('v'..VERSION, 626, A-26, 18, GR, 'd', .7)
+end
 local function portada()
+  if V.on then return portadaV() end
   local t = D.t
   for i, q in ipairs{ { 'm', 'medusa', 170, 235, 150 }, { 'r', 'raya', 1105, 215, 205 }, { 'n', 'nautilus', 1060, 480, 160 }, { 'c', 'cangrejo', 215, 495, 170 } } do
     g.setBlendMode('add'); D.luzEn(q[3], q[4]+sin(t*1.4+i)*14, q[5]*.9, i == 1 and RO or i == 2 and CI or i == 3 and { .7, .45, 1 } or { 1, .55, .25 }, .35); g.setBlendMode('alpha')
@@ -343,29 +381,43 @@ local function portada()
   if sin(t*4) > -.5 then letra(mostrar and 'Toca la pantalla' or 'Pulsa Intro o A', 640, 648, 32, AM, 'c') end
   letra('v'..VERSION, 1262, 690, 16, GR, 'd', .7)
 end
+function V.parrafo(s, cy, tam, c)                       -- hasta tres líneas centradas en cy
+  local f, p = fuente(tam); local _, l = f:getWrap(s, 580*p/tam); if #l > 3 then return V.parrafo(s, cy, tam-2, c) end
+  for i, q in ipairs(l) do letra((q:gsub('%s+$', '')), 320, cy+(i-1-#l/2)*tam*1.25-tam*.18, tam, c, 'c') end
+end
 local function mapa()
   local m = MUNDOS[mundo]; local tot = 0
   for i = 1, #m.niveles do local p = logro(mundo, i); tot = tot+(p and p[1] or 0) end
-  letra('Mundo '..mundo, 640, 22, 26, CI, 'c'); letra(m.nombre, 640, 46, 54, BL, 'c'); estrella(1130, 52, 18, true); letra(tot..' / '..#m.niveles*3, 1158, 32, 30, BL)
-  for i = 1, #m.niveles-1 do local a, b = NODOS[i], NODOS[i+1]; local ab = abierto(mundo, i+1); local n = 9
+  if V.on then letra('Mundo '..mundo, 330, 14, 32, CI, 'c'); letra(m.nombre, 330, 46, 60, BL, 'c'); estrella(284, 142, 20, true); letra(tot..' / '..#m.niveles*3, 314, 118, 36, BL)
+  else letra('Mundo '..mundo, 640, 22, 26, CI, 'c'); letra(m.nombre, 640, 46, 54, BL, 'c'); estrella(1130, 52, 18, true); letra(tot..' / '..#m.niveles*3, 1158, 32, 30, BL) end
+  for i = 1, #m.niveles-1 do local a, b = { botones[i].x, botones[i].y }, { botones[i+1].x, botones[i+1].y }; local ab = abierto(mundo, i+1); local n = 9
     for k = 1, n do local q = k/(n+1); local x, y = a[1]+(b[1]-a[1])*q, a[2]+(b[2]-a[2])*q-sin(q*math.pi)*16
       if ab then g.setBlendMode('add'); D.luzEn(x, y, 14, CI, .9); g.setBlendMode('alpha') else g.setColor(.5, .5, .75, .45); g.circle('fill', x, y, 3, 12) end end end
   for i, b in ipairs(botones) do if b.nodo then
-    local f = i == foco; local p = logro(mundo, i); local r = 40+(f and 5+2*sin(D.t*5) or 0)
+    local f = i == foco; local p = logro(mundo, i); local r = (V.on and 50 or 40)+(f and 5+2*sin(D.t*5) or 0)
     if f then g.setBlendMode('add'); D.luzEn(b.x, b.y, i == 8 and 190 or 110, CI, .75); g.setBlendMode('alpha') end
     if i == 8 then
-      local s = D.sh; g.setShader(s); s:send('t', D.t%(2*math.pi)); s:send('modo', 3); s:send('golpe', 0); if b.ab then g.setColor(1, 1, 1) else g.setColor(.12, .09, .25) end; D.pon(D.img.jefe, b.x, b.y, f and 262 or 240); g.setShader()
+      local s = D.sh; g.setShader(s); s:send('t', D.t%(2*math.pi)); s:send('modo', 3); s:send('golpe', 0); if b.ab then g.setColor(1, 1, 1) else g.setColor(.12, .09, .25) end; D.pon(D.img.jefe, b.x, b.y, (f and 262 or 240)*(V.on and 1.35 or 1)); g.setShader()
       if not b.ab then letra('?', b.x, b.y-46, 60, GR, 'c') end
     else
       g.setColor(b.ab and .1 or .08, b.ab and .28 or .08, b.ab and .52 or .2, .95); g.circle('fill', b.x, b.y, r, 48); g.setColor(b.ab and .5 or .35, b.ab and .95 or .35, b.ab and 1 or .55, b.ab and 1 or .7); g.setLineWidth(f and 5 or 3); g.circle('line', b.x, b.y, r, 48)
-      letra(b.t, b.x, b.y-32, 44, b.ab and BL or { .45, .45, .65 }, 'c')
+      letra(b.t, b.x, b.y-(V.on and 40 or 32), V.on and 55 or 44, b.ab and BL or { .45, .45, .65 }, 'c')
     end
-    if b.ab then for s = -1, 1 do estrella(b.x+s*27, b.y+(i == 8 and 100 or 62)-abs(s)*4, 12, p and p[1] >= s+2) end end
+    if b.ab then for s = -1, 1 do estrella(b.x+s*(V.on and 34 or 27), b.y+(i == 8 and 100 or 62)*(V.on and 1.25 or 1)-abs(s)*4, V.on and 15 or 12, p and p[1] >= s+2) end end
   end end
   dibujaBotones(); local foco = botones[foco].nodo or 0; local n = m.niveles[foco]; local p = logro(mundo, foco)
+  local espera = invitada() and (R.otra and R.otra.en and R.nombre()..' elige el nivel' or 'Esperando a que '..R.nombre()..' entre a dobles')
+  if V.on then
+    local y = V.H-232
+    g.setColor(.04, .03, .16, .8); g.rectangle('fill', 16, y, 608, 118, 26)
+    if modo ~= 'solo' then D.nave(50, V.H-62, 58, 0, false, 1); D.nave(590, V.H-62, 58, 0, false, 2) end
+    if nota then V.parrafo(nota, y+59, 28, AM)
+    elseif not n then V.parrafo(modo == 'solo' and 'Toca para jugar a dobles' or 'Cambia entre un jugador y dobles', y+59, 32, AM)
+    else letra(foco..'. '..n.nombre, 320, y+6, 44, BL, 'c'); letra(espera or p and ('Récord: '..p[2]) or (mostrar and 'Tócalo para jugar' or 'Intro o A para jugar'), 320, y+64, espera and 26 or 32, AM, 'c') end
+    return
+  end
   if modo ~= 'solo' then D.nave(1128-34, 588, 46, 0, false, 1); D.nave(1128+34, 588, 46, 0, false, 2) end
   g.setColor(.04, .03, .16, .8); g.rectangle('fill', 290, 622, 700, 78, 26)
-  local espera = invitada() and (R.otra and R.otra.en and R.nombre()..' elige el nivel' or 'Esperando a que '..R.nombre()..' entre a dobles')
   if nota then letra(nota, 640, 646, #nota > 66 and 18 or #nota > 48 and 22 or 26, AM, 'c') return end
   if not n then letra(modo == 'solo' and 'Toca para jugar a dobles' or 'Cambia entre un jugador y dobles', 640, 644, 28, AM, 'c') return end
   letra(foco..'. '..n.nombre, 640, 624, 34, BL, 'c')
@@ -373,14 +425,33 @@ local function mapa()
   letra(p and ('Récord: '..p[2]) or (mostrar and 'Tócalo para jugar' or 'Intro o A para jugar'), 640, 664, 22, AM, 'c')
 end
 local function duelo(r, y)                             -- quién ha sumado más
+  g.push(); if V.on then g.translate(320, y); g.scale(.77); g.translate(-640, -y) end
   local a, b = r.duo[1], r.duo[2]
   for i = 1, 2 do local x = 640+(i*2-3)*205; local g_ = r.duo[i] >= r.duo[3-i]
     g.setColor(.05, .04, .18, .8); g.rectangle('fill', x-180, y, 360, 84, 24); g.setColor(D.COLOR[i][1], D.COLOR[i][2], D.COLOR[i][3], g_ and 1 or .3); g.setLineWidth(g_ and 4 or 2); g.rectangle('line', x-180, y, 360, 84, 24)
     D.nave(x-132, y+38, 58, 0, false, i); letra(quien(i), x-86, y+8, 24, D.COLOR[i]); letra(tostring(r.duo[i]), x-86, y+32, 38, BL)
     if a ~= b and g_ then letra('¡Más puntos!', x+166, y+48, 20, AM, 'd') end end
+  g.pop()
+end
+local function finV(r)
+  local y = V.H*.1
+  if r.gana then
+    local ult = nivel == #MUNDOS[mundo].niveles
+    letra(ult and '¡Arrecife liberado!' or '¡Nivel superado!', 320, y+20, 68, BL, 'c')
+    for i = 1, 3 do local q = max(0, min(1, tst*3-i*.55)); estrella(320+(i-2)*160, y+230-(i == 2 and 18 or 0), 68*(1+(1-q)*.8), r.est >= i, q) end
+    if r.duo then duelo(r, y+340); if not ult then letra(r.record and '¡Nuevo récord a dobles!' or 'Entre las dos: '..r.puntos, 320, y+430, 32, CI, 'c') end
+    else letra(r.puntos..' puntos', 320, y+330, 62, AM, 'c'); letra(r.record and '¡Nuevo récord!' or r.est == 3 and 'Sin un solo golpe' or 'Tres estrellas si no te tocan', 320, y+412, 34, CI, 'c') end
+    if ult then V.parrafo('Próximo mundo: '..MUNDOS[mundo].siguiente, y+530, 36, RO) end
+  else
+    letra(r.duo and 'Os han hundido' or 'Te han hundido', 320, y+60, 76, BL, 'c')
+    letra(J.jefe and not J.jefe.muere and ('A la Reina le quedaba un '..math.ceil(J.jefe.vida/J.jefe.max*100)..' %') or r.puntos..' puntos', 320, y+190, J.jefe and 36 or 52, AM, 'c')
+    V.parrafo(r.duo and 'Conserváis las mejoras con las que empezasteis' or 'Conservas las mejoras con las que empezaste', y+320, 34, CI); if r.duo then duelo(r, y+410) end
+  end
+  if r.duo and J.eco then letra('Esperando a '..R.nombre()..'…', 320, V.H-220, 34, AM, 'c') end
 end
 local function fin()
   local r = resultado; velo(.55*min(1, tst*3))
+  if V.on then finV(r); dibujaBotones() return end
   if r.gana then
     local ult = nivel == #MUNDOS[mundo].niveles
     letra(ult and '¡Arrecife liberado!' or '¡Nivel superado!', 640, 96, 70, BL, 'c')
@@ -419,9 +490,9 @@ function love.update(dt)
 end
 function love.draw()
   local w, h = g.getDimensions(); local e = min(w/W, h/H)
-  if e ~= esc then esc = e; fuentes = {} end
-  ox, oy = (w-W*esc)/2, (h-H*esc)/2
+  if e ~= V.e then V.e = e; fuentes = {} end
   local enjuego = st == 'juego' or st == 'pausa' or st == 'fin'
+  lienzo(not enjuego); if not enjuego then coloca() end
   local q = D.sacude*esc; local sx, sy = (love.math.random()-.5)*q, (love.math.random()-.5)*q
   if st == 'pausa' then sx, sy = 0, 0 end
   g.origin(); g.translate(sx, sy)
@@ -432,7 +503,8 @@ function love.draw()
     for _, a in ipairs(D.textos) do local k = a.t/a.vida; letra(a.s, a.x, a.y-a.tam*.6-40*k, a.tam, a.c, 'c', min(1, (1-k)*2.5)) end
     g.origin(); g.translate(ox, oy); g.scale(esc); if st == 'juego' then marcador(); if J.eco and sinSenal > 1 then letra('Esperando a '..R.nombre()..'…', 640, 330, 40, AM, 'c') end end
     if D.fogonazo > 0 then g.origin(); if D.rojo then g.setColor(1, .1, .25, D.fogonazo*.7) else g.setColor(.8, .95, 1, D.fogonazo) end; g.rectangle('fill', 0, 0, w, h); g.translate(ox, oy); g.scale(esc) end
-    if st == 'pausa' then velo(.6); letra('Pausa', 640, 140, 80, BL, 'c'); dibujaBotones() elseif st == 'fin' then fin() elseif mostrar then dibujaMandos() end
+    if st ~= 'juego' then lienzo(true); coloca() end
+    if st == 'pausa' then velo(.6); if V.on then letra('Pausa', 320, V.H*.36-250, 120, BL, 'c') else letra('Pausa', 640, 140, 80, BL, 'c') end; dibujaBotones() elseif st == 'fin' then fin() elseif mostrar then dibujaMandos() end
   elseif st == 'portada' then portada() else mapa() end
   g.origin(); g.setColor(1, 1, 1)
 end
