@@ -62,7 +62,7 @@ Dos Consolas en la misma wifi se conectan desde los cartuchos (botón con dos pe
 La conexión es de la Consola, no del juego: aguanta al cambiar de cartucho y vuelve sola tras un corte. El juego solo envía y recibe.
 Al abrir en una consola un juego que usa `consola.red`, se abre también en la otra si está en los cartuchos. Las dos necesitan **el mismo `.love` exacto**.
 
-Ejemplo completo y corto: `fuente/Estrellas/main.lua`.
+Ejemplo completo y corto: `fuente/EjemploRed/main.lua`.
 
 ### Empezar
 
