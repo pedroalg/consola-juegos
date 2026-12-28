@@ -48,9 +48,13 @@ local function texto(s, x, y, n, col, al, borde)
   lg.pop()
   return w / E
 end
+local vert = false                                       -- aparato de pie: los menús van en una columna de 540 de ancho
 local function mide()
+  local w, h = lg.getDimensions()
   local sx, sy, sw, sh = love.window.getSafeArea()
+  vert = h > w * 1.15
   E = min(sh / 720, sw / 1000)
+  if vert then if J.pantalla == 'juego' then E = min(sh / 720, sw / 700) else E = min(sw / 540, sh / 930) end end
   OX, OY, W, H = sx, sy, sw / E, sh / E
 end
 local BLANCO, AMAR, GRIS, CORAL, MAR = {1, 1, 1}, {1, .80, .28}, {.78, .84, .86}, {.94, .36, .26}, {.05, .13, .17}
@@ -433,6 +437,12 @@ local function pintaMenu(x, y, w, alto, hueco, n)
   end
 end
 
+-- texto largo en varias líneas centradas; y es la última
+local function parrafo(s, x, y, n, col, w, borde)
+  local _, l = F(n):getWrap(s, w * E)
+  for i, q in ipairs(l) do texto((q:gsub('%s+$', '')), x, y - (#l - i) * n * 1.25, n, col, 'c', borde) end
+end
+
 -- Marcador -----------------------------------------------------------------------------------------
 local planoMini
 local VERDES = {[1] = true, [6] = true, [17] = true}       -- plaza de España, el Retiro y el Botánico
@@ -501,7 +511,8 @@ local MAPA = {x = 24, y = 92, w = 900}
 local function pintaMapa()
   if not planoMini then planoMini = lg.newImage('datos/minimapa.png') end
   local mw, mh = planoMini:getDimensions()
-  MAPA.w = W - 382                                         -- el ancho que deja la lista de la derecha: en el iPad la pantalla es más cuadrada
+  MAPA.x, MAPA.y = vert and W / 2 - 260 or 24, vert and 84 or 92
+  MAPA.w = vert and 520 or W - 382                                         -- el ancho que deja la lista de la derecha: en el iPad la pantalla es más cuadrada
   local e = MAPA.w / mw
   MAPA.e, MAPA.h = e, mh * e
   local x0, y0 = MAPA.x, MAPA.y
@@ -515,7 +526,7 @@ local function pintaMapa()
   for _, q in ipairs(Mi.METRO) do punto(q[1], q[2], {.85, .12, .15}, 5); lg.setColor(.10, .25, .62); lg.rectangle('fill', x0 + q[1] * e - 6, y0 + q[2] * e - 1.6, 12, 3.2) end
   for i, q in ipairs(Mi.PISOS) do cuadro(q.x, q.y, Mi.mios[i] and VERDE or GRISV, 6) end
   for _, q in ipairs(Mi.TALLERES) do cuadro(q[1], q[2], AZUL, 6) end
-  for _, l in ipairs(Mi.LISTA) do cuadro(l.x, l.y, CORAL, 7); texto(l.nombre, x0 + l.x * e, y0 + l.y * e - 18, 17, BLANCO, 'c', .1) end
+  for _, l in ipairs(Mi.LISTA) do cuadro(l.x, l.y, CORAL, 7); if not vert then texto(l.nombre, x0 + l.x * e, y0 + l.y * e - 18, 17, BLANCO, 'c', .1) end end
   local mx, my = Mi.destino()
   if mx then punto(mx, my, CORAL, 8 + sin(J.t * 6) * 2); punto(mx, my, BLANCO, 3) end
   local ma = J.marca
@@ -525,8 +536,9 @@ local function pintaMapa()
   local o = enCalle()
   lg.push(); lg.translate(x0 + o.x * e, y0 + o.y * e); lg.rotate(o.a or 0); lg.setColor(MAR); lg.polygon('fill', 15, 0, -10, -10, -5, 0, -10, 10); lg.setColor(CORAL); lg.polygon('fill', 11, 0, -7, -7, -3, 0, -7, 7); lg.pop()
   -- a la derecha: qué hay que hacer
-  local x, y = x0 + MAPA.w + 24, y0 + 8
-  local function fila(c, s, d, redondo) if redondo then lg.setColor(c); lg.circle('fill', x + 8, y, 7) else lg.setColor(c); lg.rectangle('fill', x + 1, y - 7, 14, 14, 3) end; texto(s, x + 26, y, 21, BLANCO, nil, .1); if d then texto(d, W - 22, y, 21, AMAR, 'd', .1) end; y = y + 27 end
+  local x, y, xd, paso = x0 + MAPA.w + 24, y0 + 8, W - 22, 27
+  if vert then x, y, xd = x0 + 6, y0 + MAPA.h + 62, x0 + 514; paso = min(34, (H - 150 - y - 90) / (#Mi.LISTA + 5)) end      -- de pie, debajo del mapa
+  local function fila(c, s, d, redondo) if redondo then lg.setColor(c); lg.circle('fill', x + 8, y, 7) else lg.setColor(c); lg.rectangle('fill', x + 1, y - 7, 14, 14, 3) end; texto(s, x + 26, y, 21, BLANCO, nil, .1); if d then texto(d, xd, y, 21, AMAR, 'd', .1) end; y = y + paso end
   texto('Encargos', x, y, 26, AMAR, nil, .09); y = y + 32
   for _, l in ipairs(Mi.LISTA) do fila(CORAL, l.nombre, (Mi.hechos[l.k] or 0) > 0 and 'hecho ' .. Mi.hechos[l.k] or 'por hacer') end
   y = y + 10; texto('Por la ciudad', x, y, 26, AMAR, nil, .09); y = y + 32
@@ -538,10 +550,10 @@ local function pintaMapa()
   fila({.85, .12, .15}, 'Metro, 2 €', #Mi.METRO .. ' bocas', true)
   fila(AZUL, 'Talleres', #Mi.TALLERES .. '')
   y = y + 6; texto('Alquileres: ' .. Mi.renta() .. ' € cada 2 min', x, y, 19, GRIS, nil, .1)
-  texto(floor(Mi.dinero) .. ' €', W - 22, 50, 38, AMAR, 'd', .07)
-  texto('Madrid', x0, 50, 56, BLANCO, nil, .05)
+  texto(floor(Mi.dinero) .. ' €', xd, vert and 42 or 50, 38, AMAR, 'd', .07)
+  texto('Madrid', vert and W / 2 or x0, vert and 40 or 50, 56, BLANCO, vert and 'c' or nil, .05)
   texto(tactil and 'Toca el mapa para marcar a dónde ir' or 'Izquierda y derecha: marcar a dónde ir', x0, y0 + MAPA.h + 30, 22, GRIS, nil, .09)
-  pintaMenu(x, H - 138, W - 22 - x, 52, 8, 20)
+  if vert then pintaMenu(x0, H - 138, 520, 58, 10, 24) else pintaMenu(x, H - 138, W - 22 - x, 52, 8, 20) end
 end
 local function tocaMapa(lx, ly)                           -- marca el sitio más cercano al dedo, o el punto tal cual
   if not MAPA.e or lx < MAPA.x or lx > MAPA.x + MAPA.w or ly < MAPA.y or ly > MAPA.y + MAPA.h then return end
@@ -719,7 +731,7 @@ local function marcador()
   if Mi.pista then ayuda = Mi.pista end
   if Go.victima and not M.yo and not M.con then ayuda = tactil and 'Pulsa Robar' or 'R (o X en el mando): robarle la cartera' end
   if Go.pista then ayuda = Go.pista end
-  if ayuda then texto(ayuda, W / 2, M.yo and H - 86 or H - 40, 26, BLANCO, 'c', .08) end
+  if ayuda then parrafo(ayuda, W / 2, (M.yo and H - 86 or H - 40) - (vert and tactil and 58 * pad.u / E or 0), 26, BLANCO, W - 40, .08) end
   if aj.fluidez == 1 then texto(floor(fps + .5) .. ' fps', W - (tactil and 60 * max(1, pad.u / 5.4 / E) or 0) - 22, 28, 22, fps > 52 and {.6, 1, .7} or fps > 28 and AMAR or CORAL, 'd', .09) end
 end
 local function pintaPad()
@@ -738,6 +750,37 @@ local function pintaPad()
   lg.setColor(.03, .08, .10, .45); lg.circle('fill', pad.px, pad.py, pad.pr)
   lg.setColor(1, 1, 1, .85); lg.rectangle('fill', pad.px - u * 1.7, pad.py - u * 1.8, u * 1.2, u * 3.6, 1); lg.rectangle('fill', pad.px + u * .5, pad.py - u * 1.8, u * 1.2, u * 3.6, 1)
 end
+local function dibujaVert(p)                              -- los menús con el aparato de pie
+  local c, x, n = W / 2, W / 2 - 250, #J.menu
+  local ayuda = J.menu[J.sel].ayuda
+  local dinero = 'Tienes ' .. floor(Mi.dinero) .. ' €'
+  if p == 'portada' then
+    texto('Candela', c, H * .2, 124, BLANCO, 'c', .035)
+    texto('Madrid a tu aire', c, H * .2 + 90, 38, AMAR, 'c', .07)
+    pintaMenu(c - 210, H * .46, 420, 86, 16, 42)
+    local m = R.motivo()
+    if R.listo() then texto('Conectado con ' .. R.nombre(), c, H - 126, 26, AMAR, 'c', .08)
+    elseif m == 'otra version' then parrafo('La otra consola tiene otra versión: pulsa Actualizar en las dos', c, H - 126, 26, AMAR, 500, .08)
+    elseif m == 'fuera' or m == 'otro juego' then texto('Abre Candela también en la otra consola', c, H - 126, 26, AMAR, 'c', .08) end
+    texto(tactil and 'Toca para elegir' or 'Flechas e Intro, o el mando', c, H - 82, 28, BLANCO, 'c', .08)
+    texto('Versión ' .. VERSION .. ', prueba', c, H - 42, 22, GRIS, 'c', .08)
+    if Mi.dinero > 0 then texto(floor(Mi.dinero) .. ' €', W - 20, 40, 36, AMAR, 'd', .07) end
+  elseif p == 'mapa' then pintaMapa()
+  elseif p == 'pausa' then
+    texto('Pausa', c, H * .14, 100, BLANCO, 'c', .04)
+    local paso = min(96, (H * .86 - 110) / n); pintaMenu(c - 220, H * .14 + 86, 440, paso * .86, paso * .14, 34)
+  elseif p == 'ajustes' then
+    texto('Ajustes', c, 60, 60, BLANCO, 'c', .05)
+    local paso = min(84, (H - 220) / n); pintaMenu(x, 112, 500, paso * .87, paso * .13, 26)
+  elseif p == 'metro' then
+    texto(J.titulo or '', c + 20, 48, #(J.titulo or '') > 18 and 36 or 46, BLANCO, 'c', .05); texto(dinero, c, 98, 30, AMAR, 'c', .07)
+    local paso = min(72, (H - 150) / n); pintaMenu(x, 130, 500, paso * .87, paso * .13, 28)
+  else                                                    -- taller y piso
+    texto(p == 'taller' and 'Taller' or J.titulo or '', c + (p == 'taller' and 0 or 10), H * .14, p == 'taller' and 84 or min(56, 56 * 480 / F(56):getWidth(J.titulo or ' ') * E), BLANCO, 'c', .05); texto(dinero, c, H * .14 + 72, 34, AMAR, 'c', .07)
+    pintaMenu(x, H * .14 + 120, 500, 78, 14, 28)
+  end
+  if ayuda and p ~= 'mapa' then parrafo(ayuda, c, H - 24, 24, BLANCO, 500, .08) end
+end
 local ultimoDt = .016
 function J.dibuja()
   mide(); colocaPad()
@@ -753,7 +796,8 @@ function J.dibuja()
       texto((J.multa or 0) > 0 and 'Multa: ' .. J.multa .. ' €' or 'Esta vez te dejan ir sin multa', W / 2, 276, 36, {AMAR[1], AMAR[2], AMAR[3], a}, 'c', .07)
     end
   else lg.push(); lg.origin(); lg.setColor(.02, .06, .09, p == 'portada' and .16 or .5); lg.rectangle('fill', 0, 0, lg.getDimensions()); lg.pop() end
-  if p == 'portada' then
+  if vert and p ~= 'juego' then dibujaVert(p)
+  elseif p == 'portada' then
     texto('Candela', W / 2, 190, 150, BLANCO, 'c', .035)
     texto('Madrid a tu aire', W / 2, 286, 34, AMAR, 'c', .07)
     pintaMenu(W / 2 - 170, #J.menu > 2 and 372 or 400, 340, 66, 12, 34)
