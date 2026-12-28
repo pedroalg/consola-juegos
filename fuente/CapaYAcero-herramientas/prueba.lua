@@ -188,5 +188,5 @@ local function runAct(n)
 end
 
 local okAll = true
-for n = (ONLY or 1), (ONLY or #NV.list) do if not runAct(n) then okAll = false end end
+for n = (ONLY or 1), (ONLY or #NV.list) do if not NV.list[n].sala and not runAct(n) then okAll = false end end
 if not okAll then error('el autómata no terminó algún acto') end

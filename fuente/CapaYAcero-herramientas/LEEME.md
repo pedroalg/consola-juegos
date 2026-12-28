@@ -428,3 +428,8 @@ Coste real en ElevenLabs: 4.866 créditos (4 fondos a 60, 1 hoja a 337, 5 person
 - **Música y ambiente**: `mus_carcel`/`amb_carcel` hasta el pregón y `mus_motin`/`amb_motin` después.
 - **Pausa** (`main.lua`, `art.lua`): desde la pausa se vuelve a la portada para elegir capítulo: R o Retroceso en teclado, B o SELECT en el mando, y en táctil el botón «Salir a la portada» (tercio inferior de la pantalla).
 - El autómata termina el acto 7 en 107,1 s; los nueve actos pasan.
+
+## 2.41
+- **Sala de armas** (`armas.lua` + `capA.lua`, última entrada de `niveles.lua`, marcada `sala=true`): un patio llano (el de la escuela de Luján, sin imágenes nuevas) para probar las peleas. 18 rivales en `C.rivals` (10 enemigos, un grupo y 7 jefes) con los mismos datos que en su capítulo. Se cambia de rival llegando a un extremo del patio; el rival vuelve a salir al caer y la vida se repone siempre. Lo que en los capítulos hace el guion del jefe (pistolas de la Serrana, caja de Mondragón) está repetido en `capA.lua`: si se cambia allí, cambiarlo aquí. No están las ayudas de Vogel y la Serrana ni el final de Nuño.
+- El autómata no juega la sala (`prueba.lua` la salta) y al acabar el último escenario no se entra en ella.
+- **Peso**: el `.love` se hace ahora con `python3 empaquetar.py` (necesita `pip install imagequant`): pasa los PNG de color a paleta de 256 con tramado y los JPG a calidad 84, solo en el paquete; `fuente/` sigue sin pérdida. De 88 MB a 54 MB. Ya no se usa el `zip` a mano.

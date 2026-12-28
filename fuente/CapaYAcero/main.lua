@@ -111,7 +111,7 @@ local function startOrContinue()
   if G.st == 'title' then G.st = 'play'; pressed = {}; E.start()
   elseif G.st == 'pause' then G.st = 'play'; pressed = {}
   elseif G.st == 'end' and G.endT > 1.5 then
-    if G.act < #N.list then loadAct(G.act+1); G.st = 'play' else loadAct(1); G.st = 'title' end
+    if G.act < #N.list and not N.list[G.act+1].sala then loadAct(G.act+1); G.st = 'play' else loadAct(1); G.st = 'title' end
     pressed = {}
   end
 end

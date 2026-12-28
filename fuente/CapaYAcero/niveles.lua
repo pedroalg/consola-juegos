@@ -11,6 +11,7 @@ N.list = {
   {file='carcel', num='7', name='La casa de los olvidados'},
   {file='galeon', num='8', name='Tres meses tarde'},
   {file='nivel4', num='9',  name='El monasterio', ruta=4},
+  {file='armas', num='', name='Sala de armas', sala=true},
 }
 function N.load(i)
   local L = require 'level'

@@ -1734,7 +1734,7 @@ function A.drawTitle(G, ui, t)
   shadowText(A.fTitle, 'DE LAS SOMBRAS', 4, ty+34, W, 'center', 0.05, 0.02, 0.1, 0.6)
   shadowText(A.fTitle, 'DE LAS SOMBRAS', 0, ty+28, W, 'center', 1, 0.86, 0.5)
   if not A.keyArt then ornament(W/2, 246, 520) else ornament(W/2, my-14, 420) end
-  shadowText(A.fText, (L.story and 'Capítulo ' or 'Escenario ')..L.num..' · '..L.name, 0, my, W, 'center', 1, 0.93, 0.82)
+  shadowText(A.fText, L.sala and (L.name..' · para probar las peleas') or ((L.story and 'Capítulo ' or 'Escenario ')..L.num..' · '..L.name), 0, my, W, 'center', 1, 0.93, 0.82)
   if ui.acts > 1 then
     -- flechas para elegir acto
     local a = 0.6 + 0.4*sin(t*4)
