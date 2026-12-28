@@ -510,3 +510,6 @@ Pedro: «Cómo podemos mejorar más aún rollo prince of Persia»; dijo «Sí» 
   - Muro: saltar contra él y empujar sube unos pasos (una vez por salto) y enlaza con el agarre de cornisa. Cajas de hasta 66 px: brinco automático. Caída de más de unos 170 px con dirección pulsada: rueda y acelera.
   - `p.brio` (0-5): cada movimiento enlazado da un 4,5 % más de carrera; se pierde al pararse 0,4 s.
 - `recorrido.lua` + `capR.lua`: pista en gris (K.gr) con cronómetro; caer no cuesta. `C.bot` la recorre entera en 18,6 s. No tiene final: al llegar a la puerta vuelve a empezar. `prueba.lua` se salta los niveles con `sala`; para probarla hay que quitar esa condición.
+
+## 2.52
+Menús con el móvil de pie (Pedro: «Los menús en ciertos juegos no se ven bien en el móvil vertical»). `vertical.lua`: si alto > ancho x 1,15, portada, página de misión, pausa y final se dibujan en una columna con botones propios (`V.on`, `V.draw`, `V.hit`); en apaisado no cambia nada. La esquina de arriba a la izquierda queda libre para el botón de la Consola. La partida y los rótulos de capítulo siguen en su franja.

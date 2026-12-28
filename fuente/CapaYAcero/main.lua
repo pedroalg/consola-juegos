@@ -5,6 +5,7 @@ local S = require 'sfx'
 local N = require 'niveles'
 local E = require 'escena'
 local D = require 'dos'
+local V = require 'vertical'
 local lg = love.graphics
 
 local osName = love.system.getOS()
@@ -151,8 +152,20 @@ function love.gamepadpressed(j, b)
   elseif pressed.pause then togglePause(); pressed = {} end
 end
 
+-- menús con el móvil de pie: cada botón tiene su sitio; devuelve true si se ha encargado del toque
+local function pressMenu(x, y)
+  if not V.on(G.st) then return false end
+  local a = V.hit(x, y)
+  if a == 'prev' then changeAct(-1) elseif a == 'next' then changeAct(1)
+  elseif a == 'exit' then toTitle()
+  elseif G.st == 'scene' then E.press('go')                 -- la página de misión se pasa tocando en cualquier sitio
+  elseif a == 'go' then startOrContinue() end
+  return true
+end
+
 function love.touchpressed(id, x, y)
   showPad = true; mode = 'touch'
+  if pressMenu(x, y) then touches[id] = {a='none', x=x, y=y}; return end
   if G.st == 'scene' then
     -- arriba a la derecha, saltar la escena; en cualquier otro sitio, seguir
     local w, h = lg.getDimensions()
@@ -176,7 +189,7 @@ end
 function love.touchmoved(id, x, y) local t = touches[id]; if t then t.x, t.y = x, y end end
 function love.touchreleased(id) touches[id] = nil end
 function love.mousepressed(x, y, _, istouch)
-  if istouch then return end
+  if istouch or pressMenu(x, y) then return end
   if G.st == 'scene' then E.press('go') elseif G.st ~= 'play' then startOrContinue() end
 end
 
@@ -313,11 +326,14 @@ function love.draw()
     local sx = love.window.getSafeArea()
     ui.hudX = math.max(84, (sx-ox)/sc + 76)
   end
+  local tall = V.on(G.st)
+  if tall and G.st == 'title' then V.draw(G, ui, time, A); return end
   lg.push()
   lg.translate(ox, oy); lg.scale(sc)
   ui.safeR = math.max(0, ui.hudX - 84)
   if not (G.st == 'scene' and E.covers()) then A.drawWorld(G, ui, time) end
-  if G.st == 'play' then A.drawHud(G, ui, time); E.drawOverlay(G, ui, time, A)
+  if tall then                                             -- el menú va encima, a toda pantalla
+  elseif G.st == 'play' then A.drawHud(G, ui, time); E.drawOverlay(G, ui, time, A)
   elseif G.st == 'scene' then E.draw(G, ui, time, A)
   elseif G.st == 'title' then A.drawTitle(G, ui, time)
   elseif G.st == 'pause' then A.drawHud(G, ui, time); A.drawPause(G, ui, time)
@@ -327,6 +343,7 @@ function love.draw()
   lg.setColor(0, 0, 0)
   if ox > 0.5 then lg.rectangle('fill', 0, 0, ox, h); lg.rectangle('fill', w-ox, 0, ox, h) end
   if oy > 0.5 then lg.rectangle('fill', 0, 0, w, oy); lg.rectangle('fill', 0, h-oy, w, oy) end
+  if tall then V.draw(G, ui, time, A) end
   drawPad()
   lg.setColor(1, 1, 1)
 end
