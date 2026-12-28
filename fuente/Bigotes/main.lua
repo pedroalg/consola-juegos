@@ -13,6 +13,8 @@ local mobile = love.system.getOS() == 'iOS' or love.system.getOS() == 'Android' 
 local fonts, scene, b1, b2, blur, final = {}, nil, nil, nil, nil, nil
 local sframe = 0
 local S, sx, sy, scaleOut, acc, time, portrait = 4, 0, 0, 1, 0, 0, false
+-- con el aparato de pie, los menús usan un lienzo de 200 de ancho y alto V.H dentro del área segura (escala V.k)
+local V = {on=false, k=1, x=0, y=0, H=340}
 
 ---------------------------------------------------------------- entrada: teclado, mando y pantalla táctil
 local bind = {left={'left','a'}, right={'right','d'}, up={'up','w'}, down={'down','s'}, jump={'space','z','k'}, act={'x','j','c','lshift','rshift'}, start={'return','kpenter'}, pause={'p','escape'}, mute={'m'}}
@@ -125,6 +127,10 @@ local function resize()
   local dw, dh = g.getDimensions()
   scaleOut = math.min(dw/w, dh/h)
   sx, sy = (dw-w*scaleOut)/2, portrait and math.min((dh-h*scaleOut)/2, dh*.14) or (dh-h*scaleOut)/2
+  V.on = dh > dw*1.15
+  local ax, ay, aw, ah = 0, 0, dw, dh
+  if love.window.getSafeArea then ax, ay, aw, ah = love.window.getSafeArea() end
+  V.k = math.min(aw/200, ah/340); V.x, V.y, V.H = ax+(aw-200*V.k)/2, ay, ah/V.k
   Scene.resize(G.VW, S); Scene.main = {scene, stencil=true}
   if G.pl then G.upCam(true) end
 end
@@ -309,6 +315,77 @@ function medals(x, y, v, gold, k, names)
     g.pop(); if names then txt(q[2], px, y+8*k, 8, on and '#ffe27a' or '#8c88b0', 'center') end
   end
 end
+local function cats(x, y, k, an, d) -- Bigotes y, si hay dos consolas, Nube a su lado
+  g.push(); g.translate(x, y); g.scale(k); d = G.co and d or 0
+  A.shadow(-d, 0, 15, .8); A.cat(-d, 0, 1, an or (math.floor(time/9)%2 == 0 and 'idle' or 'look'), math.floor(an and time*60 or time%9*60), {t=time, scarf=1, wind=.8})
+  if G.co then A.shadow(d, 0, 15, .8); A.cat(d, 0, an and 1 or -1, an or 'idle', math.floor(time*60)+40, {k='nube', id='tn', t=time, scarf=1, wind=.8}) end
+  g.pop()
+end
+local function ayudas()
+  local z = showPad and 'Zarpa' or 'X'
+  return {{z, 'zarpazo, o coger y lanzar cajas'}, {'En el aire, '..z, G.skill.dash and 'embestida' or 'zarpazo'}, {'En el aire, abajo + '..z, G.skill.pound and 'panzazo' or '???'}, {'Corriendo, abajo', 'deslizarse'}, {'Contra un muro, saltar', 'rebotar en la pared'}, {'Hacia un borde', 'agarrarse y subir'}, G.co and {'Agáchate', 'y tu compañero rebotará en tu espalda'} or {'Abajo, quieto', 'agacharse: cuesta más verte'}}
+end
+local function consejo() -- primeras lecciones del nivel 1
+  local z, x = showPad and 'Zarpa' or 'X', G.pl.x/TS
+  if x < 8 then return showPad and 'Muévete a la izquierda y salta a la derecha' or 'Flechas para moverte, espacio para saltar'
+  elseif x > 9 and x < 17 then return z..' junto a una caja la coge; otra vez la lanza'
+  elseif x > 23.5 and x < 34 then return 'Arriba y abajo para usar las escaleras'
+  elseif x > 38 and x < 50 then return '¡Un perro! '..z..' da un zarpazo'
+  elseif x > 56 and x < 64 then return 'Salta hacia un borde para agarrarte y subir' end
+end
+local function tiempos() local s = math.floor(G.run.t/60); return string.format('%d:%02d (objetivo %d:%02d)', math.floor(s/60), s%60, math.floor(G.par()/60), G.par()%60) end
+-- menús y avisos con el aparato de pie (lienzo V)
+function V.overlay()
+  local H, t, c, st = V.H, time, 100, G.st
+  local go = showPad and 'Toca' or 'Pulsa Intro o A'
+  local on = math.sin(t*4) > -.4
+  local dw, dh = g.getDimensions()
+  local function velo(a) g.setColor(.04, .03, .14, a); g.rectangle('fill', -V.x/V.k, -V.y/V.k, dw/V.k, dh/V.k) end
+  if st == 'story' and G.story and Hist.vin[G.story.key] then
+    local y = G.story; local p = Hist.vin[y.key][y.i] or Hist.vin[y.key][1]; local im = D.img('v_'..p[1]); local iw, ih = im:getDimensions()
+    local a = math.min(1, y.t/18); local ww, hh, top = dw/V.k, 150, H*.14; local k = math.max(ww/iw, hh/ih)*(1.02+math.min(.07, y.t*.00012))
+    velo(1); g.setColor(a, a, a); g.setScissor(0, V.y+top*V.k, dw, hh*V.k); g.draw(im, c, top+hh*.47, 0, k, k, iw/2, ih*.47); g.setScissor()
+    g.setColor(1, .72, .33, .9); g.rectangle('fill', c-ww/2, top-1, ww, 1); g.rectangle('fill', c-ww/2, top+hh, ww, 1)
+    local n = #p[2]; local u = math.min(n, math.floor(y.t*1.3)); while u < n and u > 0 do local b = p[2]:byte(u+1); if b and b >= 128 and b < 192 then u = u+1 else break end end
+    txt(p[2]:sub(1, u), c, top+hh+10, 12.5, '#fff0d8', 'center', 184); if u >= n and on then txt(go, c, H-34, 15, '#ffe27a', 'center') end
+  elseif st == 'title' then
+    velo(.5); g.setBlendMode('add'); D.glow('#ffb04e', c, H-150, 130, .3, 60); g.setBlendMode('alpha')
+    if G.role == 'guest' then
+      txt('Bigotes y Nube', c, 34, 25, '#ffb054', 'center'); cats(c, H-140, 2.4, nil, 16)
+      txt('Tú llevas a Nube', c, H-122, 18, '#fff0d8', 'center'); txt('En la otra consola están eligiendo nivel…', c, H-84, 12.5, '#cfd2ff', 'center', 170) return
+    end
+    txt('Bigotes', c, 22, 46, '#ffb054', 'center')
+    local cont = G.resume and G.sel == L.n; local cn, ct = Hist.cap(G.sel)
+    txt('Capítulo '..cn..': '..ct, c, 94, 10.5, '#cfd2ff', 'center', 196); txt('Nivel '..G.sel, c, 110, 13, '#ffe27a', 'center'); txt(L.names[G.sel], c, 128, 15, '#fff0d8', 'center', 136)
+    for _, s in ipairs{-1, 1} do local ax = c+s*84; D.col('#140c2c', .85); g.circle('fill', ax, 138, 14, 32); D.col('#ffe27a'); g.polygon('fill', ax+s*8, 138, ax-s*5, 129.5, ax-s*5, 146.5) end
+    cats(c, H-104, 2.6, nil, 16)
+    local md = P.med[G.sel]; if (md or 0) > 0 then medals(c, H-88, md, G.sel <= 3, 1.1) end
+    if on then txt(go..(cont and not G.co and ' para continuar' or ' para jugar')..(G.co and ' los dos' or ''), c, H-76, showPad and 18 or 14, '#ffe27a', 'center') end
+    txt(G.co and 'Conectado con '..(Coop.name() or 'la otra consola')..': tú llevas a Bigotes' or 'Para jugar a dobles, conecta otra consola desde los cartuchos', c, H-44, 10.5, '#cfd2ff', 'center', 180)
+  elseif st == 'load' then velo(.75); txt('Cargando…', c, H*.42, 26, '#fff0d8', 'center'); G.drawnLoad = true
+  elseif st == 'clear' then
+    velo(.55); txt('¡Nivel superado!', c, 34, 23, '#ffb054', 'center'); txt(L.name, c, 74, 14, '#fff0d8', 'center', 180)
+    txt('Pescados: '..G.fish..' de '..L.fishTotal, c, 116, 13, '#fff0d8', 'center'); txt('Tiempo: '..tiempos(), c, 136, 13, '#fff0d8', 'center')
+    medals(c, 174, G.med, G.hasGold, G.hasGold and .68 or .84, true); cats(c, H-74, 2.1, 'win', 15)
+    if on and G.tmr <= 0 then txt(go..' para seguir:\n'..L.names[L.n+1], c, H-62, 14, '#ffe27a', 'center', 190) end
+  elseif st == 'pause' then
+    velo(.68); txt('Pausa', c, 16, 36, '#ffb054', 'center'); txt(go..' para seguir', c, 70, 15, '#ffe27a', 'center')
+    local l = ayudas(); local h = math.min(36, (H-104)/#l)
+    for i, q in ipairs(l) do local y = 98+(i-1)*h; txt(q[1], c, y, 10.5, '#ffe27a', 'center', 196); txt(q[2], c, y+13, 10.5, '#fff0d8', 'center', 198) end
+  elseif st == 'over' then velo(.68); txt('Fin de la partida', c, H*.25, 23, '#ffb054', 'center'); txt('Puntos: '..G.score, c, H*.25+46, 18, '#fff0d8', 'center'); if on then txt(go..' para seguir desde la última farola', c, H*.25+88, 15, '#ffe27a', 'center', 170) end
+  elseif st == 'win' then
+    velo(.55); txt('¡Bigotes llegó a casa!', c, 34, 24, '#ffb054', 'center', 180); txt('Puntos: '..G.score, c, 118, 18, '#fff0d8', 'center'); txt('Pescados: '..G.fish..' de '..L.fishTotal, c, 146, 15, '#fff0d8', 'center')
+    cats(c, H-80, 2.8, 'win', 16); if on then txt(go..' para jugar otra vez', c, H-62, showPad and 16 or 13, '#ffe27a', 'center') end
+  elseif st == 'play' then -- los avisos, debajo de la escena
+    local y = (sy+VH*S*scaleOut-V.y)/V.k+6
+    if G.pl.won then txt(G.role == 'guest' and 'Espera a Bigotes…' or 'Espera a Nube…', c, y, 16, '#ffe27a', 'center')
+    elseif G.co and G.pl.down then txt('¡Te han tumbado! Que se quede a tu lado para levantarte', c, y, 12, '#ffe27a', 'center', 184)
+    elseif (G.banner or 0) > 0 then
+      local a = math.min(1, G.banner/30, (200-G.banner)/20); local cn, ct = Hist.cap(L.n)
+      txt('Capítulo '..cn..' · '..ct, c, y, 10.5, D.hex('#cfd2ff', a), 'center', 196); txt(L.name, c, y+15, 15, D.hex('#ffe9c0', a), 'center', 190)
+    elseif L.n == 1 and G.pl.x/TS < 70 and not G.bub then local s = consejo(); if s then txt(s, c, y, 12, '#fff0d8', 'center', 180) end end
+  end
+end
 local function overlay()
   local W, t, c = G.VW, time, G.VW/2
   local go = showPad and 'Toca' or 'Pulsa Intro o A'
@@ -337,25 +414,19 @@ local function overlay()
   elseif G.st == 'load' then veil(.75); txt('Cargando…', c, 70, 22, '#fff0d8', 'center'); G.drawnLoad = true
   elseif G.st == 'clear' then
     veil(.5); txt('¡Nivel superado!', c, 6, 24, '#ffb054', 'center'); txt(L.name, c, 36, 11, '#fff0d8', 'center', 300)
-    local s = math.floor(G.run.t/60); txt(string.format('Pescados: %d de %d   Tiempo: %d:%02d (objetivo %d:%02d)', G.fish, L.fishTotal, math.floor(s/60), s%60, math.floor(G.par()/60), G.par()%60), c, 50, 9, '#fff0d8', 'center', 360); medals(c, 72, G.med, G.hasGold, 1, true)
+    txt('Pescados: '..G.fish..' de '..L.fishTotal..'   Tiempo: '..tiempos(), c, 50, 9, '#fff0d8', 'center', 360); medals(c, 72, G.med, G.hasGold, 1, true)
     g.push(); g.translate(c, 142); g.scale(1.25); local d = G.co and 14 or 0; A.shadow(-d, 0, 15, .8); A.cat(-d, 0, 1, 'win', math.floor(t*60)); if G.co then A.shadow(d, 0, 15, .8); A.cat(d, 0, 1, 'win', math.floor(t*60)+22, {k='nube'}) end g.pop()
     if on and G.tmr <= 0 then txt(go..' para seguir: '..L.names[L.n+1], c, 150, 11, '#ffe27a', 'center', 320) end
   elseif G.st == 'play' and G.pl.won then txt(G.role == 'guest' and 'Espera a Bigotes…' or 'Espera a Nube…', c, 40, 14, '#ffe27a', 'center')
   elseif G.st == 'play' and G.co and G.pl.down then txt('¡Te han tumbado! Que se quede a tu lado para levantarte', c, 150, 11, '#ffe27a', 'center', 360)
   elseif G.st == 'play' and L.n == 1 and (G.banner or 0) <= 0 and G.pl.x/TS < 70 and not G.bub then
-    local z, x = showPad and 'Zarpa' or 'X', G.pl.x/TS; local s
-    if x < 8 then s = showPad and 'Muévete a la izquierda y salta a la derecha' or 'Flechas para moverte, espacio para saltar'
-    elseif x > 9 and x < 17 then s = z..' junto a una caja la coge; otra vez la lanza'
-    elseif x > 23.5 and x < 34 then s = 'Arriba y abajo para usar las escaleras'
-    elseif x > 38 and x < 50 then s = '¡Un perro! '..z..' da un zarpazo'
-    elseif x > 56 and x < 64 then s = 'Salta hacia un borde para agarrarte y subir' end
+    local s = consejo()
     if s then txt(s, c, 160, 10, '#fff0d8', 'center', 330) end
   elseif G.st == 'play' and G.banner and G.banner > 0 then
     local a = math.min(1, G.banner/30, (200-G.banner)/20)
     local cn, ct = Hist.cap(L.n); txt('Capítulo '..cn..' · '..ct, c, 30, 11, D.hex('#cfd2ff', a), 'center', 320); txt(L.name, c, 42, 18, D.hex('#ffe9c0', a), 'center', 320)
   elseif G.st == 'pause' then veil(.62); txt('Pausa', c, 14, 28, '#ffb054', 'center'); txt(go..' para seguir', c, 48, 11, '#fff0d8', 'center')
-    local z = showPad and 'Zarpa' or 'X'
-    for i, l in ipairs{{z, 'zarpazo, o coger y lanzar cajas'}, {'En el aire, '..z, G.skill.dash and 'embestida' or 'zarpazo'}, {'En el aire, abajo + '..z, G.skill.pound and 'panzazo' or '???'}, {'Corriendo, abajo', 'deslizarse'}, {'Contra un muro, saltar', 'rebotar en la pared'}, {'Hacia un borde', 'agarrarse y subir'}, G.co and {'Agáchate', 'y tu compañero rebotará en tu espalda'} or {'Abajo, quieto', 'agacharse: cuesta más verte'}} do
+    for i, l in ipairs(ayudas()) do
       txt(l[1], c-6, 62+i*13, 8.5, '#ffe27a', 'right', 200); txt(l[2], c+2, 62+i*13, 8.5, '#fff0d8', 'left', 220) end
   elseif G.st == 'over' then veil(.65); txt('Fin de la partida', c, 46, 26, '#ffb054', 'center'); txt('Puntos: '..G.score, c, 84, 14, '#fff0d8', 'center'); if on then txt(go..' para seguir desde la última farola', c, 112, 12, '#ffe27a', 'center') end
   elseif G.st == 'win' then
@@ -387,7 +458,10 @@ function love.draw()
   blur:send('dir', {2.6/bw, 0}); g.setCanvas(b1); g.draw(b2); blur:send('dir', {0, 2.6/bh}); g.setCanvas(b2); g.draw(b1)
   g.setCanvas(); g.setShader(final)
   final:send('bloom', b2); final:send('gy', (GYP+6-Y)/VH); final:send('px', X/G.VW); final:send('time', time%600); final:send('refl', TH.refl or 0); final:send('grade', TH.grade or {1, 1, 1}); final:send('hurt', G.pl.hp == 1 and G.st == 'play' and .35+.2*math.sin(time*5) or G.pl.acts == 'hurt' and .32 or 0)
-  g.draw(scene, sx, sy, 0, scaleOut); g.setShader(D.base); g.setBlendMode('alpha')
+  local menu = V.on and G.st ~= 'play' and G.st ~= 'dead'
+  if menu then local dw, dh = g.getDimensions(); local z = math.max(dw/sw, dh/shh); g.draw(scene, dw/2, dh/2, 0, z, z, sw/2, shh/2) -- de fondo, la escena llena la pantalla
+  else g.draw(scene, sx, sy, 0, scaleOut) end
+  g.setShader(D.base); g.setBlendMode('alpha')
   local k = scaleOut*S
   g.push(); g.translate(sx, sy); g.scale(k)
   if G.bub and G.st == 'play' then
@@ -396,11 +470,12 @@ function love.draw()
       if who then bx, by = who.x+5, who.y-14 end
     elseif b.who == 'D' then for _, e in ipairs(G.ents) do if e.t == 'boss' then bx, by = e.x+20, e.y-26 end end
     elseif b.who == 'V' then for _, e in ipairs(G.ents) do if e.t == 'nb' and math.abs(e.x-b.x) < 120 then bx, by = e.x+7, e.y-2 end end end
-    local f = fonts[32]; local q = 9/32; local w0 = math.min(150, f:getWidth(b.text)*q); local _, l = f:getWrap(b.text, w0/q+1); local lh = f:getHeight()*f:getLineHeight()*q; local h = #l*lh+5; local w = w0+14
+    local f = fonts[32]; local q = (V.on and 12 or 9)/32; local w0 = math.min(V.on and 200 or 150, f:getWidth(b.text)*q); local _, l = f:getWrap(b.text, w0/q+1); local lh = f:getHeight()*f:getLineHeight()*q; local h = #l*lh+5; local w = w0+14
     local a = math.min(1, b.t/12, (b.m-b.t)/8); local px, py = bx-(G.sX or 0), by-(G.sY or 0); local x = math.max(6, math.min(G.VW-w-6, px-w*.42)); local y = math.max(30, math.min(VH-h-60, py-h-6))
     g.setColor(.08, .05, .16, .85*a); g.rectangle('fill', x-1, y-1, w+2, h+2, 7); g.setColor(1, .97, .9, a); g.rectangle('fill', x, y, w, h, 6); local tx = math.max(x+9, math.min(x+w-9, px)); if py > y+h then g.polygon('fill', tx-4, y+h-.5, tx+4, y+h-.5, math.max(x, math.min(x+w, px)), math.min(py, y+h+9)) end
     g.setFont(f); g.setColor(.13, .08, .2, a); g.printf(b.text, x+7, y+2.6, w0/q+2, 'center', 0, q)
   end
-  if G.st ~= 'title' and G.st ~= 'story' then hud(k) end
-  overlay(); g.pop(); pad()
+  if G.st ~= 'title' and G.st ~= 'story' and not menu then hud(k) end
+  if V.on then g.pop(); g.push(); g.translate(V.x, V.y); g.scale(V.k); V.overlay() else overlay() end
+  g.pop(); pad()
 end
