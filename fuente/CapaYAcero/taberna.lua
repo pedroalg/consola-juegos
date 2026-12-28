@@ -107,7 +107,7 @@ L.dark = {{x0=5180, x1=12980}}
 L.lights = {{x=7700, y=930, r=170}, {x=13100, y=1150, r=260}, {x=10860, y=1180, r=150}}
 
 -- sogas que cuelgan de las vigas del techo (y=60), sobre el fuego de la cocina
-L.bars = {{x=680, y=270}, {x=900, y=270}}
+L.bars = {{x=680, y=270, ring=true}, {x=900, y=270, ring=true}}
 L.hazards = {}
 L.back = {}
 L.props = {}

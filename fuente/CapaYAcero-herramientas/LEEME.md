@@ -551,3 +551,9 @@ Pedro: «Ve metiendo los nuevos movimientos en los siguientes capítulos» (y qu
 - Capítulo 2 (`taberna.lua`): `L.soltura`, dos sogas del techo (y=60, punta a 270) sobre un fuego nuevo en la cocina (FLAMES {560, 1010} en cap2.lua; el matón de la ventana entra más allá). El autómata se suelta si queda colgado del borde de la trampilla.
 - Capítulo 3 (`alcazar.lua`): `L.soltura`, cornisa a y=160 en la galería de los retratos en lugar de la tercera balconada (un salto simple desde el suelo no llega, así no se agarra sin querer) y tapiz del andamio del pintor al suelo.
 - En los dos vale caer sobre un rival y tirarlo de un borde.
+
+## 2.59
+- Hoja pintada nueva `img/soltura.png` (original en imagenes-originales/soltura.png, 3x2, 268 créditos; la recorta `hoja2` de piezas.py): `so_beam`, `so_branch`, `so_spar`, `so_iron`, `so_cornice`, `so_ring`. Llevan prefijo porque K.box es común a todas las hojas ('branch' y 'ring' ya existían). solturaP pinta con ellas: los palos (`piece='branch'|'spar'|'iron'`; por defecto la viga), la cornisa con `stone=true` y la argolla de las sogas con `ring=true` (las que cuelgan del techo, sin maroma). La tabla PIECE de solturaP dice ancho y punto de agarre de cada una.
+- Capítulo 4 (`toledo.lua`): `L.soltura`; dos toldos de lona en la calle en lugar de los balcones de volver a subir; tirolina del balcón de 12480 a la puerta de la forja. No se ponen toldos en la plaza: la tarasca la cruza entera.
+- Capítulo 5 (`camino.lua`): `L.soltura`; tres ramas de encina para subir a las peñas de los tiradores y un toldo en la venta.
+- En cap4.bot y cap5.bot, si Montiel está en un asidero se ocupa `SO.bot`.

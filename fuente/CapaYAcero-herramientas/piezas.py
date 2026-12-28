@@ -32,6 +32,26 @@ def hoja(src, dst, names, n, size):
     print(dst, {names[c]: b for c, b in sorted(boxes.items())})
     return '  %s = {%s},\n' % (dst, ', '.join(out))
 
+# hoja que no es cuadrada: cols x rows casillas; se guarda con el ancho dado (2.59: piezas de la soltura)
+def hoja2(src, dst, names, cols, rows, width):
+    im = Image.open(f'{D}/{src}.png').convert('RGBA')
+    a = np.asarray(im).copy(); al = a[..., 3]; H, W = al.shape
+    lab, k = nd.label(nd.binary_dilation(al > 40, iterations=3)); boxes = {}
+    for i, sl in enumerate(nd.find_objects(lab), 1):
+        area = ((lab[sl] == i) & (al[sl] > 40)).sum()
+        if area < 150: al[lab == i] = 0; continue
+        cy, cx = (sl[0].start+sl[0].stop)/2, (sl[1].start+sl[1].stop)/2
+        c = int(cy*rows/H)*cols + int(cx*cols/W); b = boxes.get(c)
+        q = [sl[1].start, sl[0].start, sl[1].stop, sl[0].stop]
+        boxes[c] = q if not b else [min(b[0], q[0]), min(b[1], q[1]), max(b[2], q[2]), max(b[3], q[3])]
+    al[lab == 0] = 0
+    idx = nd.distance_transform_edt(al < 128, return_distances=False, return_indices=True)
+    a[..., :3] = a[..., :3][idx[0], idx[1]]
+    f = width/W
+    Image.fromarray(a).resize((width, round(H*f)), Image.LANCZOS).save(f'{J}/img/{dst}.png')
+    out = ['%s={%s}' % (names[c], ', '.join('%g' % round(v*f, 1) for v in (b[0], b[1], b[2]-b[0], b[3]-b[1]))) for c, b in sorted(boxes.items())]
+    return '  %s = {%s},\n' % (dst, ', '.join(out))
+
 s = '-- Recuadros (x, y, ancho, alto) de las piezas pintadas dentro de img/*.png. Lo escribe piezas.py.\nreturn {\n'
 for k in 'hero', 'guard', 'archer', 'sailor', 'halberd', 'monk', 'elite', 'urraca', 'ibarra':
     if os.path.exists(f'{D}/{k}.png'): s += hoja(k, 'pj_'+k, PJ, 3, 512)
@@ -159,4 +179,6 @@ for k in 'mondragon', 'portero', 'preso', 'preso2', 'pregonero':
     if os.path.exists(f'{D}/{k}.png'): s += hoja(k, 'pj_'+k, PJ, 3, 512)
 s += hoja('carcel', 'carcel', ['moneybox', 'vellon', 'pallet', 'stocks', 'pfountain', 'cauldron', 'jtable', 'cot', 'shackles', 'keyring', 'jbench', 'brazier2',
           'bundle', 'drum', 'ledgerdesk', 'ledgers'], 4, 1024)
+# 2.59: asideros pintados de la soltura (rama de encina, viga, verga, barra de hierro, cornisa de piedra, argolla)
+s += hoja2('soltura', 'soltura', ['so_branch', 'so_beam', 'so_spar', 'so_iron', 'so_cornice', 'so_ring'], 3, 2, 1024)   # con prefijo: K.box es común a todas las hojas
 open(f'{J}/piezas.lua', 'w').write(s+'}\n')

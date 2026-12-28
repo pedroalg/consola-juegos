@@ -6,6 +6,7 @@ local L = {}
 L.theme = 'camino'
 L.kit = 'to'                   -- suelos de kit_toledo.lua; carros, peñas y tablas (kind='none') los pinta cap5.lua
 L.story = 'cap5'
+L.soltura = true              -- movimientos de soltura.lua (2.59): ramas de encina para subir a las peñas, toldo de la venta, caer sobre los bandoleros
 L.heavy = true
 L.outro = 'Continuará en el capítulo 6: El Arenal'
 L.bossName = 'LA SERRANA'
@@ -73,6 +74,12 @@ L.solids = {
   {x=18000, y=-400, w=300, h=D+400, kind='rock'},
 }
 
+-- ramas de encina de las que colgarse (piece = con qué pieza pintada se ven) y el toldo de la venta
+L.bars = {
+  {x=4610, y=470, rigid=true, piece='branch'}, {x=5040, y=380, rigid=true, piece='branch'},
+  {x=5950, y=470, rigid=true, piece='branch'},
+}
+L.toldos = {{x=12830, y=610, w=170}}
 L.hazards = {}
 L.traps = {}
 L.props = {}
@@ -112,6 +119,7 @@ row(8300, 680, 3, 70); row(9000, 680, 4, 70); row(9480, 560, 4, 80, 10); row(101
 row(11300, 680, 4, 70); row(12300, 680, 3, 70); row(12600, 480, 4, 50); row(13040, 480, 4, 50); row(13700, 680, 4, 70); row(14550, 680, 4, 70); row(14800, 480, 4, 50); row(15300, 480, 4, 50); row(16350, 680, 4, 70)
 
 L.hints = {
+  {x=4380, y=540, txt='Salta a la rama: Montiel se cuelga solo. SALTO para lanzarte a la peña.\nSi caes sobre un bandolero, lo derribas'},
   {x=-3820, y=540, txt='El bandolero dispara una vez, y avisa: párale el tiro\no pásalo por debajo con ABAJO + CARRERA'},
   {x=-420, y=540, txt='Sube a los carros'},
   {x=9080, y=540, txt='De soga en soga, como en Toledo'},

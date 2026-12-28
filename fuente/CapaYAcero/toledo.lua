@@ -6,6 +6,7 @@ local L = {}
 L.theme = 'toledo'
 L.kit = 'to'                   -- suelos y toldos de kit_toledo.lua; el resto, del kit común
 L.story = 'cap4'
+L.soltura = true              -- movimientos de soltura.lua (2.59): toldos que devuelven a lo alto, tirolina a la forja, caer sobre la guardia
 L.heavy = true                 -- golpe fuerte (capítulo 2)
 L.outro = 'Continuará en el capítulo 5: El camino real'
 L.bossName = 'EL MAESTRO LUJÁN'
@@ -52,8 +53,7 @@ L.solids = {
   {x=5060, y=440, w=180, h=16, kind='crumble', oneway=true, crumble=true, name='t9'},
   {x=5310, y=470, w=180, h=16, kind='crumble', oneway=true, crumble=true, name='t10'},
   {x=5560, y=500, w=180, h=16, kind='plank', oneway=true, name='t11', awning=true},
-  {x=3880, y=640, w=130, h=26, kind='balcony'},               -- para volver a subir desde la calle
-  {x=5380, y=640, w=130, h=26, kind='balcony'},
+  -- (para volver a subir desde la calle hay dos toldos de lona que hacen rebotar: L.toldos)
   {x=4640, y=180, w=150, h=26, kind='balcony', name='balcon1'},  -- primer nombre: se llega con la argolla
   {x=5900, y=560, w=700, h=D, kind='roof', wall='stone', name='C'},
   {x=6300, y=-100, w=160, h=540, kind='arch'},
@@ -108,6 +108,9 @@ L.traps = {
 }
 
 L.props = {}
+-- toldos de lona de la calle: devuelven a los de arriba.  Tirolina: del balcón sobre el río a la puerta de la forja
+L.toldos = {{x=3840, y=650, w=210}, {x=5340, y=650, w=210}}
+L.tiros = {{12600, 252, 13380, 600, b0=330, b1=720}}
 
 L.start = {x=-3340, y=560}
 L.checkpoints = {
@@ -146,7 +149,7 @@ row(3600, 720, 3, 70); row(4500, 720, 3, 70); row(5500, 720, 3, 70); row(4670, 1
 row(6000, 520, 3, 60); row(6500, 520, 2, 50)
 row(7300, 720, 3, 80); row(8100, 720, 3, 80); row(8900, 720, 3, 80)
 row(9560, 520, 4, 70); row(10300, 400, 4, 80, 10); row(10900, 420, 4, 80, 10); row(11300, 600, 2, 60); row(11560, 450, 4, 80, 10)
-row(12360, 600, 4, 70); row(12500, 290, 2, 60); row(12960, 680, 4, 70)
+row(12360, 600, 4, 70); row(12500, 290, 2, 60); row(12700, 360, 8, 80, 36); row(12960, 680, 4, 70)
 row(13500, 680, 3, 70); row(13980, 680, 2, 60); row(14350, 680, 3, 60); row(14890, 440, 3, 50); row(15400, 680, 4, 70)
 row(16200, 680, 3, 70); row(19920, 460, 3, 50); row(20700, 680, 4, 70)
 
@@ -156,6 +159,8 @@ L.hints = {
   {x=-2440, y=380, txt='Salta hacia la soga: Montiel se agarra solo'},
   {x=-1260, y=380, txt='Te sueltas solo al subir. Con SALTO te sueltas antes'},
   {x=3080, y=330, txt='Los toldos de tejas ceden: no te pares'},
+  {x=3560, y=640, txt='Si caes a la calle, salta sobre un toldo de lona: te devuelve arriba'},
+  {x=12240, y=520, txt='Desde el balcón, una maroma baja hasta la forja: corre hasta el borde'},
   {x=6480, y=380, txt='Sube al lomo de la tarasca'},
   {x=10080, y=380, txt='De soga en soga: al soltarte de una, ve a por la siguiente'},
   {x=16180, y=540, txt='El Tajo se cruza por las sogas'},

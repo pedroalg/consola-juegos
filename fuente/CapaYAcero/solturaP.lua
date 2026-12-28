@@ -7,7 +7,10 @@ local SO = require 'soltura'
 local L = require 'level'
 local P = {}
 local WOOD = {0.36, 0.25, 0.16}
+-- piezas pintadas de img/soltura.png: {nombre, ancho con que se pinta, punto de agarre dentro de la pieza (fracción x, y)}
+local PIECE = {beam={'so_beam', 62, 0.30, 0.32}, branch={'so_branch', 104, 0.68, 0.55}, spar={'so_spar', 100, 0.17, 0.23}, iron={'so_iron', 92, 0.87, 0.27}}
 function P.setup()
+  K.sheet('soltura'); P.corQ = nil                            -- asideros pintados (2.59)
   if L.toldos then K.sheet('toldos') end                      -- la lona pintada del capítulo 4
   for _, z in ipairs(L.tapices or {}) do z.tear = nil end
   for _, b in ipairs(L.bars or {}) do b.th, b.om = nil, nil end
@@ -44,7 +47,25 @@ function P.draw(G, x0, x1)
   for _, z in ipairs(L.cornisas or {}) do                       -- la cornisa de la que se cuelga
     if on(z[1], z[2]) then
       lg.setColor(0.03, 0.02, 0.06, 0.4); lg.rectangle('fill', z[1] - 10, z[3] + 12, z[2] - z[1] + 20, 10)
-      K.shade = 1.05; K.cornice(z[1] - 14, z[3] - 5, z[2] - z[1] + 28); K.shade = 0.9
+      local q = z.stone and K.box and K.box.so_cornice
+      if q then
+        -- cornisa de piedra pintada: los dos remates y, entre ellos, el tramo central repetido
+        local iw, ih = K.img.so_cornice:getDimensions()
+        local hgt = 34
+        local sc = hgt/q[4]
+        local cap = q[3]*0.1
+        P.corQ = P.corQ or {lg.newQuad(q[1], q[2], cap, q[4], iw, ih), lg.newQuad(q[1] + cap, q[2], q[3] - 2*cap, q[4], iw, ih), lg.newQuad(q[1] + q[3] - cap, q[2], cap, q[4], iw, ih)}
+        local xa, xb, y = z[1] - 16, z[2] + 16, z[3] - 6
+        local mid = (q[3] - 2*cap)*sc
+        local n = math.max(1, math.floor((xb - xa - 2*cap*sc)/mid + 0.5))
+        local sx = (xb - xa - 2*cap*sc)/(n*(q[3] - 2*cap))
+        lg.setColor(1, 1, 1)
+        lg.draw(K.img.so_cornice, P.corQ[1], xa, y, 0, sc, sc)
+        for i = 0, n - 1 do lg.draw(K.img.so_cornice, P.corQ[2], xa + cap*sc + i*(q[3] - 2*cap)*sx, y, 0, sx*1.004, sc) end
+        lg.draw(K.img.so_cornice, P.corQ[3], xb - cap*sc, y, 0, sc, sc)
+      else
+        K.shade = 1.05; K.cornice(z[1] - 14, z[3] - 5, z[2] - z[1] + 28); K.shade = 0.9
+      end
     end
   end
   for _, z in ipairs(L.toldos or {}) do                         -- toldos de lona: se hunden y devuelven el salto
@@ -89,21 +110,23 @@ function P.draw(G, x0, x1)
   end
   for _, b in ipairs(L.bars or {}) do
     if b.rigid and on(b.x - 80, b.x + 80) then
-      -- palo que sale de la fachada: el madero viene de la pared hacia fuera, con su jabalcón de hierro y su sombra
-      local x, y = b.x, b.y
-      lg.setColor(0.03, 0.02, 0.06, 0.4); lg.polygon('fill', x-34, y-2, x-6, y+16, x+20, y+16, x-8, y-2)
-      lg.setColor(0.12, 0.1, 0.1); lg.setLineWidth(4); lg.line(x-30, y+26, x-8, y+6)
-      lg.setColor(0.23, 0.15, 0.09); lg.polygon('fill', x-36, y-24, x-22, y-30, x+2, y-11, x-4, y+10, x-12, y+10)
-      lg.setColor(0.4, 0.27, 0.15); lg.polygon('fill', x-36, y-24, x-22, y-30, x+2, y-11, x-10, y-8)
-      lg.setColor(0.3, 0.2, 0.11); lg.circle('fill', x, y, 11.5)
-      lg.setColor(0.62, 0.45, 0.26); lg.circle('fill', x, y, 9.5)
-      lg.setColor(0.42, 0.29, 0.16); lg.setLineWidth(1.4); lg.circle('line', x, y, 6); lg.circle('line', x, y, 2.6)
-      lg.setColor(1, 0.8, 0.55, 0.55); lg.arc('line', 'open', x, y, 10, -2.6, -0.9)
+      -- asidero que sale de la pared hacia fuera: una pieza pintada (viga, rama, verga o barra de hierro) con el extremo en (b.x, b.y)
+      local pc = PIECE[b.piece or 'beam']
+      local q = K.box and K.box[pc[1]]
+      if q then
+        local sc = pc[2]/q[3]
+        lg.setColor(0.03, 0.02, 0.06, 0.3); lg.ellipse('fill', b.x - 4, b.y + pc[2]*0.42, pc[2]*0.36, 7)
+        lg.setColor(1, 1, 1); lg.draw(K.img[pc[1]], K.oq[pc[1]], b.x, b.y, 0, sc, sc, q[3]*pc[3], q[4]*pc[4])
+      else
+        lg.setColor(0.3, 0.2, 0.11); lg.circle('fill', b.x, b.y, 11.5); lg.setColor(0.62, 0.45, 0.26); lg.circle('fill', b.x, b.y, 9.5)
+      end
     elseif not b.rigid and on(b.x - 260, b.x + 260) then
       local ay = b.y - SO.ROPE
       local hx, hy = SO.tip(b)
       local th = b.th or 0
-      lg.setColor(0.2, 0.15, 0.1); lg.circle('fill', b.x, ay, 7)                      -- el nudo en la maroma
+      local rq = b.ring and K.box and K.box.so_ring                                       -- cuelga de una argolla en el techo
+      if rq then local sc = 30/rq[3]; lg.setColor(1, 1, 1); lg.draw(K.img.so_ring, K.oq.so_ring, b.x, ay - 4, 0, sc, sc, rq[3]/2, rq[4]*0.1)
+      else lg.setColor(0.2, 0.15, 0.1); lg.circle('fill', b.x, ay, 7) end                -- o del nudo en la maroma
       if not K.ropeLine(b.x, ay, hx, hy, 9, 1.1) then lg.setColor(0.62, 0.5, 0.32); lg.setLineWidth(6); lg.line(b.x, ay, hx, hy) end
       K.ropeLine(hx, hy, hx + 26*math.sin(th*0.6), hy + 26*math.cos(th*0.6), 9, 1.1)  -- el cabo suelto, con su nudo
       lg.setColor(0.42, 0.31, 0.18); lg.circle('fill', hx, hy, 7.5)

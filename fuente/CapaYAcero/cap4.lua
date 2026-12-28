@@ -236,6 +236,7 @@ function C.bot(G, I)
   local pcx, feet = p.x + p.w/2, p.y + p.h
   if p.dead then return false end
   if p.swing then I.mx = 1; I.jump = true; return true end
+  if p.zip or p.bar or p.shim then return require('soltura').bot(G, I) end
   local t = tarasca(G)
   -- en la tarasca: quieto en el lomo hasta que llega, parando virotes
   if (p.support == t.body) and not C.tarEnd then

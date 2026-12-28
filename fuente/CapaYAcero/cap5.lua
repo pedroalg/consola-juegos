@@ -261,6 +261,7 @@ function C.bot(G, I)
   local pcx, feet = p.x + p.w/2, p.y + p.h
   if p.dead then return false end
   if p.swing then I.mx = 1; I.jump = true; return true end
+  if p.bar or p.barLast or p.zip or p.shim then return require('soltura').bot(G, I) end
   local cs = carts(G)
   local function parry()
     for _, b in ipairs(G.bolts) do

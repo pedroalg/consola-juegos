@@ -82,7 +82,7 @@ L.solids = {
   {x=12000, y=-900, w=300, h=2400, kind='pwall'},
 }
 
-L.cornisas = {{-2900, -2420, 160}}                        -- sobre la ronda de la galería
+L.cornisas = {{-2900, -2420, 160, stone=true}}                        -- sobre la ronda de la galería
 L.tapices = {{x=-245, y=190, w=110, h=330}}              -- del andamio del pintor al suelo
 
 L.hazards = {
