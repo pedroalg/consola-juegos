@@ -76,6 +76,7 @@ local function change(G, E, dir)
 end
 
 C.on = {
+  lock = function(G, E) if not C.lockTip then C.lockTip = true; E.note('¡Espadas trabadas! Pulsa ESPADA justo cuando el aro se cierre', 4) end end,
   respawn = function(G, E, full) spawn(G, E) end,
   tiro = function(G, E, e)                      -- la Serrana lleva dos pistolas: segundo tiro enseguida, y después recarga
     if e.sub ~= 'serrana' then return end
@@ -97,7 +98,7 @@ end
 function C.update(G, E, dt)
   local p = G.p
   local pcx, feet = p.x + p.w/2, p.y + p.h
-  if C.first then C.first = nil; spawn(G, E); E.note('Ve a un extremo del patio para cambiar de rival', 7) end
+  if C.first then C.first = nil; spawn(G, E); E.note('Extremos del patio: otro rival. PARADA dos veces: golpe de capa', 7) end
 
   -- cambiar de rival: llegar a un extremo; se vuelve a armar al volver al centro
   if not p.dead then

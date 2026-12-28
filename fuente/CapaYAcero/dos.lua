@@ -129,7 +129,7 @@ function D.step(dt)
   if e.ground then
     e.jumps = 1
     if not was then e.landT = 0.14 end
-    e.runPh = e.runPh + abs(e.vx)*dt/27
+    e.runPh = e.runPh + abs(e.vx)*dt/math.min(27, 8 + abs(e.vx)*0.0442)
   end
   e.state = (not e.ground) and 'air' or (abs(e.vx) > 40 and 'run' or 'idle')
 

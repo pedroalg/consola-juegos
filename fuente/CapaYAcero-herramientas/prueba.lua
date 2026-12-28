@@ -163,6 +163,7 @@ local function runAct(n)
   local done = false
   for f = 1, 120*420 do
     bot()
+    if (G.p.parryT or 0) > 0 then I.parryP = nil end     -- dos pulsaciones seguidas son el golpe de capa
     G.step(1/120, I)
     if G.st == 'scene' then nScenes = (nScenes or 0) + 1; ES.skip() end
     local p = G.p

@@ -6,6 +6,7 @@ L.kit = 'to'
 L.story = 'capA'
 L.sala = true                  -- no es un capítulo: la portada lo llama por su nombre y no tiene final
 L.heavy = true
+L.lock = true                  -- espadas trabadas: de momento solo aquí, hasta que Pedro las dé por buenas
 L.width = 2400
 L.camMinX = 0
 L.killY = 1250

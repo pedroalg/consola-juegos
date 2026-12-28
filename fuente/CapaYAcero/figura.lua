@@ -36,6 +36,18 @@ function S.init()
       S.skin[kind] = sk
     end
   end
+  -- las otras dos caras de cada uno: 1 = dolor, 2 = esfuerzo
+  local okc, CARAS = pcall(require, 'caras')
+  local gc, cimg = pcall(lg.newImage, 'img/caras.png', {mipmaps=true})
+  if okc and gc then
+    local iw, ih = cimg:getDimensions()
+    for kind, c in pairs(CARAS) do
+      if S.skin[kind] then
+        S.skin[kind].caras = {img=cimg}
+        for i = 1, 2 do local b = c[i]; S.skin[kind].caras[i] = {q=lg.newQuad(b[1], b[2], b[3], b[4], iw, ih), x=b[5], y=b[6]} end
+      end
+    end
+  end
   -- armas prestadas: el garrote sale de la hoja de la taberna y la ropera de Gil es la del espadachín de negro
   local function lend(name, from, img, b)
     local base = S.skin[from]
@@ -103,7 +115,9 @@ function S.body(kind, sk, P, J, t, tint)
   lg.push()
   lg.translate(J.hdx, J.hdy); lg.rotate((J.chest or tilt)*0.45 + P.head + (J.lag or 0))
   local h, s = box.head, HEAD
-  lg.draw(img, q.head, 0.6, 0, 0, s, s, sk.face[1]-h[1], sk.face[2]-h[2])
+  local c = sk.caras and P.mien and sk.caras[P.mien]
+  if c then lg.draw(sk.caras.img, c.q, 0.6, 0, 0, s, s, sk.face[1]-c.x, sk.face[2]-c.y)
+  else lg.draw(img, q.head, 0.6, 0, 0, s, s, sk.face[1]-h[1], sk.face[2]-h[2]) end
   if box.feather then
     -- tiras verticales que se doblan más cuanto más lejos del cañón
     local f = box.feather
