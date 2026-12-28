@@ -34,7 +34,7 @@ local GUIDE = {
   {x=16460, y=-60, hop=150},
   {x=17480, y=100, pts={{17130, 100, h=200}}},
   {x=18380, y=-560, pts={{17640, 100}, {17750, -70, h=50}, {17590, -240, h=50}, {17750, -410, h=50}, {17860, -560, h=60}}, say='Otra reja. Ya sabes qué hacer.'},
-  {x=20500, y=-40, pts={{18600, -560}, {18775, -500, h=60}, {19015, -420, h=70}, {19345, -340, h=80}, {19595, -240, h=70}, {19845, -140, h=70}, {20080, -40, h=70}}, cond=gateOpen('g2')},
+  {x=20500, y=-40, pts={{18600, -560}, {19380, -290, h=40}, {19630, 10, h=60}, {20080, -40, h=260}}, cond=gateOpen('g2')},
   {x=20990, y=120, pts={{20690, -40}, {20950, 120, h=90}}, say='Por el desván no quepo. ¡Te espero fuera!', last=true},
 }
 
@@ -82,6 +82,7 @@ C.scenes = {
 }
 
 -- quién dice cada frase suelta, para ponerle el bocadillo encima
+local SP = require 'solturaP'
 function C.who(G, E, who)
   local p = G.p
   if who == M then return p end
@@ -116,7 +117,7 @@ C.triggers = {
     E.walk(C.urraca, {{8790, 380}, {8935, 380}, {9110, 380, h=90}, {9335, 380}}, 400)
   end, say={{U, 'Te he quitado la bolsa. ¡Cógeme si puedes!'}}},
   {id='urraca2', x0=9120, air=true, fn=function(G, E)
-    E.walk(C.urraca, {{C.urraca.x+14, 380}, {9335, 380}, {9495, 400, h=70}, {9695, 350, h=90}, {9895, 400, h=70}, {10135, 420, h=90}, {10270, 420}, {10330, 130, h=30}}, 410,
+    E.walk(C.urraca, {{C.urraca.x+14, 380}, {9335, 380}, {9580, 118, h=90}, {9870, 118, h=90}, {10135, 420, h=60}, {10270, 420}, {10330, 130, h=30}}, 410,
       function(n) n.hidden = true end)
   end},
   {id='bolsa', x0=10110, x1=10500, y0=410, y1=430, fn=function(G, E)
@@ -184,6 +185,7 @@ function C.allNames(G, E, now)
   if now then S.play('fanfare', 0.4, 1.2); E.note('Los cuatro nombres. Ganas una cruz más.', 5) end
 end
 function C.setup(G, E)
+  SP.setup()
   G.night = false; G.memo = 0; E.goal = nil
   C.urraca = E.npc('urraca', 8790, 380, 'sit', -1)
   C.urraca2 = E.npc('urraca', 11760, -380, 'idle', -1); C.urraca2.hidden = true   -- la guía de la huida
@@ -370,7 +372,10 @@ end
 -- para la prueba automática: qué hace el autómata en la torre
 function C.bot(G, I)
   local p = G.p
-  if (C.stage ~= 'book' and C.stage ~= 'guards') or not (p.ground and p.support and p.support.name == 'p5') then return false end
+  if (C.stage == 'book' or C.stage == 'guards') and not p.ground and p.x > 11040 and p.x < 11260 and p.y < -380 then
+    I.mx = p.x > 11150 and -1 or 0; I.jump = false; return true                     -- arriba en la torre no trepa por el muro: vuelve a la tabla
+  end
+  if (C.stage ~= 'book' and C.stage ~= 'guards') or not (p.ground and p.support and p.support.name == 'p5') then return require('soltura').bot(G, I) end
   local pcx = p.x + p.w/2
   I.mx = pcx > 11118 and -1 or 0; I.jump = false
   if I.mx == 0 then
@@ -385,6 +390,7 @@ end
 local WOOD = {0.36, 0.26, 0.17, 1}
 function C.draw(G, E, t, A, x0, x1)
   local lg = love.graphics
+  SP.draw(G, x0, x1)
   -- corredores de la corrala, con vecinos y velas
   if x1 > 13950 and x0 < 14760 then
     for row = 0, 1 do
@@ -520,6 +526,7 @@ end
 
 -- la lejanía: tras la campana, la ciudad despierta (ventanas que se encienden, rondas con antorchas, hogueras en las torres)
 function C.back(G, E, t, A)
+  SP.back(G)
   if not G.night then return end
   local lg = love.graphics
   local W, cam = G.W, G.cam

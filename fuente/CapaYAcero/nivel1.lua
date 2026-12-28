@@ -3,7 +3,8 @@
 local L = {}
 L.theme = 'villa'   -- ambiente de fondo (temas.lua)
 L.outro = 'Continuará en el capítulo 2: La Sirena Tuerta'
-L.story = 'cap1'               -- escenas, diálogos y nombres escondidos
+L.story = 'cap1'
+L.soltura = true              -- movimientos de soltura.lua: palos, sogas, tirolina, toldos, cornisa, brincos (2.57)               -- escenas, diálogos y nombres escondidos
 L.bossName = 'EL ALGUACIL BRACAMONTE'
 L.width = 23750
 L.killY = 1050
@@ -40,10 +41,7 @@ L.solids = {
   {x=7600, y=520, w=150,  h=18, kind='scaffold', oneway=true, move={dx=350, dy=0, T=4.6}, name='mp1'},
   {x=8220, y=560, w=150,  h=18, kind='scaffold', oneway=true, move={dx=0, dy=-230, T=4.2}, name='mp2'},
   {x=8700, y=380, w=640,  h=D, kind='roof', wall='brick', name='J'},
-  -- 3. Tejas sueltas
-  {x=9440, y=400, w=110,  h=16, kind='crumble', oneway=true, crumble=true, name='c1'},
-  {x=9640, y=350, w=110,  h=16, kind='crumble', oneway=true, crumble=true, name='c2'},
-  {x=9840, y=400, w=110,  h=16, kind='crumble', oneway=true, crumble=true, name='c3'},
+  -- 3. Los palos de la fachada (L.bars)
   -- 4. El campanario (se sube por dentro)
   {x=10100, y=420, w=1200, h=D, kind='roof', wall='stone', ivy=false, name='K'},
   {x=10700, y=-760, w=40, h=1050, kind='tower'},
@@ -67,25 +65,18 @@ L.solids = {
   {x=13900, y=300, w=1020, h=D, kind='roof', wall='stone', name='Q'},
   {x=14760, y=-400, w=160, h=580, kind='arch'},
   {x=14830, y=180, w=40, h=120, kind='gate', zone='a1', name='g1', wave={{x=14250, y=300, kind='guard'}, {x=14560, y=300, kind='halberd'}}},
-  -- 7. Los andamios de la obra
-  {x=15020, y=320, w=150, h=18, kind='scaffold', oneway=true, move={dx=300, dy=0, T=4.4}, name='q1'},
-  {x=15560, y=260, w=140, h=18, kind='scaffold', oneway=true, name='r1'},
+  -- 7. Las sogas de la obra (L.bars) y sus andamios
+  {x=15540, y=260, w=200, h=18, kind='scaffold', oneway=true, name='r1'},
   {x=15790, y=300, w=150, h=18, kind='scaffold', oneway=true, move={dx=0, dy=-250, T=4.2}, name='q2'},
   {x=16040, y=40,  w=140, h=18, kind='scaffold', oneway=true, name='r2'},
   {x=16400, y=-60, w=120, h=D+200, kind='tower', name='T2'},
-  {x=16600, y=0,   w=150, h=18, kind='scaffold', oneway=true, move={dx=230, dy=0, T=4.0}, name='q4'},
   -- 8. El pozo de las púas
   {x=17060, y=100, w=720, h=D, kind='roof', wall='plaster1', name='R'},
   {x=17400, y=-640, w=160, h=620, kind='arch'},
   {x=17780, y=-560, w=820, h=D+800, kind='roof', wall='brick', name='S'},
   {x=18440, y=-1240, w=160, h=560, kind='arch'},
   {x=18510, y=-680, w=40, h=120, kind='gate', zone='a2', name='g2', wave={{x=17960, y=-560, kind='guard'}, {x=18240, y=-560, kind='guard'}}},
-  -- 9. Descenso por tejas sueltas
-  {x=18720, y=-500, w=110, h=16, kind='crumble', oneway=true, crumble=true, name='c6'},
-  {x=18960, y=-420, w=110, h=16, kind='crumble', oneway=true, crumble=true, name='c7'},
-  {x=19290, y=-340, w=110, h=16, kind='crumble', oneway=true, crumble=true, name='c8'},
-  {x=19540, y=-240, w=110, h=16, kind='crumble', oneway=true, crumble=true, name='c9'},
-  {x=19790, y=-140, w=110, h=16, kind='crumble', oneway=true, crumble=true, name='c10'},
+  -- 9. La tirolina y el toldo (L.tiros, L.toldos)
   {x=20000, y=-40, w=700, h=D+300, kind='roof', wall='plaster2', name='U'},
   -- 10. El corredor: pelea bajo techo
   {x=20900, y=120, w=1400, h=D, kind='roof', wall='stone', ivy=false, name='F'},
@@ -95,6 +86,21 @@ L.solids = {
   {x=22650, y=-100, w=1100, h=D+400, kind='roof', wall='stone', name='P'},
   {x=23750, y=-1300, w=400, h=D+1300, kind='tower', spire=true},              -- límite derecho
 }
+
+-- Soltura (2.57). Palos que salen de la fachada (rigid) y sogas que cuelgan de una maroma; la y es la de las manos
+L.bars = {
+  {x=9580, y=130, rigid=true}, {x=9870, y=130, rigid=true},
+  {x=15150, y=70}, {x=15400, y=70},
+}
+L.maromas = {{a={14912, -150}, b={16404, -70}, bars={3, 4}}}
+L.casas = {
+  {x=9370, y=-40, w=700, h=500},        -- la de los palos
+  {x=16500, y=-360, w=590, h=500},      -- la de la cornisa
+  {x=19350, y=-420, w=600, h=500},      -- la del final de la tirolina y el toldo
+}
+L.cornisas = {{16560, 17050, -250}}
+L.tiros = {{18606, -694, 19380, -276, wall=true}}    -- wall: va de muro a muro, sin postes
+L.toldos = {{x=19500, y=30, w=260}}
 
 -- Púas de forja: hieren al tocarlas
 L.hazards = {
@@ -242,7 +248,7 @@ arc(6700, 6900, 470, 70, 4)
 row(7700, 470, 4, 110)
 row(8295, 500, 4, 0, -60)
 arc(8940, 9090, 300, 40, 3)
-row(9495, 350, 1, 0); row(9695, 300, 1, 0); row(9895, 350, 1, 0)
+arc(9400, 9560, 250, 40, 3); arc(9640, 9820, 290, 30, 3); arc(9920, 10080, 300, 40, 3)
 row(11160, 240, 1, 0); row(10835, 110, 1, 0); row(11160, -20, 1, 0); row(10835, -150, 1, 0)
 row(11005, -180, 4, 0, -55)
 row(11420, -420, 3, 50)
@@ -251,11 +257,11 @@ arc(12900, 13100, -120, 60, 4)
 arc(13270, 13420, -90, 40, 3)
 row(13745, 80, 1, 0)
 row(14030, 260, 3, 60)
-row(15150, 270, 4, 90); row(15630, 210, 1, 0); row(15865, 240, 4, 0, -60); row(16110, -10, 1, 0)
-arc(16190, 16400, -80, 50, 4); row(16700, -50, 4, 80)
+arc(14980, 15120, 200, 30, 3); arc(15220, 15340, 230, 20, 3); row(15640, 210, 1, 0); row(15865, 240, 4, 0, -60); row(16110, -10, 1, 0)
+arc(16190, 16400, -80, 50, 4); row(16640, -190, 6, 70)
 row(17200, 60, 3, 60); row(17670, 40, 6, 0, -100)
 row(17960, -600, 3, 60)
-row(18775, -550, 1, 0); row(19015, -470, 1, 0); arc(19080, 19290, -420, 50, 3); row(19345, -390, 1, 0); row(19595, -290, 1, 0); row(19845, -190, 1, 0)
+row(18700, -545, 8, 84, 45)
 row(20200, -80, 5, 60)
 row(21150, 80, 3, 60); row(21500, 80, 3, 60); row(21850, 80, 3, 60)
 row(22475, 60, 4, 0, -55)
@@ -277,10 +283,13 @@ L.hints = {
   {x=6560, y=440, id='archer'},
   {x=7440, y=370, id='scaffold'},
   {x=8760, y=200, id='pogo'},
-  {x=9300, y=230, id='crumble'},
+  {x=9300, y=230, txt='Salta al palo que sale de la fachada: Montiel se cuelga solo.\nSALTO para lanzarte al siguiente'},
   {x=10600, y=270, id='belfry'},
   {x=14180, y=120, id='gate'},
-  {x=15000, y=150, id='scaffold'},
+  {x=13560, y=-150, id='crumble'},
+  {x=14960, y=150, txt='Las sogas ceden y se balancean.\nSALTO para lanzarte a la siguiente'},
+  {x=16300, y=-230, txt='Salta a la cornisa: Montiel la cruza colgado.\nSi te sueltas sobre un guardia, lo derribas'},
+  {x=18300, y=-730, txt='Corre hasta el borde: Montiel pasa la espada\nsobre la maroma y baja por ella. Abajo, el toldo te devuelve'},
   {x=17250, y=-40, id='spikes'},
 }
 return L

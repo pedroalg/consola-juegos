@@ -54,6 +54,11 @@ L.casas = {
 L.toldos = {{x=11420, y=740, w=220}, {x=11880, y=740, w=220}}
 L.cornisas = {{12665, 13395, 330}}
 -- de dónde se cuelga: palos que salen de la fachada (rigid) y sogas (la punta en reposo; LINES, en capR, dice de qué maroma cuelgan)
+L.maromas = {
+  {a={2960, 130}, b={4215, 110}, bars={3, 4, 5}},
+  {a={6470, 150}, b={7190, 120}, bars={8, 9}},
+  {a={7890, 60},  b={8345, 0},   bars={12}},
+}
 L.bars = {
   {x=1790, y=350, rigid=true}, {x=2120, y=350, rigid=true},
   {x=3190, y=360}, {x=3530, y=340}, {x=3870, y=330},
@@ -63,7 +68,7 @@ L.bars = {
   {x=7990, y=230},
 }
 -- tirolina: una maroma tensa cuesta abajo, de la casa alta al tejado siguiente
-L.tiros = {{5092, 112, 5650, 440}}
+L.tiros = {{5092, 112, 5650, 440, b0=190, b1=600}}
 L.tapices = {{x=10560, y=110, w=150, h=600}}
 L.back = {
   {kind='tower', x=2890, top=40,   w=110, h=1700, wall='stone'},

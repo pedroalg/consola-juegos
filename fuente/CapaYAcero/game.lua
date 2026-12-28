@@ -492,6 +492,16 @@ local function hitEnemy(e, dmg, dir, heavy)
       return
     end
   end
+  -- soltura: al que está al borde del tejado, el golpe lo tira abajo (no a los jefes ni a quien aguanta el tajo)
+  if L.soltura and e.hp > 0 and e.support and e.ground and not e.boss and e.kind ~= 'elite' and (heavy or e.kind ~= 'halberd') then
+    local sup = e.support
+    local edge = dir > 0 and (sup.x+sup.w - (e.x+e.w)) or (e.x - sup.x)
+    if edge < (heavy and 150 or 64) then
+      local bx, by, open = dir > 0 and sup.x+sup.w+24 or sup.x-24, e.y+e.h, true
+      for _, o in ipairs(L.solids) do if not o.gone and bx > o.x and bx < o.x+o.w and o.y < by+70 and o.y+o.h > by-80 then open = false end end
+      if open then e.hp = 0; e.shoved = true end
+    end
+  end
   if e.hp <= 0 then
     E.event('kill', e)
     setState(e, 'dead'); e.vx = dir*320; e.vy = -340; e.ground = false
@@ -527,7 +537,8 @@ local function hitEnemy(e, dmg, dir, heavy)
     e.deathKind = (dir == e.face and 2) or (e.hitN == 'h' and 5) or (e.hitN == 3 and 6) or (e.hitN == 2 and 4) or (rnd() < 0.4 and 3 or 1)
     fx{kind='blade', x=cx, y=e.y+30, vx=dir*(140+rnd()*160), vy=-420-rnd()*160, life=1.0, max=1.0, grav=1500, size=e.kind == 'halberd' and 46 or 26, rot=rnd()*6, spin=(9+rnd()*8)*dir}
     p.killT = 1.5
-    if e.last and p.ground and not e.fall0 then
+    if e.shoved and e.how == 'edge' then SO.link(p, 'patada') end
+    if (e.last or (e.shoved and e.how == 'edge')) and p.ground and not e.fall0 then
       -- el último cae con un remate propio: junto a un borde o un muro, patada; a los de arma pesada les da la espalda; al resto los desarma
       local style = e.how and 'patada' or ((e.kind == 'halberd' or e.sub == 'thug' or e.sub == 'club' or e.hitN == 2) and 'espalda' or 'desarme')
       p.finK = style; p.finT = 0.95; p.endAtk = true
@@ -1629,6 +1640,26 @@ function G.step(dt, I)
     if e.gone then table.remove(G.enemies, i) end
   end
 
+  -- soltura: caer sobre un rival desde lo alto (más que un salto) lo derriba
+  if L.soltura then
+    if p.ground or p.hang or p.climb or p.bar or p.zip or p.shim or p.tap or p.rope or p.swing or p.dead then p.apexY = nil
+    else p.apexY = min(p.apexY or p.y, p.y) end
+    if p.apexY and p.vy > 500 and p.y - p.apexY > 230 and p.hurtT <= 0 then
+      local pc, feet = p.x+p.w/2, p.y+p.h
+      for _, e in ipairs(G.enemies) do
+        local st = e.state
+        if e.ground and not e.boss and e.kind ~= 'elite' and st ~= 'dead' and st ~= 'kneel' and st ~= 'wait' and abs((e.x+e.w/2) - pc) < 46 and feet > e.y - 6 and feet < e.y + 50 then
+          local dir = abs(p.vx) > 40 and sign(p.vx) or p.face
+          hitEnemy(e, 2, dir, 'big')
+          if e.state ~= 'dead' then setState(e, 'stun') end
+          p.vy = -640; p.jumps = 1; p.airDash = true; p.inv = max(p.inv, 0.4); p.apexY = nil; p.flipT = 0.38; p.atk = nil
+          G.shake = max(G.shake, 9); G.hitstop = max(G.hitstop, 0.09); S.play('thud', 0.9, 0.8); dust(pc, e.y+e.h, 8, 0)
+          SO.link(p, 'caida'); E.event('caida', e)
+          break
+        end
+      end
+    end
+  end
   -- los cuerpos no se atraviesan: si se meten uno en otro se apartan sin brusquedad (con CARRERA, barrido o por el aire se pasa)
   do
     local pc = p.x+p.w/2

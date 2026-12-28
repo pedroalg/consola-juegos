@@ -375,4 +375,45 @@ function M.pose(e, P, set, gait, t)
     return true
   end
 end
+
+-- para la prueba automática: qué hace el autómata con palos, sogas, tirolina, cornisa y toldos. Devuelve true si se ocupa él
+function M.bot(G, I)
+  local p = G.p
+  local cx = p.x + p.w/2
+  if p.zip or p.shim then I.mx = 1; I.jump = true; return true end
+  if p.bar then I.mx = 1; I.jump = true; if p.bar.t > 0.05 then I.jumpP = true end; return true end
+  local grab                                                   -- hay donde agarrarse delante
+  for _, b in ipairs(L.bars or {}) do if b.x > cx - 20 and b.x < cx + 320 and b.y > p.y - 280 and b.y < p.y + 330 then grab = b.y end end
+  for _, z in ipairs(L.cornisas or {}) do if z[2] > cx and z[1] < cx + 260 and abs(z[3] - p.y) < 330 then grab = z[3] end end
+  if p.ground then
+    local s = p.support
+    if grab and s and cx > s.x + s.w - 24 then I.mx = 1; I.jump = true; I.jumpP = true; return true end
+    return false
+  end
+  if grab then
+    I.mx = 1; I.jump = true
+    if p.vy > 200 and p.y > grab + 40 and p.jumps > 0 then I.jumpP = true end   -- se queda corto: segundo salto
+    return true
+  end
+  if p.barLast then                                            -- recién soltado y sin otro asidero: cae al primer apoyo que tenga delante
+    local feet, best = p.y + p.h
+    for _, s in ipairs(L.solids) do
+      if not s.gone and s.y > feet - 10 and s.x + s.w > cx + 20 and s.x < cx + 460 and (not best or s.x < best.x) then best = s end
+    end
+    if best then
+      local tx = math.max(best.x + 50, math.min(best.x + best.w - 50, cx))
+      I.mx = cx < tx - 10 and 1 or (cx > tx + 10 and -1 or 0); I.jump = false
+      return true
+    end
+  end
+  for _, z in ipairs(L.toldos or {}) do                        -- sobre un toldo: apunta al centro; al salir rebotado, adelante
+    if cx > z.x - 500 and cx < z.x + z.w + 40 and p.y + p.h < z.y + 40 and p.vy > -200 then
+      local tx = z.x + z.w/2
+      I.mx = cx < tx - 25 and 1 or (cx > tx + 25 and -1 or 0); I.jump = true
+      return true
+    elseif cx > z.x - 60 and cx < z.x + z.w + 500 and p.vy <= -200 then I.mx = 1; I.jump = true; return true end
+  end
+  for _, z in ipairs(L.tiros or {}) do if z[1] > cx - 20 and z[1] < cx + 120 and abs(z[2] - p.y) < 200 then I.mx = 1; I.jump = true; return true end end
+  return false
+end
 return M

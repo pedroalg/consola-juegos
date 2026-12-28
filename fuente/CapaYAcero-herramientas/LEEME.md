@@ -537,3 +537,10 @@ Pedro: «Lo de correr por la pared no queda bien»; propuso «palos que salgan»
 
 ## 2.56
 Pedro: «se parece mucho gesto soga y saliente». En `M.pose` (soltura.lua) el colgado se separa: palo (`b.rigid`) = gimnasta, dos manos, cuerpo estirado y piernas juntas que azotan; soga = una mano, piernas recogidas contra el cabo, espada abierta, el cuerpo gira con la cuerda. Solo cambia la postura.
+
+## 2.57
+Pedro dijo «Sí» a llevar los movimientos al capítulo 1 con dos de pelea. `nivel1.lua` lleva ahora `L.soltura = true`.
+- Lo que pinta la soltura sale de capR.lua a **solturaP.lua** (`setup`, `back`, `draw`); lo llaman capR y cap1. Las maromas pasan a datos: `L.maromas = {{a, b, bars}}`. Tirolina: `wall=true` (de muro a muro, sin postes) o `b0`/`b1` (pie de cada poste).
+- Capítulo 1: las tejas sueltas del tramo 3 son ahora dos palos; el andamio q1 de la obra, dos sogas (r1 se ensancha a 200); el andamio q4, una cornisa que acaba sobre los guardias del pozo; las tejas del descenso (tramo 9), tirolina + toldo. Las tejas sueltas quedan solo en c5 y su cartel va allí. La Urraca sigue las rutas nuevas (GUIDE en cap1.lua). Sin usar en el capítulo: viga, tapiz, trepar entre muros.
+- Pelea, solo con `L.soltura` (game.lua): caer sobre un rival desde más de 230 px (`p.apexY`) lo derriba (2 de daño, aturdido, rebote; enlace 'caida'); un golpe a quien está a menos de 64 px del borde real de su apoyo (150 con golpe fuerte) lo tira (`e.shoved`, remate 'edge', patada). No vale con jefes, élite ni alabarderos con tajo ligero.
+- Autómata: `SO.bot` (palos, sogas, cornisa, tirolina, toldos) lo llama cap1.bot; rutas/nivel1.lua sin las plataformas quitadas. Con L.soltura Montiel trepa muros al empujar contra ellos: en lo alto del campanario el autómata vuelve a la tabla. Acaba el capítulo con 4 semillas sin morir (110–125 s).
