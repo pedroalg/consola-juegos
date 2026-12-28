@@ -461,3 +461,13 @@ Coste real en ElevenLabs: 4.866 créditos (4 fondos a 60, 1 hoja a 337, 5 person
 ## 2.46
 - Pedro (28-12): la animación pintada por fotogramas se ve «más torpona» que el muñeco articulado. Se vuelve al articulado en todo el juego. Causas: pocos fotogramas por gesto, sin transición entre hojas, no reacciona al juego (inclinación, capa, zancada), ritmo de vídeo lento comprimido, la figura tiembla entre fotogramas.
 - `film.lua` y `film_datos.lua` quedan guardados en herramientas/animacion/juego/ y las hojas se regeneran con `animacion.py` desde los clips de /mnt/project-files/capa-y-acero/animacion/. No volver a proponer este sistema para el movimiento.
+
+## 2.47
+Muñeco articulado con más articulaciones (vale para Montiel y para todos los enemigos):
+- `bend`: la espalda se dobla por la cintura (WAIST=10 px sobre la cadera). `at()` en `body` usa el ángulo del pecho por encima de la cintura; `figura.lua` parte la pieza del torso en dos (`sk.tq`) solo cuando hay doblez. La capa se engancha al hombro ya doblado (`capeLocal`). En la tropa, si la postura no dice nada, `bend = (lean-0.04)*0.5`; todos respiran.
+- `f1a`, `f2a`: ángulo libre de cada pie (talón, puntera).
+- `sq`: aplastar y estirar (escala en `A.fighter`): se estira al despegar y se aplasta al caer.
+- `lag`: muelle de inercia; cabeza y pecho llegan tarde a cada cambio de postura y se pasan un poco.
+- Las posturas de Montiel usan todo eso (carrera, golpes, fondo, golpe fuerte, parada, salto, caída, herido, frenada).
+Gestos nuevos (solo dibujo, cualquier acción los corta): saludo con la espada al salirle un rival (`p.saluteT`, tras 2,5 s sin rival), floreo de muñeca antes de envainar (`calmT` 2,75–3,5), reverencia tras vencer a un jefe (`p.bowT`), guardia viva con amagos cuando hay rival (`e.foeDir`).
+Ojo: no hay `luac` en el entorno y el autómata no carga `art.lua`; un error de sintaxis ahí solo se ve arrancando el juego de verdad (grabación o fotos).

@@ -83,7 +83,7 @@ function S.body(kind, sk, P, J, t, tint)
     limb(sk, 'boot', l.kx, l.ky, l.ax, l.ay, 0.08, FOOT, 0.19, 0.42, q.shaft)
     local b = box.boot
     local lean = atan2(l.ay-l.ky, l.ax-l.kx) - pi/2
-    lg.draw(img, q.foot, l.ax, l.ay, l.lift*0.75 + lean*0.25, 0.165, 0.2, b[3]*0.42, b[4]*(FOOT-0.74))
+    lg.draw(img, q.foot, l.ax, l.ay, l.lift*0.75 + lean*0.25 + (l.fa or 0), 0.165, 0.2, b[3]*0.42, b[4]*(FOOT-0.74))
   end
 
   tint(0.62); arm(J.bsx, J.bsy, J.bex, J.bey, J.box, J.boy)
@@ -101,7 +101,7 @@ function S.body(kind, sk, P, J, t, tint)
 
   -- cabeza, con la pluma detrás de la copa; el cuello queda metido en la gola del torso
   lg.push()
-  lg.translate(J.hdx, J.hdy); lg.rotate(tilt*0.45 + P.head)
+  lg.translate(J.hdx, J.hdy); lg.rotate((J.chest or tilt)*0.45 + P.head + (J.lag or 0))
   local h, s = box.head, HEAD
   lg.draw(img, q.head, 0.6, 0, 0, s, s, sk.face[1]-h[1], sk.face[2]-h[2])
   if box.feather then
@@ -122,7 +122,19 @@ function S.body(kind, sk, P, J, t, tint)
   -- torso: del cuello a los faldones
   local b = box.torso
   local wx, wy = J.at(0, 0)
-  lg.draw(img, q.torso, wx, wy, tilt, 0.235, 0.255, b[3]*0.47, b[4]*0.80)
+  local chest = J.chest or tilt
+  if abs(chest - tilt) < 0.004 or not J.waist then
+    lg.draw(img, q.torso, wx, wy, tilt, 0.235, 0.255, b[3]*0.47, b[4]*0.80)
+  else
+    -- la espalda se dobla: la pieza se parte por la cintura; la cadera sigue al cuerpo y el pecho gira sobre ella
+    local vw = 0.80 - J.waist/(b[4]*0.255)
+    if not sk.tq then
+      sk.tq = {lg.newQuad(b[1], b[2]+b[4]*(vw-0.03), b[3], b[4]*(1-vw+0.03), sk.iw, sk.ih), lg.newQuad(b[1], b[2], b[3], b[4]*(vw+0.07), sk.iw, sk.ih)}
+    end
+    lg.draw(img, sk.tq[1], wx, wy, tilt, 0.235, 0.255, b[3]*0.47, b[4]*(0.80-vw+0.03))
+    local cx, cy = J.at(J.waist, 0)
+    lg.draw(img, sk.tq[2], cx, cy, chest, 0.235, 0.255, b[3]*0.47, b[4]*vw)
+  end
 end
 
 function S.swordArm(sk, J)

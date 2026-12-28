@@ -518,6 +518,7 @@ local function hitEnemy(e, dmg, dir, heavy)
     e.deathKind = (dir == e.face) and 2 or (rnd() < 0.4 and 3 or 1)
     fx{kind='blade', x=cx, y=e.y+30, vx=dir*(140+rnd()*160), vy=-420-rnd()*160, life=1.0, max=1.0, grav=1500, size=e.kind == 'halberd' and 46 or 26, rot=rnd()*6, spin=(9+rnd()*8)*dir}
     p.killT = 1.5
+    if e.boss or e.kind == 'elite' then p.bowT = 2.3 end           -- reverencia (empieza cuando se queda quieto)
     local n = e.kind == 'elite' and 14 or 5
     sparks(cx, cy, n, dir, true)
     G.shake = max(G.shake, 12); G.hitstop = max(G.hitstop, 0.12)
@@ -728,6 +729,13 @@ local function updatePlayer(dt, I)
     end
   end
   if nearE then p.calmT = 0 end
+  -- gestos: saluda con la espada al rival que le sale al paso; cualquier acción los corta
+  p.noFoeT = p.foeDir and 0 or (p.noFoeT or 9) + dt
+  if p.foeDir and (p.lastFoeGap or 9) > 2.5 and p.ground and not p.atk and not G.noSword then p.saluteT = 0.8 end
+  p.lastFoeGap = p.noFoeT
+  p.saluteT = max(0, (p.saluteT or 0) - dt); p.bowT = max(0, (p.bowT or 0) - dt)
+  if p.atk or p.parryT > 0 or p.hurtT > 0 or p.dashT > 0 or not p.ground or abs(p.vx) > 60 then p.saluteT = 0 end
+  if p.hurtT > 0 or (p.bowT < 1.7 and (p.atk or p.parryT > 0 or p.dashT > 0 or not p.ground or abs(p.vx) > 60)) then p.bowT = 0 end
   p.look = (p.look or 0) + (look-(p.look or 0))*min(1, dt*6)
   p.sheathK = approach(p.sheathK or 0, (p.calmT > 3.5) and 1 or 0, dt*(p.calmT > 3.5 and 2.2 or 7))
   if I.jumpP then p.buf = 0.13 end
