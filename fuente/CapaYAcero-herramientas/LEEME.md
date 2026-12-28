@@ -534,3 +534,6 @@ Pedro: «Lo de correr por la pared no queda bien»; propuso «palos que salgan»
 - Cornisa: `L.cornisas = {{x0, x1, y}}`, `p.shim`. 190 px/s mano sobre mano; al llegar al extremo se suelta; SALTO sube.
 - Toldos: `L.toldos = {{x, y, w}}` (zonas, no sólidos): rebote de 1150. Usan la lona de img/toldos.png (se carga en C.setup).
 - El recorrido tiene 10 tramos y el autómata lo acaba en 31,5 s.
+
+## 2.56
+Pedro: «se parece mucho gesto soga y saliente». En `M.pose` (soltura.lua) el colgado se separa: palo (`b.rigid`) = gimnasta, dos manos, cuerpo estirado y piernas juntas que azotan; soga = una mano, piernas recogidas contra el cabo, espada abierta, el cuerpo gira con la cuerda. Solo cambia la postura.

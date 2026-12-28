@@ -320,8 +320,16 @@ function M.pose(e, P, set, gait, t)
     local f = e.bar.a*e.face
     local k = max(-1, min(1, e.bar.om*e.face/6))
     local tu = (e.bar.turnT or 0)/0.28                          -- al darse la vuelta suelta una mano y gira colgado de la otra
-    set(P, {rot=-f, pv=114, hy=-50, lean=0.05 - 0.14*k, bend=0.1 - 0.2*k, head=-0.2 + 0.25*f, f1x=9 + 12*k, f1y=-10 - 12*max(0, k), f2x=-4 + 10*k, f2y=-5 - 4*max(0, k), f1a=0.5, f2a=0.7,
-      hx=-9, armA=-1.2, swA=-1.2, armL=29, ox=3 - 30*tu, oy=-109 + 62*tu, rate=60, tw=1.2*tu, noW=true, exact=true})
+    if e.bar.b.rigid then
+      -- palo: como un gimnasta en la barra, las dos manos arriba, el cuerpo estirado y las piernas juntas que azotan al pasar por abajo
+      set(P, {rot=-f, pv=114, hy=-50, lean=0.02 - 0.2*k, bend=-0.06 - 0.26*k, head=-0.2 + 0.25*f, f1x=3 + 16*k, f1y=-2 - 6*max(0, k), f2x=-1 + 15*k, f2y=-1 - 4*max(0, k), f1a=0.75, f2a=0.8,
+        hx=-9, armA=-1.2, swA=-1.2, armL=29, ox=3 - 30*tu, oy=-109 + 62*tu, rate=60, tw=1.2*tu, noW=true, exact=true})
+    else
+      -- soga: agarrado con una mano, las piernas recogidas abrazando el cabo y la espada abierta en la otra; el cuerpo va con la cuerda
+      local th = (e.bar.b.th or 0)*e.face
+      set(P, {rot=-th*1.25, pv=114, hy=-58, lean=0.1 - 0.1*k, bend=0.24, head=-0.28 + 0.2*f, f1x=9, f1y=-30 - 5*k, f2x=3, f2y=-19 - 3*k, f1a=0.85, f2a=0.95,
+        hx=-9, armA=2.45 + 0.5*k, swA=2.7 + 0.7*k, armL=25, ox=3 - 30*tu, oy=-109 + 62*tu, rate=60, tw=0.5 + 1.2*tu, exact=true})
+    end
     return true
   elseif e.wr then
     -- corre por la pared del fondo como por el suelo, a zancada larga y echado hacia delante; la sombra y el polvo dicen que la pisa
