@@ -65,10 +65,13 @@ local function texto(s, x, y, n, col, al, borde)
   lg.pop()
   return w / E
 end
+local vert = false                              -- menú con el aparato de pie: columna de 540 de ancho
 local function mide()
   local w, h = lg.getDimensions()
   local sx, sy, sw, sh = love.window.getSafeArea()
+  vert = h > w * 1.15 and J.pantalla ~= 'carrera'
   E = min(sh / 720, sw / 1000)
+  if vert then E = min(sw / 540, sh / 930) end
   OX, OY, W, H = sx, sy, sw / E, sh / E
 end
 local BLANCO, AMAR, GRIS, ROJO, AZUL = {1, 1, 1}, {1, .82, .22}, {.80, .76, .72}, {.93, .24, .16}, {.35, .80, 1}
@@ -540,6 +543,103 @@ local function pintaPad()
   lg.setColor(1, 1, 1, .85); lg.rectangle('fill', pad.px - u * 1.7, pad.py - u * 1.8, u * 1.2, u * 3.6, 1); lg.rectangle('fill', pad.px + u * .5, pad.py - u * 1.8, u * 1.2, u * 3.6, 1)
 end
 
+-- Los menús con el aparato de pie
+local function pintaCircuito(el, x, y, esc, grueso)
+  local d = P.lista[el.circuito]
+  lg.push(); lg.translate(x, y); lg.setLineJoin('bevel')
+  local t = trazo(el.circuito, esc / 330)
+  lg.setColor(.09, .06, .05); lg.setLineWidth(16 * grueso); lg.line(t)
+  lg.setColor(d.luz.polvo[1] * (d.noche and .9 or 1), d.luz.polvo[2] * (d.noche and .9 or 1), d.luz.polvo[3]); lg.setLineWidth(9 * grueso); lg.line(t)
+  lg.pop()
+end
+local SUELO = {barro = 'Lluvia y mucho barro', nieve = 'Nieve y placas de hielo', playa = 'De noche, junto al mar'}
+local function clasificacion(x, y, w, ct, n)     -- ct: hueco a la derecha de la columna de tiempo
+  local yo = C.yo
+  panel(x, y, w, 356)
+  texto('Tiempo', x + w - ct, y + 28, 22, GRIS, 'd'); texto(w < 600 and 'Mejor' or 'Mejor vuelta', x + w - 26, y + 28, 22, GRIS, 'd')
+  for i, c in ipairs(C.orden) do
+    local yy = y + 72 + (i - 1) * 48
+    if c == yo then lg.setColor(.93, .24, .16, .85); lg.rectangle('fill', x + 10, yy - 23, w - 20, 46, 12) end
+    texto(i .. 'º', x + 62, yy, n, i == 1 and AMAR or BLANCO, 'd')
+    cara(c.id, x + 78, yy - 20, 40)
+    texto(nombre(c), x + 134, yy, n, BLANCO)
+    texto(c.final and tiempo(c.final) or 'En pista', x + w - ct, yy, n, BLANCO, 'd'); texto(tiempo(c.mejor), x + w - 26, yy, n, BLANCO, 'd')
+  end
+end
+local function puntos()                         -- 6-5-4-3-2-1 sumados por parejas
+  local e = {{'Vosotros', 0}, {'Coyote y Cobra', 0}, {'Ventisca y Tormenta', 0}}
+  for i, c in ipairs(C.orden) do local k = (c.id == 1 or c.id == 7) and 1 or c.id < 4 and 2 or 3; e[k][2] = e[k][2] + 7 - i end
+  return e
+end
+local function dibujaVert(p)
+  local c, x, w = W / 2, W / 2 - 250, 500
+  local n = #J.menu
+  if p == 'portada' then
+    texto('Polvareda', c, 100, 104, AMAR, 'c', .035)
+    local el = eleccion()
+    local d = P.lista[el.circuito]
+    local y, tx = 172, x + 360
+    panel(x, y, w, 220, .74)
+    if J.menu[J.sel].coche then
+      lg.setColor(1, 1, 1); lg.setBlendMode('alpha', 'premultiplied'); lg.draw(Mu.vitrina(aj.coche, invitada() and 7 or 1, J.t), x + 2, y + 8, 0, 240 / 660); lg.setBlendMode('alpha')
+      texto(C.MODELOS[aj.coche].nombre, tx, y + 88, 34, AMAR, 'c')
+      texto('Todos corren igual', tx, y + 132, 23, GRIS, 'c')
+    else
+      pintaCircuito(el, x + 26, y + 24, 200, .8)
+      local m = mejores[d.id]
+      if P.d == d then m = mejorVuelta end
+      texto(d.nombre, tx, y + 56, 32, AMAR, 'c')
+      local s = SUELO[d.id] or 'Tierra seca y grandes saltos'
+      local a, b = s:match('^(%S+ %S+,?) (.+)$')
+      texto(a or s, tx, y + 100, 23, BLANCO, 'c'); texto(b or '', tx, y + 126, 23, BLANCO, 'c')
+      texto(m and 'Mejor vuelta ' .. tiempo(m) or 'Sin récord todavía', tx, y + 168, 23, GRIS, 'c')
+    end
+    local y0, pie = 408, H - 56
+    if invitada() then
+      panel(x, y0, w, 262, .74)
+      texto('Conectado con ' .. R.nombre(), c, y0 + 42, 30, AMAR, 'c')
+      texto('Elige y empieza la carrera la otra consola', c, y0 + 82, 22, BLANCO, 'c')
+      for i, q in ipairs{{'Dobles', MODOS[el.modo]}, {'Rivales', el.modo == 3 and 'Ninguno' or C.NIVELES[el.nivel].nombre}, {'Vueltas', el.vueltas}} do
+        texto(q[1], x + 40, y0 + 88 + i * 46, 28, GRIS); texto(q[2], x + w - 40, y0 + 88 + i * 46, 28, BLANCO, 'd')
+      end
+      y0 = y0 + 278
+    elseif n > 6 or (J.avisoT or 0) > 0 then
+      if (J.avisoT or 0) <= 0 then texto('Conectado con ' .. R.nombre(), c, y0 + 10, 24, BLANCO, 'c', .07) end
+      y0 = y0 + 28
+    end
+    if (J.avisoT or 0) > 0 then texto(J.aviso, c, 418, 26, AMAR, 'c', .07) end
+    local paso = min(74, (pie - y0) / n)
+    pintaMenu(x, y0, w, paso * .87, paso * .13, 28)
+    if tactil then texto('Palanca: dirección, abajo frena  ·  Gas  ·  Nitro', c, H - 32, 20, BLANCO, 'c', .07)
+    else texto('Flechas: conducir  ·  Espacio o A: gas  ·  X o B: nitro', c, H - 32, 20, BLANCO, 'c', .07) end
+    texto('v' .. VERSION, W - 14, H - 8, 15, BLANCO, 'd', .08)
+  elseif p == 'espera' then
+    texto('Preparando la carrera', c, H * .42, 38, BLANCO, 'c', .06); texto('con ' .. R.nombre() .. '…', c, H * .42 + 48, 38, BLANCO, 'c', .06)
+  elseif p == 'pausa' then
+    texto('Pausa', c, H * .17, 100, BLANCO, 'c', .04)
+    if quienPausa and R.dentro then texto('La ha puesto ' .. quienPausa, c, H * .17 + 74, 28, BLANCO, 'c', .07) end
+    pintaMenu(c - 230, H * .17 + 110, 460, 84, 14, 36)
+  elseif p == 'ajustes' then
+    texto('Ajustes', c, 60, 58, BLANCO, 'c', .05)
+    local paso = min(82, (H - 164) / n)
+    pintaMenu(x, 112, w, paso * .87, paso * .13, 28)
+    texto(J.menu[J.sel].ayuda or '', c, H - 28, 22, BLANCO, 'c', .07)
+  elseif p == 'final' then
+    local yo, g = C.yo, C.orden[1]
+    texto(yo.puesto == 1 and '¡Has ganado!' or 'Has llegado ' .. yo.puesto .. 'º', c + 10, 92, 62, yo.puesto == 1 and AMAR or BLANCO, 'c', .04)
+    panel(x, 146, w, 150); cara(g.id, x + 18, 162, 118)
+    texto(g == yo and '¡Ganas tú!' or 'Gana ' .. nombre(g), x + 320, 221, 38, AMAR, 'c')
+    clasificacion(x, 308, w, 128, 26)
+    if record and C.modo ~= 'equipo' then texto('¡Nuevo récord de vuelta!  ' .. tiempo(mejorVuelta), c, 700, 30, AMAR, 'c', .06) end
+    if C.modo == 'equipo' then
+      for k, q in ipairs(puntos()) do texto(q[1], c - 150, 652 + k * 32, 26, k == 1 and AMAR or BLANCO, nil, .06); texto(q[2], c + 150, 652 + k * 32, 26, k == 1 and AMAR or BLANCO, 'd', .06) end
+    end
+    if otroCorre() then texto(R.nombre() .. ' sigue en carrera', c, H - 24, 22, BLANCO, 'c', .07)
+    elseif enRed() and not R.anfitrion() then texto('La otra consola puede empezar otra carrera', c, H - 24, 22, BLANCO, 'c', .07) end
+    pintaMenu(c - 210, 778 + max(0, H - 930) * .4, 420, 64, 10, 32)
+  end
+end
+
 function J.dibuja()
   mide(); colocaPad()
   Mu.dibuja(J.t)
@@ -549,7 +649,8 @@ function J.dibuja()
   else
     lg.push(); lg.origin(); lg.setColor(.06, .03, .02, (p == 'portada' or p == 'final') and .18 or .5); lg.rectangle('fill', 0, 0, lg.getDimensions()); lg.pop()
   end
-  if p == 'portada' then
+  if vert then dibujaVert(p)
+  elseif p == 'portada' then
     texto('Polvareda', W / 2, 104, 136, AMAR, 'c', .035)
     local el = eleccion()
     local d = P.lista[el.circuito]
@@ -561,13 +662,9 @@ function J.dibuja()
       texto(C.MODELOS[aj.coche].nombre, mx + mw / 2, my + 34, 30, AMAR, 'c')
       texto('Todos corren igual', mx + mw / 2, my + 346, 24, GRIS, 'c')
     else
-    lg.push(); lg.translate(mx + 24, my + 62); lg.setLineJoin('bevel')
-    local t = trazo(el.circuito, 282 / 330)
-    lg.setColor(.09, .06, .05); lg.setLineWidth(16); lg.line(t)
-    lg.setColor(d.luz.polvo[1] * (d.noche and .9 or 1), d.luz.polvo[2] * (d.noche and .9 or 1), d.luz.polvo[3]); lg.setLineWidth(9); lg.line(t)
-    lg.pop()
+    pintaCircuito(el, mx + 24, my + 62, 282, 1)
     texto(d.nombre, mx + mw / 2, my + 34, 30, AMAR, 'c')
-    texto(({barro = 'Lluvia y mucho barro', nieve = 'Nieve y placas de hielo', playa = 'De noche, junto al mar'})[d.id] or 'Tierra seca y grandes saltos', mx + mw / 2, my + 312, 24, BLANCO, 'c')
+    texto(SUELO[d.id] or 'Tierra seca y grandes saltos', mx + mw / 2, my + 312, 24, BLANCO, 'c')
     local m = mejores[d.id]
     if P.d == d then m = mejorVuelta end
     texto(m and 'Mejor vuelta ' .. tiempo(m) or 'Sin récord todavía', mx + mw / 2, my + 346, 24, GRIS, 'c')
@@ -604,24 +701,13 @@ function J.dibuja()
     local x, y = max(W / 2 - w / 2, 258), 150      -- a la izquierda va la cara del ganador
     local yo = C.yo
     texto(yo.puesto == 1 and '¡Has ganado!' or 'Has llegado ' .. yo.puesto .. 'º', W / 2, 90, 80, yo.puesto == 1 and AMAR or BLANCO, 'c', .04)
-    panel(x, y, w, 356)
     local g = C.orden[1]
     panel(x - 238, y, 222, 280); cara(g.id, x - 222, y + 16, 190)
     texto(g == yo and '¡Ganas tú!' or 'Gana ' .. nombre(g), x - 127, y + 244, 27, AMAR, 'c')
-    texto('Tiempo', x + w - 210, y + 28, 22, GRIS, 'd'); texto('Mejor vuelta', x + w - 26, y + 28, 22, GRIS, 'd')
-    for i, c in ipairs(C.orden) do
-      local yy = y + 72 + (i - 1) * 48
-      if c == yo then lg.setColor(.93, .24, .16, .85); lg.rectangle('fill', x + 10, yy - 23, w - 20, 46, 12) end
-      texto(i .. 'º', x + 62, yy, 30, i == 1 and AMAR or BLANCO, 'd')
-      cara(c.id, x + 78, yy - 20, 40)
-      texto(nombre(c), x + 134, yy, 30, BLANCO)
-      texto(c.final and tiempo(c.final) or 'En pista', x + w - 210, yy, 30, BLANCO, 'd'); texto(tiempo(c.mejor), x + w - 26, yy, 30, BLANCO, 'd')
-    end
+    clasificacion(x, y, w, 210, 30)
     if record and C.modo ~= 'equipo' then texto('¡Nuevo récord de vuelta!  ' .. tiempo(mejorVuelta), W / 2, 534, 32, AMAR, 'c', .06) end
     if C.modo == 'equipo' then
-      -- puntos 6-5-4-3-2-1 sumados por parejas
-      local e = {{'Vosotros', 0}, {'Coyote y Cobra', 0}, {'Ventisca y Tormenta', 0}}
-      for i, c in ipairs(C.orden) do local k = (c.id == 1 or c.id == 7) and 1 or c.id < 4 and 2 or 3; e[k][2] = e[k][2] + 7 - i end
+      local e = puntos()
       local xs = {W / 2 - 290, W / 2 - 20, W / 2 + 300}
       for k = 1, 3 do texto(e[k][1] .. '  ' .. e[k][2], xs[k], 534, 28, k == 1 and AMAR or BLANCO, 'c', .06) end
     end
