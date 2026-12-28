@@ -1305,7 +1305,10 @@ darkness = function(G, t, W, shx, shy)
   lg.setCanvas(A.darkCv); lg.clear(amb, amb, amb*1.15, 1)
   lg.setBlendMode('add')
   local function add(x, y, r, a)
-    local px, py = (x - cam.x + shx)*sx, (y - cam.y + shy)*sy
+    local qx, qy = x - cam.x + shx, y - cam.y + shy
+    local z = G.zoom or 1
+    if z > 1.001 and A.zx then qx = (qx - A.zx)*z + A.zx; qy = (qy - A.zy)*z + A.zy; r = r*z end
+    local px, py = qx*sx, qy*sy
     if px > -r*sx*1.5 and px < cw + r*sx*1.5 then
       lg.setColor(1, 0.86, 0.66, (a or 1)*k)
       lg.draw(A.glow, px - r*1.35*sx, py - r*1.35*sy, 0, r*2.7*sx/64, r*2.7*sy/64)
@@ -1345,6 +1348,13 @@ function A.drawWorld(G, ui, t)
   lg.push()
   local shx, shy = 0, 0
   if G.shake > 0 then shx = (hash(t*91, 1)-0.5)*G.shake*1.6; shy = (hash(t*77, 2)-0.5)*G.shake*1.6 end
+  local z = G.zoom or 1
+  if z > 1.001 then          -- remate: la cámara se acerca al punto del golpe (sin salirse de la pantalla)
+    local zx = max(W*0.25, min(W*0.75, (G.zoomX or cam.x+W/2) - cam.x))
+    local zy = max(240, min(560, (G.zoomY or cam.y+400) - cam.y))
+    A.zx, A.zy = zx, zy
+    lg.translate(zx, zy); lg.scale(z); lg.translate(-zx, -zy)
+  end
   lg.translate(-cam.x+shx, -cam.y+shy)
   local x0, x1 = cam.x-60, cam.x+W+60
   K.view = {x0=x0-40, x1=x1+40, y0=cam.y-80, y1=cam.y+800}
@@ -1564,8 +1574,30 @@ function A.drawWorld(G, ui, t)
   -- partículas
   for _, f in ipairs(G.fx) do
     local k = f.life/f.max
-    if f.kind == 'dust' then
-      lg.setColor(0.95, 0.78, 0.72, k*0.4); lg.circle('fill', f.x, f.y, f.size*(1.6-k*0.6))
+    if f.kind == 'spr' then
+      if not f.delay then
+        if A.fxImg == nil then
+          local ok, img = pcall(lg.newImage, 'img/esgrima.png', {mipmaps=true})
+          A.fxImg = ok and img or false
+          if ok then A.fxQ = {}; local c = img:getWidth()/3; for i = 0, 8 do A.fxQ[i+1] = lg.newQuad((i % 3)*c, floor(i/3)*c, c, c, img:getDimensions()) end end
+        end
+        if A.fxImg then
+          local c = A.fxImg:getWidth()/3
+          local sc = f.size/c*(1 + (f.grow or 0)*(1-k))
+          local dusty = f.cell == 7 or f.cell == 8
+          if not dusty then lg.setBlendMode('add') end
+          lg.setColor(1, 1, 1, min(1, k*2.2)*(f.a or 1))
+          lg.draw(A.fxImg, A.fxQ[f.cell], f.x, f.y, f.rot or 0, sc*(f.sx or 1), sc*(f.sy or 1), c/2, dusty and c*0.88 or c/2)
+          lg.setBlendMode('alpha')
+        end
+      end
+    elseif f.kind == 'dust' then
+      if f.puff == nil then f.puff = f.size > 6.5 end
+      if f.puff and A.fxImg then
+        local c = A.fxImg:getWidth()/3
+        local sc = f.size*7/c*(1.5-k*0.5)
+        lg.setColor(1, 0.95, 0.9, k*0.55); lg.draw(A.fxImg, A.fxQ[7], f.x, f.y+4, 0, sc*(f.vx < 0 and -1 or 1), sc, c/2, c*0.88)
+      else lg.setColor(0.95, 0.78, 0.72, k*0.4); lg.circle('fill', f.x, f.y, f.size*(1.6-k*0.6)) end
     elseif f.kind == 'blade' then
       local a = f.rot + (f.max-f.life)*f.spin
       lg.setColor(0.9, 0.93, 1, min(1, k*3)); lg.setLineWidth(2.6)
@@ -1576,8 +1608,7 @@ function A.drawWorld(G, ui, t)
     elseif f.kind == 'tile' then
       K.col('tile', 0.6, k); lg.rectangle('fill', f.x-f.size/2, f.y-f.size/2, f.size, f.size*0.8, 2, 2)
     elseif f.kind == 'ring' then
-      lg.setColor(1, 0.92, 0.8, k*0.8); lg.setLineWidth(2.5)
-      lg.ellipse('line', f.x, f.y, f.size*(1+(1-k)*1.6), f.size*(1+(1-k)*1.6)*0.5)
+      -- la onda va pintada (casilla 9 de esgrima.png)
     else
       if f.kind == 'gold' then lg.setColor(1, 0.8, 0.3, k) else lg.setColor(1, 0.9, 0.65, k) end
       lg.setLineWidth(f.size)

@@ -439,3 +439,9 @@ Coste real en ElevenLabs: 4.866 créditos (4 fondos a 60, 1 hoja a 337, 5 person
 - **Golpes encadenados**: el siguiente golpe entra al 62 % del anterior (antes 70 %) y la serie aguanta 0,45 s entre golpes (antes 0,32).
 - Capítulo 7: se paga quedándose quieto 1,1 s junto al que cobra (o agachado 0,35 s); el aviso se repite mientras se esté a su lado.
 - Película de prueba: guion de `/tmp` no guardado; se hace llamando a `G.step(1/60, I)` desde `love.update` y capturando un fotograma de cada tres.
+
+## 2.43
+- **Remate** (`G.finish(x, y, lento, zoom, dura)` en `game.lua`): cámara lenta (`G.slowT`, el paso corre al 30 %) y acercamiento (`G.zoom`, se aplica en `art.lua` alrededor del punto del golpe, también en la máscara de oscuridad). Salta al caer el último rival de una pelea, al vencer a un jefe y, más corto, en el choque de aceros.
+- **Efectos pintados**: `img/esgrima.png` (hoja 3×3 de ElevenLabs, 337 créditos; original en imagenes-originales): 1 choque, 2 y 3 chispas, 4 a 6 estelas de tajo y estocada, 7 y 8 polvo, 9 onda. Se lanzan con `spr(casilla, x, y, tamaño, {life, sx, sy, rot, grow, a, delay, ride, dx, dy})` (partícula `kind='spr'`); las claras van en mezcla aditiva.
+- El tajo retrocediendo solo sale si ya se venía rompiendo distancia; si no, manda la dirección pulsada (hay palancas que cortar con un rival a la espalda).
+- Capítulo 7: los presos del patio que se quedan lejos vienen hacia ti (el autómata se atascaba a veces ante la reja). `prueba.lua` dice dónde se atasca y qué enemigos quedan.

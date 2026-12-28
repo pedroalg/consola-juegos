@@ -38,7 +38,15 @@ local function sparks(x, y, n, dir, gold)
     fx{kind=gold and 'gold' or 'spark', x=x, y=y, vx=math.cos(a)*sp, vy=math.sin(a)*sp-120, life=0.18+rnd()*0.25, max=0.43, grav=900, size=2+rnd()*2}
   end
 end
-local function ring(x, y, r) fx{kind='ring', x=x, y=y, vx=0, vy=0, life=0.28, max=0.28, size=r or 30} end
+-- efecto pintado de la hoja esgrima.png (casillas 1 a 9): choque, chispas, estelas de tajo, polvo y onda
+local function spr(cell, x, y, size, o)
+  local f = {kind='spr', cell=cell, x=x, y=y, vx=0, vy=0, life=0.2, max=0.2, size=size, rot=0, sx=1, sy=1, grow=0.25, a=1}
+  for k, v in pairs(o or {}) do f[k] = v end
+  f.max = f.life
+  return fx(f)
+end
+G.spr = spr
+local function ring(x, y, r) spr(9, x, y, (r or 30)*3.2, {life=0.3, grow=1.4, a=0.8}); fx{kind='ring', x=x, y=y, vx=0, vy=0, life=0.28, max=0.28, size=r or 30} end
 
 ---------------------------------------------------------------- colisiones
 -- s.oneway: solo sostiene desde arriba (tablas, andamios, tejas). s.gone: teja hundida.
@@ -224,6 +232,11 @@ function G.addEnemy(d)
   G.enemies[#G.enemies+1] = e
   return e
 end
+-- cámara lenta y acercamiento sobre el punto (x, y) del mundo
+function G.finish(x, y, slow, zoom, hold)
+  G.slowT = max(G.slowT or 0, slow); G.zoomT = max(G.zoomT or 0, hold or slow*1.6); G.zoomTo = zoom or 1.18
+  G.zoomX, G.zoomY = x, y
+end
 function G.slay(e, dir)
   if e.state == 'dead' then return end
   e.hp = 0; e.state = 'dead'; e.t = 0; e.vx = dir*260; e.vy = -380; e.ground = false; e.deathKind = 1; e.shout = nil
@@ -249,6 +262,7 @@ function G.reset()
   G.cp = 1; G.cpFlash = 0
   G.cam = {x=0, y=120}; G.look = 0
   G.shake, G.hitstop, G.flash, G.fade, G.red = 0, 0, 0, 0, 0
+  G.zoom, G.zoomT, G.slowT = 1, 0, 0
   G.t = 0; G.doorOpen = not boss; G.doorT = boss and 0 or 1; G.endT = 0; G.windNow = 0
   G.hintSeen = {}
   G.night = false; G.dusk = nil; G.hasGun = nil; G.gunN = 0; G.noSword = nil; G.memo = 0
@@ -431,6 +445,7 @@ local function hitEnemy(e, dmg, dir, heavy)
   e.combo = e.combo + 1; e.comboT = 1.1
   local cx, cy = e.x+e.w/2, e.y+e.h*0.4
   sparks(cx, cy, heavy and 12 or 7, dir)
+  if heavy == 'big' then spr(3, cx, cy, 200, {life=0.3, grow=0.5, rot=rnd()*6}) else spr(2, cx+dir*26, cy, 120, {life=0.2, grow=0.3, sx=dir, rot=(rnd()-0.5)*0.5*dir}) end
   G.hitstop = max(G.hitstop, heavy and 0.09 or 0.05)
   G.shake = max(G.shake, heavy and 9 or 5)
   S.play('hit', 0.7, 0.9+rnd()*0.2)
@@ -440,6 +455,7 @@ local function hitEnemy(e, dmg, dir, heavy)
     fx{kind='blade', x=cx, y=e.y+30, vx=dir*320, vy=-560, life=1.0, max=1.0, grav=1500, size=30, rot=rnd()*6, spin=14*dir}
     sparks(cx, cy, 14, dir, true)
     G.shake = max(G.shake, 12); G.hitstop = max(G.hitstop, 0.14)
+    G.finish(cx, e.y+30, 0.6, 1.25, 1.5)
     if e.boss then
       G.doorOpen = true; G.flash = 0.5; S.play('fanfare', 0.6)
       E.event('bossdown', e)
@@ -473,6 +489,11 @@ local function hitEnemy(e, dmg, dir, heavy)
   if e.hp <= 0 then
     E.event('kill', e)
     setState(e, 'dead'); e.vx = dir*320; e.vy = -340; e.ground = false
+    do  -- el último que quedaba en la pelea cae a cámara lenta
+      local last = true
+      for _, o in ipairs(G.enemies) do if o ~= e and o.state ~= 'dead' and o.state ~= 'kneel' and o.state ~= 'still' and abs(o.x-e.x) < 600 and abs(o.y-e.y) < 260 then last = false end end
+      if last then G.finish(cx, e.y+30, 0.38, 1.16, 0.9); G.flash = max(G.flash, 0.18) end
+    end
     if rnd() < 0.55 then bark(e, 'die', true) end
     pbark('kill', 0.4)
     -- remate según el lugar: junto al borde sale volando del tejado; contra un muro, se estrella
@@ -547,13 +568,22 @@ local function startAttack(p, mx, down)
   if not p.ground then n = down and 'down' or 'air' else n = (p.comboT > 0 and p.comboN < 3) and p.comboN+1 or 1 end
   if p.parryOk > 0 and p.ground then n = 3; p.parryOk = 0 end -- respuesta: tras parar, la estocada a fondo sale directa
   if mx ~= 0 then p.face = sign(mx) end
-  local away = p.ground and p.foeDir and mx == -p.foeDir          -- juego de pies: con el rival encima no se le da la espalda
-  if p.ground and p.foeDir then p.face = p.foeDir end
+  -- juego de pies: si venía rompiendo distancia, el tajo sale hacia el rival sin girarse (si no, manda la dirección pulsada:
+  -- hay palancas y sogas que cortar aunque haya un rival a la espalda)
+  local away = p.ground and p.foeDir and mx == -p.foeDir and p.retreat
+  if away then p.face = p.foeDir end
   p.atk = {n=n, t=0, dur=(n == 3 and 0.40) or (n == 'down' and 0.34) or 0.26, hit={}}
   p.atkQ = false; p.parryT = 0
   if away and n ~= 3 then p.vx = -p.face*150                      -- tajo retrocediendo
   elseif n == 3 then p.vx = p.face*560 elseif n ~= 'air' then p.vx = p.face*230 end
   S.play('swish', 0.45, n == 3 and 0.8 or (0.95+rnd()*0.2))
+  if not G.noSword then
+    local cx, cy, f = p.x+p.w/2, p.y+34, p.face
+    if n == 3 then spr(6, cx+f*96, cy+2, 150, {a=0.8, life=0.22, sx=f, grow=0.15, delay=0.12, ride=p, dx=f*96, dy=36})
+    elseif n == 1 then spr(5, cx+f*50, cy-2, 132, {a=0.5, life=0.17, sx=f, grow=0.12, delay=0.07, ride=p, dx=f*52, dy=32})
+    elseif n == 2 then spr(5, cx+f*50, cy+2, 132, {a=0.5, life=0.17, sx=f, sy=-1, grow=0.12, delay=0.07, ride=p, dx=f*52, dy=36})
+    elseif n == 'air' then spr(5, cx+f*40, cy, 150, {a=0.5, life=0.2, sx=f, grow=0.15, delay=0.03, ride=p, dx=f*40, dy=30}) end
+  end
 end
 
 local function attackBox(p)
@@ -832,6 +862,7 @@ local function updatePlayer(dt, I)
       if p.charged and can and not p.atk and p.dashT <= 0 and p.slideT <= 0 then
         if mx ~= 0 then p.face = mx end
         p.atk = {n='h', t=0, dur=0.5, hit={}}; p.atkQ = false; p.parryT = 0
+        spr(5, 0, 0, 200, {a=0.65, life=0.24, sx=p.face, grow=0.15, delay=0.14, ride=p, dx=p.face*70, dy=30})
         p.atk.long = E.found and E.found.treta_lujan                    -- la estocada larga que enseña Luján: se tira a fondo y llega más lejos
         if p.ground then p.vx = p.face*(p.atk.long and 640 or 320) end
         S.play('swish', 0.6, 0.6); E.event('heavy')
@@ -1288,6 +1319,7 @@ local function updateEnemy(e, dt)
       setState(e, 'feint')
     elseif e.t >= e.wind then
       setState(e, 'strike'); e.vx = e.face*(elite and 560 or (e.kind == 'halberd' and 260 or 400)); e.struck = false
+      if e.sub ~= 'club' then spr(4, 0, 0, e.kind == 'halberd' and 200 or 150, {life=0.2, sx=e.face, grow=0.1, a=0.75, ride=e, dx=e.face*(e.kind == 'halberd' and 80 or 54), dy=34}) end
       S.play('swish', 0.4, 0.75)
       if rnd() < 0.3 then bark(e, 'atk') end
     end
@@ -1308,6 +1340,9 @@ local function updateEnemy(e, dt)
           e.guard = max(0, e.guard-1); e.gT = 0
           sparks((cx+pcx)/2, p.y+30, 16, p.face); ring((cx+pcx)/2, p.y+30, 34)
           G.hitstop = 0.11; G.shake = max(G.shake, 7); G.flash = max(G.flash, 0.12)
+          G.finish((cx+pcx)/2, p.y+30, 0.22, 1.12, 0.5)
+          for i = 1, 3 do sparks((cx+pcx)/2, p.y+24+i*4, 8, i % 2 == 0 and 1 or -1, true) end
+          spr(1, (cx+pcx)/2, p.y+28, 230, {life=0.34, grow=0.5, rot=rnd()*6})
           S.play('clang', 0.7, 1.25)
           if e.gmax > 0 and e.guard <= 0 and not e.boss then setState(e, 'stun') else setState(e, 'recover') end
         elseif p.parryT > PARRY_T-PARRY_WIN then
@@ -1318,6 +1353,7 @@ local function updateEnemy(e, dt)
           pbark('parry', 0.5)
           sparks(pcx+p.face*26, p.y+26, 14, p.face)
           ring(pcx+p.face*26, p.y+26, 40)
+          spr(1, pcx+p.face*30, p.y+24, 170, {life=0.28, grow=0.4, rot=rnd()*6})
           G.hitstop = 0.14; G.flash = 0.3; G.shake = max(G.shake, 8)
           S.play('clang', 0.8)
         elseif p.guarding and p.face == -e.face and not e.boss and p.inv <= 0 then
@@ -1367,6 +1403,10 @@ function G.step(dt, I)
   -- los efectos de pantalla se apagan siempre
   G.shake = max(0, G.shake - dt*40); G.flash = max(0, G.flash-dt); G.fade = max(0, G.fade-dt*1.6)
   G.red = max(0, G.red-dt); G.cpFlash = max(0, G.cpFlash-dt)
+  -- remate: un instante a cámara lenta con la cámara cerca (G.finish lo arranca)
+  G.zoomT = max(0, (G.zoomT or 0) - dt)
+  G.zoom = approach(G.zoom or 1, G.zoomT > 0 and (G.zoomTo or 1.18) or 1, dt*(G.zoomT > 0 and 1.5 or 0.7))
+  if (G.slowT or 0) > 0 then G.slowT = G.slowT - dt; dt = dt*0.3 end
   if G.hitstop > 0 then G.hitstop = G.hitstop - dt; return end
   local p = G.p
   if G.rew then
@@ -1580,6 +1620,8 @@ function G.step(dt, I)
     f.life = f.life - dt
     if f.life <= 0 then table.remove(G.fx, i)
     else
+      if f.delay then f.delay = f.delay - dt; if f.delay <= 0 then f.delay = nil end; f.life = f.life + dt end
+      if f.ride then f.x = f.ride.x + f.ride.w/2 + f.dx; f.y = f.ride.y + f.dy end
       f.vy = f.vy + (f.grav or 0)*dt
       f.x = f.x + f.vx*dt; f.y = f.y + f.vy*dt
       if f.kind == 'dust' then f.vx = f.vx*(1-3*dt) end

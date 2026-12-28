@@ -220,7 +220,13 @@ function C.update(G, E, dt)
   -- sin pagar, el patio se abre cuando caen los presos comprados (dos tandas)
   if not G.flags.c7_pa and pcx > 3700 then
     local left = 0
-    for _, e in ipairs(G.enemies) do if e.zone == 'pa' and e.state ~= 'dead' then left = left + 1 end end
+    for _, e in ipairs(G.enemies) do
+      if e.zone == 'pa' and e.state ~= 'dead' then
+        left = left + 1
+        -- que ninguno se quede rezagado en la otra punta del patio con la reja cerrada
+        if abs(e.x - p.x) > 520 and (e.state == 'chase' or e.state == 'patrol') and e.ground then e.state = 'chase'; e.x = e.x + (p.x > e.x and 1 or -1)*330*dt; e.face = p.x > e.x and 1 or -1 end
+      end
+    end
     if left == 0 then
       if (C.pa2 or 0) < 2 then
         C.pa2 = (C.pa2 or 0) + 1
