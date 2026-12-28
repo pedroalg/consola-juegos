@@ -1,4 +1,4 @@
--- Capítulo 11: El Ingenio (guion y dibujo propio en cap11.lua). BORRADOR con las piezas que ya había.
+-- Capítulo 11: El Ingenio (guion y dibujo propio en cap11.lua). Versión final desde la 2.68.
 -- Recorrido: el canal y sus ruedas (0..2800) -> la sala de laminado (3060..5500) -> el túnel de la compuerta (5560..8000) ->
 -- la fundición, sobre el metal (8000..10860, suelo 330) -> la cámara de los libros y el duelo con Nuño (10900..12900) ->
 -- la huida del fuego (12980..15900) -> la orilla (15900..17300).

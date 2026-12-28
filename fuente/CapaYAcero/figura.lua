@@ -9,7 +9,9 @@ if not ok then BOX = {} end
 S.skin = {}
 -- centro de la cara dentro de la hoja
 local FACE = {hero={117, 95}, guard={127, 101}, archer={123, 84}, sailor={143, 76}, halberd={123, 92}, monk={128, 95}, elite={123, 95}, urraca={115, 92}, ibarra={105, 84},
-  vela={97, 86}, thug={92, 100}, blas={96, 100}, gil={96, 100}, vogel={128, 86}, ines={116, 80}, pintor={116, 76}, lujan={108, 72}, alumno={110, 80}, alumno2={98, 72}, alumno3={112, 66}, bandolero={100, 96}, bandolero2={104, 92}, serrana={98, 84}, esperanza={120, 88}, nuno={116, 88}, gris={112, 100}, mosquetero={122, 100}, contra={130, 98}, mondragon={100, 88}, portero={101, 91}, preso={101, 96}, preso2={101, 91}, pregonero={101, 91}}
+  vela={97, 86}, thug={92, 100}, blas={96, 100}, gil={96, 100}, vogel={128, 86}, ines={116, 80}, pintor={116, 76}, lujan={108, 72}, alumno={110, 80}, alumno2={98, 72}, alumno3={112, 66}, bandolero={100, 96}, bandolero2={104, 92}, serrana={98, 84}, esperanza={120, 88}, nuno={116, 88}, gris={112, 100}, mosquetero={122, 100}, contra={130, 98}, mondragon={100, 88}, portero={101, 91}, preso={101, 96}, preso2={101, 91}, pregonero={101, 91},
+  lesage={112, 92}, fadrique={104, 72}, bernabe={120, 78}, valon={122, 88}, hachero={122, 90}, valon2={118, 92}, corchete={112, 92}, librea={112, 82}, monedero={118, 90}}
+local SINPLUMA = {fadrique=true, bernabe=true, hachero=true, valon2=true, monedero=true}
 local HEAD = 0.25                                         -- escala de la cabeza y del talle
 local FOOT = 0.80                                         -- altura del tobillo en la bota
 
@@ -17,7 +19,7 @@ function S.init()
   lg = love.graphics
   for kind in pairs(FACE) do
     local box = BOX['pj_'..kind]
-    if box and (kind == 'ibarra' or kind == 'vela' or kind == 'ines' or kind == 'pintor' or kind == 'lujan' or kind:sub(1, 6) == 'alumno' or kind == 'bandolero2' or kind == 'serrana' or kind == 'esperanza' or kind == 'nuno' or kind == 'gris' or kind == 'mosquetero' or kind == 'contra' or kind == 'mondragon' or kind == 'portero' or kind:sub(1, 5) == 'preso' or kind == 'pregonero') then box.feather = nil end  -- la pluma de ganso no va en el bonete, ni el trapo en la cabeza
+    if box and (SINPLUMA[kind] or kind == 'ibarra' or kind == 'vela' or kind == 'ines' or kind == 'pintor' or kind == 'lujan' or kind:sub(1, 6) == 'alumno' or kind == 'bandolero2' or kind == 'serrana' or kind == 'esperanza' or kind == 'nuno' or kind == 'gris' or kind == 'mosquetero' or kind == 'contra' or kind == 'mondragon' or kind == 'portero' or kind:sub(1, 5) == 'preso' or kind == 'pregonero') then box.feather = nil end  -- la pluma de ganso no va en el bonete, ni el trapo en la cabeza
     local good, img = false, nil
     if box then good, img = pcall(lg.newImage, 'img/pj_'..kind..'.png', {mipmaps=true}) end
     if good then
@@ -37,8 +39,9 @@ function S.init()
     end
   end
   -- las otras dos caras de cada uno: 1 = dolor, 2 = esfuerzo
-  local okc, CARAS = pcall(require, 'caras')
-  local gc, cimg = pcall(lg.newImage, 'img/caras.png', {mipmaps=true})
+  for _, file in ipairs{'caras', 'caras2'} do
+  local okc, CARAS = pcall(require, file)
+  local gc, cimg = pcall(lg.newImage, 'img/'..file..'.png', {mipmaps=true})
   if okc and gc then
     local iw, ih = cimg:getDimensions()
     for kind, c in pairs(CARAS) do
@@ -47,6 +50,7 @@ function S.init()
         for i = 1, 2 do local b = c[i]; S.skin[kind].caras[i] = {q=lg.newQuad(b[1], b[2], b[3], b[4], iw, ih), x=b[5], y=b[6]} end
       end
     end
+  end
   end
   -- armas prestadas: el garrote sale de la hoja de la taberna y la ropera de Gil es la del espadachín de negro
   local function lend(name, from, img, b)
@@ -66,6 +70,10 @@ function S.init()
     if good then lend('club', 'thug', img, BOX.taberna.club) end
   end
   if S.skin.gil and S.skin.elite then lend('gil', 'gil', S.skin.elite.img, S.skin.elite.box.weapon) end
+  -- los de los capítulos 9 a 12 llevan la empuñadura del revés o la hoja ya pintada: usan aceros de otras hojas
+  for name, from in pairs{fadrique='hero', lesage='nuno', corchete='guard', librea='serrana', valon='gris', monedero='guard'} do
+    if S.skin[name] and S.skin[from] then lend(name, name, S.skin[from].img, S.skin[from].box.weapon) end
+  end
   if next(S.skin) then
     -- silueta de un solo color: contraluz, destellos y fantasmas
     S.flat = lg.newShader('vec4 effect(vec4 c, Image tex, vec2 tc, vec2 sc) { return vec4(c.rgb, c.a*Texel(tex, tc).a); }')
@@ -102,7 +110,7 @@ function S.body(kind, sk, P, J, t, tint)
   if J.scabbard then J.scabbard() end
   J.leg2.peg = true; tint(0.66); leg(J.leg2)
   tint(1); leg(J.leg1)
-  if (kind == 'monk' or kind == 'ines') and box.cape then
+  if (kind == 'monk' or kind == 'bernabe' or kind == 'ines') and box.cape then
     -- faldón del hábito, de la cintura a los tobillos
     local b = box.cape
     local wx, wy = J.at(9, 0)
@@ -158,7 +166,8 @@ end
 
 -- arma en la mano: px, py = punto de agarre dentro de la pieza
 local GRIP = {hero={0.36, 0.5, 0.15}, guard={0.33, 0.5, 0.15}, elite={0.36, 0.5, 0.155}, archer={0.4, 0.5, 0.26}, sailor={0.2, 0.5, 0.17}, halberd={0, 0.36, 0.3},
-  vogel={0, 0.42, 0.34}, urraca={0.2, 0.5, 0.15}, thug={0.17, 0.5, 0.2}, club={0.1, 0.5, 0.22}, blas={0.22, 0.5, 0.5}, gil={0.36, 0.5, 0.155}, lujan={0.3, 0.5, 0.155}, alumno={0.33, 0.5, 0.15}, alumno2={0.33, 0.5, 0.15}, alumno3={0.33, 0.5, 0.15}, bandolero={0.17, 0.5, 0.2}, bandolero2={0.17, 0.5, 0.2}, serrana={0.3, 0.5, 0.155}, nuno={0.36, 0.5, 0.15}, gris={0.36, 0.5, 0.15}, mosquetero={0.3, 0.55, 0.3}, contra={0.02, 0.5, 0.3}, mondragon={0.04, 0.5, 0.4}, portero={0.12, 0.5, 0.3}, preso={0.1, 0.5, 0.3}, preso2={0.04, 0.4, 0.3}, pregonero={0.05, 0.3, 0.3}}
+  vogel={0, 0.42, 0.34}, urraca={0.2, 0.5, 0.15}, thug={0.17, 0.5, 0.2}, club={0.1, 0.5, 0.22}, blas={0.22, 0.5, 0.5}, gil={0.36, 0.5, 0.155}, lujan={0.3, 0.5, 0.155}, alumno={0.33, 0.5, 0.15}, alumno2={0.33, 0.5, 0.15}, alumno3={0.33, 0.5, 0.15}, bandolero={0.17, 0.5, 0.2}, bandolero2={0.17, 0.5, 0.2}, serrana={0.3, 0.5, 0.155}, nuno={0.36, 0.5, 0.15}, gris={0.36, 0.5, 0.15}, mosquetero={0.3, 0.55, 0.3}, contra={0.02, 0.5, 0.3}, mondragon={0.04, 0.5, 0.4}, portero={0.12, 0.5, 0.3}, preso={0.1, 0.5, 0.3}, preso2={0.04, 0.4, 0.3}, pregonero={0.05, 0.3, 0.3},
+  fadrique={0.36, 0.5, 0.15}, lesage={0.36, 0.5, 0.15}, corchete={0.33, 0.5, 0.15}, librea={0.3, 0.5, 0.155}, valon={0.36, 0.5, 0.15}, monedero={0.33, 0.5, 0.15}, hachero={0.1, 0.4, 0.3}, valon2={0, 0.48, 0.3}}
 function S.weapon(kind, sk, x, y, a)
   local b, g = sk.box.weapon, GRIP[kind]
   if b and g then lg.draw(sk.wimg or sk.img, sk.q.weapon, x, y, a, g[3], g[3], b[3]*g[1], b[4]*g[2]) end

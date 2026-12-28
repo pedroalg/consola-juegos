@@ -17,10 +17,13 @@ local TOMAS = {
   vtu_d=7, vtm_d=3, vtl_d=10, vte_d=1,
   vqu_d=10, vqm_d=2, vqs_d=8, vru_d=7, vre_d=2, vrv_d=2, vrn_d=2, vrm_d=2, vrb_d=1,
   vjm_d=5, vjb_d=2, vjc_d=3, vjp_d=2, vjl_d=2, vjg_d=2, vju_d=2, vjr_d=1,
+  -- capítulos 9 a 12 (2.68): Montiel, Nuño, la Urraca, la Serrana, Bernabé, Vela, Vogel, Lesage, el marqués, Bracamonte, el guarda, soldados, el correo y la vendedora
+  wm_d=20, wn_d=18, wu_d=18, ws_d=3, wb_d=8, wv_d=6, wo_d=8, wl_d=5, wf_d=7, wr_d=4, wg_d=2, wt_d=3, wi_d=2, wc_d=1, we_d=1,
+  alud=1, hacha=2, ariete=1, soplo=1, metal=1,
   vsm_d=7, vsn_d=5, vsu_d=2, vse_d=1, vsa_d=1, vsc_d=1,
 }
 for v = 1, 3 do
-  for kind, n in pairs{alert=2, atk=2, die=1} do TOMAS['va'..v..'_'..kind] = n; TOMAS['vb'..v..'_'..kind] = n end
+  for kind, n in pairs{alert=2, atk=2, die=1} do TOMAS['va'..v..'_'..kind] = n; TOMAS['vb'..v..'_'..kind] = n; TOMAS['vw'..v..'_'..kind] = n end
   for kind, n in pairs{alert=3, atk=3, wave=1, yield=1, die=2} do TOMAS['vg'..v..'_'..kind] = n end
 end
 

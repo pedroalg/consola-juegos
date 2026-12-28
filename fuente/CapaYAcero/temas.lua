@@ -132,22 +132,24 @@ T.carcel.music, T.carcel.ambient = 'carcel', 'carcel'
 -- El monasterio de San Blas (capítulo 10): la sierra de noche, con muros de piedra en vez de damasco
 T.monasterio = {}
 for k, v in pairs(T.sierra) do T.monasterio[k] = v end
-T.monasterio.sheets = {'obrador', 'cocinas', 'minas', 'fuego', 'arenal2'}
+T.monasterio.painting = 'fondo_sanblas'
+T.monasterio.sheets = {'obrador', 'cocinas', 'minas', 'fuego', 'arenal2', 'sanblas', 'nevadas'}
 T.monasterio.colors = {leaf={0.1, 0.19, 0.17}, tile={0.36, 0.33, 0.38}, stone={0.4, 0.4, 0.45}, damask={0.2, 0.2, 0.24}, panel={0.24, 0.17, 0.12}, trim={0.56, 0.56, 0.62}}
 T.monasterio.shade = 0.72
 T.monasterio.lightning = false
--- El Real Ingenio de Segovia (capítulo 11): ladrillo tiznado, agua y hornos. BORRADOR: el horizonte es el de Toledo
+-- El Real Ingenio de Segovia (capítulo 11): ladrillo tiznado, agua y hornos.
 T.ingenio = {}
 for k, v in pairs(T.toledo) do T.ingenio[k] = v end
-T.ingenio.sheets = {'forja', 'minas', 'fuego', 'carcel', 'puerto'}
-T.ingenio.shade, T.ingenio.music, T.ingenio.ambient = 0.86, 'minas', 'waves'
+T.ingenio.painting = 'fondo_segovia'
+T.ingenio.sheets = {'forja', 'minas', 'fuego', 'carcel', 'puerto', 'ingenio'}
+T.ingenio.shade, T.ingenio.music, T.ingenio.ambient = 0.86, 'ingenio', 'ingenio'
 T.ingenio.front = {fog={0.2, 0.2, 0.26, 0.05}, silhouettes=false}
 T.ingenio.colors = {stone={0.5, 0.47, 0.44}, trim={0.6, 0.56, 0.5}, damask={0.26, 0.2, 0.17}, panel={0.2, 0.14, 0.1}}
 -- La casa de Valdehierro y la Plaza Mayor (capítulo 12): Madrid en diciembre, al anochecer
 T.valdehierro = {}
 for k, v in pairs(T.alcazar) do T.valdehierro[k] = v end
-T.valdehierro.painting = 'fondo_plaza'
-T.valdehierro.sheets = {'obrador', 'cocinas', 'minas', 'toldos', 'taberna'}
+T.valdehierro.painting = 'fondo_navidad'
+T.valdehierro.sheets = {'obrador', 'cocinas', 'minas', 'toldos', 'taberna', 'navidad', 'despacho', 'nevadas'}
 T.valdehierro.sky = T.taberna.sky
 T.valdehierro.layers = {}
 T.valdehierro.particles, T.valdehierro.shade = 'snow', 0.78

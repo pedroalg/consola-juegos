@@ -34,7 +34,8 @@ function T.spr(name, x, y, w, h, cx, cy, rot, a, m)
 end
 
 -- pared de fondo pintada, repetida en espejo: h = alto del dibujo (lo que sobra por abajo lo tapa el suelo)
-function T.backdrop(name, x0, x1, y, h, m)
+-- fade: alto de la franja de arriba que se deshace en el cielo
+function T.backdrop(name, x0, x1, y, h, m, fade)
   T.bg = T.bg or {}
   if T.bg[name] == nil then
     local ok, img = pcall(lg.newImage, 'img/'..name..'.jpg', {mipmaps=true})
@@ -54,8 +55,13 @@ function T.backdrop(name, x0, x1, y, h, m)
     if b > a then
       local flip = k % 2 == 1
       local u = (b - a)/s                                  -- trozo de imagen que cabe
-      T.bq:setViewport(flip and iw - u or 0, 0, u, ih, iw, ih)
-      if flip then lg.draw(img, T.bq, b, y, 0, -s, s) else lg.draw(img, T.bq, a, y, 0, s, s) end
+      local q0 = fade and 20 or 0                              -- a tiras: cada una más opaca
+      local function strip(v0, v1, al)
+        T.bq:setViewport(flip and iw - u or 0, v0/s, u, (v1 - v0)/s, iw, ih); lg.setColor(m, m, m, al)
+        if flip then lg.draw(img, T.bq, b, y + v0, 0, -s, s) else lg.draw(img, T.bq, a, y + v0, 0, s, s) end
+      end
+      for i = 0, q0 - 1 do local z = (i + 0.5)/q0; strip(fade*i/q0, fade*(i+1)/q0, z*z*(3 - 2*z)) end
+      strip(fade or 0, h, 1)
     end
   end
 end

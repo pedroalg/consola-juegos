@@ -128,7 +128,7 @@ function C.setup(G, E)
   E.goal = nil
   do local k, n = E.count(); if n > 0 and k == n then C.allNames(G, E) end end
   C.urraca = E.npc('urraca', POSTS[1][1], POSTS[1][2], 'idle', -1); C.post = 1
-  C.fraile = E.npc('monk', 480, 520, 'idle', -1); C.fraile.sc = 1.12; C.fraile.tag = 'FRAY BERNABÉ'
+  C.fraile = E.npc('monk', 480, 520, 'idle', -1); C.fraile.sc = 1.08; C.fraile.skin = 'bernabe'
   C.vela = E.npc('ibarra', 10180, 1160, 'idle', -1); C.vela.skin = 'vela'
   C.serrana = E.npc('guard', 14900, -260, 'idle', -1); C.serrana.skin = 'serrana'; C.serrana.hidden = true
   C.lesage = nil
@@ -152,7 +152,7 @@ local function axeman(G, E, e, dt)
       e.vx = 0; e.face = (e.side or 1) > 0 and -1 or 1; e.hitT = (e.hitT or 0.6) - dt
       if e.hitT <= 0 then
         e.hitT = 1.05; e.clashT = 0.28; C.bar = C.bar - 5; C.barHit = 0.3
-        S.play('thud', 0.6, 0.9); G.shake = max(G.shake or 0, 4)
+        S.play('hacha', 0.7); G.shake = max(G.shake or 0, 4)
       end
     end
   elseif e.state ~= 'dead' then e.angry = 2.6 end
@@ -163,10 +163,12 @@ function C.update(G, E, dt)
   local pcx, feet = p.x + p.w/2, p.y + p.h
   local low = pcx > 8040 and pcx < 10900 and feet > 560
   L.camMaxY = low and 690 or 90
-  for _, e in ipairs(G.enemies) do if (e.kind == 'guard' or e.kind == 'archer') and not e.skin and not e.sub then if e.kind == 'guard' then e.skin = 'gris' else e.skin = 'mosquetero'; e.musket = true end end end
+  for i, e in ipairs(G.enemies) do if not e.skin and not e.sub then
+    if e.kind == 'guard' then e.skin = i % 4 == 0 and 'gris' or 'valon' elseif e.kind == 'halberd' then e.skin = 'valon2' elseif e.kind == 'archer' then e.skin = 'mosquetero'; e.musket = true end
+  end end
   C.gunT = max(0, C.gunT - dt); C.barHit = max(0, (C.barHit or 0) - dt)
 
-  if C.duel then H.scene('duelo', 'wind') elseif low then H.scene('sigilo', 'palace') elseif pcx < 5640 or C.ig == 'wave' or C.ig == 'hold' then H.scene('emboscada', 'wind') else H.scene('monasterio', 'wind') end
+  if C.duel then H.scene('duelo', 'ventisca') elseif low then H.scene('sigilo', 'palace') elseif pcx < 5640 or C.ig == 'wave' or C.ig == 'hold' then H.scene('asedio', 'ventisca') else H.scene('monasterio', 'ventisca') end
   if not C.ig then H.posts(C, G, POSTS) end
 
   -- los portillos: mientras están abiertos, no paran de entrar
@@ -201,13 +203,13 @@ function C.update(G, E, dt)
           for i, k in ipairs(WAVES[C.igN]) do
             local x = DROPS[(i + C.igN) % #DROPS + 1] + i*14
             local e = H.enter(G, {x=x, y=520, kind=k == 'axe' and 'guard' or k, zone='ig', minX=10940, maxX=13170}, 420 + i*60)
-            if k == 'axe' then e.axe = true; e.skin = 'contra'; e.side = i % 2 == 0 and 1 or -1 end
+            if k == 'axe' then e.axe = true; e.skin = 'hachero'; e.side = i % 2 == 0 and 1 or -1 end
           end
           S.play('crumble', 0.5, 1.4)
           if C.igN > 1 then E.note('Tanda '..C.igN..' de '..#WAVES, 3) end
         else
           C.ig = 'hold'; C.holdT = 0
-          S.play('thunder', 0.8, 0.8); G.shake = 14
+          S.play('ariete', 0.9); G.shake = 14
           E.q = {}; E.setGoal(nil); E.say{{BE, '¡Traen un ariete! ¡La tranca se parte!'}, {VE, 'Yo la sostengo. Vos, a la campana: que os oiga la sierra.'}, {M, 'Vela...'}, {VE, '¡Arriba, mi capitán!'}}
           E.walk(C.vela, {{12230, 520}, {DOOR + 20, 520}}, 200, function(n) n.face = -1 end)
         end
@@ -215,7 +217,7 @@ function C.update(G, E, dt)
     end
     for _, e in ipairs(G.enemies) do if e.axe then axeman(G, E, e, dt) end end
     if C.bar <= 0 and not p.dead then
-      E.note('Han quitado la tranca. Otra vez', 4); S.play('crumble', 0.8); G.respawn(true)
+      E.note('Han quitado la tranca. Otra vez', 4); S.play('ariete', 0.9); G.respawn(true)
     end
     -- el mosquete fijo: ESPADA junto a la horquilla
     if p.atk and p.ground and abs(pcx - GUN) < 44 and C.gunT <= 0 and p.atk.t < 0.1 then
@@ -225,7 +227,7 @@ function C.update(G, E, dt)
     end
   elseif C.ig == 'hold' then
     C.holdT = C.holdT + dt
-    if C.holdT % 2.4 < dt then S.play('thud', 0.8, 0.6); G.shake = max(G.shake or 0, 7) end
+    if C.holdT % 2.4 < dt then S.play('ariete', 0.75); G.shake = max(G.shake or 0, 7) end
     if not G.flags.c10_torre and not E.line and not E.q[1] then G.flags.c10_torre = true; E.setGoal('Sube al campanario', {x=13240, y=460}, 'Campanario') end
   end
 
@@ -258,7 +260,7 @@ function C.update(G, E, dt)
     C.fin = C.fin + dt
     if C.fin > 1 and not E.line and not E.q[1] then
       C.fin = 'done'; E.q = {}
-      C.fraile.tag = nil; H.put(p, DOOR - 130, 520, 1); p.hp = max(p.hp, 1); H.put(C.vela, DOOR, 520, -1); C.vela.state = 'slump'
+      H.put(p, DOOR - 130, 520, 1); p.hp = max(p.hp, 1); H.put(C.vela, DOOR, 520, -1); C.vela.state = 'slump'
       H.put(C.fraile, DOOR + 120, 520, -1); H.put(C.urraca, DOOR - 270, 520, 1); C.ig = 'end'
       G.fade = 1; G.snapCamera(); E.play('final')
     end
@@ -295,44 +297,49 @@ function C.back(G, E, t, A)
   local T, v = K.tb, K.view
   local function on(a, b) return v.x1 > a and v.x0 < b end
   local function P(name, x, y, w, h, m, cy) T.spr(name, x, y, w, h, 0.5, cy or 1, 0, 1, m or 0.8) end
-  if on(0, 3600) then T.backdrop('fondo_patio', 0, 3600, -72, 640, 0.3) end
-  if on(3680, 5600) then
-    T.backdrop('fondo_cocinas', 3680, 5600, -80, 640, 0.95)
-    P('ktable', 4200, 522, 250); P('ktable', 5200, 522, 250); P('cupboard', 4900, 522, nil, 200); P('sacks', 3850, 522, 140); P('barrels3', 5480, 522, nil, 150)
+  if on(0, 3600) then
+    T.backdrop('fondo_claustro', 0, 3600, -100, 660, 0.85, 200)
+    P('snowbush', 330, 526, 120)
+    P('barricade', 1420, 526, 190); P('barricade', 2560, 526, -180); P('snowbush', 1720, 526, -120); P('snowbush', 3260, 526, 130)
   end
-  if on(8240, 10900) and v.y1 > 700 then T.backdrop('fondo_minas', 8240, 10640, 620, 640, 1.5) end
+  if on(3680, 5600) then
+    T.backdrop('fondo_refectorio', 3680, 5600, -110, 660, 1)
+    P('reftable', 4120, 524, 240); P('reftable', 4720, 524, -240); P('reftable', 5230, 524, 240); P('barrels3', 5510, 522, nil, 130); P('sblantern', 3860, 522, nil, 90, 1)
+  end
+  if on(8240, 10900) and v.y1 > 700 then
+    T.backdrop('fondo_cripta', 8240, 10640, 640, 620, 1.35)
+    P('tomb', 8560, 1164, 190, nil, 1); P('tomb', 8850, 1164, -180, nil, 1); P('tomb', 9560, 1164, 170, nil, 1); P('tomb', 10340, 1164, -190, nil, 1); P('barrels3', 9960, 1162, nil, 110, 0.9); P('barrels3', 10080, 1162, nil, 100, 0.9)
+  end
   if on(5680, 7900) then
-    T.backdrop('fondo_archivo', 5680, 7900, -520, 640, 0.9); T.backdrop('fondo_archivo', 5680, 7900, -80, 640, 0.95)
-    P('ladderL', 5860, 522, nil, 215); P('globe', 6480, 522, nil, 120); P('files', 7550, 522, 110); P('desk', 7540, -158, 150, nil, 1); P('chest', 7120, 522, 120)
+    T.backdrop('fondo_biblioteca', 5680, 7900, -560, 660, 0.95); T.backdrop('fondo_biblioteca', 5680, 7900, 100 - 180, 640, 1)
+    P('ladderL', 5860, 522, nil, 215); P('bookstand', 6460, 524, nil, 140, 0.95); P('globe', 6680, 522, nil, 120); P('bookstand', 7180, 524, nil, 140, 0.95); P('files', 7550, 522, 110); P('bookstand', 7540, -156, nil, 120, 1.1)
+  end
+  if on(10640, 13200) and v.y0 < 560 then
+    T.backdrop('fondo_iglesia', 10640, 13200, -520, 1060, 0.95)
+    P('sbaltar', 10990, 524, nil, 250, 0.95); P('pew', 11330, 526, 150, nil, 0.85); P('pew', 11820, 526, -150, nil, 0.85); P('barricade', 12420, 526, 210, nil, 0.95); P('pew', 12690, 526, 150, nil, 0.85); P('pew', 12930, 526, -150, nil, 0.85)
   end
 end
 
-local function pillar(x, y0, y1, w)                       -- pilar de la iglesia, con basa y capitel
-  local n = math.max(1, math.ceil((y1 - y0)/256))
-  for i = 0, n-1 do K.fill('stone', x - w/2, y0 + i*(y1-y0)/n, w, (y1-y0)/n, 'stone', 0.62, 0, 0, 256) end
-  lg.setColor(0, 0, 0, 0.35); lg.rectangle('fill', x + w*0.2, y0, w*0.3, y1 - y0)
-  K.fill('stone', x - w*0.72, y1 - 34, w*1.44, 34, 'stone', 0.8, 0, 0, 256); K.fill('stone', x - w*0.72, y0, w*1.44, 30, 'stone', 0.8, 0, 0, 256)
-end
 local function rope(x, y0, y1) if not K.ropeLine(x, y0, x, y1, 8, 1) then lg.setColor(0.6, 0.5, 0.3); lg.setLineWidth(4); lg.line(x, y0, x, y1) end end
 
 function C.draw(G, E, t, A, x0, x1)
   local T, p = K.tb, G.p
   local function on(a, b) return x1 > a and x0 < b end
-  if on(10640, 13200) and G.cam.y < 600 then
-    for i = 0, 5 do pillar(10960 + i*430, -520, 520, 62) end
-    for i = 0, 5 do if i ~= 2 then glow(A, 11175 + i*430, 60, 190, 0.1, 0.5, 0.6, 1) end end
-    T.spr('bench', 12640, 522, 190, nil, 0.5, 1, 0, 1, 0.7); T.spr('bench', 12880, 522, 190, nil, 0.5, 1, 0, 1, 0.7)
-  end
   -- los portillos del claustro: arco abierto con la noche detrás; el rastrillo cae al cortar la soga
   for i, lv in ipairs(G.L.levers) do
     if lv.port and on(lv.port - 300, lv.x + 200) then
       local k = C.port[i] and C.port[i].k or 0
-      lg.setColor(0.3, 0.3, 0.34); lg.rectangle('fill', lv.port - 84, 300, 168, 220); lg.ellipse('fill', lv.port, 302, 84, 62)
-      lg.setColor(0.03, 0.04, 0.08); lg.rectangle('fill', lv.port - 64, 306, 128, 214); lg.ellipse('fill', lv.port, 306, 64, 50)
+      lg.setColor(0.03, 0.04, 0.08); lg.rectangle('fill', lv.port - 72, 330, 144, 190); lg.ellipse('fill', lv.port, 334, 70, 46)
       if k < 1 then glow(A, lv.port, 440, 130, 0.3 + 0.08*sin(t*8 + i), 1, 0.5, 0.2) end
       local up = (1 - k*k)*190
-      T.spr('gate', lv.port, 522 - up, 134, 236 - up*0.6, 0.5, 1, 0, 1, 0.8)
-      lg.setColor(0.3, 0.3, 0.34); lg.rectangle('fill', lv.port - 84, 236, 168, 16)
+      -- solo asoma lo que ya ha bajado del rastrillo
+      local b, f = K.box.sbgate, min(1, 1 - up/206)
+      if b and f > 0.02 then
+        C.gq = C.gq or lg.newQuad(0, 0, 1, 1, K.img.sbgate:getDimensions())
+        C.gq:setViewport(b[1], b[2] + b[4]*(1 - f), b[3], b[4]*f)
+        lg.setColor(0.9, 0.9, 0.9); lg.draw(K.img.sbgate, C.gq, lv.port - 73, 318, 0, 146/b[3], 206/b[4])
+      end
+      T.spr('sbarch', lv.port, 526, 246, 276, 0.5, 1, 0, 1, 0.95)
       if not G.flags[lv.id] then
         rope(lv.port + 60, 250, 250); rope(lv.x, 244, lv.y + 26); K.ropeLine(lv.port, 244, lv.x, 244, 7, 0.9)
         glow(A, lv.x, lv.y, 44 + 6*sin(t*4), 0.35)
@@ -346,27 +353,28 @@ function C.draw(G, E, t, A, x0, x1)
   -- la iglesia: el portón con su tranca, el mosquete y quien lo sostiene
   if on(DOOR - 300, DOOR + 300) or on(GUN - 200, GUN + 200) then
     local sh = (C.barHit or 0) > 0 and sin(t*70)*3 or ((C.ig == 'hold' and C.holdT % 2.4 < 0.3) and sin(t*60)*5 or 0)
-    T.spr('doorC', DOOR + sh, 524, 250, 300, 0.5, 1, 0, 1, 0.9)
+    T.spr('sbdoor', DOOR + sh, 526, 310, 320, 0.5, 1, 0, 1, 1)
     local k = max(0, C.bar)/100
     if C.ig ~= 'hold' then
-      K.fill('wood', DOOR - 110 + sh, 408, 220, 22, 'wood', 0.7 + 0.3*k, DOOR - 110, 408, 256)
-      lg.setColor(0, 0, 0, 0.7); lg.setLineWidth(3)
-      for q = 1, floor((1 - k)*6) do local x = DOOR - 100 + q*32; lg.line(x, 408, x + 8, 418, x - 4, 430) end
+      T.spr('sbbar', DOOR + sh, 424, 250, 40 + 6*(1 - k), 0.5, 0.5, 0.03*(1 - k), 1, 0.75 + 0.25*k)
+      lg.setColor(0, 0, 0, 0.6); lg.setLineWidth(3)
+      for q = 1, floor((1 - k)*6) do local x = DOOR - 100 + q*32; lg.line(x, 412, x + 8, 422, x - 4, 436) end
+    else T.spr('sbbar2', DOOR + sh, 424, 250, 50, 0.5, 0.5, 0, 1, 0.9)
     end
     if C.ig == 'wave' then
       lg.setColor(0.05, 0.03, 0.05, 0.8); lg.rectangle('fill', DOOR - 93, 187, 186, 16, 4, 4)
       lg.setColor(0.86, 0.62, 0.25); lg.rectangle('fill', DOOR - 90, 190, 180*k, 10, 3, 3)
       lg.setFont(A.fSmall); lg.setColor(1, 0.92, 0.75); lg.printf('La tranca', DOOR - 100, 156, 200, 'center')
     end
-    T.spr('prop', GUN, 524, 40, 66, 0.5, 1)
-    T.spr('pistol', GUN + 6, 456, 130*((p.x + 14 > GUN - 60 and abs(p.x - GUN) < 60) and p.face or 1), 34, 0.4, 0.5, 0, 1, C.gunT > 0 and 0.55 or 1)
+    local gd = (abs(p.x + 14 - GUN) < 70 and p.face or 1)                -- la lámina apunta a la izquierda
+    T.spr('sbmusket', GUN + (C.gunT > 4.3 and -gd*10 or 0), 526, -gd*140, 91, 0.5, 1, 0, 1, C.gunT > 0 and 0.65 or 1)
     if C.ig == 'wave' and C.gunT <= 0 then glow(A, GUN, 456, 54 + 6*sin(t*4), 0.3) end
   end
   -- la soga de la campana y la campana en su espadaña
   if on(13900, 14400) then
-    K.fill('stone', 14060, -560, 26, 300, 'stone', 1, 0, 0, 256); K.fill('stone', 14174, -560, 26, 300, 'stone', 1, 0, 0, 256); K.fill('stone', 14040, -584, 180, 28, 'stone', 1.1, 0, 0, 256)
     local a = C.ringT and sin(C.ringT*4.8)*0.5*max(0, 1 - C.ringT/9) or 0
-    T.spr('bell', 14130, -556, 84, nil, 0.5, 0, a); rope(14130 - a*30, -450, -285)
+    T.spr('gablebell', 14130, -250, 330, 400, 0.5, 1, 0, 1, 0.95)
+    rope(14130 - a*30, -410, -285); T.spr('sbbell', 14130, -512, 92, nil, 0.5, 0, a)
     if not G.flags.campana then glow(A, 14130, -320, 50 + 6*sin(t*4), 0.35) end
   end
   lg.setColor(1, 1, 1); lg.setLineWidth(1)

@@ -149,12 +149,12 @@ function C.allNames(G, E, now)
 end
 
 function C.setup(G, E)
-  K.sheet('fuego'); K.sheet('carros'); K.sheet('galeon2')
+  K.sheet('fuego'); K.sheet('carros'); K.sheet('galeon2'); K.sheet('nevadas'); K.sheet('alud')
   E.goal = nil
   do local k, n = E.count(); if n > 0 and k == n then C.allNames(G, E) end end
   C.serrana = E.npc('guard', 330, 560, 'idle', 1); C.serrana.skin = 'serrana'
   C.urraca = E.npc('urraca', 430, 560, 'idle', -1)
-  C.fraile = E.npc('monk', D + 5140, -1100, 'idle', -1); C.fraile.tag = 'FRAY BERNABÉ'; C.fraile.sc = 1.12
+  C.fraile = E.npc('monk', D + 5140, -1100, 'idle', -1); C.fraile.skin = 'bernabe'; C.fraile.sc = 1.08
   C.men = {}
   for i, x in ipairs(MEN) do
     local n = E.npc(i % 3 == 0 and 'halberd' or (i % 3 == 1 and 'guard' or 'archer'), x, 1160, 'idle', 1)
@@ -185,11 +185,12 @@ function C.update(G, E, dt)
   L.camMaxY = low and 730 or 160
   L.killY = low and 2000 or 1050
 
-  for _, e in ipairs(G.enemies) do if e.kind == 'guard' and not e.skin and not e.ghost then e.skin = 'gris' end end
+  for i, e in ipairs(G.enemies) do if not e.skin and not e.ghost then if e.kind == 'guard' then e.skin = i % 3 == 0 and 'gris' or 'valon' elseif e.kind == 'halberd' then e.skin = 'valon2' end end end
 
   -- música: la de la sierra, la de la emboscada en el alud y la del duelo en el recuerdo
-  local sc = (C.front and not C.avEnd and 'emboscada' or ((C.mem == 'men' or C.mem == 'wave') and 'duelo' or 'monasterio'))..'/wind'
-  if S.scene ~= sc then S.setScene(sc:match('^(%a+)'), 'wind') end
+  local sc = (C.front and not C.avEnd and 'emboscada' or ((C.mem == 'men' or C.mem == 'wave' or C.mem == 'fall') and 'brigida' or 'monasterio'))..'/ventisca'
+  if S.scene ~= sc then S.setScene(sc:match('^(%a+)'), 'ventisca') end
+  if C.front and not C.avEnd and not p.dead then if not (C.roar and C.roar:isPlaying()) then C.roar = S.play('alud', 0.75) end elseif C.roar then C.roar:stop(); C.roar = nil end
 
   -- el frío
   local out = false
@@ -334,37 +335,32 @@ local function glow(A, x, y, r, a, cr, cg, cb)
 end
 
 function C.back(G, E, t, A)
-  local T = K.tb
-  if K.view.x0 < 400 then T.spr('mules', 190, 566, nil, 150, 0.5, 1, 0, 1, 0.75) end      -- las mulas de la Serrana
+  local T, v = K.tb, K.view
+  local function on(a, b) return v.x1 > a and v.x0 < b end
+  local function P(name, x, y, w, h, m) if on(x - 400, x + 400) then T.spr(name, x, y, w, h, 0.5, 1, 0, 1, m or 0.8) end end
+  if v.x0 < 400 then T.spr('mules', 190, 566, nil, 150, 0.5, 1, 0, 1, 0.75) end      -- las mulas de la Serrana
+  -- la hondonada de Santa Brígida
+  if on(11160, 14200) and v.y1 > 700 then T.backdrop('fondo_brigida', 11160, 14200, 600, 620, 0.9, 200) end
+  P('snowbush', 880, 566, 150); P('snowbush', 1290, 566, -110); P('snowbush', 2120, 486, 120); P('snowbush', 3130, 326, 140); P('snowbush', 7900, 336, 140); P('snowbush', 9640, 476, -120)
+  P('snowtent', 4480, 266, nil, 170); P('burgundy', 4760, 266, nil, 210); P('cannon9', 4980, 266, 190); P('snowtent', 5560, 266, nil, 180); P('snowtent', 6120, 266, -290); P('burgundy', 6420, 266, nil, 200); P('cannon9', 6980, 266, -190); P('snowtent', 7290, 266, nil, 165)
+  P('snowtent', 11560, 1166, nil, 170, 0.7); P('burgundy', 12120, 1166, nil, 215, 0.8); P('relics', 12780, 1166, 190, nil, 0.85); P('cannon9', 13220, 1166, 190, nil, 0.8)
 end
-
--- la nube de nieve del alud: bolas blancas que ruedan unas sobre otras (provisional)
-local function snowball(x, y, r, a, m) lg.setColor(0.8*m, 0.86*m, 0.96*m, a); lg.circle('fill', x, y, r) end
 
 function C.draw(G, E, t, A, x0, x1)
   local T = K.tb
-  -- hielo: una placa azul y brillante sobre la peña
+  -- hielo: costra azul con carámbanos sobre la peña
   for _, s in ipairs(G.L.solids) do
     if s.ice and s.x < x1 and s.x + s.w > x0 then
-      lg.setColor(0.45, 0.68, 0.88, 0.9); lg.rectangle('fill', s.x - 3, s.y - 4, s.w + 6, 14, 5, 5)
-      lg.setColor(0.86, 0.96, 1, 0.9); lg.rectangle('fill', s.x, s.y - 4, s.w, 3)
-      lg.setColor(1, 1, 1, 0.55); lg.setLineWidth(2)
-      for k = 0, floor(s.w/64) do local x = s.x + 16 + k*64; if x + 24 < s.x + s.w then lg.line(x, s.y + 7, x + 22, s.y - 1) end end
+      local n = math.ceil(s.w/210); local w = s.w/n
+      for k = 0, n-1 do T.spr('ice', s.x + (k + 0.5)*w, s.y - 6, (w + 14)*(k % 2 == 0 and 1 or -1), 52, 0.5, 0) end
     end
   end
-  -- el tronco caído sobre el barranco (la corteza, con nieve encima)
-  if x1 > 14700 and x0 < 15560 then
-    if not K.fill('wood', 14740, 562, 800, 26, 'bark', 1.5, 14740, 562, 256) then lg.setColor(0.25, 0.18, 0.13); lg.rectangle('fill', 14740, 562, 800, 26) end
-    lg.setColor(0, 0, 0, 0.35); lg.rectangle('fill', 14740, 580, 800, 8)
-    lg.setColor(0.86, 0.91, 0.98); for k = 0, 26 do lg.ellipse('fill', 14752 + k*30, 562, 20, 4 + 2*sin(k*2.1)) end
-  end
+  -- el tronco caído sobre el barranco, con nieve encima
+  if x1 > 14700 and x0 < 15560 then for k = 0, 1 do T.spr('snowlog', 14740 + 200 + k*400, 550, (k == 0 and 1 or -1)*430, 92, 0.5, 0) end end
   -- hogueras
   for _, f in ipairs(G.L.levers) do
     if f.x > x0 - 200 and f.x < x1 + 200 then
-      if not T.spr('burnheap', f.x, f.gy + 4, 96, nil, 0.5, 1, 0, 1, G.flags[f.id] and 1 or 0.4) then
-        lg.setColor(0.24, 0.16, 0.11)
-        for k = -2, 2 do lg.push(); lg.translate(f.x + k*9, f.gy); lg.rotate(k*0.35); lg.rectangle('fill', -4, -40, 8, 42, 3, 3); lg.pop() end
-      end
+      T.spr(G.flags[f.id] and 'fireon' or 'fireoff', f.x, f.gy + 6, 112, nil, 0.5, 1)
       if G.flags[f.id] then
         for k = -1, 1 do
           local w = (k == 0 and 74 or 50)*(1 + 0.06*sin(t*12 + k*2))
@@ -378,27 +374,24 @@ function C.draw(G, E, t, A, x0, x1)
   end
   -- el puente de nieve y el nevero que cierra la hondonada
   local b = C.puente
-  if b and not b.gone and x1 > b.x and x0 < b.x + b.w then
-    for k = 0, 14 do lg.setColor(0.84, 0.89, 0.97); lg.ellipse('fill', b.x + 20 + k*37, b.y + 12, 28, 14 + 3*sin(k*1.7)) end
-    lg.setColor(0.95, 0.98, 1); lg.rectangle('fill', b.x, b.y - 2, b.w, 6, 3, 3)
-  end
+  if b and not b.gone and x1 > b.x and x0 < b.x + b.w then T.spr('snowbridge', b.x + b.w/2, b.y - 14, b.w + 60, 126, 0.5, 0) end
   local n = C.nevero
-  if n and not n.gone and x1 > n.x - 200 and x0 < n.x + 300 then
-    for r = 0, 9 do for k = 0, 3 do snowball(n.x + 20 + k*38 + 16*sin(r*2.3 + k), 1160 - r*64, 52 - r*1.6, 1, 0.82 + 0.05*((r + k) % 3)) end end
-  end
-  -- el alud: detrás todo es nieve; delante, la cresta que rueda
-  if C.front and x0 < C.front + 260 then
+  if n and not n.gone and x1 > n.x - 200 and x0 < n.x + 300 then T.spr('icewall', n.x + 90, 1170, 400, 640, 0.5, 1) end
+  -- el alud: la nube que rueda, en dos capas que se mueven a distinto paso, y bolas de nieve por delante
+  if C.front and x0 < C.front + 260 and x1 > 5900 then
     local fx = C.front
-    local yb = 1000
-    local function top(x) return 150 + (x - 6250)*0.075 + 40*sin(x*0.006) end
-    lg.setColor(0.74, 0.8, 0.9, 1)
-    for x = floor(x0/40)*40, fx - 60, 40 do if x > 5900 then lg.rectangle('fill', x, top(x) - 120 + 8*sin(x*0.05 + t*9), 41, yb - top(x) + 120) end end
-    for k = 0, 46 do
-      local ph = k*1.37
-      local x = fx - (k % 9)*34 + 24*sin(t*5 + ph)
-      if x > 5900 and x < AVEND + 90 then snowball(x, top(fx) - 150 + (k*53 % 620) + 18*cos(t*6 + ph), 46 + (k*17 % 40), 1, 0.8 + 0.2*(k/46)) end
+    local gy = 330 + (fx - 6250)*0.075                       -- por dónde va la ladera
+    local h, top = 1000, gy - 610
+    if fx - 860 > x0 then lg.setColor(0.72, 0.79, 0.9); lg.rectangle('fill', max(5900, x0), top + 130, min(x1, fx - 800) - max(5900, x0), 900) end
+    T.spr('avalanche', fx + 30 + 12*sin(t*7), top - 30 + 10*cos(t*5), h, h, 1, 0, 0.012*sin(t*4), 1, 0.82)
+    T.spr('avalanche', fx + 60 + 16*sin(t*5 + 1), top + 40 + 12*sin(t*6), h, h, 1, 0, -0.015*sin(t*3), 1, 1)
+    if fx < AVEND then
+      for k = 0, 9 do
+        local u = (t*1.3 + k*0.37) % 1
+        local r = 16 + (k*17 % 34)
+        T.spr('snowball', fx - 30 + 150*u, gy - 20 - (k*61 % 300)*(1 - u) - 90*u*(1 - u), r*2, r*2, 0.5, 0.5, t*6 + k, min(1, (1 - u)*4))
+      end
     end
-    for k = 0, 14 do if fx < AVEND then snowball(fx + 40 + 70*((t*1.7 + k*0.37) % 1), top(fx) + (k*71 % 480), 9 + k % 7, 0.8, 1) end end
   end
   lg.setColor(1, 1, 1); lg.setLineWidth(1)
 end

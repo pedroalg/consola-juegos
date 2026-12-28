@@ -315,7 +315,7 @@ local function setState(e, st) e.state = st; e.t = 0; if st == 'windup' or st ==
 -- gritos con voz: cada guardia tiene una de tres voces; no hablan todos a la vez
 local function bark(e, kind, force)
   local thug = e.sub == 'thug' or e.sub == 'club'
-  local bank = thug and 'vt' or (e.sub == 'alumno' and 'va' or (e.sub == 'bandolero' and 'vb' or 'vg'))      -- matones, alumnos de la escuela (capítulo 4) o guardias
+  local bank = thug and 'vt' or (e.sub == 'alumno' and 'va' or (e.sub == 'bandolero' and 'vb' or ((e.skin == 'valon' or e.skin == 'valon2' or e.skin == 'hachero') and not e.sub and 'vw' or 'vg')))      -- matones, alumnos de la escuela (capítulo 4) o guardias
   if e.boss or (e.sub and bank == 'vg') or e.kind == 'elite' or e.kind == 'monk' then return end
   if bank ~= 'vg' and not V.T[bank][kind] then return end
   if S.voiceBusy() or (not force and gBark > 0) then return end

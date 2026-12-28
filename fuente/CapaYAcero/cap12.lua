@@ -43,7 +43,7 @@ end
 
 -- corros de gente: x = centro, w = medio ancho; los que tienen dx andan de un lado a otro
 local CROWDS = {{x=860, w=150}, {x=1330, w=130, dx=430, T=17}, {x=2140, w=150}, {x=2560, w=130, dx=420, T=16, ph=0.3}, {x=3330, w=150}, {x=3640, w=130, dx=430, T=17, ph=0.6}}
-local STALLS = {{520, 'awning'}, {1100, 'awningOld'}, {1720, 'awning'}, {2360, 'awningOld'}, {2930, 'awning'}, {3560, 'awningOld'}, {4080, 'awning'}}
+local STALLS = {520, 1100, 1720, 2360, 2930, 3560, 4080}
 local CANDLES = {{x=14500, on=true}, {x=15050, on=true}, {x=15600, on=true}}           -- candeleros del despacho
 local ARENA0, ARENA1 = 14180, 15800
 
@@ -151,7 +151,8 @@ end
 function C.update(G, E, dt)
   local p, L = G.p, G.L
   local pcx, feet = p.x + p.w/2, p.y + p.h
-  if pcx < 5700 then H.scene(pcx > 4400 and 'emboscada' or 'sigilo', 'fiesta') elseif pcx < 7700 then H.scene('sigilo', 'palace') elseif C.duel then H.scene('duelo', 'palace') elseif pcx > 14000 then H.scene('sigilo', 'palace') elseif pcx > 11050 then H.scene('tejados', 'wind') else H.scene('alcazar', 'palace') end
+  if pcx < 5700 then H.scene(pcx > 4400 and 'emboscada' or 'navidad', 'navidad') elseif C.duel then H.scene('marques', 'palace') elseif pcx < 7700 or pcx > 14000 then H.scene('sigilo', 'palace') elseif pcx > 11050 then H.scene('tejados', 'ventisca') else H.scene('alcazar', 'palace') end
+  for i, e in ipairs(G.enemies) do if e.kind == 'guard' and not e.skin and not e.sub and i % 4 > 0 then e.skin = 'librea' end end
   if pcx > 900 and not C.fin then C.urraca.hidden = true end
 
   -- el gentío: los corros que andan y el que te tapa. Dentro se anda despacio
@@ -191,7 +192,7 @@ function C.update(G, E, dt)
       end
       if C.outT then
         C.outT = C.outT + dt
-        if C.outT > 0.3 then C.outT = nil; CANDLES[C.out == 1 and 1 or 3].on = false; S.play('swing', 0.6); S.play('rewind', 0.15, 1.6) end
+        if C.outT > 0.3 then C.outT = nil; CANDLES[C.out == 1 and 1 or 3].on = false; S.play('soplo', 0.8) end
       end
     end
   end
@@ -200,7 +201,7 @@ function C.update(G, E, dt)
     if C.fin > 1 and not E.line and not E.q[1] then
       C.fin = 'done'; E.q = {}
       for _, c in ipairs(CANDLES) do c.on = true end
-      f.tag = nil; f.x = 15180; f.face = -1; f.vx = 0
+      f.x = 15180; f.face = -1; f.vx = 0
       H.put(p, 15040, 220, 1); C.brac.hidden = false; H.put(C.brac, 14900, 220, 1); C.urraca.hidden = false; H.put(C.urraca, 14770, 220, 1)
       G.fade = 1; G.snapCamera(); E.play('final')
     end
@@ -237,19 +238,20 @@ function C.back(G, E, t, A)
   local function P(name, x, y, w, h, m, cy) T.spr(name, x, y, w, h, 0.5, cy or 1, 0, 1, m or 0.8) end
   if on(0, 4320) then
     -- los puestos de Navidad
-    for i, s in ipairs(STALLS) do
-      P(s[2], s[1], 524, 260, 210, 0.8)
-      P(({'basket', 'kshelf', 'sacks', 'barrels3', 'basket', 'game', 'ktable'})[i], s[1], 522, 130, nil, 0.75)
-      T.spr('garland', s[1], 316, 250, nil, 0.5, 0, 0, 1, 0.7)
-      glow(A, s[1], 400, 160, 0.13 + 0.02*sin(t*5 + i))
+    for i, x in ipairs(STALLS) do
+      P('stall'..((i - 1) % 4 + 1), x, 526, i % 2 == 0 and -250 or 250, 268, 0.92)
+      if STALLS[i+1] then T.spr('xgarland', (x + STALLS[i+1])/2, 268, STALLS[i+1] - x - 200, 170, 0.5, 0, 0, 1, 0.8) end      -- de toldo a toldo
+      glow(A, x, 400, 170, 0.13 + 0.02*sin(t*5 + i))
     end
+    P('sedan', 830, 526, nil, 150, 0.85); P('snowwood', 1420, 526, 130); P('chestnuts', 2070, 526, nil, 130, 0.95); P('wanted', 1930, 526, nil, 170, 0.95); P('wanted', 3780, 526, nil, 170, 0.95); P('xcart', 3260, 526, nil, 160, 0.85); P('chestnuts', 3900, 526, nil, 126, 0.95)
+    P('vendor', 2600, 526, nil, 122, 0.95)
+    glow(A, 2070, 470, 80, 0.22 + 0.04*sin(t*9)); glow(A, 3900, 470, 80, 0.22 + 0.04*sin(t*8))
   end
   if on(4320, 5740) then
     -- soportales: muro del fondo en sombra
-    K.fill('stone', 4320, 180, 1420, 340, {0.24, 0.2, 0.2}, 1, 0, 0, 256)
-    lg.setColor(0, 0, 0, 0.35); lg.rectangle('fill', 4320, 180, 1420, 90)
-    for i = 0, 3 do P('doorC', 4500 + i*330, 522, nil, 210, 0.55); T.spr('hlamp', 4660 + i*330, 180, nil, 80, 0.5, 0, 0, 1, 0.9) end
-    P('barrels3', 4830, 522, nil, 100); P('sacks', 5230, 522, 120)
+    T.backdrop('fondo_soportales', 4320, 5740, 60, 480, 1)
+    for i = 0, 3 do T.spr('hlamp', 4660 + i*330, 180, nil, 80, 0.5, 0, 0, 1, 0.9); glow(A, 4660 + i*330, 236, 120, 0.2) end
+    P('barrels3', 4830, 524, nil, 100); P('snowwood', 5190, 524, 130); P('wanted', 4980, 526, nil, 170)
   end
   if on(5740, 7720) then
     T.backdrop('fondo_cocinas', 5740, 7720, -120, 700, 0.95)
@@ -257,14 +259,16 @@ function C.back(G, E, t, A)
     glow(A, 6980, 460, 130, 0.2 + 0.04*sin(t*9))
   end
   if on(7720, 11040) then
-    T.backdrop('fondo_galeria', 7720, 8260, -120, 700, 1.1)
-    T.backdrop('fondo_galeria', 7720, 11040, -400, 640, 1.35)
-    lg.setColor(0.03, 0.02, 0.03); lg.rectangle('fill', 9260, 236, 800, 900)
-    P('bust', 8420, 222, nil, 90); P('globe', 9060, 222, nil, 100); P('portraitM', 10560, 60, nil, 190, 1, 1); P('chair', 10700, 222, nil, 100)
+    T.backdrop('fondo_retratos', 7720, 11040, -400, 660, 1.1)
+    lg.setColor(0.03, 0.02, 0.03); lg.rectangle('fill', 9260, 256, 800, 900)
+    K.fill('stone', 7720, 256, 490, 900, 'stone', 0.4, 0, 0, 256)
+    P('mcurtain', 8240, 224, nil, 330, 0.9); P('console', 8420, 224, nil, 100, 0.95); P('parmor', 8950, 224, nil, 165, 0.95); P('emperor', 9080, 224, nil, 150, 0.95)
+    P('emperor', 10190, 224, nil, 150, 0.95); P('console', 10540, 224, nil, 100, 0.95); P('parmor', 10700, 224, nil, 165, 0.95); P('mchair', 10820, 224, nil, 112, 0.95)
   end
   if on(14040, 15980) then
-    T.backdrop('fondo_archivo', 14040, 15980, -400, 700, 1.25)
-    P('cabinet', 14300, 222, nil, 170); P('desk', 15330, 222, 210); P('files', 15320, 128, 90); P('globe', 15740, 222, nil, 110); P('chair', 15480, 222, nil, 110); P('portraitM', 14780, 40, nil, 220, 1.1); P('easel', 14900, 222, nil, 190)
+    T.backdrop('fondo_despacho', 14040, 15980, -400, 660, 1.2)
+    P('ebony', 14240, 224, nil, 190, 1); P('mclock', 14390, 224, nil, 180, 1); P('parmor', 14700, 224, nil, 160, 0.95); P('ladyport', 14850, 90, nil, 170, 1); P('mbrazier', 14930, 224, 110, nil, 1)
+    P('marqport', 15270, 60, nil, 190, 1.05); P('mchair', 15370, 224, nil, 128, 1); P('mdesk', 15260, 226, 210, nil, 1.05); P('ledgpile', 15480, 226, nil, 74, 1); P('mglobe', 15740, 224, nil, 130, 1); P('mcurtain', 15860, 224, nil, 380, 0.9)
   end
 end
 
@@ -275,8 +279,9 @@ local function people(t, i, c, q, front)
     local x = q.x + (k - (n-1)/2)*c.w*(front and 1.05 or 0.62) + (front and 8 or 0)
     local bob = c.dx and abs(sin(t*5 + k*1.7 + i))*3 or sin(t*1.1 + k + i)*1.2
     local dir = (c.dx and (q.dir or 1) or (k % 2 == 0 and 1 or -1))
-    local name = (k + i) % 4 == 3 and 'drummers' or 'crowd'
-    T.spr(name, x, 524 - bob + (front and 5 or 0), nil, front and 118 or 112, 0.5, 1, 0, dir < 0 and 1 or 1, front and 0.95 or 0.72)
+    local b = K.box['folk'..((k + i*(front and 3 or 1)) % 4 + 1)]
+    local h = front and 126 or 118
+    T.spr('folk'..((k + i*(front and 3 or 1)) % 4 + 1), x, 524 - bob + (front and 6 or 0), b[3]/b[4]*h*dir, h, 0.5, 1, 0, 1, front and 1 or 0.78)
   end
 end
 
@@ -300,7 +305,7 @@ function C.draw(G, E, t, A, x0, x1)
   -- los candeleros del despacho
   for _, c in ipairs(CANDLES) do
     if on(c.x - 100, c.x + 100) then
-      if c.on then K.prop.candelabra({x=c.x, y=220}) else T.spr('stool', c.x, 222, 50); lg.setColor(0.7, 0.7, 0.75, 0.25); for k = 0, 3 do lg.circle('fill', c.x + 5*sin(t*2 + k), 150 - k*16 - (t*20 % 16), 4 + k*2) end end
+      T.spr(c.on and 'mcandle' or 'mcandle0', c.x, 224, nil, 150, 0.5, 1); if c.on then glow(A, c.x, 90, 150 + 6*sin(t*8 + c.x), 0.35) else lg.setColor(0.7, 0.7, 0.75, 0.25); for k = 0, 3 do lg.circle('fill', c.x + 5*sin(t*2 + k), 74 - k*16 - (t*20 % 16), 4 + k*2) end end
     end
   end
   lg.setColor(1, 1, 1); lg.setLineWidth(1)

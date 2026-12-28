@@ -181,4 +181,19 @@ s += hoja('carcel', 'carcel', ['moneybox', 'vellon', 'pallet', 'stocks', 'pfount
           'bundle', 'drum', 'ledgerdesk', 'ledgers'], 4, 1024)
 # 2.59: asideros pintados de la soltura (rama de encina, viga, verga, barra de hierro, cornisa de piedra, argolla)
 s += hoja2('soltura', 'soltura', ['so_branch', 'so_beam', 'so_spar', 'so_iron', 'so_cornice', 'so_ring'], 3, 2, 1024)   # con prefijo: K.box es común a todas las hojas
+# capítulos 9 a 12 (2.68): nueve personajes, el alud (una pieza) y cinco hojas de objetos
+for k in 'lesage', 'fadrique', 'bernabe', 'valon', 'hachero', 'valon2', 'corchete', 'librea', 'monedero':
+    if os.path.exists(f'{D}/{k}.png'): s += hoja(k, 'pj_'+k, PJ, 3, 512)
+a = np.asarray(Image.open(f'{D}/alud.png').convert('RGBA')).copy(); idx = nd.distance_transform_edt(a[..., 3] < 128, return_distances=False, return_indices=True)
+a[..., :3] = a[..., :3][idx[0], idx[1]]; Image.fromarray(a).resize((1024, 1024), Image.LANCZOS).save(f'{J}/img/alud.png')
+s += '  alud = {avalanche={0, 0, 1024, 1024}},\n'
+s += hoja2('nevadas', 'nevadas', ['ice', 'snowlog', 'snowbridge', 'icewall', 'fireoff', 'fireon', 'snowtent', 'burgundy', 'cannon9', 'snowball', 'relics', 'snowbush'], 3, 4, 1280)
+s += hoja('sanblas', 'sanblas', ['sbdoor', 'sbbar', 'sbbar2', 'sbarch', 'sbgate', 'sbmusket', 'gablebell', 'sbbell', 'pew', 'sbaltar', 'tomb', 'bookstand',
+          'reftable', 'barricade', 'sbcolumn', 'sblantern'], 4, 1280)
+s += hoja('ingenio', 'ingenio', ['mwheel', 'mstand', 'msluice', 'mill', 'ladle', 'mhammer', 'winch', 'tray', 'strongopen', 'mstrongbox', 'silver3', 'coinbench',
+          'ingots', 'furnace', 'mbellows', 'charbeam'], 4, 1280)
+s += hoja('navidad', 'navidad', ['stall1', 'stall2', 'stall3', 'stall4', 'folk1', 'folk2', 'folk3', 'folk4', 'vendor', 'wanted', 'xgarland', 'chestnuts',
+          'sedan', 'snowwood', 'xlamp', 'xcart'], 4, 1280)
+s += hoja('despacho', 'despacho', ['mdesk', 'mcandle', 'mcandle0', 'mchair', 'marqport', 'ladyport', 'tornframe', 'parmor', 'ebony', 'mclock', 'mglobe', 'ledgpile',
+          'emperor', 'console', 'mcurtain', 'mbrazier'], 4, 1280)
 open(f'{J}/piezas.lua', 'w').write(s+'}\n')

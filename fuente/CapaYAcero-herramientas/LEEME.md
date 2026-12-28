@@ -613,3 +613,12 @@ Capítulo 12: corregido el motivo del marqués según la Biblia (vende la flota 
 Hilo de la historia: la página inicial de los doce capítulos empieza siempre con «Lo que sabes» y acaba con «Lo que buscas» (campos `place`, `goal` y `text` del `brief`; el texto debe empezar por «Lo que sabes: »).
 - El marqués de Valdehierro se nombra desde el capítulo 1 como quien negó la ayuda en Santa Brígida, y reaparece en el 4, 9, 10, 11 y 12. No se han tocado frases con voz.
 - Horizontal: página de 900x654 en y=40; el texto cabe en seis líneas. Más largo pisa el «Pulsa para empezar».
+
+## 2.68
+- Capítulos 9 a 12 en versión final (dejan de ser «borrador» en niveles.lua). Coste real: 19.580 créditos de ElevenLabs.
+- Personajes nuevos (img/pj_*.png): lesage, fadrique, bernabe, valon, hachero, valon2, corchete, librea y monedero. Todos menos hachero y valon2 toman la espada de otra hoja (`lend` en figura.lua). El hachero lleva el hacha entera en la mano (art.lua, rama del garrote). Caras de dolor y esfuerzo en caras2.png/caras2.lua (`caras/cortar.py dolor esfuerzo 2`).
+- Hojas de piezas: alud, nevadas (cap. 9), sanblas (10), ingenio (11), navidad y despacho (12). `xlamp` no se usa (farola del XIX).
+- Fondos: brigida, sanblas, claustro, refectorio, biblioteca, cripta, iglesia, segovia, laminado, canal, fundicion, recibos, navidad, soportales, retratos, despacho. `K.tb.backdrop` tiene un último dato, `fade`: la franja de arriba que se deshace en el cielo.
+- Sonido: `sonidos268_mus.py <carpeta>` (5 músicas, 3 ambientes, 5 efectos) y `sonidos268_voces.py` (corta las voces). Bancos en voces.lua: wm Montiel, wn Nuño, wu Urraca, ws Serrana, wb Bernabé, wv Vela, wo Vogel... (ver TOMAS en sfx.lua); vw = gritos de los valones, tres voces.
+- Voces nuevas: Bernabé = Aldaci X5WUDb2zz1qYdHtteyEr, Lesage = Gregoire 6tFn0TWkv3WjwG4KPmEk, don Fadrique = Gabriel Jiménez García 0ax9MLYGdJqDICkrcrJ0, vendedora = Engracia CAUZuxZlJAKTgeXNvW7T, valones = Gaspard, Antoine y Leon.
+- Probado con el autómata (los doce capítulos) y con capturas; no en aparato, y las voces y músicas no se han escuchado.

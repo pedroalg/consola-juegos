@@ -4,6 +4,23 @@ local S = require 'sfx'
 local V = {last={}, byText={}}
 
 V.T = {
+  -- capítulos 9 a 12 (2.68)
+  wm = {d = {'Vengo a por los papeles del marqués, fray Bernabé.', 'Una hora. No más.', 'Un fraile no lleva botas de soldado.', 'Este paso... Santa Brígida.', 'Viene. Aguantad.', '¿Urraca? ¡Urraca!', 'Aguantad. Nuño traerá más.', 'Con nadie. Ya no queda nadie.', 'Eran cuarenta y tres. Les dije que venía ayuda.', 'Ha aguantado, sargento.', 'Pues a Segovia. Primero lo enterramos.', 'Aquí está la cuenta. Pero faltan los recibos firmados.', '«Guardados en el Ingenio de Segovia.»', 'Me entregaste en Sevilla.', 'En Santa Brígida no vino nadie.', 'Esta vez sí.', 'Vela...', 'Hoy no.', 'Tampoco.', 'Seguid.'}},
+  wn = {d = {'No sale. Sujetó la puerta para que saliera yo.', 'Todos. Y llevan la misma firma: don Fadrique, marqués de Valdehierro.', 'Pues volvemos a Madrid.', 'Pues subiré con ellas.', 'Vengo a por los recibos.', '¡Los tengo!', '¡Ven conmigo!', 'Te mandé a por el socorro. ¿Por qué no volviste?', 'Eso quería oír.', 'Vos negasteis el socorro en Santa Brígida. Murieron cuarenta y tres hombres.', 'Lo sé. No voy a correr.', 'Falta contarlo. Que traigan a un escribano.', 'Nos vemos en su puerta.', 'Ya ha llegado la noticia.', 'Gracias, Vogel.', '¿Y ahora?', 'Una sola ventana con luz. Ahí está.', 'Y por eso la vendisteis.'}},
+  wu = {d = {'Mirad abajo. Antorchas. Son muchos.', '¿Con esta nieve?', 'Soldados del marqués. Han mandado gente por delante.', 'Te he dejado dos sogas. Espera a que pare el viento.', 'Mira, unos frailes. Nos darán sopa.', '¡La montaña se viene abajo! ¡Corre!', '¡El campanario! Ya casi estamos.', '¡Montiel! ¡Despierta! ¿Con quién peleas?', 'Pues que te vean llegar arriba. Venga.', 'El marqués guarda los recibos en Segovia. En la casa de la moneda.', '¿Con qué?', 'Están rompiendo las ventanas.', '¿Y Nuño?', '¿Están los recibos?', 'Vive en Madrid. Con guardias.', 'La puerta está tomada. Pero las ruedas suben hasta el tejado.', '¡Pero si has ganado!', 'Los corchetes tienen tu retrato. Métete entre la gente.'}},
+  ws = {d = {'Hasta aquí llegan mis mulas. Arriba se va a pie.', 'Por eso no sube nadie. Llegaréis antes que ellos.', '¡Arriba, los míos! ¡A por ellos!'}},
+  wb = {d = {'Llegas tarde, capitán. Tres años. Pasa, que estás helado.', 'Aquí están. Junto a las cartas de tus hombres.', 'Entonces habrá que cerrar la puerta.', 'Descansa, Tomás.', 'Entran por los tres portillos del claustro. Ciérralos.', 'Corta la soga y cae el rastrillo.', 'Bajan con hachas a quitar la tranca. ¡Que no lleguen!', '¡Traen un ariete! ¡La tranca se parte!'}},
+  wv = {d = {'¿Ha aguantado la puerta, mi capitán?', 'Yo os vendí por mi hijo. Hoy ya no debo nada.', 'Capitán. Soy Vela.', 'Sí. Vengo a pagarlo. Van a tirar la puerta de la iglesia.', 'Yo la sostengo. Vos, a la campana: que os oiga la sierra.', '¡Arriba, mi capitán!'}},
+  wo = {d = {'Bajo yo a buscarlo, mi capitán.', 'Otra vez tú, mi capitán.', 'Entonces hay que pelear.', '¡Por aquí! ¡Yo sujeto la viga!', 'Si la suelto, se cae todo.', 'Me dijeron que no lo habría. Y que arriba moriríais todos.', 'Tuve miedo, mi capitán. No volví a subir.', '¡No! Coge los recibos. ¡Están en el arcón!'}},
+  wl = {d = {'Mis hombres se han ido, señor. Yo he cobrado. Hasta el alba, peleo.', 'Me rindo yo, entonces. Nadie más subirá esta noche.', 'Os ofrezco rendiros. Saldréis vivos.', 'Segunda vez, señor. Es buen trato.', 'Tercera y última. No hay más.'}},
+  wf = {d = {'Ahí están las cuentas. Si las publicáis, nadie volverá a prestarle al rey.', 'Cada flota paga otro año de guerra, capitán. Y cada año mueren quince mil hombres.', 'No hundí una flota. Hundí una guerra.', 'Basta. Tomad mi espada.', 'Las cuentas están sobre la mesa. Todas.', 'Ya lo sé. La vendí yo en mayo.', 'Una sola vela. Así escribía yo las cuentas.'}},
+  wr = {d = {'Marqués, venís conmigo. Y vos también, capitán.', 'El marqués me ha pagado por mataros. He devuelto el dinero.', 'Ahora os prenderé. Pero después de esto.', 'Yo guardo la escalera. Id por el tejado.'}},
+  wg = {d = {'Capitán. Hoy he olvidado cerrar esta puerta.', 'No sé de qué me habla.'}},
+  wt = {d = {'Capitán, ¿viene el socorro?', 'No queda pólvora, capitán.', 'Quedamos diecisiete. Nuño no vuelve.'}},
+  wi = {d = {'¡Gente en la nave! ¡A él!', '¡Prended los libros! ¡Orden del marqués!'}},
+  wc = {d = {'¡Señor! ¡Se ha perdido la flota!'}},
+  we = {d = {'¡Se ha perdido la flota! ¡Los holandeses la cogieron en Matanzas!'}},
+  vw = {alert={'¡Ahí está! ¡Es él!', '¡En avant!'}, atk={'¡Toma esto!', '¡A muerte!'}, die={'¡Mon Dieu!'}},
   vg = {
     alert = {'¡Alto a la justicia!', '¡Dese preso!', '¡Favor al rey!'},
     atk   = {'¡A él!', '¡Voto a tal!', '¡Muera el bellaco!'},
@@ -119,7 +136,7 @@ end
 
 -- suena la toma i de esa frase; voice (1 a 3) solo cuenta para los guardias
 function V.play(bank, kind, i, voice, vol)
-  local name = ((bank == 'vg' or bank == 'va' or bank == 'vb') and (bank..(voice or math.random(3))) or bank)..'_'..kind
+  local name = ((bank == 'vg' or bank == 'va' or bank == 'vb' or bank == 'vw') and (bank..(voice or math.random(3))) or bank)..'_'..kind
   S.voiceStop()
   S.voiceSet(S.take(name, i, vol or 0.8, (kind == 'fin' or kind == 'd') and 1 or 0.97 + math.random()*0.06))
 end

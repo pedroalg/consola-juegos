@@ -139,7 +139,8 @@ function C.update(G, E, dt)
   C.burnT = max(0, C.burnT - dt)
   if pcx > 1100 and C.urraca and not C.out then C.urraca.hidden = pcx < 15000; if pcx > 15000 and C.urraca.x < 15000 then H.put(C.urraca, 16620, 520, -1) end end
 
-  if C.front then H.scene('emboscada', 'incendio') elseif C.duel then H.scene('duelo', 'forja') elseif pcx < 2900 then H.scene('minas', 'waves') elseif pcx > 15900 then H.scene('serrana', 'waves') else H.scene('minas', 'forja') end
+  if C.front then H.scene('emboscada', 'incendio') elseif C.duel then H.scene('duelo', 'forja') elseif pcx > 15900 then H.scene('serrana', 'waves') else H.scene('ingenio', pcx > 8000 and 'forja' or 'ingenio') end
+  for i, e in ipairs(G.enemies) do if e.kind == 'guard' and not e.skin and not e.sub and i % 3 > 0 then e.skin = 'monedero' end end
 
   -- al agua del canal
   for _, z in ipairs(L.flows) do
@@ -150,7 +151,7 @@ function C.update(G, E, dt)
   -- metal fundido: los chorros y el foso
   for _, j in ipairs(JETS) do
     local on, u = jetOn(j, G.t)
-    if on and u < 0.03 and abs(j.x - pcx) < 700 and not j.s then j.s = true; S.play('splash', 0.35, 0.6) elseif not on then j.s = nil end
+    if on and u < 0.03 and abs(j.x - pcx) < 700 and not j.s then j.s = true; S.play('metal', 0.5) elseif not on then j.s = nil end
     if on and u > 0.04 and not p.dead and p.inv <= 0 and abs(pcx - j.x) < 34 and feet > j.y - JH + 40 and feet <= j.y + 6 then G.hurt(pcx < j.x and -1 or 1) end
   end
   for _, q in ipairs(PITS) do if pcx > q[1] and pcx < q[2] and feet > q[3] + 40 and p.y < L.killY and not p.dead then p.y = L.killY + 4 end end
@@ -266,36 +267,40 @@ function C.back(G, E, t, A)
   local T, v = K.tb, K.view
   local function on(a, b) return v.x1 > a and v.x0 < b end
   local function P(name, x, y, w, h, m, cy) T.spr(name, x, y, w, h, 0.5, cy or 1, 0, 1, m or 0.85) end
+  if on(0, 3060) then P('winch', 640, 524, 150, nil, 0.85) end
   if on(3060, 5560) then
-    T.backdrop('fondo_forja', 3060, 5560, -120, 700, 0.82)
+    T.backdrop('fondo_laminado', 3060, 5560, -120, 700, 0.9)
     for _, tr in ipairs(G.L.traps) do P('anvil', tr.x, 522, 124, 46, 0.8) end
-    P('vellon', 3380, 522, 130); P('crates3', 3820, 522, nil, 120); P('moneybox', 4190, 522, 120); P('coal', 4570, 522, nil, 66); P('bars', 4900, 522, 120); P('moneybox', 5330, 522, 120); P('vellon', 5230, 522, 120)
-    for _, x in ipairs{3240, 4400, 5120} do T.spr('hlamp', x, -110, nil, 96, 0.5, 0, 0, 1, 1) end
+    P('silver3', 3390, 524, nil, 120); P('mill', 3820, 524, 210, nil, 0.8); P('ingots', 4190, 524, nil, 90); P('coinbench', 4570, 524, 190, nil, 0.85); P('mstrongbox', 4900, 524, 120); P('mill', 5240, 524, -210, nil, 0.8); P('mstrongbox', 5420, 524, 110)
   end
-  if on(5560, 8000) then T.backdrop('fondo_minas', 5560, 8000, -120, 860, 1.35); P('spout', 7180, 470, nil, 200, 1, 0.1); P('ledgers', 5700, 522, 90) end
+  if on(2900, 3200) then K.fill('stone', 3030, -760, 74, 800, 'stone', 0.55, 0, 0, 256); K.fill('stone', 3018, 24, 98, 26, 'stone', 0.8, 0, 0, 256) end      -- fachada sobre la puerta
+  if on(5560, 8000) then
+    T.backdrop('fondo_canal', 5560, 8000, -120, 860, 1.05)
+    P('winch', 5690, 524, 150); P('ingots', 7440, 604, nil, 70)
+  end
   if on(8000, 10900) then
-    K.fill('stone', max(8000, v.x0), -320, min(10900, v.x1) - max(8000, v.x0), 1500, BRICK, 1, 0, 0, 256)
-    T.backdrop('fondo_forja', 8000, 10900, -310, 700, 0.62)
-    P('forge', 8140, 332, nil, 190); P('bellows', 8460, 332, 120); P('forge', 10190, 332, nil, 190); P('quench', 10440, 332, nil, 84); P('blades', 10600, 332, nil, 110)
+    K.fill('stone', max(8000, v.x0), 330, min(10900, v.x1) - max(8000, v.x0), 850, BRICK, 1, 0, 0, 256)
+    T.backdrop('fondo_fundicion', 8000, 10900, -320, 760, 0.85)
+    P('furnace', 8130, 334, nil, 210, 0.95); P('mbellows', 8430, 334, 150, nil, 0.9); P('furnace', 10220, 334, nil, 210, 0.95); P('mbellows', 10420, 334, -150, nil, 0.9); P('ingots', 10680, 334, nil, 90, 0.9)
+    glow(A, 8130, 260, 170, 0.18 + 0.04*sin(t*7)); glow(A, 10220, 260, 170, 0.18 + 0.04*sin(t*7 + 2))
   end
   if on(10900, 13000) then
-    T.backdrop('fondo_archivo', 10900, 12980, -310, 700, 1.05)
-    P('ledgerdesk', 11600, 332, nil, 130); P('ledgers', 11780, 332, 110); P('ledgers', 12300, 332, 100); P('vellon', 11100, 332, 120)
-    P('moneybox', 12560, 332, 150, nil, 1)
+    T.backdrop('fondo_recibos', 10900, 12980, -320, 700, 1.05)
+    P('coinbench', 11620, 334, 190); P('mstrongbox', 11100, 334, 130); P('ledgers', 11800, 332, 110); P('mstrongbox', 12250, 334, -130); P('ledgers', 12390, 332, 100)
+    P(C.fin and C.fin ~= 'talk' and 'strongopen' or 'mstrongbox', 12560, 334, 160, nil, 1)
   end
   if on(12980, 15900) then
-    K.fill('stone', max(12980, v.x0), -320, min(15900, v.x1) - max(12980, v.x0), 1500, BRICK, 1, 0, 0, 256)
-    T.backdrop('fondo_forja', 12980, 15900, -310, 700, 0.7)
-    P('crates3', 13300, 332, nil, 130); P('barrel', 14020, 332, nil, 80); P('bars', 15320, 332, 120)
+    K.fill('stone', max(12980, v.x0), 330, min(15900, v.x1) - max(12980, v.x0), 850, BRICK, 1, 0, 0, 256)
+    T.backdrop('fondo_fundicion', 12980, 15900, -320, 760, 0.8)
+    P('coinbench', 13340, 334, 190); P('ingots', 13980, 334, nil, 90); P('mstrongbox', 14210, 334, 120); P('winch', 15320, 334, 160); P('silver3', 15560, 334, nil, 110)
   end
 end
 
 local function wheel(G, w, A, t)
   local a = (w.p[1].move.a or 0) + (w.ph or 0)*2*math.pi
   local d = (w.R + 24)*2
-  lg.setColor(0, 0, 0, 0.35); lg.rectangle('fill', w.cx - 14, w.cy, 28, 260)
-  K.fill('wood', w.cx - 11, w.cy, 22, 270, 'wood', 0.6, 0, 0, 256)
-  K.tb.spr('wheel', w.cx, w.cy, d, d, 0.5, 0.5, a, 1, 0.8)
+  K.tb.spr('mwheel', w.cx, w.cy, d, d, 0.5, 0.5, a, 1, 0.9)
+  K.tb.spr('mstand', w.cx, w.cy - 34, 180, 310, 0.5, 0, 0, 1, 0.75)
 end
 local function water(G, z, y, y1, t, k)
   lg.setColor(0.13, 0.3, 0.42, 0.62); lg.rectangle('fill', z.x0 - 4, y, z.x1 - z.x0 + 8, y1 - y)
@@ -333,7 +338,7 @@ function C.draw(G, E, t, A, x0, x1)
       local gx = lv.id == 's1' and 1925 or 5925
       local fy = lv.id == 's1' and 640 or 690
       local lift = lv.id == 's1' and (up and 110 or 0) or (up and 0 or 110)
-      T.spr('sluice', gx, fy - lift, 70, 150, 0.5, 1)
+      T.spr('msluice', gx, fy - lift, 130, 168, 0.5, 1)
       K.fill('wood', lv.x - 10, 330, 20, 190, 'wood', 0.8, 0, 0, 256); K.fill('wood', min(lv.x, gx) - 10, 322, abs(gx - lv.x) + 20, 16, 'wood', 0.9, 0, 0, 256)
       K.ropeLine(gx, 338, gx, fy - lift - 146, 7, 1); if not up then K.ropeLine(lv.x + 18, 338, lv.x + 18, lv.y + 24, 9, 1); glow(A, lv.x + 14, lv.y - 10, 46 + 6*sin(t*4), 0.4) end
       if up and lv.id == 's2' and G.flagT.s2 then
@@ -347,7 +352,7 @@ function C.draw(G, E, t, A, x0, x1)
     if on(tr.x - 200, tr.x + 200) then
       local y = tr.y + (tr.hy or 0)
       K.fill('wood', tr.x - 14, -120, 28, y - 150 + 120, 'wood', 0.9, 0, 0, 256)
-      T.spr('mace', tr.x, y, tr.w + 14, nil, 0.5, 1)
+      T.spr('mhammer', tr.x, y + 2, tr.w + 26, 200, 0.5, 1)
     end
   end
   -- metal fundido: foso, chorros y las plataformas que cuelgan de cadenas
@@ -360,14 +365,14 @@ function C.draw(G, E, t, A, x0, x1)
       else for x = q[1] + 30, q[2] - 20, 60 do flame(T, A, t, x, q[3] + 60, x*0.1, 1.7) end end
     end
   end
-  for _, s in ipairs(L.solids) do if s.ladle and on(s.x, s.x + s.w) then chain(s.x + 14, -310, s.y + 2); chain(s.x + s.w - 14, -310, s.y + 2) end end
+  for _, s in ipairs(L.solids) do if s.ladle and on(s.x, s.x + s.w) then chain(s.x + 14, -310, s.y + 2); chain(s.x + s.w - 14, -310, s.y + 2); T.spr('tray', s.x + s.w/2, s.y - 8, s.w + 26, 44, 0.5, 0) end end
   for _, j in ipairs(JETS) do
     if on(j.x - 200, j.x + 200) then
       -- un caldero colgado que vuelca el metal: chorro irregular, con gotas y salpicaduras
       local yes, u = jetOn(j, t)
       local top = j.y - JH
       chain(j.x - 40, -310, top - 60); 
-      T.spr('quench', j.x - 34, top + 10, 96, nil, 0.5, 1, yes and 0.7*min(1, u/0.06) or (u > 0.85 and 0.7*(u - 0.85)/0.15 or 0), 1, 0.55)
+      T.spr('ladle', j.x - 34, top + 14, 118, nil, 0.5, 1, yes and 0.7*min(1, u/0.06) or (u > 0.85 and 0.7*(u - 0.85)/0.15 or 0), 1, 0.9)
       if yes then
         local g = min(1, u/0.08); local cut = u > JON - 0.06 and (u - JON + 0.06)/0.06 or 0
         local y0, y1 = top + JH*cut, top + JH*g

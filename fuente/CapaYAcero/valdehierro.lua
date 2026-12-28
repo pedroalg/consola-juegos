@@ -1,4 +1,4 @@
--- Capítulo 12: La cuenta de don Fadrique (guion y dibujo propio en cap12.lua). BORRADOR con las piezas que ya había.
+-- Capítulo 12: La cuenta de don Fadrique (guion y dibujo propio en cap12.lua). Versión final desde la 2.68.
 -- Recorrido: la Plaza Mayor llena de gente (0..4300) -> los soportales (4300..5700) -> las cocinas de la casa (5780..7640) ->
 -- la escalera y la galería de retratos (7720..10960, suelo 220) -> el tejado nevado (11040..13480) -> el despacho a oscuras (14040..15900).
 local L = {}
@@ -75,16 +75,16 @@ L.checkpoints = {
   {x=180, y=520}, {x=2050, y=520}, {x=4200, y=520}, {x=5820, y=520}, {x=7540, y=520}, {x=8330, y=220, near=60}, {x=10110, y=220, near=60}, {x=11100, y=220, near=60}, {x=12640, y=120, near=60}, {x=13560, y=220, near=60}, {x=14110, y=220, near=60},
 }
 L.enemies = {
-  {x=1180, y=520, kind='guard', watch=true, face=-1, minX=1000, maxX=1420, tag='CORCHETE', zone='pz'},
-  {x=1950, y=520, kind='guard', watch=true, face=-1, minX=1750, maxX=2120, tag='CORCHETE', zone='pz'},
-  {x=2950, y=520, kind='halberd', watch=true, face=-1, minX=2700, maxX=3120, tag='CORCHETE', zone='pz'},
-  {x=3850, y=520, kind='guard', watch=true, face=1, minX=3660, maxX=4080, tag='CORCHETE', zone='pz'},
+  {x=1180, y=520, kind='guard', watch=true, face=-1, minX=1000, maxX=1420, skin='corchete', zone='pz'},
+  {x=1950, y=520, kind='guard', watch=true, face=-1, minX=1750, maxX=2120, skin='corchete', zone='pz'},
+  {x=2950, y=520, kind='halberd', watch=true, face=-1, minX=2700, maxX=3120, skin='corchete', zone='pz'},
+  {x=3850, y=520, kind='guard', watch=true, face=1, minX=3660, maxX=4080, skin='corchete', zone='pz'},
   {x=4700, y=520, kind='guard', zone='so'}, {x=5050, y=520, kind='halberd', zone='so'}, {x=5150, y=520, kind='guard', zone='so'},
   {x=6420, y=520, kind='guard', watch=true, lamp=true, face=-1, minX=6220, maxX=6640}, {x=7100, y=520, kind='halberd', watch=true, lamp=true, face=1, minX=6900, maxX=7330},
   {x=8700, y=220, kind='guard'}, {x=9000, y=220, kind='archer'},
   {x=10500, y=220, kind='guard', zone='ga'}, {x=10760, y=220, kind='halberd', zone='ga'},
   {x=11950, y=150, kind='guard'}, {x=12330, y=40, kind='archer'}, {x=12900, y=120, kind='guard', zone='te'}, {x=13200, y=120, kind='halberd', zone='te'},
-  {x=15100, y=220, kind='elite', sub='marques', skin='gil', hp=15, gmax=7, sc=1.05, nokill=true, minX=14180, maxX=15800, tag='DON FADRIQUE'},
+  {x=15100, y=220, kind='elite', sub='marques', skin='fadrique', hp=15, gmax=7, sc=1.05, nokill=true, minX=14180, maxX=15800},
 }
 L.door = {x=15950, y=3000}
 

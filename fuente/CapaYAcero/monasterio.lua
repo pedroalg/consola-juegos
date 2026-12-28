@@ -1,4 +1,4 @@
--- Capítulo 10: San Blas de la Nieve (guion y dibujo propio en cap10.lua). BORRADOR con las piezas que ya había.
+-- Capítulo 10: San Blas de la Nieve (guion y dibujo propio en cap10.lua). Versión final desde la 2.68.
 -- Recorrido: el claustro, con tres portillos por donde entran (0..3600) -> el refectorio (3680..5600) -> la biblioteca, hacia
 -- arriba (5680..7900) -> la cripta, a oscuras (8040..10700, suelo 1160) -> la iglesia: defensa del portón (10640..13200) ->
 -- el campanario (13280..13860) -> la terraza: la campana y el duelo con Lesage (13860..16300, suelo -260).
@@ -62,7 +62,7 @@ L.back = {
   {kind='tower', x=3200, top=-560, w=150, h=1080, wall='stone'},
   {kind='interior', x=7900, top=-1200, w=420, h=2360},
   {kind='interior', x=5600, top=-1200, w=80, h=1720}, {kind='interior', x=13200, top=-1200, w=80, h=1720}, {kind='interior', x=8980, top=1240, w=900, h=420}, {kind='interior', x=10560, top=-1200, w=90, h=2300},
-  {kind='interior', x=10640, top=-1140, w=2560, h=1660}, {kind='interior', x=10640, top=520, w=260, h=640},
+  {kind='interior', x=10640, top=520, w=260, h=640},
   {kind='interior', x=13280, top=-1100, w=580, h=1620},
   {kind='church', x=14700, top=-820, w=520, h=560},
 }
@@ -95,7 +95,7 @@ L.enemies = {
   {x=8700, y=1160, kind='guard', watch=true, lamp=true, face=-1, minX=8480, maxX=8940},
   {x=9420, y=1160, kind='halberd', watch=true, lamp=true, face=1, minX=9240, maxX=9620},
   {x=14300, y=-260, kind='guard'},
-  {x=15900, y=-260, kind='elite', sub='lesage', skin='bandolero2', hp=15, gmax=6, sc=1.06, nokill=true, minX=14780, maxX=16230, tag='LESAGE'},
+  {x=15900, y=-260, kind='elite', sub='lesage', skin='lesage', hp=15, gmax=6, sc=1.06, nokill=true, minX=14780, maxX=16230},
 }
 L.door = {x=16350, y=3000}          -- no hay puerta: el final lo pone el guion
 

@@ -1141,7 +1141,7 @@ local function body(e, P, pal, mode, flat)
       local kx, ky, ax, ay = ik(lx, ly, fx, fy, THIGH, SHIN, -1)
       J['leg'..i] = {lx=lx, ly=ly, kx=kx, ky=ky, ax=ax, ay=ay, lift=clamp01((-fy-5)/12), fa=(i == 1 and P.f1a or P.f2a) or 0}
     end
-    if (hero or elite or e.kind == 'guard') and mode ~= 'rim' then
+    if (hero or elite or e.kind == 'guard') and e.skin ~= 'hachero' and mode ~= 'rim' then
       J.scabbard = function()
         local vx, vy = at(3, -5)
         local x2, y2 = vx-px*27-ux*27+2, vy-py*27-uy*27+3
@@ -1380,8 +1380,8 @@ local function body(e, P, pal, mode, flat)
 
   if P.hide or P.noW then
     -- sin arma en la mano: envainada o soltada
-  elseif e.skin == 'club' and sk then
-    if mode ~= 'rim' then paint(); S.weapon('club', sk, hxx, hyy, P.swA) end                 -- garrote: va entero en la mano
+  elseif (e.skin == 'club' or e.skin == 'hachero') and sk then
+    if mode ~= 'rim' then paint(); S.weapon(e.skin, sk, hxx, hyy, P.swA) end                 -- garrote: va entero en la mano
   elseif (halb or monk) and mode ~= 'rim' then
     -- asta larga: alabarda con hacha y pica, o el bastón del monje
     local dx, dy = cos(P.swA), sin(P.swA)
