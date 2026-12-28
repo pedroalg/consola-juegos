@@ -64,7 +64,7 @@
       "nombre": "Acequia",
       "archivo": "juegos/Acequia.love",
       "dobles": ["consolas", "aqui"],
-      "descripcion": "Puzle de agua en borrador: gira canales y abre compuertas para regar los huertos antes de que se sequen. Niveles de un minuto, solo, en equipo o en duelo."
+      "descripcion": "Puzle de agua: gira canales y abre compuertas para regar los huertos antes de que se sequen. Niveles de un minuto, solo, en equipo o en duelo."
     }
   ]
 }

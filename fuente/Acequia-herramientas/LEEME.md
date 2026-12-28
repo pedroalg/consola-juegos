@@ -1,6 +1,6 @@
 # Acequia: cómo está hecho
 
-Borrador en gris (0.1): formas simples y sonidos hechos por código, sin imágenes ni grabaciones. Para LÖVE 11.5.
+Puzle de agua para LÖVE 11.5. La 0.1 fue un borrador en gris; desde la 0.2 los gráficos son pintados. Los sonidos siguen hechos por código.
 
 - `juego.lua`: reglas a 60 pasos por segundo; no dibuja ni suena, deja avisos en `J.avisos`. Lo que se ajusta está arriba. `J.flujo()` reparte el agua: a partes iguales en cada cruce, y las bocas sueltas derraman.
 - `niveles.lua`: tableros dibujados ya resueltos; al empezar se giran siempre igual. Los de duelo son media pantalla y se reflejan.
@@ -11,11 +11,20 @@ Borrador en gris (0.1): formas simples y sonidos hechos por código, sin imágen
 En equipo y en duelo cada uno toca su mitad y la columna central es de los dos; en duelo, un canal del centro queda fijo 2,5 s tras girarlo.
 Todos los niveles están abiertos a propósito mientras sea borrador.
 
+## Imágenes (0.2)
+
+Cinco láminas de ElevenLabs (gpt-image-2.5-sunburst, 2K; 1.796 créditos), flujo https://elevenlabs.io/app/flows/qiTDLHfII5tVduSin697.
+Originales en los archivos del proyecto, `acequia/originales`. `python3 imagenes.py <originales>` crea `img/` y `cover.png`.
+
+- Los canales no son dibujos sueltos: `imagenes.py` los monta con las texturas de piedra, para que casen siempre, y uno por giro, para que la luz no gire.
+- El agua es una textura continua que se mueve con un sombreador (`AGUA_GL`); `a_*.png` son las formas. Si el sombreador falla, sale agua lisa.
+- Plantas: cuatro tamaños por cultivo (`t1`..`t4`), elegidos por `h.crece`.
+
 ## Pruebas
 
 - `luajit sim.lua`: el piloto juega todos los niveles a cuatro velocidades, y duelos máquina contra máquina.
 - `luajit genera.lua`: dibuja tableros nuevos según `planes.lua`.
-- `GZ=mandos sh probar.sh`, `GZ=fotos SAL=/tmp/f RES=844x390 sh probar.sh`, `GZ=portada SAL=../Acequia sh probar.sh`.
+- `GZ=mandos sh probar.sh`, `GZ=fotos SAL=/tmp/f RES=844x390 sh probar.sh`.
 - `sh probar_red.sh`: dos copias con conexión simulada.
 
 Empaquetar: `cd fuente/Acequia && rm -f ../../juegos/Acequia.love && zip -9 -r -X ../../juegos/Acequia.love . -x '.*'`

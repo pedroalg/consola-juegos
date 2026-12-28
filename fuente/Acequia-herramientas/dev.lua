@@ -5,11 +5,6 @@ return function(A)
   local function foto(n) love.draw(); g.captureScreenshot(function(im) guarda(im, n) end); g.present() end
   local e = 0
   local function corre(s, bots) for _ = 1, s * 60 do e = e - 1 / 60; if bots and e <= 0 and J.previo <= 0 and not J.fin then e = .7; for j = 1, bots do local c = J.modo == 'duelo' and IA.jugada(j) or IA.piloto(j); if c then J.toca(j, c) end end end; love.update(1 / 60) end end
-  if GZ == 'portada' then
-    local c = g.newCanvas(512, 512); J.nueva({ n = '', q = 1, m = { '#.F.#', 't─┼─s', '#.l.#', '.....' } }, 'solo'); for _, k in ipairs(J.cas) do if k.sol then k.rot = k.sol end end
-    J.abierta, J.dia = true, true; for n = 1, #J.w do J.w[n] = 1 end; J.flujo(); J.charcos = {}
-    for _, h in ipairs(J.huertos) do h.agua, h.crece = .9, 1 end
-    g.setCanvas(c); g.clear(.17, .17, .18); D.esc = 1; D.s = 102; D.x0 = 1; D.y0 = 110; D.mueve(.01); D.tablero(); g.setColor(.12, .13, .15, .92); g.rectangle('fill', 0, 0, 512, 104); D.texto('ACEQUIA', 256, 54, 84, 'center', { .55, .82, 1 }); g.setCanvas(); guarda(c:newImageData(), 'cover'); love.event.quit(); return end
   if GZ == 'mandos' then
     local function ok(n, v) print((v and 'bien  ' or 'FALLA ') .. n) end
     local function toca(c) local x, y = A.aPantalla(D.centro(c)); love.touchpressed(1, x, y) end
