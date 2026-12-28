@@ -23,8 +23,8 @@ C.names = {
 ---------------------------------------------------------------- escenas (solo paran el juego la página del principio y el final)
 C.scenes = {
   intro = {
-    {brief={chapter='CAPÍTULO OCTAVO', title='Tres meses tarde', goal='sube al galeón «Buen Aire» y busca sus papeles',
-      text='Bahía de Cádiz, finales de agosto, de noche y con levante. El «Buen Aire» zarpa al alba con la plata de la Nómina. La Urraca te lleva en una barca hasta su costado. En la cámara de popa, el sobrecargo guarda los papeles del viaje.'}},
+    {brief={chapter='CAPÍTULO OCTAVO', title='Tres meses tarde', place='Cádiz, agosto', goal='subir al galeón y leer los papeles del viaje',
+      text='Lo que sabes: la plata sale de Cádiz al alba en un galeón, el «Buen Aire». Los ladrones sabían hasta el día en que bajaría la moneda: alguien muy alto les avisa. Sus papeles van a bordo, en la cámara de popa.'}},
   },
   final = {
     say(ES, 'Respira. Te tengo.'),

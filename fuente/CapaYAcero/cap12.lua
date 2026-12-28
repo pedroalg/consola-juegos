@@ -18,8 +18,8 @@ C.names = {
 
 C.scenes = {
   intro = {
-    {brief={chapter='CAPÍTULO DUODÉCIMO', title='La cuenta de don Fadrique', goal='entra en casa del marqués y pídele cuentas',
-      text='Madrid, 20 de diciembre, al anochecer. La Plaza Mayor está llena de puestos de Navidad. El marqués sabe que vienes y ha pagado a los corchetes para que te prendan. Su casa está al otro lado de la plaza. Ve despacio, entre la gente.'}},
+    {brief={chapter='CAPÍTULO DUODÉCIMO', title='La cuenta de don Fadrique', place='Madrid, 20 de diciembre', goal='entrar en casa del marqués y pedirle cuentas',
+      text='Lo que sabes: tienes los recibos con la firma del marqués. Negó la ayuda a tus hombres, cobró sus pagas y vendió la flota. Su casa está al otro lado de la Plaza Mayor. Los corchetes te buscan: ve entre la gente.'}},
   },
   final = {
     say(FA, 'Ahí están las cuentas. Si las publicáis, nadie volverá a prestarle al rey.'),
@@ -101,7 +101,7 @@ C.on = {
   down = function(G, E, e)
     if e ~= C.fad or C.fin then return end
     C.fin = 0; C.duel = false
-    E.q = {}; E.setGoal(nil); E.say{{FA, 'Basta. Tomad mi espada.'}, {FA, 'Los recibos están sobre la mesa. Todos.'}}
+    E.q = {}; E.setGoal(nil); E.say{{FA, 'Basta. Tomad mi espada.'}, {FA, 'Las cuentas están sobre la mesa. Todas.'}}
   end,
   respawn = function(G, E, full)
     if not C.fin then C.duel = false; E.seen.duelo = nil; C.out = 0; C.outT = nil; for _, c in ipairs(CANDLES) do c.on = true end end

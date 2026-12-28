@@ -190,7 +190,8 @@ local function brief(t)
   local pw = 382*u
   local x, tw = cx - pw/2, pw - 60*u
   local tx = x + 30*u
-  local fc, ft, fo = font('tf', 16), fit('tf', 34, B.title, tw), font('it', 21)
+  local where = B.chapter..'  ·  '..B.place
+  local fc, ft, fo = fit('tf', 16, where, tw), fit('tf', 34, B.title, tw), font('it', 21)
   local headH = K.box and K.box.head and 300*u*K.box.head[4]/K.box.head[3] or 0
   local cap, rest = B.text:sub(1, 1), B.text:sub(2)
   local capW, room = 78*u, bot - top - 52*u - 90*u
@@ -208,7 +209,7 @@ local function brief(t)
     end
     if line ~= '' then push() end
     body = max(capW + 4*u, #first*lh) + #others*lh
-    ph = 26*u + headH + 14*u + fc:getHeight() + ft:getHeight() + 42*u + body + 18*u + lines(fo, 'Objetivo: '..B.goal, tw) + 30*u
+    ph = 26*u + headH + 14*u + fc:getHeight() + ft:getHeight() + 42*u + body + 18*u + lines(fo, 'Lo que buscas: '..B.goal, tw) + 30*u
     size = size - 1
   until ph <= room or size < 14
   local y = max(top + 52*u, (top + bot - ph - 80*u)/2)
@@ -220,7 +221,7 @@ local function brief(t)
   local ink = 0.88*a
   y = y + 26*u
   K.icon('head', cx, y, 300*u, nil, ink, 0, 0.5, 0); y = y + headH + 14*u
-  put(fc, B.chapter, tx, y, tw, 'center', ROJO, a); y = y + fc:getHeight()
+  put(fc, where, tx, y, tw, 'center', ROJO, a); y = y + fc:getHeight()
   put(ft, B.title, tx, y, tw, 'center', SEPIA, a); y = y + ft:getHeight() + 20*u
   K.icon('rule', cx, y, 210*u, nil, ink); y = y + 22*u
   local mx, mc = tx + capW/2 - 3*u, y + capW/2
@@ -235,10 +236,11 @@ local function brief(t)
   lg.setFont(f); lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], a)
   local lh = f:getHeight()*1.06
   for i, l in ipairs(first) do lg.print(l, tx + capW + 4*u, y + (i-1)*lh) end
+  lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.print('o que sabes:', tx + capW + 4*u, y); lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], a)
   local y2 = y + max(capW + 4*u, #first*lh)
   for i, l in ipairs(others) do lg.print(l, tx, y2 + (i-1)*lh) end
   y = y + body + 18*u
-  put(fo, 'Objetivo: '..B.goal, tx, y, tw, 'center', ROJO, a); y = y + lines(fo, 'Objetivo: '..B.goal, tw) + 30*u
+  put(fo, 'Lo que buscas: '..B.goal, tx, y, tw, 'center', ROJO, a); y = y + lines(fo, 'Lo que buscas: '..B.goal, tw) + 30*u
   if c.t > 0.6 then button('Empezar', y + 18*u, 300*u, 'go', true) end
 end
 

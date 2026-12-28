@@ -19,8 +19,8 @@ C.names = {
 
 C.scenes = {
   intro = {
-    {brief={chapter='CAPÍTULO DÉCIMO', title='San Blas de la Nieve', goal='defiende el monasterio y encuentra los papeles del marqués',
-      text='La misma noche, en el monasterio. El marqués ha pagado a una compañía de mercenarios para quemar sus papeles y a quien los haya leído. La manda Adrien Lesage, el Valón. Sois cuatro contra cuarenta, y no podéis bajar hasta que amanezca.'}},
+    {brief={chapter='CAPÍTULO DÉCIMO', title='San Blas de la Nieve', place='La misma noche', goal='defender el monasterio y encontrar los papeles',
+      text='Lo que sabes: el marqués te negó la ayuda en Santa Brígida. Ahora paga a cuarenta mercenarios para quemar sus papeles, contigo dentro. Los manda Adrien Lesage, el Valón. Sois cuatro y no podéis bajar hasta que amanezca.'}},
   },
   final = {
     say(VE, '¿Ha aguantado la puerta, mi capitán?'),

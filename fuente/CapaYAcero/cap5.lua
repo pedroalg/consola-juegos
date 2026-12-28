@@ -23,8 +23,8 @@ C.names = {
 ---------------------------------------------------------------- escenas (solo paran el juego la página del principio y el final)
 C.scenes = {
   intro = {
-    {brief={chapter='CAPÍTULO QUINTO', title='El camino real', goal='alcanza los carros de la plata',
-      text='Camino de Sevilla, primeros de julio. Los carros de la plata os llevan un día de ventaja. El camino real cruza Sierra Morena, y en la sierra manda una bandolera: la Serrana. Detrás, cada vez más cerca, viene Bracamonte.'}},
+    {brief={chapter='CAPÍTULO QUINTO', title='El camino real', place='Sierra Morena, julio', goal='alcanzar los carros de la plata',
+      text='Lo que sabes: la plata va en carros hacia Sevilla y os lleva un día de ventaja. La manda un alférez que pregunta por ti. En la sierra manda una bandolera, la Serrana. Detrás, cada vez más cerca, viene el alguacil Bracamonte.'}},
   },
   final = {
     say(SE, 'Basta. Peleas limpio. Pasa.'),

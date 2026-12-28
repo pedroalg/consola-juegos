@@ -608,3 +608,8 @@ Capítulo 12 «La cuenta de don Fadrique» en borrador jugable (`valdehierro.lua
 
 ## 2.66
 Capítulo 12: corregido el motivo del marqués según la Biblia (vende la flota para acabar con la guerra, no por la deuda) y que fue él quien negó el socorro.
+
+## 2.67
+Hilo de la historia: la página inicial de los doce capítulos empieza siempre con «Lo que sabes» y acaba con «Lo que buscas» (campos `place`, `goal` y `text` del `brief`; el texto debe empezar por «Lo que sabes: »).
+- El marqués de Valdehierro se nombra desde el capítulo 1 como quien negó la ayuda en Santa Brígida, y reaparece en el 4, 9, 10, 11 y 12. No se han tocado frases con voz.
+- Horizontal: página de 900x654 en y=40; el texto cabe en seis líneas. Más largo pisa el «Pulsa para empezar».

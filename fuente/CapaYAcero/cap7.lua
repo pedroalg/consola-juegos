@@ -24,8 +24,8 @@ C.names = {
 ---------------------------------------------------------------- escenas (solo paran el juego la página del principio y el final)
 C.scenes = {
   intro = {
-    {brief={chapter='CAPÍTULO SÉPTIMO', title='La casa de los olvidados', goal='sal de la Cárcel Real',
-      text='Sevilla, agosto. Llevas dos semanas en la Cárcel Real, en una celda sin ventana y sin espada. Aquí manda el sotalcaide, Ginés Mondragón, y todo se paga: la cama, la luz y hasta el silencio. Fuera, la Urraca prometió sacarte.'}},
+    {brief={chapter='CAPÍTULO SÉPTIMO', title='La casa de los olvidados', place='Sevilla, agosto', goal='salir de la cárcel y saber adónde va la plata',
+      text='Lo que sabes: Nuño, tu alférez, está vivo y trabaja para los ladrones. Vela te entregó para salvar a su hijo. Llevas dos semanas preso y sin espada. Aquí manda Mondragón, y todo se paga. La Urraca prometió sacarte.'}},
   },
   final = {
     say(MO, 'Ayer era rico.'),

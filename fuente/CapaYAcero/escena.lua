@@ -643,8 +643,8 @@ function E.draw(g, ui, t, A)
     local B = s.brief
     local a = min(1, c.t*3)
     if E.paperImg == nil then local ok, im = pcall(lg.newImage, 'img/papel.jpg'); E.paperImg = ok and im or false end
-    local w, h = 900, 600
-    local x, y = W/2 - w/2, 82
+    local w, h = 900, 654
+    local x, y = W/2 - w/2, 40
     local font = A.fSay
     local lh = font:getHeight()*1.06
     local cap, rest = B.text:sub(1, 1), B.text:sub(2)
@@ -669,7 +669,7 @@ function E.draw(g, ui, t, A)
     -- cabecera grabada, capítulo y título
     local ink = 0.88*a
     K.icon('head', W/2, y+30, 560, nil, ink, 0, 0.5, 0)
-    lg.setFont(A.fName); lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.printf(B.chapter, tx, y+172, tw, 'center')
+    lg.setFont(A.fName); lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.printf(B.chapter..'  ·  '..B.place, tx, y+165, tw, 'center')
     lg.setFont(A.fBig); lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], a); lg.printf(B.title, tx, y+190, tw, 'center')
     local oy = y + 280
     if not K.icon('rule', W/2, oy, 330, nil, ink) then
@@ -689,15 +689,16 @@ function E.draw(g, ui, t, A)
     end
     lg.setFont(font); lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], a)
     for i, l in ipairs(first) do lg.print(l, tx+capW, py + (i-1)*lh) end
+    lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.print('o que sabes:', tx+capW, py); lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], a)      -- todas las páginas empiezan igual
     local ty2 = max(py + max(capLines, #first)*lh, py + capW - 2)
     for i, l in ipairs(l2) do lg.print(l, tx, ty2 + (i-1)*lh) end
     ty2 = max(ty2 + #l2*lh + 12, py + 190)
-    lg.setFont(A.fText); lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.printf('Objetivo: '..B.goal, tx, ty2, tw, 'center')
+    lg.setFont(A.fText); lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.printf('Lo que buscas: '..B.goal, tx, ty2, tw, 'center')
     -- emblema del impresor: el Capitán sobre los tejados
     if emW > 0 then K.icon('emblem', tx + tw - emW/2 + 6, py + 98, emW, nil, ink) end
     if c.t > 0.6 then
       local how = ui.mode == 'touch' and 'Toca para empezar' or (ui.mode == 'pad' and 'Pulsa A para empezar' or 'Pulsa X para empezar')
-      lg.setFont(A.fSmall); lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], (0.5 + 0.4*sin(t*5))*a); lg.printf(how, tx, y+h-44, tw, 'center')
+      lg.setFont(A.fSmall); lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], (0.5 + 0.4*sin(t*5))*a); lg.printf(how, tx, y+h-50, tw, 'center')
     end
   elseif s.prompt then
     local k = max(0, 1 - (c.t-(c.pt or -1))*5)

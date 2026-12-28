@@ -21,8 +21,8 @@ C.names = {
 ---------------------------------------------------------------- escenas (solo paran el juego la página del principio y el final)
 C.scenes = {
   intro = {
-    {brief={chapter='CAPÍTULO SEGUNDO', title='La Sirena Tuerta', goal='defiende la taberna',
-      text='Viernes Santo. Te escondes en la taberna de Vela, tu viejo sargento. El libro está escrito en clave y no hay quien lo lea. Pero alguien ha pagado para recuperarlo, y ya sabe dónde estás.'}},
+    {brief={chapter='CAPÍTULO SEGUNDO', title='La Sirena Tuerta', place='Madrid, Viernes Santo', goal='salir de aquí y averiguar dónde está la clave',
+      text='Lo que sabes: alguien cobra la paga de tus soldados muertos. Lo prueba el libro, pero está escrito en clave. Te escondes en la taberna de Vela, tu viejo sargento. Quien quiere el libro ya sabe dónde estás.'}},
   },
   final = {
     say(U, '¿El Alcázar? Ahí vive el rey.'),

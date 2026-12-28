@@ -24,8 +24,8 @@ C.names = {
 ---------------------------------------------------------------- escenas (solo paran el juego la página del principio y el final)
 C.scenes = {
   intro = {
-    {brief={chapter='CAPÍTULO SEXTO', title='El Arenal', goal='encuentra la plata antes de que embarque',
-      text='Sevilla, mediados de julio. Los carros de la plata han entrado en la ciudad antes que vosotros. Todo lo que entra o sale de Sevilla pasa por el Arenal, el puerto del río. Allí manda en las barcas una mujer, Esperanza, y allí os espera Vela con noticias.'}},
+    {brief={chapter='CAPÍTULO SEXTO', title='El Arenal', place='Sevilla, julio', goal='encontrar la plata y ver quién la guarda',
+      text='Lo que sabes: la plata de tus muertos ha llegado al puerto de Sevilla y va a embarcar. El alférez que la guarda te conoce. Allí te espera Vela con noticias. Esperanza, la dueña de las barcas, puede acercarte.'}},
   },
   final = {
     say(BR, 'Dese preso, capitán. No me gusta cómo se ha hecho.'),

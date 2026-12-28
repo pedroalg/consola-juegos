@@ -22,8 +22,8 @@ C.names = {
 ---------------------------------------------------------------- escenas (solo paran el juego la página del principio y el final)
 C.scenes = {
   intro = {
-    {brief={chapter='CAPÍTULO CUARTO', title='La tarasca', goal='encuentra la plata',
-      text='Toledo, 22 de junio, día del Corpus. El libro dice que aquí se guarda la plata. Toda la ciudad está en la calle, y la guardia registra a los forasteros. La Urraca va delante y te deja sogas colgadas con su garfio.'}},
+    {brief={chapter='CAPÍTULO CUARTO', title='La tarasca', place='Toledo, día del Corpus', goal='encontrar la plata',
+      text='Lo que sabes: con las pagas de los muertos compran plata, y la guardan aquí. El libro te lo hizo llegar Inés, la hija del marqués que te negó la ayuda. No parece casualidad. Hoy es fiesta y la guardia registra a los forasteros.'}},
   },
   final = {
     say(M, '¿Dónde está la plata?'),

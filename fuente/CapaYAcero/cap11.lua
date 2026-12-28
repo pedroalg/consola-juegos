@@ -18,8 +18,8 @@ C.names = {
 
 C.scenes = {
   intro = {
-    {brief={chapter='CAPÍTULO UNDÉCIMO', title='El Ingenio', goal='entra en la casa de la moneda y encuentra los recibos',
-      text='Segovia, finales de noviembre. En el Real Ingenio, las ruedas del río mueven las máquinas que hacen la moneda del rey. Allí guarda el marqués los recibos firmados de la venta de la flota. Los vigila Nuño, tu antiguo alférez.'}},
+    {brief={chapter='CAPÍTULO UNDÉCIMO', title='El Ingenio', place='Segovia, noviembre', goal='encontrar los recibos firmados',
+      text='Lo que sabes: el marqués vendió la flota, pero sin los recibos firmados nadie te creerá. Los guarda en el Real Ingenio, la casa de la moneda, donde las ruedas del río mueven las máquinas. Los vigila Nuño, tu antiguo alférez.'}},
   },
   final = {
     say(U, '¿Y Nuño?'),

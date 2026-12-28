@@ -65,8 +65,8 @@ end
 -- Solo paran el juego la pantalla de misión del principio y la charla del final, que ocurre en el propio nivel.
 C.scenes = {
   intro = {
-    {brief={chapter='CAPÍTULO PRIMERO', title='Los tejados de Madrid', goal='llega a la torre',
-      text='Madrid, año de 1628. Te pagan por recoger un libro en lo alto de una torre. Parece un encargo fácil, pero los guardias vigilan los tejados.'}},
+    {brief={chapter='CAPÍTULO PRIMERO', title='Los tejados de Madrid', place='Madrid, abril de 1628', goal='llegar a la torre y recoger el libro',
+      text='Lo que sabes: hace tres años pediste ayuda en la nieve de Santa Brígida. No llegó, y murieron cuarenta y tres de tus soldados. El hombre que la negó es el marqués de Valdehierro. Hoy te pagan por recoger un libro en lo alto de una torre.'}},
     {fn=function(G, E) E.setGoal('Llega a la torre', {x=11160, y=-430}, 'Torre') end},
   },
 

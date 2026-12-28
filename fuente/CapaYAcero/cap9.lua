@@ -24,8 +24,8 @@ C.names = {
 ---------------------------------------------------------------- escenas (solo paran el juego la página del principio y el final)
 C.scenes = {
   intro = {
-    {brief={chapter='CAPÍTULO NOVENO', title='La sierra', goal='llega al monasterio antes que los soldados del marqués',
-      text='Sierra de Guadarrama, noviembre. Inés ha escrito: su padre, el marqués, guarda sus papeles en un monasterio, en lo alto de la sierra. Ha mandado soldados a quemarlos. Hay un paso más corto, pero está cerrado por la nieve.'}},
+    {brief={chapter='CAPÍTULO NOVENO', title='La sierra', place='Guadarrama, noviembre', goal='llegar al monasterio antes que los soldados',
+      text='Lo que sabes: los ladrones vendieron al enemigo la ruta de la flota del rey. Ya no hay forma de avisarla. Inés te ha escrito: quien manda es su padre, el marqués. Ha enviado soldados a quemar los papeles que guarda en un monasterio.'}},
   },
   final = {
     say(BE, 'Llegas tarde, capitán. Tres años. Pasa, que estás helado.'),

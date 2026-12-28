@@ -23,8 +23,8 @@ C.names = {
 ---------------------------------------------------------------- escenas (solo paran el juego la página del principio y el final)
 C.scenes = {
   intro = {
-    {brief={chapter='CAPÍTULO TERCERO', title='El Alcázar duerme', goal='roba la clave sin que te vean',
-      text='Mediados de mayo. La clave del libro se guarda en el Alcázar, donde vive el rey. Las minas del agua llegan hasta sus sótanos. De noche solo vela la guardia tudesca, y más vale que no te vea.'}},
+    {brief={chapter='CAPÍTULO TERCERO', title='El Alcázar duerme', place='Madrid, mayo', goal='robar la clave sin que te vean',
+      text='Lo que sabes: la clave del libro se guarda en el Alcázar, donde vive el rey. Con ella sabrás adónde va el dinero de tus muertos. Las minas del agua llevan hasta los sótanos. De noche solo vigila la guardia tudesca.'}},
   },
   final = {
     say(U, 'Esa dama es la hija del marqués de Valdehierro.'),
