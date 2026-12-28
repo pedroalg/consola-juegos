@@ -25,9 +25,9 @@ local function buildPause()
   end
   local n = #pauseItems
   local h, gap = 66, 14
-  local y0 = 360 - (n * h + (n - 1) * gap) / 2 + 30
+  local y0 = A.H / 2 - (n * h + (n - 1) * gap) / 2 + 30
   for i, it in ipairs(pauseItems) do
-    it.x, it.y, it.w, it.h = 440, y0 + (i - 1) * (h + gap), 400, h
+    it.x, it.y, it.w, it.h = A.W / 2 - 200, y0 + (i - 1) * (h + gap), 400, h
     it.style = (i == 1) and "primary" or nil
   end
   pauseFocus = 1
@@ -58,7 +58,11 @@ function love.load()
   if love.filesystem.getInfo("dev.lua") then require("dev") end
 end
 
-function love.resize() A.resize() end
+function love.resize()
+  A.resize()
+  if current and current.coloca then current.coloca() end
+  if paused then buildPause() end
+end
 
 function love.update(dt)
   dt = math.min(dt, 0.1)
@@ -96,8 +100,8 @@ function love.draw()
     love.graphics.rectangle("fill", -2000, -2000, 6000, 6000)
     local n = #pauseItems
     local top = pauseItems[1].y - 110
-    Arte.panel(390, top, 500, pauseItems[n].y + pauseItems[n].h + 40 - top, 24)
-    A.text("Pausa", 640, top + 22, 44, A.col.gold, "center")
+    Arte.panel(A.W / 2 - 250, top, 500, pauseItems[n].y + pauseItems[n].h + 40 - top, 24)
+    A.text("Pausa", A.W / 2, top + 22, 44, A.col.gold, "center")
     for i, it in ipairs(pauseItems) do A.drawButton(it, A.mode ~= "touch" and i == pauseFocus) end
   end
   love.graphics.pop()

@@ -23,29 +23,45 @@ end
 
 function M.enter()
   board = Bd.new(114, 184, 56)
+  t = 0
   pos = C.fromFEN("r3k3/ppp2ppp/8/8/8/8/PPP2PPP/4K3 w - - 0 1")
   pos.b[C.sqFrom("c7")] = C.N
   board.arrows = { { C.sqFrom("c7"), C.sqFrom("e8"), "good" }, { C.sqFrom("c7"), C.sqFrom("a8"), "good" } }
-  t = 0
   local done, total = progress()
   buttons = {
     { label = "Academia de tácticas", sub = "Lecciones y ejercicios por tema · " .. done .. "/" .. total, fn = function() A.go("academy") end, style = "primary" },
     { label = "Entrenamiento mixto", sub = "Ejercicios al azar, sin saber el tema · mejor racha " .. A.save.best, fn = function() A.go("puzzle", { mode = "train" }) end },
     { label = "Partida con entrenador", sub = "Juega contra la máquina con avisos y pistas", fn = function() A.go("play") end },
   }
+  M.coloca()
+end
+
+function M.coloca()
   for i, b in ipairs(buttons) do
-    b.x, b.y, b.w, b.h = 690, 270 + (i - 1) * 124, 500, 104
+    if A.vert then b.x, b.y, b.w, b.h = 40, A.H - 402 + (i - 1) * 128, 680, 116
+    else b.x, b.y, b.w, b.h = 690, 270 + (i - 1) * 124, 500, 104 end
   end
+  if A.vert then
+    -- el tablero llena lo que queda entre el título y los botones; el búho se asoma encima
+    local alto = A.H - 402 - 40 - 370
+    board.sq = math.min(66, math.floor(alto / 8.6))
+    board.x, board.y = 380 - board.sq * 4, 400 + (alto - 8.6 * board.sq) / 2
+  else board.x, board.y, board.sq = 114, 184, 56 end
 end
 
 function M.update(dt) t = t + dt end
 
 function M.draw()
   Arte.fondo("menu", 0.18)
-  Arte.buho(t % 9 < 6 and Arte.CALMA or Arte.IDEA, 338, 212, 214)
+  Arte.buho(t % 9 < 6 and Arte.CALMA or Arte.IDEA, A.vert and 380 or 338, board.y + board.sq / 2, 214)
   board:draw(pos)
-  A.title("Jaque Táctico", 690, 60, 84)
-  A.text("Aprende a ver las jugadas que ganan", 694, 164, 28, { 0.86, 0.87, 0.92 })
+  if A.vert then
+    A.title("Jaque Táctico", 380, 66, 100, "center")
+    A.text("Aprende a ver las jugadas que ganan", 380, 182, 34, { 0.86, 0.87, 0.92 }, "center")
+  else
+    A.title("Jaque Táctico", 690, 60, 84)
+    A.text("Aprende a ver las jugadas que ganan", 694, 164, 28, { 0.86, 0.87, 0.92 })
+  end
   for i, b in ipairs(buttons) do
     local foc = A.mode ~= "touch" and i == focus
     local prim = b.style == "primary"
@@ -57,9 +73,10 @@ function M.draw()
       love.graphics.setColor(1, 1, 1)
       love.graphics.rectangle("line", b.x - 3, b.y - 3, b.w + 6, b.h + 6, 20, 20)
     end
-    A.text(b.label, b.x + 26, b.y + 12, 36, prim and { 0.13, 0.11, 0.05 } or A.col.text)
-    A.text(b.sub, b.x + 26, b.y + 62, 19, prim and { 0.3, 0.22, 0.06 } or { 0.74, 0.78, 0.86 })
+    A.text(b.label, b.x + 26, b.y + 12, A.vert and 42 or 36, prim and { 0.13, 0.11, 0.05 } or A.col.text)
+    A.text(b.sub, b.x + 26, b.y + (A.vert and 68 or 62), A.vert and 25 or 19, prim and { 0.3, 0.22, 0.06 } or { 0.74, 0.78, 0.86 })
   end
+  if A.vert then return end
   local help = "Toca una opción"
   if A.mode == "keys" then help = "Flechas para elegir · Espacio o Intro para entrar"
   elseif A.mode == "pad" then help = "Cruceta para elegir · A para entrar" end

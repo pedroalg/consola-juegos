@@ -217,14 +217,17 @@ local function newGame()
   if G.human == 1 then startHuman() else startAI() end
 end
 
+-- De pie, los ajustes bajan al centro y Empezar y Volver quedan al pie
+local setupY = 0
 local function layoutSetup()
   chips = {}
+  setupY = A.vert and A.H / 2 - 330 or 0
   local function row(r, y, labels, field)
     local w, gap = 190, 14
     local total = #labels * w + (#labels - 1) * gap
-    local x0 = 640 - total / 2
+    local x0 = A.W / 2 - total / 2
     for i, l in ipairs(labels) do
-      chips[#chips + 1] = { x = x0 + (i - 1) * (w + gap), y = y, w = w, h = 60, label = l, row = r, val = i, field = field }
+      chips[#chips + 1] = { x = x0 + (i - 1) * (w + gap), y = y + setupY, w = w, h = 60, label = l, row = r, val = i, field = field }
     end
   end
   row(1, 232, { "Blancas", "Negras" }, "color")
@@ -232,10 +235,15 @@ local function layoutSetup()
   row(3, 472, { "Sí", "No" }, "coach")
   chips[#chips + 1] = { x = 470, y = 580, w = 340, h = 72, label = "Empezar", row = 4, start = true }
   chips[#chips + 1] = { x = 1052, y = 44, w = 160, h = 58, label = "Volver", back = true, action = "b", size = 24 }
+  if A.vert then
+    local e, v = chips[#chips - 1], chips[#chips]
+    e.x, e.y, e.w, e.h, e.size = 30, A.H - 206, 700, 104, 38
+    v.x, v.y, v.w, v.h, v.size = 30, A.H - 86, 700, 74, 32
+  end
 end
 
-function M.enter()
-  board = Bd.new(100, 44, 79)
+function M.coloca()
+  board.x, board.y, board.sq, PX, PY, PW, PH = A.hueco()
   btn = {
     hint = { x = PX + 20, y = 524, w = 206, h = 62, label = "Pista", action = "x", size = 24 },
     undo = { x = PX + 242, y = 524, w = 206, h = 62, label = "Deshacer", action = "l", size = 24 },
@@ -244,9 +252,15 @@ function M.enter()
     keep = { x = PX + 242, y = 440, w = 190, h = 54, label = "Seguir", action = "b", size = 22 },
     pause = { x = PX + PW - 64, y = PY + 12, w = 50, h = 46 },
   }
+  A.pie({ btn.hint, btn.undo, btn.new }, PX, PY, PW)
+  layoutSetup()
+end
+
+function M.enter()
+  board = Bd.new(100, 44, 79)
+  M.coloca()
   G = nil
   setup.row = 4
-  layoutSetup()
 end
 
 function M.update(dt)
@@ -279,12 +293,18 @@ end
 
 local function drawSetup()
   Arte.fondo("menu", 0.45)
-  Arte.panel(290, 168, 700, 390, 26)
-  Arte.buho(Arte.CALMA, 1124, 560, 250)
-  A.title("Partida con entrenador", 112, 34, 52)
-  A.text("Tu color", 640, 192, 26, SUAVE, "center")
-  A.text("Nivel de la máquina", 640, 312, 26, SUAVE, "center")
-  A.text("Avisos del entrenador (tácticas y errores)", 640, 432, 26, SUAVE, "center")
+  local cx = A.W / 2
+  if A.vert then
+    Arte.buho(Arte.CALMA, cx, 168 + setupY + 14, 270)
+    A.title("Partida con entrenador", cx, 110, 58, "center")
+  else
+    Arte.buho(Arte.CALMA, 1124, 560, 250)
+    A.title("Partida con entrenador", 112, 34, 52)
+  end
+  Arte.panel(cx - 350, 168 + setupY, 700, 390, 26)
+  A.text("Tu color", cx, 192 + setupY, 26, SUAVE, "center")
+  A.text("Nivel de la máquina", cx, 312 + setupY, 26, SUAVE, "center")
+  A.text("Avisos del entrenador (tácticas y errores)", cx, 432 + setupY, 26, SUAVE, "center")
   for _, c in ipairs(chips) do
     if c.back then
       A.drawButton(c)
@@ -298,7 +318,7 @@ local function drawSetup()
   local help = ""
   if A.mode == "keys" then help = "Flechas para elegir · Espacio para empezar"
   elseif A.mode == "pad" then help = "Cruceta para elegir · A para empezar" end
-  A.text(help, 640, 668, 20, SUAVE, "center")
+  if not A.vert then A.text(help, 640, 668, 20, SUAVE, "center") end
 end
 
 local function drawPanel()
