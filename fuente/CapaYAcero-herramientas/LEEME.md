@@ -566,3 +566,8 @@ Pedro: «Ve metiendo los nuevos movimientos en los siguientes capítulos» (y qu
 - Capítulo 9 (nivel4.lua): solo los movimientos (no tiene historia, así que solturaP no dibuja piezas allí).
 - cap6, cap7 y cap8: el autómata cede a `soltura.bot` mientras cuelga. cap8.bot: si queda un enemigo de la tanda atrás, vuelve a por él aunque se aleje de la reja (`C.botGate`); antes se quedaba dando vueltas bajo el fuego del marinero.
 - Autómata: capítulos 6, 7 y 9 sin muertes; capítulo 8 entre 0 y 1 muerte en cuatro semillas (igual que antes de los cambios).
+
+## 2.61
+- Espadas trabadas en los capítulos, solo con los jefes de espada: Gil Cordero (cap. 2), Luján (cap. 4), la Serrana (cap. 5) y don Nuño (cap. 8). `startLock` en game.lua: vale si `L.lock` (Sala de armas, como antes) o si el rival lleva `nokill` o `sub='twin'`. Siguen fuera Bracamonte (sin `sub`), Vogel y Blas (alabarda) y Mondragón.
+- Empiezan cuando un golpe del jefe da en la guardia (PARADA mantenida) o cuando chocan los dos aceros; la parada a tiempo sigue siendo parada. La primera vez sale el aviso del cronista.
+- prueba.lua: el autómata acierta el aro si hay forcejeo. `LOCKTEST=1` le hace aguantar en guardia ante el jefe para provocarlo y `LOCKFAIL=1` le hace fallar; imprime `LOCK t=...`. Probado así en los capítulos 2, 4, 5 y 8: todos terminan.

@@ -164,6 +164,8 @@ local function runAct(n)
   for f = 1, 120*420 do
     bot()
     if (G.p.parryT or 0) > 0 then I.parryP = nil end     -- dos pulsaciones seguidas son el golpe de capa
+    if os.getenv('LOCKTEST') then for _, e in ipairs(G.enemies) do if (e.nokill or e.sub == 'twin') and e.kind == 'elite' and e.hp > 0 and e.state ~= 'dead' and e.state ~= 'stun' and math.abs(e.x - G.p.x) < 200 and math.abs(e.y + e.h - G.p.y - G.p.h) < 8 and not G.p.lock and (G.p.lockCD or 0) <= 0 then I.parry = true; I.parryP = false; I.atkP = false; I.atk = false; I.mx = 0; I.jumpP = false; I.jump = false; I.dashP = false; G.p.face = e.x > G.p.x and 1 or -1 end end end   -- prueba de las espadas trabadas: aguanta en guardia ante un jefe
+    if G.p.lock then local p = G.p; local lk = p.lock; I.atkP = math.abs(lk.t - lk.at) < lk.win*0.5 and not (os.getenv('LOCKFAIL') and true); if os.getenv('LOCKFAIL') and lk.t > 0.3 and lk.t < 0.32 then I.atkP = true end; if not LK then LK = 0 end; if lk ~= LKL then LKL = lk; LK = LK + 1; print(string.format('  LOCK t=%.1f con %s x=%d y=%d', G.t, tostring(lk.e.sub), p.x, p.y)) end end
     G.step(1/120, I)
     if G.st == 'scene' then nScenes = (nScenes or 0) + 1; ES.skip() end
     local p = G.p

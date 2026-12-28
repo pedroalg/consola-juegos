@@ -597,7 +597,10 @@ end
 ---------------------------------------------------------------- jugador
 -- empieza un forcejeo (solo donde el nivel lo permite: L.lock)
 local function startLock(p, e)
-  if not L.lock or p.lock or (p.lockCD or 0) > 0 or not p.ground or not e.ground or e.kind ~= 'elite' or not e.sub or e.sub == 'mondragon' or G.noSword then return false end
+  -- En la Sala de armas (L.lock), con cualquier rival de espada con nombre; en los capítulos (2.61), solo con los jefes de espada:
+  -- Gil Cordero, Luján, la Serrana y don Nuño. Fuera quedan Bracamonte (no lleva sub), Vogel y Blas (alabarda) y Mondragón (la caja).
+  if not (L.lock or e.nokill or e.sub == 'twin') then return false end
+  if p.lock or (p.lockCD or 0) > 0 or not p.ground or not e.ground or e.kind ~= 'elite' or not e.sub or e.sub == 'mondragon' or G.noSword then return false end
   if abs((p.y+p.h)-(e.y+e.h)) > 6 then return false end
   local hard = e.boss or e.nokill or e.sub == 'twin'
   local first = not G.lockSeen; G.lockSeen = true                 -- la primera vez el aro va despacio, para verlo venir
@@ -609,6 +612,7 @@ local function startLock(p, e)
   moveX(e, max(-60, min(60, want - e.x)))
   G.finish(p.x+p.w/2+p.face*39, p.y+10, 0.12, 1.24, (hard and 2.1 or 1.2) + (first and 1 or 0))
   E.event('lock', e)
+  if first and not L.lock then E.note('¡Espadas trabadas! Pulsa ESPADA justo cuando el aro se cierre', 4) end
   return true
 end
 
