@@ -6,6 +6,7 @@ L.theme = 'taberna'
 L.kit = 'tb'                   -- las piezas las pinta kit_taberna.lua
 L.heavy = true                 -- golpe fuerte: ESPADA mantenida y soltar
 L.story = 'cap2'
+L.soltura = true              -- movimientos de soltura.lua (2.58): sogas sobre las llamas, caer sobre los matones, tirarlos de las tinajas
 L.outro = 'Continuará en el capítulo 3: El Alcázar duerme'
 L.bossName = 'LOS HERMANOS CORDERO'
 L.width = 15300
@@ -105,6 +106,8 @@ L.waterline = {x0=10800, x1=13000, y=1246}                                      
 L.dark = {{x0=5180, x1=12980}}
 L.lights = {{x=7700, y=930, r=170}, {x=13100, y=1150, r=260}, {x=10860, y=1180, r=150}}
 
+-- sogas que cuelgan de las vigas del techo (y=60), sobre el fuego de la cocina
+L.bars = {{x=680, y=270}, {x=900, y=270}}
 L.hazards = {}
 L.back = {}
 L.props = {}
@@ -147,7 +150,7 @@ local function row(x, y, n, dx, dy) for i = 0, n-1 do L.coins[#L.coins+1] = {x=x
 local function arc(x0, x1, y, hgt, n) for i = 0, n-1 do local t = i/(n-1); L.coins[#L.coins+1] = {x=x0+(x1-x0)*t, y=y-hgt*4*t*(1-t)} end end
 row(685-D, 390, 2, 60); row(1225-D, 390, 2, 60)                    -- sobre las mesas
 row(1600-D, 460, 4, 60)
-row(-285, 390, 2, 60); arc(-170, 90, 400, 50, 4); row(330, 480, 3, 55); row(700, 460, 4, 70)   -- la taberna en llamas
+row(-285, 390, 2, 60); arc(-170, 90, 400, 50, 4); row(330, 480, 3, 55); arc(560, 680, 330, 30, 3); arc(720, 870, 350, 20, 3); arc(930, 1040, 350, 40, 3)   -- la taberna en llamas
 arc(1440, 1680, 380, 50, 4); row(1735, 390, 2, 60)
 row(2430, 70, 1, 0); arc(2480, 2680, -60, 60, 4)               -- del poste al altillo
 row(2820, -280, 5, 70)
@@ -169,6 +172,7 @@ L.hints = {
   {x=1420-D, y=430, id='lamp'},
   {x=-380, y=400, id='fire'},
   {x=200,  y=430, id='crawl'},
+  {x=430, y=430, txt='Salta a la soga para cruzar el fuego: Montiel se agarra solo.\nSALTO para lanzarte a la siguiente'},
   {x=2330, y=430, id='beams'},
   {x=4640, y=1230, id='club'},
   {x=5000, y=1230, id='planks'},

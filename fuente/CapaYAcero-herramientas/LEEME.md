@@ -544,3 +544,10 @@ Pedro dijo «Sí» a llevar los movimientos al capítulo 1 con dos de pelea. `ni
 - Capítulo 1: las tejas sueltas del tramo 3 son ahora dos palos; el andamio q1 de la obra, dos sogas (r1 se ensancha a 200); el andamio q4, una cornisa que acaba sobre los guardias del pozo; las tejas del descenso (tramo 9), tirolina + toldo. Las tejas sueltas quedan solo en c5 y su cartel va allí. La Urraca sigue las rutas nuevas (GUIDE en cap1.lua). Sin usar en el capítulo: viga, tapiz, trepar entre muros.
 - Pelea, solo con `L.soltura` (game.lua): caer sobre un rival desde más de 230 px (`p.apexY`) lo derriba (2 de daño, aturdido, rebote; enlace 'caida'); un golpe a quien está a menos de 64 px del borde real de su apoyo (150 con golpe fuerte) lo tira (`e.shoved`, remate 'edge', patada). No vale con jefes, élite ni alabarderos con tajo ligero.
 - Autómata: `SO.bot` (palos, sogas, cornisa, tirolina, toldos) lo llama cap1.bot; rutas/nivel1.lua sin las plataformas quitadas. Con L.soltura Montiel trepa muros al empujar contra ellos: en lo alto del campanario el autómata vuelve a la tabla. Acaba el capítulo con 4 semillas sin morir (110–125 s).
+
+## 2.58
+Pedro: «Ve metiendo los nuevos movimientos en los siguientes capítulos» (y que se pueden crear imágenes si hace falta, «pero que quede bien»). Se va capítulo a capítulo.
+- escena.lua llama a solturaP (`setup`, `back`, `draw`) en cualquier nivel con `L.soltura`; los capítulos ya no lo llaman. Se pinta después de lo propio del capítulo (por delante del humo).
+- Capítulo 2 (`taberna.lua`): `L.soltura`, dos sogas del techo (y=60, punta a 270) sobre un fuego nuevo en la cocina (FLAMES {560, 1010} en cap2.lua; el matón de la ventana entra más allá). El autómata se suelta si queda colgado del borde de la trampilla.
+- Capítulo 3 (`alcazar.lua`): `L.soltura`, cornisa a y=160 en la galería de los retratos en lugar de la tercera balconada (un salto simple desde el suelo no llega, así no se agarra sin querer) y tapiz del andamio del pintor al suelo.
+- En los dos vale caer sobre un rival y tirarlo de un borde.

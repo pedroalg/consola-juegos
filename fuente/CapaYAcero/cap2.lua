@@ -8,7 +8,7 @@ local rnd = math.random
 
 local M, U, VE, BL, GI = 'MONTIEL', 'LA URRACA', 'VELA', 'BLAS', 'GIL'
 local D = 2600        -- la sala está a la izquierda del origen (taberna.lua)
-local FLAMES = {{-170, 60}, {1430, 1680}}      -- fuego en el suelo de la taberna: se salta
+local FLAMES = {{-170, 60}, {560, 1010}, {1430, 1680}}      -- fuego en el suelo de la taberna: se salta
 local function say(who, txt) return {who=who, txt=txt} end
 
 ---------------------------------------------------------------- nombres escondidos
@@ -89,8 +89,8 @@ C.triggers = {
   end},
   {id='cocina', x0=-440, x1=200, y0=380, y1=510, say={{U, '¡Por la cocina! ¡Salta las llamas!'}}},
   {id='humo', x0=80, x1=300, y0=490, y1=510, say={{U, 'El humo está arriba. ¡Agáchate!'}}},
-  {id='ventana', x0=560, x1=1200, y0=490, y1=510, fn=function(G, E)
-    enter(G, THUG, 1060, 500, 'fuego', 480, 1230); C.spawnQ2 = 1.3
+  {id='ventana', x0=440, x1=1200, y0=490, y1=510, fn=function(G, E)
+    enter(G, THUG, 1130, 500, 'fuego', 1050, 1230); C.spawnQ2 = 1.3
     E.say(U, '¡Entran por la ventana!')
   end},
   {id='sube', x0=2140, x1=2400, y0=380, y1=510, fn=function(G, E) E.setGoal('Sube al altillo', {x=2900, y=-300}, 'Altillo') end},
@@ -275,7 +275,7 @@ function C.update(G, E, dt)
   -- el fuego: avanza por detrás (si te alcanza, quema y te empuja) y hay llamas fijas que se saltan
   if C.spawnQ2 then
     C.spawnQ2 = C.spawnQ2 - dt
-    if C.spawnQ2 <= 0 then C.spawnQ2 = nil; enter(G, THUG, 1060, 500, 'fuego', 480, 1230) end
+    if C.spawnQ2 <= 0 then C.spawnQ2 = nil; enter(G, THUG, 1130, 500, 'fuego', 1050, 1230) end
   end
   if C.front then
     C.front = min(2040, C.front + 62*dt)
@@ -415,6 +415,8 @@ local function climbTo(G, I, face, dir)    -- toma carrerilla, salta dos veces a
 end
 function C.bot(G, I)
   local p = G.p
+  if p.bar or p.barLast then return require('soltura').bot(G, I) end
+  if G.flags.trampilla and p.hang and p.x > 2960 and p.x < 3140 then I.mx = -p.hang.d; I.down = true; I.jump = false; return true end   -- colgado del borde de la trampilla: se suelta
   local pcx, feet = p.x + p.w/2, p.y + p.h
   if p.dead then return false end
   local near

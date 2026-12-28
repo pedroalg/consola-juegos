@@ -82,7 +82,6 @@ C.scenes = {
 }
 
 -- quién dice cada frase suelta, para ponerle el bocadillo encima
-local SP = require 'solturaP'
 function C.who(G, E, who)
   local p = G.p
   if who == M then return p end
@@ -185,7 +184,6 @@ function C.allNames(G, E, now)
   if now then S.play('fanfare', 0.4, 1.2); E.note('Los cuatro nombres. Ganas una cruz más.', 5) end
 end
 function C.setup(G, E)
-  SP.setup()
   G.night = false; G.memo = 0; E.goal = nil
   C.urraca = E.npc('urraca', 8790, 380, 'sit', -1)
   C.urraca2 = E.npc('urraca', 11760, -380, 'idle', -1); C.urraca2.hidden = true   -- la guía de la huida
@@ -390,7 +388,6 @@ end
 local WOOD = {0.36, 0.26, 0.17, 1}
 function C.draw(G, E, t, A, x0, x1)
   local lg = love.graphics
-  SP.draw(G, x0, x1)
   -- corredores de la corrala, con vecinos y velas
   if x1 > 13950 and x0 < 14760 then
     for row = 0, 1 do
@@ -526,7 +523,6 @@ end
 
 -- la lejanía: tras la campana, la ciudad despierta (ventanas que se encienden, rondas con antorchas, hogueras en las torres)
 function C.back(G, E, t, A)
-  SP.back(G)
   if not G.night then return end
   local lg = love.graphics
   local W, cam = G.W, G.cam

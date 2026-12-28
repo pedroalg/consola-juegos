@@ -243,7 +243,7 @@ end
 
 
 ---------------------------------------------------------------- autómata de pruebas
-function C.bot(G, I) return false end
+function C.bot(G, I) return require('soltura').bot(G, I) end
 
 ---------------------------------------------------------------- dibujo propio del capítulo
 -- Paredes de fondo pintadas de cada estancia y su decorado (detrás de los personajes).

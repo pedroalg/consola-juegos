@@ -6,6 +6,7 @@
 local L = {}
 L.theme = 'alcazar'
 L.story = 'cap3'
+L.soltura = true              -- movimientos de soltura.lua (2.58): cornisa sobre la ronda, tapiz del obrador, caer sobre un centinela
 L.heavy = true                 -- golpe fuerte (capítulo 2)
 L.stealth = true               -- centinelas de ronda (watch) y velas que se apagan
 L.outro = 'Continuará en el capítulo 4: La tarasca'
@@ -32,7 +33,7 @@ L.solids = {
   -- 2. galería de los retratos: por el suelo, de sombra en sombra; o por las cornisas, donde no miran
   {x=-3720, y=340, w=420, h=18, kind='ledge', oneway=true},
   {x=-3180, y=200, w=220, h=18, kind='ledge', oneway=true, name='cornisa'},   -- la más alta: primer nombre
-  {x=-2860, y=340, w=420, h=18, kind='ledge', oneway=true},
+  -- (aquí hay ahora una cornisa de la que se cuelga: L.cornisas)
   {x=-2160, y=340, w=420, h=18, kind='ledge', oneway=true},
   {x=-1540, y=-80, w=80, h=480, kind='pwall'},
   -- 3. el obrador del pintor: la tarima donde se posa y, arriba, el andamio de los lienzos
@@ -80,6 +81,9 @@ L.solids = {
   {x=11500, y=400, w=40, h=120, kind='gate', zone='hu2', name='g_hu2'},
   {x=12000, y=-900, w=300, h=2400, kind='pwall'},
 }
+
+L.cornisas = {{-2900, -2420, 160}}                        -- sobre la ronda de la galería
+L.tapices = {{x=-245, y=190, w=110, h=330}}              -- del andamio del pintor al suelo
 
 L.hazards = {
   {x=3350, y=496, w=900, h=24},
@@ -164,7 +168,7 @@ L.door = {x=11800, y=520}
 L.coins = {}
 local function row(x, y, n, dx, dy) for i = 0, n-1 do L.coins[#L.coins+1] = {x=x+i*dx, y=y+i*(dy or 0)} end end
 row(300-D, 480, 3, 60); row(-5200, 480, 4, 70); row(-4500, 480, 3, 70)
-row(-3680, 300, 5, 80); row(-3150, 160, 3, 70); row(-2820, 300, 5, 80); row(-2120, 300, 5, 80); row(-3300, 480, 3, 70); row(-2400, 480, 3, 70)
+row(-3680, 300, 5, 80); row(-3150, 160, 3, 70); row(-2840, 215, 6, 76); row(-2120, 300, 5, 80); row(-3300, 480, 3, 70); row(-2400, 480, 3, 70)
 row(-1300, 480, 4, 70); row(-610, 300, 2, 60); row(-390, 170, 2, 60)
 row(6800, 50, 2, 60); row(7500, 180, 4, 70); row(8350, 250, 2, 60); row(8550, 320, 2, 60); row(8750, 400, 2, 60); row(9000, 480, 5, 70); row(10160, 480, 2, 60); row(10440, 480, 2, 60); row(10880, 300, 4, 60); row(11600, 480, 3, 60)
 row(300, 480, 3, 60)
@@ -179,6 +183,8 @@ L.hints = {
   {x=-5700, y=340, txt='Los centinelas solo ven por delante: de lejos, si estás junto a una vela encendida;\nde cerca, lo que alumbra su farol'},
   {x=-5300, y=340, txt='Un tajo apaga la vela. Por la espalda, un golpe los deja sin sentido'},
   {x=-3850, y=340, txt='Por las cornisas no miran'},
+  {x=-3200, y=60, txt='Salta a la cornisa de piedra: Montiel la cruza colgado, por encima de la ronda.\nSi te sueltas sobre un centinela, lo derribas'},
+  {x=-460, y=80, txt='Déjate caer por el tapiz: Montiel clava el acero y baja rasgándolo'},
   {x=330,  y=340, txt='Busca la palanca que abre cada reja'},
   {x=1010, y=180, txt='Las palancas se accionan de un tajo'},
   {x=1880, y=380, txt='El alabardero llega lejos y no se arredra:\npárale el golpe o búscale la espalda'},

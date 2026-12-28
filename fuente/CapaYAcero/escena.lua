@@ -47,6 +47,7 @@ function E.load()
   E.names = {}
   if E.story then
     for _, n in ipairs(E.story.names or {}) do E.names[#E.names+1] = n end
+    if G.L.soltura then require('solturaP').setup() end
     if E.story.setup then E.story.setup(G, E) end
   end
 end
@@ -479,6 +480,7 @@ end
 -- detrás de todo el decorado (dentro de la cámara): la lejanía
 function E.drawBack(g, t, A)
   lg = love.graphics
+  if g.L.soltura then require('solturaP').back(g) end              -- casas de cuya fachada salen los palos
   if E.story and E.story.back then E.story.back(g, E, t, A) end
 end
 
@@ -487,6 +489,7 @@ function E.drawWorld(g, t, A, x0, x1)
   lg = love.graphics
   if not E.story then return end
   if E.story.draw then E.story.draw(g, E, t, A, x0, x1) end
+  if g.L.soltura then require('solturaP').draw(g, x0, x1) end      -- sogas, palos, tirolina, toldos, cornisas y tapices (por delante del humo y de lo que pinte el capítulo)
   for _, nm in ipairs(E.names) do
     if not E.found[nm.id] and nm.x > x0 and nm.x < x1 then
       local y = nm.y + sin(t*2.4 + nm.x)*5

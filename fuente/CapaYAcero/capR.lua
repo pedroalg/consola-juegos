@@ -24,7 +24,6 @@ C.on = {
   end,
 }
 function C.setup(G, E)
-  require('solturaP').setup()
   G.night = false; G.dusk = nil
   C.t, C.run, C.done, C.backT, C.best, C.n, C.showT, C.dir = 0, false, false, nil, 0, 0, 0, nil
 end
@@ -89,8 +88,6 @@ function C.bot(G, I)
   return true
 end
 
-local SP = require 'solturaP'
-function C.back(G, E, t, A) SP.back(G) end
 
 local function outlined(font, txt, x, y, w, r, g, b, a)
   local lg = love.graphics
@@ -100,7 +97,6 @@ end
 
 function C.draw(G, E, t, A, x0, x1)
   local lg = love.graphics
-  SP.draw(G, x0, x1)
   local p = G.p
   local x, y = p.x+p.w/2, p.y-50
   if C.run or C.done then outlined(A.fSmall, clock(C.t), x-100, y-26, 200, 1, 0.93, 0.82, 0.85) end
