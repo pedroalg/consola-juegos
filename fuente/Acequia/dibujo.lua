@@ -8,7 +8,8 @@ D.COL = { { .33, .62, .95 }, { .96, .60, .26 } }          -- jugador 1 y 2
 local AGUA = { .30, .72, .93 }
 
 local fuentes = {}
-local function letra(t) local k = max(6, floor(t * D.esc + .5)); if not fuentes[k] then fuentes[k] = g.newFont('font/baloo2-bold.ttf', k) end; return fuentes[k], t / k end
+-- en píxeles de verdad: LÖVE redondea el hueco entre letras a unidades enteras, y en letra pequeña salen descolocadas
+local function letra(t) local k = max(6, floor(t * D.esc * g.getDPIScale() + .5)); if not fuentes[k] then fuentes[k] = g.newFont('font/baloo2-bold.ttf', k, 'normal', 1) end; return fuentes[k], t / k end
 function D.ancho(s, t) local f, e = letra(t); return f:getWidth(s) * e end
 function D.texto(s, x, y, t, al, c, a)                      -- y es el centro
   s = tostring(s); local f, e = letra(t); g.setFont(f); c = c or { .95, .95, .92 }; g.setColor(c[1], c[2], c[3], a or 1)
@@ -16,6 +17,11 @@ function D.texto(s, x, y, t, al, c, a)                      -- y es el centro
   g.setColor(.1, .05, 0, .6 * (a or 1)); g.print(s, x + t * .045, y + t * .07, 0, e, e); g.setColor(c[1], c[2], c[3], a or 1); g.print(s, x, y, 0, e, e)
 end
 
+function D.parrafo(s, x, y, w, t, c, a, al)       -- texto en varias líneas; y es el borde de arriba; devuelve el alto
+  local f, e = letra(t); g.setFont(f); c = c or { .95, .95, .92 }; local _, l = f:getWrap(s, w / e)
+  g.setColor(.1, .05, 0, .6 * (a or 1)); g.printf(s, x + t * .045, y + t * .07, w / e, al or 'center', 0, e); g.setColor(c[1], c[2], c[3], a or 1); g.printf(s, x, y, w / e, al or 'center', 0, e)
+  return #l * f:getHeight() * e
+end
 function D.rotulo(s, x, y, t)                   -- título con reborde
   local f, e = letra(t); g.setFont(f); y = y - f:getHeight() * e / 2; g.setColor(.09, .27, .36); for i = 0, 15 do local a = i * pi / 8; g.print(s, x + cos(a) * t * .07, y + sin(a) * t * .07, 0, e, e) end
   g.print(s, x, y + t * .13, 0, e, e); g.setColor(1, .97, .86); g.print(s, x, y, 0, e, e)
