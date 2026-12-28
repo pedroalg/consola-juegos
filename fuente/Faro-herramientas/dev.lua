@@ -1,4 +1,4 @@
--- Pruebas dentro del juego (no va en el .love). GZ = fotos | juega | red | cover. Lo lanza probar.sh.
+-- Pruebas dentro del juego (no va en el .love). GZ = fotos | juega | red. Lo lanza probar.sh.
 local M, J, R = require "motor", require "juego", require "red"
 local GZ, SAL = os.getenv "GZ", os.getenv "SAL" or "/tmp/faro"
 local W, H = 1280, 720
@@ -30,24 +30,6 @@ local tecla = function(k) love.keypressed(k) end
 
 local pruebas = {}
 
--- La carátula: el faro reparte luz blanca con el prisma. Lo de abajo lo tapa el nombre del cartucho.
-function pruebas.cover()
-  local D, g = require "dibujo", love.graphics
-  local demo = { t = .3, cambio = -9, haz = {}, avisos = {}, hecho = true }
-  demo.n = M.crea { w = 5, h = 5, { "faro", 3, 4, o = 3, c = 7, fija = true }, { "prisma", 3, 3, o = 1 }, { "espejo", 1, 3, o = 1 },
-    { "espejo", 5, 3, o = 0 }, { "barco", 1, 1, c = 1 }, { "barco", 3, 1, c = 2 }, { "barco", 5, 1, c = 4 } }
-  demo.n.piezas[4].y = 3
-  demo.idx = M.indice(demo.n)
-  for _, p in ipairs(demo.n.piezas) do p.ang, p.meta, p.golpe = p.o, p.o, 0 end
-  demo.entra, demo.sale, demo.luz, demo.dist = M.luz(demo.n, demo.idx)
-  for _ = 1, 40 do J.actualiza(1 / 60, demo) end
-  local cv = g.newCanvas(512, 512, { dpiscale = 1, msaa = 4 })
-  g.setCanvas { cv, stencil = true }; g.clear(.1, .1, .105); g.origin(); g.translate(256, 0); g.scale(.86); g.translate(-590, -80)
-  D.tablero(demo, { cursores = {} })
-  g.setCanvas()
-  local f = io.open(SAL .. "/cover.png", "wb"); f:write(cv:newImageData():encode "png":getString()); f:close()
-end
-
 function pruebas.fotos()
   local T = os.getenv "TACTIL"
   espera(.8); if T then toque(1200, 700) end
@@ -63,7 +45,7 @@ function pruebas.fotos()
     resuelve(2); if not T then tecla "right" end
     A_haz "pista"; espera(.7); foto(("n%02d"):format(n)); resuelve(); espera(1.3); foto(("n%02d-fin"):format(n))
   end
-  toque(1184, 100); tecla "escape"; espera(.1); foto "x"
+  A_titulo(); toque(300, 420); espera(.2); foto "mapa-dobles"; A_haz("nivel", 9); if not T then tecla "right" end; espera(.8); foto "dobles"
 end
 
 -- Juega los 36 niveles con el dedo, y comprueba deshacer, pista, reiniciar, teclas, mando y guardado

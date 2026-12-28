@@ -148,9 +148,7 @@ end
 
 local function hacia(v, m, f) return v + (m - v) * f end
 
--- Sin `otro` mueve la partida; la portada le pasa su propio tablero.
-function J.actualiza(dt, otro)
-  local J = otro or J
+function J.actualiza(dt)
   J.t = J.t + dt
   for _, p in ipairs(J.n.piezas) do
     p.ang = hacia(p.ang, p.meta, 1 - math.exp(-18 * dt))
