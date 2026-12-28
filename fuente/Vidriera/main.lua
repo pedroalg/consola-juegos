@@ -60,10 +60,31 @@ local function refreshMusic()
 end
 
 -- ---------------------------------------------------------------- pantalla
-local function layout()
+-- Con el aparato de pie, los menus usan un lienzo estrecho (MW de ancho) y el tablero sube
+-- y crece hasta llenar el ancho, para dejar abajo los botones tactiles.
+local vert, MW = false, W
+local function view(menu)
   local w, h = lg.getDimensions()
-  scale = math.min(w / W, h / H)
-  ox, oy = (w - W * scale) / 2, (h - H * scale) / 2
+  vert = h > w * 1.15
+  MW = vert and 480 or W
+  if not vert then
+    scale = math.min(w / W, h / H)
+    ox, oy = (w - W * scale) / 2, (h - H * scale) / 2
+    return
+  end
+  local ax, ay, aw, ah = love.window.getSafeArea()
+  if menu then
+    scale = math.min(aw / MW, ah / 780, 1.35)
+    ox, oy = ax + (aw - MW * scale) / 2, ay + (ah - 760 * scale) * 0.35
+  else
+    local u = math.min(math.min(w, h) / 100, 4.2)
+    scale = math.min(aw / (BW + 436), (ah - 50 - 48 * u) / H)
+    ox, oy = ax + (aw - W * scale) / 2, ay + 50
+  end
+end
+
+local function layout()
+  view(true)
   local dpi = math.max(1, scale * lg.getDPIScale())
   -- s y l: rotulos goticos; m y n: Baloo, porque las cifras de la gotica se leen mal
   local fell, baloo = "font/IMFeENrm28P.ttf", "font/baloo2-bold.ttf"
@@ -179,6 +200,9 @@ local function menuItems()
 end
 
 local ITEM_W, ITEM_H, ITEM_GAP = 336, 54, 9
+local function itemSize()
+  if vert then ITEM_W, ITEM_H, ITEM_GAP = 400, 62, 12 else ITEM_W, ITEM_H, ITEM_GAP = 336, 54, 9 end
+end
 
 local function menuAct(action)
   local items = menuItems()
@@ -202,12 +226,13 @@ local function menuTap(x, y)
   local items, top = menuItems()
   if not items or (state == "fin" and overT < 0.7) then return end
   menuSel = math.min(menuSel, #items)
+  view(true) itemSize()
   local lx, ly = (x - ox) / scale, (y - oy) / scale
   for i, it in ipairs(items) do
     local iy = top + (i - 1) * (ITEM_H + ITEM_GAP)
-    if math.abs(lx - W / 2) <= ITEM_W / 2 and ly >= iy and ly <= iy + ITEM_H then
+    if math.abs(lx - MW / 2) <= ITEM_W / 2 and ly >= iy and ly <= iy + ITEM_H then
       menuSel = i
-      if it[3] and lx < W / 2 then it[3](-1) play("menu", 0.4) else menuAct("a") end
+      if it[3] and lx < MW / 2 then it[3](-1) play("menu", 0.4) else menuAct("a") end
       return
     end
   end
@@ -396,10 +421,11 @@ function love.mousemoved(x, y, _, _, istouch)
   if istouch then return end
   local items, top = menuItems()
   if not items then return end
+  view(true) itemSize()
   local lx, ly = (x - ox) / scale, (y - oy) / scale
   for i = 1, #items do
     local iy = top + (i - 1) * (ITEM_H + ITEM_GAP)
-    if math.abs(lx - W / 2) <= ITEM_W / 2 and ly >= iy and ly <= iy + ITEM_H then menuSel = i end
+    if math.abs(lx - MW / 2) <= ITEM_W / 2 and ly >= iy and ly <= iy + ITEM_H then menuSel = i end
   end
 end
 
@@ -716,9 +742,10 @@ end
 local function drawMenu()
   local items, top = menuItems()
   if not items then return end
+  itemSize()
   menuSel = math.min(menuSel, #items)
   for i, it in ipairs(items) do
-    local x, y = W / 2 - ITEM_W / 2, top + (i - 1) * (ITEM_H + ITEM_GAP)
+    local x, y = MW / 2 - ITEM_W / 2, top + (i - 1) * (ITEM_H + ITEM_GAP)
     local sel = i == menuSel
     if sel then lg.setColor(0.90, 0.64, 0.20, 0.97) else lg.setColor(0.05, 0.045, 0.12, 0.90) end
     lg.rectangle("fill", x + 2, y + 2, ITEM_W - 4, ITEM_H - 4)
@@ -795,19 +822,33 @@ function love.draw()
   else A.rose(w / 2, h / 2, math.max(w * 0.47, h * 0.62), lit, clock, glory) end
 
   lg.push()
+  view(title)
   lg.translate(ox, oy)
   lg.scale(scale)
+  local W = title and MW or W
   if title then
     local iw, _ = A.logo:getDimensions()
-    local lw = 760
+    local lw = vert and 456 or 760
+    local ly = vert and 84 or 34
     lg.setColor(1, 1, 1)
-    lg.draw(A.logo, W / 2 - lw / 2, 34, 0, lw / iw)
+    lg.draw(A.logo, W / 2 - lw / 2, ly, 0, lw / iw)
     lg.setBlendMode("add")
     lg.setColor(1, 1, 1, 0.12 + 0.10 * math.sin(clock * 1.6))
-    lg.draw(A.logo, W / 2 - lw / 2, 34, 0, lw / iw)
+    lg.draw(A.logo, W / 2 - lw / 2, ly, 0, lw / iw)
     lg.setBlendMode("alpha")
     local function line(t, y, r, g, b) text(t, "m", 0, y, W, "center", r or 0.92, g or 0.90, b or 0.98) end
+    local below = 0 -- de pie, los textos largos ocupan varias lineas y se van apilando
     local function small(t, y)
+      if vert then
+        y = math.max(y, below)
+        local _, ls = fonts.s:getWrap(t, W - 60)
+        local th = #ls * fonts.s:getHeight()
+        lg.setColor(0.03, 0.03, 0.08, 0.6)
+        lg.rectangle("fill", 14, y, W - 28, th + 12, 8)
+        text(t, "s", 30, y + 6, W - 60, "center", 0.92, 0.90, 0.98)
+        below = y + th + 20
+        return
+      end
       local tw = fonts.s:getWidth(t) + 40
       lg.setColor(0.03, 0.03, 0.08, 0.55)
       lg.rectangle("fill", (W - tw) / 2, y - 3, tw, 30, 6)
@@ -816,24 +857,25 @@ function love.draw()
     if state == "titulo" then
       line("Completa filas de cristal para romperlas", 232)
       line("Récord  " .. fmt(best.score) .. (bestDuo.score > 0 and "   ·   A dobles  " .. fmt(bestDuo.score) or ""), 268, 0.98, 0.82, 0.30)
-      if N.other then line("¡Tu pareja te espera! Elige A dobles", 646, 0.98, 0.82, 0.30)
+      if N.other then line("¡Tu pareja te espera! Elige A dobles", vert and 694 or 646, 0.98, 0.82, 0.30)
       else
         small(touchMode and "Toca Jugar para empezar" or
-          "Pulsa Intro o A   ·   Mover: flechas   ·   Girar: espacio   ·   Soltar: arriba   ·   Guardar: C", 648)
+          "Pulsa Intro o A   ·   Mover: flechas   ·   Girar: espacio   ·   Soltar: arriba   ·   Guardar: C", vert and 696 or 648)
       end
     elseif state == "dobles" then
       line("Un solo tablero, una pieza cada uno", 232)
       line("y una reserva común para pasaros piezas", 264)
-      if N.ready() then line(N.other and "¡Tu pareja te espera!" or "Las dos consolas están conectadas", 522, 0.98, 0.82, 0.30)
+      if N.ready() then line(N.other and "¡Tu pareja te espera!" or "Las dos consolas están conectadas", vert and 546 or 522, 0.98, 0.82, 0.30)
       elseif not N.available or N.why() == "sin conexion" then
         small("Entre dos consolas: conectadlas en los cartuchos, con el botón de las dos personas", 526)
       elseif N.why() == "otra version" then small("La otra consola tiene otra versión de Vidriera: pulsad Actualizar en las dos", 526)
       else small("Falta que la otra consola abra Vidriera", 526) end
+      if vert then below = 582 end
       local pads = #gamepads()
       small(pads >= 2 and "En este aparato: un mando para cada uno"
         or pads == 1 and "En este aparato: uno con el mando y el otro con la pantalla o el teclado"
         or "En este aparato: uno con WASD o la pantalla y el otro con las flechas, o conectad un mando", 560)
-      if pads == 0 then small("Teclado   ·   Uno: girar espacio, guardar C   ·   Otro: girar Intro, guardar Mayúsculas derecha", 590) end
+      if pads == 0 and not (vert and touchMode) then small("Teclado   ·   Uno: girar espacio, guardar C   ·   Otro: girar Intro, guardar Mayúsculas derecha", 590) end
     else
       line(N.ready() and "Esperando a tu pareja…" or "Se ha perdido la conexión", 250, 0.98, 0.82, 0.30)
       small("En la otra consola: A dobles y después Entre dos consolas", 300)
@@ -861,6 +903,13 @@ function love.draw()
       lg.rectangle("fill", BX, BY, BW, BH)
     end
     if state == "pausa" or state == "fin" then
+      local BX, BY, BW, BH, W = BX, BY, BW, BH, W
+      if vert then
+        lg.pop() lg.push()
+        view(true)
+        lg.translate(ox, oy) lg.scale(scale)
+        BX, BY, BW, BH, W = -ox / scale, -oy / scale, w / scale, h / scale, MW
+      end
       -- en pausa el tablero se tapa del todo
       lg.setColor(0.03, 0.03, 0.08, state == "pausa" and 0.97 or 0.74)
       lg.rectangle("fill", BX, BY, BW, BH)
