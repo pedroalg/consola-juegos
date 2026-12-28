@@ -605,3 +605,6 @@ Capítulo 12 «La cuenta de don Fadrique» en borrador jugable (`valdehierro.lua
 - Marqués (`sub='marques'`): a 10 y a 5 de vida apaga un candelero (`CANDLES`, `C.lights`); a oscuras lo delata el brillo de la espada.
 - Provisional: el marqués usa la figura de Gil con rótulo. Falta el epílogo «Cuarenta y tres» (sin nivel ni jefe).
 - Nombres: 43 en total entre los doce capítulos. Autómata: los doce terminan; el 12 en unos 80 s (corre sin esconderse).
+
+## 2.66
+Capítulo 12: corregido el motivo del marqués según la Biblia (vende la flota para acabar con la guerra, no por la deuda) y que fue él quien negó el socorro.

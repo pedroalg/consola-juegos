@@ -23,7 +23,7 @@ C.scenes = {
   },
   final = {
     say(FA, 'Ahí están las cuentas. Si las publicáis, nadie volverá a prestarle al rey.'),
-    say(M, 'Vendisteis una flota. Y antes, a mis cuarenta y tres hombres.'),
+    say(M, 'Vos negasteis el socorro en Santa Brígida. Murieron cuarenta y tres hombres.'),
     say(BR, 'Marqués, venís conmigo. Y vos también, capitán.'),
     say(M, 'Lo sé. No voy a correr.'),
     say(U, '¡Pero si has ganado!'),
@@ -82,7 +82,7 @@ C.triggers = {
   end},
   {id='duelo', x0=14200, x1=14700, y0=210, y1=230, fn=function(G, E)
     C.duel = true
-    E.q = {}; E.say{{FA, 'Dos millones en plata valía esa flota, capitán. Con eso pagué la deuda del rey.'}, {M, 'Y vuestra casa.'}, {FA, 'Haced la cuenta. A mí también me salió mal.'}}
+    E.q = {}; E.say{{FA, 'Cada flota paga otro año de guerra, capitán. Y cada año mueren quince mil hombres.'}, {M, 'Y por eso la vendisteis.'}, {FA, 'No hundí una flota. Hundí una guerra.'}}
     E.setGoal('Vence al marqués: solo se le hiere tras pararle la espada')
   end},
 }
