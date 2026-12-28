@@ -273,9 +273,31 @@ local STANCE = {
   sailor  = {lean=0.1, feet=1.2, stride=1.15, sway=1},
 }
 
+-- Carácter de cada enemigo según lo que lleva en la mano: cómo ataca, cómo anda y cómo provoca.
+--   esgrima: espada; alterna tajo, revés y estocada.   bruto: garrote, porra o cuchillo grande; golpes pesados con todo el cuerpo.
+--   asta: alabarda; estocada larga a dos manos y hachazo.
+local BRUTO = {thug=1, club=1, preso=1, preso2=1, portero=1, bandolero=1, bandolero2=1, mondragon=1, contra=1, blas=1}
+local function styleOf(e)
+  if BRUTO[e.skin or ''] or e.sub == 'thug' or e.sub == 'club' then return 'bruto' end
+  if e.kind == 'halberd' then return 'asta' end
+  if e.kind == 'elite' or e.kind == 'guard' then return 'esgrima' end
+  return e.kind
+end
+local WALK = {
+  esgrima = {bend=-0.05, toe=0.6, tw=0.7},              -- pecho fuera, pisa de talón
+  bruto   = {bend=0.14, toe=0.2, tw=1.3, sway=1.6, lean=0.1, bob=1.6},   -- cargado de hombros, se balancea
+  asta    = {bend=0.03, toe=0.3, tw=0.5, bob=1.5},      -- pesado
+  monk    = {bend=0.06, toe=0.15, tw=0.3, bob=0.4},     -- se desliza
+  sailor  = {bend=0.05, toe=0.5, tw=1.0},
+  archer  = {bend=0, toe=0.5, tw=0.7},
+}
+
 local function enemyPose(e, P, t)
   local st, kind = e.state, e.kind
   local S = STANCE[kind] or STANCE.guard
+  local style = styleOf(e)
+  local Wk = WALK[style] or WALK.archer
+  local var = (e.atkN or 0) % 3
   local startle = (e.alert or 0) > 0.3 and (st == 'chase' or st == 'aim' or st == 'patrol')
   if e.npc then
     -- personajes que no pelean: sentados, heridos, a la carrera
@@ -347,18 +369,20 @@ local function enemyPose(e, P, t)
     end
   elseif st == 'hurt' then
     if (e.hurtDir or 0) == e.face then  -- le dan por la espalda: trastabilla hacia delante
-      set(P, {lean=0.5, head=0.3, armA=0.6, swA=1.2, f1x=20, f1y=-2, f2x=2, f2y=-8, ox=16, oy=-54, rate=45, tw=0.6})
+      set(P, {bend=0.3, f1a=0.3, lean=0.5, head=0.3, armA=0.6, swA=1.2, f1x=20, f1y=-2, f2x=2, f2y=-8, ox=16, oy=-54, rate=45, tw=0.6})
     else
-      set(P, {lean=-0.35, head=-0.3, armA=-0.7, swA=-1.1, f1x=17, f1y=-10, f2x=-12, ox=-20, oy=-76, rate=45, tw=-0.6})
+      -- el golpe lo arquea: pecho atrás, un pie se le va del suelo y bracea para no caer
+      local w = sin(e.t*30)
+      set(P, {bend=-0.45, f1a=-0.6, f2a=0.2, lean=-0.35, head=-0.3, armA=-0.7 + w*0.25, swA=-1.1 + w*0.3, f1x=17, f1y=-10, f2x=-12, ox=-20 - w*6, oy=-76 + w*8, rate=45, tw=-0.6})
     end
   elseif st == 'stun' then
     -- guardia rota: rodilla en tierra, el arma se le va atrás
     local w = sin(t*9)*0.05
-    set(P, {hy=-33, lean=0.12 + w, head=0.45, f1x=14, f1y=0, f2x=-20, f2y=0, armA=2.5 + w, swA=2.9, armL=22, ox=10, oy=-22, stars=true, rate=22, tw=-0.8})
+    set(P, {bend=0.3 + sin(t*3)*0.08, f2a=0.7, hy=-33, lean=0.12 + w, head=0.45 + sin(t*3)*0.12, f1x=14, f1y=0, f2x=-20, f2y=0, armA=2.5 + w, swA=2.9, armL=22, ox=10, oy=-22, stars=true, rate=22, tw=-0.8})
   elseif st == 'block' then
-    set(P, {lean=-0.1, armA=-0.35, swA=-1.45, armL=22, f1x=15, f2x=-14, hy=-47, guard=true, rate=55, tw=-0.5})
+    set(P, {bend=-0.16, f1a=-0.2, lean=-0.1, armA=-0.35, swA=-1.45, armL=22, f1x=15, f2x=-14, hy=-47, guard=true, rate=55, tw=-0.5})
   elseif st == 'feint' then
-    set(P, {lean=-0.06, armA=1.7, swA=1.3, armL=21, f1x=14, f2x=-14, hy=-48, rate=40, tw=0.4})
+    set(P, {bend=0.12, f2a=0.3, lean=-0.06, armA=1.7, swA=1.3, armL=21, f1x=14, f2x=-14, hy=-48, rate=40, tw=0.4})
   elseif kind == 'sailor' and (st == 'aim' or st == 'reload') then
     if st == 'aim' then
       local k = min(1, e.t/0.6)
@@ -381,27 +405,73 @@ local function enemyPose(e, P, t)
     set(P, {lean=thr and 0.3 or -0.22*k, armA=0.5, swA=-0.3, armL=22, f1x=16, f2x=-16, hy=-47, ox=thr and 34 or -24*k, oy=thr and -62 or -70 - 26*k, rate=thr and 70 or 40, tw=thr and 0.8 or -0.8*k})
   elseif st == 'windup' then
     local k = min(1, e.t/(e.wind or 0.5))
-    set(P, {lean=-0.12*k, armA=-2.0*k, swA=0.2 - 2.7*k + sin(t*40)*0.03, armL=25, f1x=16, f2x=-16-4*k, hy=-48, glint=k, cold=e.feint, rate=40, tw=-k, hx=-4*k})
+    local sh = sin(t*40)*0.03
+    if style == 'bruto' then
+      if var == 1 then   -- barrido de lado: se retuerce entero y lleva el arma atrás
+        set(P, {lean=-0.1*k, bend=-0.2*k, armA=2.7*k, swA=2.9*k + sh, armL=24, f1x=18, f2x=-16, hy=-46, tw=-1.4*k, head=0.1, two=true})
+      else               -- mazazo: el arma arriba y atrás, el cuerpo arqueado y de puntillas
+        set(P, {lean=-0.2*k, bend=-0.5*k, armA=-2.3*k, swA=-2.9*k + sh, armL=26, f1x=17, f2x=-18 - 5*k, f1a=-0.3*k, f2a=0.4*k, hy=-49, sq=0.06*k, tw=-k, hx=-6*k, head=-0.2*k, two=true})
+      end
+    elseif style == 'asta' and var ~= 1 then
+      -- estocada de alabarda: recoge el asta a la cadera con las dos manos y carga el peso atrás
+      set(P, {lean=-0.22*k, bend=-0.18*k, armA=0.5 + 0.9*k, swA=0.02 + sh, armL=24 - 12*k, f1x=14, f2x=-20 - 4*k, f2a=0.3*k, hy=-45, tw=-k, hx=-7*k, two=true})
+    elseif style == 'esgrima' and var == 1 then
+      -- revés: la hoja cruza al otro hombro
+      set(P, {lean=-0.06*k, bend=-0.3*k, armA=2.2*k, swA=2.5*k + sh, armL=20, f1x=17, f2x=-15, hy=-47, tw=-1.5*k, head=0.1*k})
+    elseif style == 'esgrima' and var == 2 then
+      -- estocada: recoge el brazo, la punta mira al pecho de Montiel
+      set(P, {lean=-0.18*k, bend=-0.2*k, armA=0.1, swA=-0.05 + sh, armL=25 - 14*k, f1x=16 - 3*k, f2x=-16, f1a=-0.3*k, hy=-45, tw=-0.9*k, hx=-6*k})
+    else
+      set(P, {lean=-0.12*k, bend=-0.3*k, f2a=0.25*k, armA=-2.0*k, swA=0.2 - 2.7*k + sh, armL=25, f1x=16, f2x=-16-4*k, hy=-48, tw=-k, hx=-4*k})
+    end
+    P.glint = k; P.cold = e.feint; P.rate = 40
   elseif st == 'strike' or st == 'recover' then
     local k = st == 'strike' and min(1, e.t/0.08) or max(0, min(1, 1-e.t/0.3))
-    -- tajo de arriba abajo: la hoja baja desde donde la armó y deja su estela
-    set(P, {swA=0.28*k, armA=-0.05, armL=11+18*k, lean=0.1+0.4*k, hy=-HIP+8*k, f1x=15+20*k, f2x=-15-11*k, f2y=-2*k, tw=k*1.2, hx=5*k,
-            trail=st == 'strike' and {from=-2.5, to=0.28*k, fade=max(0, 1-e.t/0.22)} or nil, rate=50, exact=st == 'strike'})
+    local hit = st == 'strike'
+    local fade = max(0, 1-e.t/0.22)
+    if style == 'bruto' then
+      if var == 1 then
+        set(P, {swA=2.9 - 3.1*k, armA=2.7 - 2.5*k, armL=26, lean=0.12 + 0.3*k, bend=-0.2 + 0.55*k, hy=-HIP+6*k, f1x=15+16*k, f2x=-15-8*k, f2a=0.5*k, tw=-1.4 + 2.8*k, hx=4*k, two=true,
+                trail=hit and {from=2.9, to=2.9 - 3.1*k, fade=fade} or nil})
+      else   -- cae con todo el peso: se dobla entero y se aplasta contra el suelo
+        set(P, {swA=0.5*k - 2.9*(1-k), armA=0.25*k - 2.3*(1-k), armL=26, lean=0.15+0.4*k, bend=-0.5 + 1.15*k, hy=-HIP+13*k, f1x=15+22*k, f2x=-15-11*k, f2y=-2*k, f2a=0.6*k, sq=-0.08*k, tw=k*1.4, hx=6*k, head=0.3*k, two=true,
+                trail=hit and {from=-2.9, to=0.5*k, fade=fade} or nil})
+      end
+    elseif style == 'asta' and var ~= 1 then
+      set(P, {swA=0.02, armA=0.1, armL=12+17*k, lean=0.1+0.45*k, bend=-0.18 + 0.4*k, hy=-HIP+9*k, f1x=15+24*k, f1a=-0.35*(1-k), f2x=-18-10*k, f2a=0.5*k, tw=k*1.3, hx=7*k, two=true, thrust=hit and fade*k or nil})
+    elseif style == 'esgrima' and var == 1 then
+      set(P, {swA=2.5 - 2.75*k, armA=2.2 - 2.3*k, armL=20+7*k, lean=0.1+0.28*k, bend=-0.3 + 0.55*k, hy=-HIP+6*k, f1x=15+17*k, f2x=-15-8*k, f2a=0.4*k, tw=-1.5 + 2.7*k, hx=4*k,
+              trail=hit and {from=2.5, to=2.5 - 2.75*k, fade=fade} or nil})
+    elseif style == 'esgrima' and var == 2 then
+      set(P, {swA=0, armA=-0.05, armL=11+18*k, lean=0.12+0.42*k, bend=-0.2 + 0.36*k, hy=-HIP+9*k, f1x=15+24*k, f1a=-0.4*(1-k), f2x=-17-10*k, f2y=-2*k, f2a=0.35*k, tw=k*1.2, hx=6*k, head=-0.15*k, thrust=hit and fade*k or nil})
+    else
+      -- tajo de arriba abajo: la hoja baja desde donde la armó y deja su estela
+      set(P, {swA=0.28*k, armA=-0.05, armL=11+18*k, lean=0.1+0.4*k, bend=-0.3 + 0.6*k, hy=-HIP+8*k, f1x=15+20*k, f2x=-15-11*k, f2y=-2*k, f2a=0.4*k, tw=k*1.2, hx=5*k,
+              trail=hit and {from=-2.5, to=0.28*k, fade=fade} or nil})
+    end
+    P.rate = 50; P.exact = hit
   elseif abs(e.vx) > 20 then
     local chase = st == 'chase'
     runLegs(P, e.runPh, (chase and 21 or 12)*S.stride, chase and 15 or 8)
-    P.lean = (chase and 0.2 or 0.05) + S.lean; P.tw = sin(e.runPh)*0.7
-    P.hx = (S.sway or 0)*sin(e.runPh)*2.5
+    P.lean = (chase and 0.2 or 0.05) + S.lean + (Wk.lean or 0); P.tw = sin(e.runPh)*(Wk.tw or 0.7)
+    P.hx = ((S.sway or 0) + (Wk.sway or 0))*sin(e.runPh)*2.5
+    P.hy = P.hy - cos(e.runPh*2)*2.2*((Wk.bob or 1) - 1)
+    P.bend = Wk.bend + sin(e.runPh*2 + 0.6)*0.03 + (chase and 0.06 or 0)
+    local toe = Wk.toe*(chase and 1 or 0.6)
+    P.f1a = (cos(e.runPh) > 0 and -0.38*max(0, sin(e.runPh + 0.5)) or 0.55*max(0, -sin(e.runPh)))*toe
+    P.f2a = (cos(e.runPh) < 0 and -0.38*max(0, -sin(e.runPh + 0.5)) or 0.55*max(0, sin(e.runPh)))*toe
     if chase or kind == 'elite' then P.armA = 0.45; P.swA = -0.25 + sin(e.runPh)*0.05; P.armL = 23
     elseif kind == 'guard' then P.armA = 0.6; P.swA = -1.38; P.armL = 18                -- de ronda, la espada en alto
     elseif kind == 'halberd' or kind == 'monk' then P.armA = 0.9; P.swA = -1.5; P.armL = 16 -- el asta vertical
     else P.armA = 1.0; P.swA = 0.6; P.armL = 20 end
     P.ox = -6 + cos(e.runPh)*8; P.oy = -54; P.rate = 30
+    if style == 'bruto' then P.ox = -4 + cos(e.runPh)*15; P.oy = -44; P.head = 0.18 end      -- el brazo libre cuelga y bracea; la cabeza gacha
   else
     -- plantado, cada uno a su manera
     local b = sin(t*2.2)
     P.hy = -HIP + (S.hy or 0) + b*0.9; P.lean = S.lean; P.f1x = 10*S.feet; P.f2x = -9*S.feet
     local alert = st == 'chase'
+    P.bend = Wk.bend + b*0.012
     if kind == 'elite' then
       set(P, {armA=0.22, swA=-0.14 + sin(t*2.5)*0.04, armL=25, ox=-13, oy=-50, tw=-0.6})     -- esgrimista: perfilado, mano a la espalda
       if (e.alert or 0) > 0.15 then set(P, {armA=-0.9, swA=-1.57, armL=18, rate=30}) end       -- saludo con la hoja
@@ -424,8 +494,25 @@ local function enemyPose(e, P, t)
     else
       set(P, {armA=0.95, swA=0.45, armL=20, ox=12, oy=-62})
     end
+    if alert then
+      -- parado frente a Montiel, cada uno provoca a su manera
+      if style == 'bruto' then
+        local c = sin(t*5.5)
+        set(P, {armA=0.55, swA=-0.9 + max(0, c)*0.5, armL=17, ox=14, oy=-60 + max(0, c)*7, lean=S.lean + 0.1, head=0.15, bend=0.16, hx=sin(t*1.6)*2.2, rate=26})   -- se golpea la palma con el arma
+      elseif style == 'esgrima' and kind ~= 'elite' then
+        local c = (t + (e.home or 0)*0.013) % 3.2
+        set(P, {armA=0.4, swA=-0.25 + sin(t*4.3)*0.06, armL=24, f2a=0.15, bend=-0.08, hy=P.hy - abs(sin(t*6))*0.9})
+        if c < 0.9 then P.ox = 24 + sin(c*14)*4; P.oy = -66 + cos(c*14)*3; P.rate = 26 end   -- le hace señas con la mano: «ven»
+      end
+    end
   end
-  if startle and st ~= 'stun' then P.lean = P.lean - 0.22; P.head = P.head - 0.25; P.hy = P.hy - 3; P.rate = 50 end
+  if startle and st ~= 'stun' then P.lean = P.lean - 0.22; P.head = P.head - 0.25; P.hy = P.hy - 3; P.rate = 50; P.bend = (P.bend or 0) - 0.15; P.sq = 0.05 end
+  if P.two then
+    -- arma a dos manos: la mano libre va al asta, un palmo por detrás de la otra
+    P.two = nil
+    P.ox = 4 + cos(P.armA)*P.armL*0.5 - cos(P.swA)*7
+    P.oy = (P.hy or -HIP) - TORSO + 2 + sin(P.armA)*P.armL*0.5 - sin(P.swA)*7
+  end
 end
 
 function A.target(e)
@@ -440,7 +527,7 @@ function A.target(e)
     enemyPose(e, P, t)
   end
   P.head = P.head + (e.look or 0)*0.45
-  if e.kind ~= 'hero' and P.bend == 0 then P.bend = (P.lean - 0.04)*0.5 end   -- la tropa: el pecho exagera lo que se inclina el cuerpo
+  if e.kind ~= 'hero' and P.bend == 0 and not e.npc then P.bend = (P.lean - 0.04)*0.4 end   -- la tropa: el pecho exagera lo que se inclina el cuerpo
   if not e.dead and e.state ~= 'dead' then P.bend = P.bend + sin(t*2.1 + (e.x or 0)*0.01)*0.012 end   -- respira
   P.wx = max(-1, min(1, (e.vx or 0)*(e.face or 1)/430 + (A.windNow or 0)*(e.face or 1)*-0.8))
   P.wy = e.ground and 0 or max(-1, min(1, (e.vy or 0)/900))

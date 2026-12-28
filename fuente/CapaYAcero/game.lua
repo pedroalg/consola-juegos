@@ -299,7 +299,7 @@ function G.respawn(full)
 end
 
 ---------------------------------------------------------------- daño
-local function setState(e, st) e.state = st; e.t = 0 end
+local function setState(e, st) e.state = st; e.t = 0; if st == 'windup' then e.atkN = (e.atkN or 0) + 1 end end
 
 -- gritos con voz: cada guardia tiene una de tres voces; no hablan todos a la vez
 local function bark(e, kind, force)
@@ -1102,13 +1102,13 @@ local function twinChase(e, dt, dx, dy, cx, pcx)
   local o = e.order
   if o and G.t >= o.at then
     if abs(dx) < range + 20 and abs(dy) < 100 and not p.dead then
-      e.state = 'windup'; e.t = 0; e.wind = o.wind; e.feint = false; e.chain = 0
+      e.state = 'windup'; e.atkN = (e.atkN or 0) + 1; e.t = 0; e.wind = o.wind; e.feint = false; e.chain = 0
       if o.shout then e.shout = o.shout; e.shoutT = 1.1 end
       e.order = nil
     elseif G.t > o.at + 1.4 then e.order = nil end
   elseif e.rage and not o and e.cool <= 0 and abs(dx) < range and abs(dy) < 100 and not p.dead then
     e.chain = 0
-    if e.sandCD <= 0 then e.state = 'sand'; e.t = 0; e.sandCD = 6 else e.state = 'windup'; e.t = 0; e.wind = 0.4; e.feint = false end
+    if e.sandCD <= 0 then e.state = 'sand'; e.t = 0; e.sandCD = 6 else e.state = 'windup'; e.atkN = (e.atkN or 0) + 1; e.t = 0; e.wind = 0.4; e.feint = false end
   end
 end
 

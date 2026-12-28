@@ -471,3 +471,11 @@ Muñeco articulado con más articulaciones (vale para Montiel y para todos los e
 - Las posturas de Montiel usan todo eso (carrera, golpes, fondo, golpe fuerte, parada, salto, caída, herido, frenada).
 Gestos nuevos (solo dibujo, cualquier acción los corta): saludo con la espada al salirle un rival (`p.saluteT`, tras 2,5 s sin rival), floreo de muñeca antes de envainar (`calmT` 2,75–3,5), reverencia tras vencer a un jefe (`p.bowT`), guardia viva con amagos cuando hay rival (`e.foeDir`).
 Ojo: no hay `luac` en el entorno y el autómata no carga `art.lua`; un error de sintaxis ahí solo se ve arrancando el juego de verdad (grabación o fotos).
+
+## 2.48
+Enemigos con carácter (solo dibujo: tiempos y alcance de los golpes no cambian). En `enemyPose` (art.lua):
+- `styleOf(e)`: 'bruto' (skins de BRUTO o sub thug/club), 'asta' (alabarda), 'esgrima' (guard y elite). `e.atkN` cuenta ataques (se suma al entrar en 'windup', game.lua) y `var = atkN % 3` elige el golpe: esgrima alterna tajo, revés y estocada; bruto mazazo o barrido de lado; asta estocada a dos manos o hachazo.
+- `P.two`: arma a dos manos, la mano libre va al asta.
+- `WALK[estilo]`: cómo anda cada uno (pecho, hombros, balanceo, talón y puntera). Parado frente a Montiel: el bruto se golpea la palma con el arma, el de espada le hace señas.
+- Herido se arquea y bracea; aturdido se tambalea.
+- Para grabar en la sala con otro rival: `E.story.i = N; E.story.first = true` (el módulo capA se recarga, no vale `require 'capA'`).
