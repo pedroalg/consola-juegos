@@ -501,3 +501,12 @@ Pedro: «la carrera es algo floja»; aprobó todo lo demás («Haz todo»). 866 
 - Caras: `P.mien` 1 dolor, 2 esfuerzo; `img/caras.png` + `caras.lua` los escribe `caras/cortar.py` a partir de las dos hojas (originales en /mnt/project-files/capa-y-acero/imagenes-originales/caras_*.png). 25 personajes; club y Gil las heredan. Sin cara propia: monje, Ibarra, Urraca, Vela, Inés, pintor, Esperanza, pregonero.
 - Otros gestos: el malherido cojea y se encoge, los demás se sobresaltan al ver caer a uno, celebran si cae Montiel, el suelo levanta polvo con cada caída, el asta se parte.
 - `movimiento/gestos.lua`: guiones cortos de cada gesto (SEG=1..8) en el juego real.
+
+## 2.51
+Pedro: «Cómo podemos mejorar más aún rollo prince of Persia»; dijo «Sí» a un recorrido de prueba en gris con carrera por la pared, barras y enlazar movimientos.
+- `soltura.lua`: todo lo nuevo, y solo actúa si el nivel pone `L.soltura = true` (hoy, solo `recorrido.lua`; los capítulos no cambian). `SO.step` se llama en `updatePlayer` antes de leer los controles y devuelve true si se ocupa él de Montiel; `SO.pose` da las posturas a art.lua; `SO.clear` se llama al caer, herir o rebobinar.
+  - `L.runwalls` (paneles de la pared del fondo): carrera de 0,95 s a 480 px/s; una vez por panel hasta tocar suelo u otro panel. SALTO sale con brío.
+  - `L.bars` (puntos): se agarra solo si pasa cerca. SALTO vale en cualquier momento: queda pedido y se suelta cuando el cuerpo va hacia delante. Entre barras a la misma altura caben unos 340 px.
+  - Muro: saltar contra él y empujar sube unos pasos (una vez por salto) y enlaza con el agarre de cornisa. Cajas de hasta 66 px: brinco automático. Caída de más de unos 170 px con dirección pulsada: rueda y acelera.
+  - `p.brio` (0-5): cada movimiento enlazado da un 4,5 % más de carrera; se pierde al pararse 0,4 s.
+- `recorrido.lua` + `capR.lua`: pista en gris (K.gr) con cronómetro; caer no cuesta. `C.bot` la recorre entera en 18,6 s. No tiene final: al llegar a la puerta vuelve a empezar. `prueba.lua` se salta los niveles con `sala`; para probarla hay que quitar esa condición.

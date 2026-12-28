@@ -18,6 +18,7 @@ local rnd = math.random
 
 -- Sensación de control
 local RUN, ACC_G, ACC_A, FRIC = 430, 4200, 2600, 3800
+local SO = require 'soltura'                 -- correr por la pared, barras y brincos (solo con L.soltura)
 local GRAV_UP, GRAV_DOWN, JUMP, JUMP2, MAXFALL = 2200, 3000, 900, 800, 1300
 local DASH, DASH_T = 950, 0.18
 -- 2.19: la parada dura más y perdona más (antes 0.42 y 0.24): vale pulsarla desde que brilla la espada del enemigo
@@ -279,7 +280,7 @@ function G.respawn(full)
   D.reset()
   p.dead = false; p.inv = 1.5; p.hurtT = 0; p.atk = nil; p.dashT = 0; p.parryT = 0; p.ground = true
   p.jumps = 1; p.airDash = true; p.cape = nil; p.capeO = nil; p.P = nil; p.face = 1; p.rope = nil; p.swing = nil; p.splashed = nil; p.hang = nil; p.climb = nil
-  p.hold = 0; p.charged = false; p.blindT = 0; p.slideT = 0; p.lock = nil; p.capaT = 0; p.finT = 0
+  p.hold = 0; p.charged = false; p.blindT = 0; p.slideT = 0; p.lock = nil; p.capaT = 0; p.finT = 0; SO.clear(p)
   if c.ride then for _, s in ipairs(L.solids) do if s.name == c.ride then p.y = c.y + (s.y-s.by) - p.h end end end
   G.fade = 1
   G.bolts = {}
@@ -550,7 +551,7 @@ end
 
 local function hurtPlayer(dir)
   local p = G.p
-  p.hurtN = (p.hurtN or 0) + 1; p.hurtBack = dir == p.face; p.lock = nil; p.capaT = 0; p.finT = 0
+  p.hurtN = (p.hurtN or 0) + 1; p.hurtBack = dir == p.face; p.lock = nil; p.capaT = 0; p.finT = 0; SO.clear(p)
   p.hp = p.hp - 1; p.atk = nil; p.hold = 0; p.charged = false; p.dashT = 0; p.parryT = 0; p.hang = nil; p.climb = nil
   G.shake = max(G.shake, 12); G.hitstop = max(G.hitstop, 0.08); G.red = 0.5
   sparks(p.x+p.w/2, p.y+30, 8, dir)
@@ -565,6 +566,7 @@ local function hurtPlayer(dir)
 end
 
 G.hit, G.hurt = hitEnemy, hurtPlayer   -- para el guion: lámparas que caen, derrumbes
+G.manos = {moveX=moveX, moveY=moveY, touching=touching, dust=dust}
 G.moveX, G.moveY, G.dust = moveX, moveY, dust   -- para el segundo jugador (dos.lua)
 
 ---------------------------------------------------------------- rebobinar
@@ -575,7 +577,7 @@ local function startRewind(auto)
   G.rewN = G.rewN - 1
   G.rew = {n=0, acc=0, auto=auto}
   local p = G.p
-  p.dead = false; p.lock = nil; p.capaT = 0; p.finT = 0; p.atk = nil; p.dashT = 0; p.parryT = 0; p.rope = nil; p.swing = nil; p.hurtT = 0; p.sliding = false; p.splashed = nil; p.hang = nil; p.climb = nil
+  p.dead = false; p.lock = nil; p.capaT = 0; p.finT = 0; SO.clear(p); p.atk = nil; p.dashT = 0; p.parryT = 0; p.rope = nil; p.swing = nil; p.hurtT = 0; p.sliding = false; p.splashed = nil; p.hang = nil; p.climb = nil
   G.rew.snd = S.play('rewind', 0.6)
   E.event('rewind', auto)
   return true
@@ -770,6 +772,12 @@ local function updatePlayer(dt, I)
       E.event('hook', best)
       return
     end
+  end
+
+  if L.soltura then
+    p.holdUp = max(0, (p.holdUp or 0) - dt); if p.holdUp > 0 then I.jump = true end
+    if p.wr or p.bar or p.vrun or p.vault then p.airT = (p.airT or 0) + dt; p.calmT = 0; p.sheathK = 0; p.landT = 0 end
+    if SO.step(p, I, dt, G.manos) then return end
   end
 
   local mx = I.mx or 0
@@ -1080,7 +1088,7 @@ local function updatePlayer(dt, I)
       p.vx = approach(p.vx, mx*RUN*(p.charging and 0.4 or 0.62), ACC_G*dt)
       if not p.atk then p.face = p.foeDir end
     else
-      p.vx = approach(p.vx, mx*RUN*(p.charging and 0.5 or 1), (p.ground and ACC_G or ACC_A)*dt)
+      p.vx = approach(p.vx, mx*RUN*(p.charging and 0.5 or 1)*(L.soltura and SO.speed(p) or 1), (p.ground and ACC_G or ACC_A)*dt)
       if not p.atk then p.face = mx end
     end
     if not (p.ground and p.foeDir and mx == -p.foeDir) then p.backT = 0 end
@@ -1124,7 +1132,7 @@ local function updatePlayer(dt, I)
       p.wjDir, p.wjX = p.wallDir, p.x
       dust(p.x+(p.wallDir > 0 and p.w or 0), p.y+p.h-10, 5, -p.wallDir)
       S.play('jump', 0.45, 1.15)
-      E.event('walljump')
+      E.event('walljump'); SO.link(p, 'muro')
     elseif p.jumps > 0 then
       p.jumps = p.jumps - 1; p.vy = -JUMP2; p.buf = 0; p.dashT = 0; p.flipT = 0.38
       ring(p.x+p.w/2, p.y+p.h, 26)
@@ -1166,7 +1174,10 @@ local function updatePlayer(dt, I)
     p.coyote = 0.1; p.jumps = 1; p.airDash = true; p.lockT = 0; p.wjDir = nil
     if not wasGround then
       p.landT = 0.13
-      if vy0 > 1050 and abs(p.vx) > 150 then p.rollT = 0.34; p.landT = 0 elseif vy0 > 900 then p.crouchT = 0.32 end
+      if L.soltura and vy0 > 1000 and mx ~= 0 then
+        -- cae rodando y sale más deprisa de lo que venía
+        p.rollT = 0.34; p.landT = 0; p.vx = mx*max(abs(p.vx), RUN*1.2); SO.link(p, 'rodar')
+      elseif vy0 > 1050 and abs(p.vx) > 150 then p.rollT = 0.34; p.landT = 0 elseif vy0 > 900 then p.crouchT = 0.32 end
       if vy0 > 500 then dust(p.x+p.w/2, p.y+p.h, 7); S.play('land', min(0.6, vy0/2200)) end
     end
     local ph0 = p.runPh

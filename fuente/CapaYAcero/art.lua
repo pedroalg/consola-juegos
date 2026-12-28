@@ -4,6 +4,7 @@ local L = require 'level'
 local K = require 'kit'
 local F = require 'fondo'
 local S = require 'figura'
+local SO = require 'soltura'
 local THEMES = require 'temas'
 local E = require 'escena'
 local D = require 'dos'
@@ -269,6 +270,7 @@ local function heroPose(e, P, t)
       P.trail = {from=-2.8, to=P.swA, fade=fade}
     end
     P.rate = 50; P.exact = true
+  elseif e.kind == 'hero' and SO.pose(e, P, set, gait, t) then
   elseif e.rope or e.swing then
     set(P, {hy=-52, lean=0.22, head=-0.15, f1x=2, f1y=-10, f2x=-20, f2y=-16, armA=2.3, swA=2.75, armL=22, ox=5, oy=-HIP-46+sin(t*30)*0.8, rate=30, tw=0.4})
   elseif e.hang then
@@ -807,7 +809,7 @@ end
 local function wrap(d) return (d + pi) % (2*pi) - pi end   -- por el camino corto: la espada arma el golpe por detrás
 -- qué gesto es: cuando cambia, las posturas exactas (golpes) reparten el salto en unas centésimas
 local function gesture(e)
-  if e.kind == 'hero' then return e.atk or ((e.finT or 0) > 0 and 'fin') or ((e.rollT or 0) > 0 and 'roll') or ((e.parryT or 0) > 0 and 'parry') or ((e.flipT or 0) > 0 and 'flip') or 'libre' end
+  if e.kind == 'hero' then return e.atk or ((e.finT or 0) > 0 and 'fin') or ((e.rollT or 0) > 0 and 'roll') or (e.bar and 'bar') or (e.wr and 'wr') or (e.vrun and 'vrun') or ((e.parryT or 0) > 0 and 'parry') or ((e.flipT or 0) > 0 and 'flip') or 'libre' end
   return e.state
 end
 function A.animate(e, dt)
@@ -2250,7 +2252,7 @@ function A.drawTitle(G, ui, t)
   shadowText(A.fTitle, 'DE LAS SOMBRAS', 4, ty+34, W, 'center', 0.05, 0.02, 0.1, 0.6)
   shadowText(A.fTitle, 'DE LAS SOMBRAS', 0, ty+28, W, 'center', 1, 0.86, 0.5)
   if not A.keyArt then ornament(W/2, 246, 520) else ornament(W/2, my-14, 420) end
-  shadowText(A.fText, L.sala and (L.name..' · para probar las peleas') or ((L.story and 'Capítulo ' or 'Escenario ')..L.num..' · '..L.name), 0, my, W, 'center', 1, 0.93, 0.82)
+  shadowText(A.fText, L.sala and (L.name..' · '..(L.sub or 'para probar las peleas')) or ((L.story and 'Capítulo ' or 'Escenario ')..L.num..' · '..L.name), 0, my, W, 'center', 1, 0.93, 0.82)
   if ui.acts > 1 then
     -- flechas para elegir acto
     local a = 0.6 + 0.4*sin(t*4)
