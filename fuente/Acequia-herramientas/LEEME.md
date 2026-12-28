@@ -20,11 +20,20 @@ Originales en los archivos del proyecto, `acequia/originales`. `python3 imagenes
 - El agua es una textura continua que se mueve con un sombreador (`AGUA_GL`); `a_*.png` son las formas. Si el sombreador falla, sale agua lisa.
 - Plantas: cuatro tamaños por cultivo (`t1`..`t4`), elegidos por `h.crece`.
 
+## Tamaño del tablero (0.4)
+
+Ocupa todo el hueco libre, en puntos de pantalla. `reparto()` (`main.lua`) elige en cada cuadro: de pie, o tumbado con el marcador arriba o en una columna a la izquierda, lo que dé casillas mayores.
+
+- Si cabe mejor, el tablero se ve girado un cuarto de vuelta (`D.v = 1`). Solo cambia el dibujo: reglas, red y niveles usan siempre las coordenadas sin girar. Para pasar de una a otra: `D.centro`, `D.casilla` y `D.mando` (flechas).
+- La esquina de arriba a la izquierda queda libre para el botón de la casa.
+- En un iPhone, casillas de 42 a 100 puntos (en la 0.3 bajaban a 28).
+
 ## Pruebas
 
 - `luajit sim.lua`: el piloto juega todos los niveles a cuatro velocidades, y duelos máquina contra máquina.
 - `luajit genera.lua`: dibuja tableros nuevos según `planes.lua`.
 - `GZ=mandos sh probar.sh`, `GZ=fotos SAL=/tmp/f RES=844x390 sh probar.sh`.
+- `GZ=tableros SEGURA=59,34,0 RES=393x852 SAL=/tmp/t sh probar.sh`: todos los niveles y su tamaño de casilla; `SEGURA` imita los márgenes del iPhone (tumbado, `0,21,59` con 852x393).
 - `sh probar_red.sh`: dos copias con conexión simulada.
 
 Empaquetar: `cd fuente/Acequia && rm -f ../../juegos/Acequia.love && zip -9 -r -X ../../juegos/Acequia.love . -x '.*'`

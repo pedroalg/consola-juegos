@@ -20,7 +20,7 @@ m = Image.open(f'{O}/materiales.png').convert('RGB'); w, h = m.width / 3, m.heig
 def muestra(i, lado): x, y = i % 3 * w, i // 3 * h; return m.crop((round(x + 14), round(y + 14), round(x + w - 14), round(y + h - 14))).resize((lado, lado), L)
 muestra(0, 512).save(S + 'tierra.jpg', quality=88); muestra(4, 512).save(S + 'agua.jpg', quality=90)
 
-# Canales: muro de piedra y cauce, a 400 px por casilla y reducidos a la mitad. La luz viene de arriba a la izquierda en todos los giros.
+# Canales: muro de piedra y cauce, a 400 px por casilla y reducidos a 300. La luz viene de arriba a la izquierda en todos los giros.
 N = 400; DEN, FUE = .150, .262
 Y, X = np.mgrid[0:N, 0:N]; X = (X + .5) / N - .5; Y = (Y + .5) / N - .5
 def forma(lados, r):
@@ -45,15 +45,15 @@ for tipo, base in BASE.items():
             cauce = np.array([74, 58, 44], np.float32) * (1 - .55 * borrosa(~den, 14))[..., None] * (tex.mean(2, keepdims=True) / 190 * .4 + .6)
             col = np.where(den[..., None], cauce, col); linea = (borrosa(den, 2) > .1) & ~den; col = np.where(linea[..., None], col * .55, col)
             somb = np.clip(borrosa(sube(fue, 7, 9), 9) * .55, 0, 1); a = np.where(fue, 1, somb); col = np.where(fue[..., None], col, 20)
-            Image.fromarray(np.dstack([np.clip(col, 0, 255), a * 255]).astype(np.uint8), 'RGBA').resize((200, 200), L).save(f'{S}{tipo}{r}{s}.png')
+            Image.fromarray(np.dstack([np.clip(col, 0, 255), a * 255]).astype(np.uint8), 'RGBA').resize((300, 300), L).save(f'{S}{tipo}{r}{s}.png')
         prof = 1 - .5 * borrosa(~den, 9)         # máscara del agua: rojo = lo clara que es, alfa = dónde hay
-        Image.fromarray(np.dstack([prof * 255] * 3 + [den * 255]).astype(np.uint8), 'RGBA').resize((200, 200), L).save(f'{S}a_{tipo}{r}.png')
+        Image.fromarray(np.dstack([prof * 255] * 3 + [den * 255]).astype(np.uint8), 'RGBA').resize((300, 300), L).save(f'{S}a_{tipo}{r}.png')
 
 # Bancal del huerto
 def redonda(n, m, r): im = Image.new('L', (n, n), 0); ImageDraw.Draw(im).rounded_rectangle((m, m, n - m, n - m), r, fill=255); return im
 t = np.asarray(muestra(1, 560).crop((0, 0, 400, 400))).astype(np.float32) * 2.2 + 18; b = np.asarray(redonda(400, 12, 46)) / 255.; bb = borrosa(b, 6)
 t *= np.clip(1 + .7 * (sube(bb, 5, 5) - sube(bb, -5, -5)) * -1, .5, 1.5)[..., None]
-Image.fromarray(np.dstack([np.clip(t, 0, 255), b * 255]).astype(np.uint8), 'RGBA').resize((200, 200), L).save(S + 'bancal.png')
+Image.fromarray(np.dstack([np.clip(t, 0, 255), b * 255]).astype(np.uint8), 'RGBA').resize((300, 300), L).save(S + 'bancal.png')
 # Tablón de los botones y del marco: esquinas de 32 px, el resto se estira
 t = np.asarray(muestra(5, 460).crop((0, 0, 256, 128))).astype(np.float32); f = Image.new('L', (256, 128), 0); ImageDraw.Draw(f).rounded_rectangle((2, 2, 253, 125), 26, fill=255); b = np.asarray(f) / 255.
 bb = np.asarray(f.filter(ImageFilter.GaussianBlur(4))) / 255.; t *= np.clip(1 - .9 * (np.roll(bb, (-4, -3), (0, 1)) - np.roll(bb, (4, 3), (0, 1))) * -1, .4, 1.5)[..., None]; t *= np.clip(.35 + bb * .75, 0, 1.05)[..., None]

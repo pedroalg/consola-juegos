@@ -1,3 +1,5 @@
+-- SEGURA=59,34,0 imita los márgenes de un iPhone: arriba, abajo y a cada lado
+if os.getenv('SEGURA') then local a, b, l = os.getenv('SEGURA'):match('(%d+),(%d+),(%d+)'); love.window.getSafeArea = function() local w, h = love.graphics.getDimensions(); return l + 0, a + 0, w - 2 * l, h - a - b end end
 -- Pruebas dentro de LÖVE; lo copia probar.sh, no va en el .love.
 return function(A)
   local J, D, N = A.J, A.D, A.N; local IA = require 'ia'; local SAL, GZ = os.getenv('SAL'), os.getenv('GZ'); local g = love.graphics
@@ -15,9 +17,12 @@ return function(A)
     corre(130); ok('sin regar se pierde', A.st() == 'fin' and J.fin == 'pierde')
     A.lanza('equipo', 1, 'aqui'); love.draw(); local iz, de; for q, k in ipairs(J.cas) do if J.abre[k.tipo] and not k.fijo then if J.xy(q) < J.cx then iz = q elseif J.xy(q) > J.cx then de = q end end end
     local a, b = J.cas[iz].rot, J.cas[de].rot; toca(iz); toca(de); ok('los dos lados responden al dedo', J.cas[iz].rot ~= a and J.cas[de].rot ~= b); ok('cada uno solo lo suyo', not J.puede(1, de) and not J.puede(2, iz))
-    local x2 = A.cur[2].x; love.keypressed('right'); love.keypressed('a'); ok('dos cursores', A.cur[2].x == x2 + 1 and A.cur[1].x < J.cx)
+    local function px(j) return (D.centro((A.cur[j].y - 1) * J.W + A.cur[j].x)) end; local x1, x2 = px(1), px(2); love.keypressed('right'); love.keypressed('a'); ok('dos cursores', px(2) > x2 and px(1) <= x1 and A.cur[1].x < J.cx)      -- en pantalla: el tablero puede estar girado
     A.lanza('duelo', 1, 'maquina'); corre(4); local ce; for q, k in ipairs(J.cas) do if J.abre[k.tipo] and J.xy(q) == J.cx then ce = q end end; J.cas[ce].cerrojo = 0; ok('centro gira y se queda fijo', J.toca(1, ce) and not J.toca(1, ce)); corre(101); ok('el duelo acaba', A.st() == 'fin' and type(J.fin) == 'number'); print('  máquina sola: ' .. J.puntos[1] .. '-' .. J.puntos[2])
     A.lanza('duelo', 1, 'red'); ok('sin otra consola avisa', A.aviso() ~= nil); love.event.quit(); return end
+  if GZ == 'tableros' then       -- todos los niveles, uno por captura, y el tamaño de casilla en puntos
+    A.teclas(false); for _, m in ipairs{ 'solo', 'equipo', 'duelo' } do for i = 1, #N[m] do A.lanza(m, i, m == 'solo' and 'solo' or 'aqui'); if m == 'duelo' then corre(3.1) end; corre(1); foto(m .. i); print(('%s %d: %dx%d casilla de %.1f%s'):format(m, i, J.W, J.H, D.s, D.v == 1 and ', girado' or '')) end end
+    love.event.quit(); return end
   if os.getenv('TACTIL') then A.teclas(false) end
   for k = 1, 6 do A.prog.solo[k] = k % 3 + 1 end
   love.update(.01); foto('01-menu'); A.modo('solo'); A.tipo('solo'); A.va('niveles'); foto('02-niveles'); A.modo('equipo'); A.tipo('aqui'); A.va('niveles'); foto('03-equipo'); A.modo('duelo'); A.tipo('maquina'); A.va('duelo'); foto('04-duelo'); A.va('ayuda'); foto('05-ayuda')
