@@ -1,4 +1,4 @@
-import sys,subprocess,re; sys.path.insert(0,'/tmp/w'); from voces import *
+import sys,subprocess,re; from voces import *
 J='/home/user/consola-juegos/fuente/CapaYAcero'
 T={
 'montiel1':('wm',['Vengo a por los papeles del marqués, fray Bernabé.','Una hora. No más.','Un fraile no lleva botas de soldado.','Este paso... Santa Brígida.','Viene. Aguantad.','¿Urraca? ¡Urraca!','Aguantad. Nuño traerá más.','Con nadie. Ya no queda nadie.','Eran cuarenta y tres. Les dije que venía ayuda.','Ha aguantado, sargento.','Pues a Segovia. Primero lo enterramos.','Aquí está la cuenta. Pero faltan los recibos firmados.','«Guardados en el Ingenio de Segovia.»','Me entregaste en Sevilla.','En Santa Brígida no vino nadie.','Esta vez sí.','Vela...','Hoy no.','Tampoco.','Seguid.']),
@@ -17,6 +17,15 @@ T={
 'correo':('wc',['¡Señor! ¡Se ha perdido la flota!']),
 'vendedora':('we',['¡Se ha perdido la flota! ¡Los holandeses la cogieron en Matanzas!']),
 'vw1':(1,['¡Ahí está! ¡Es él!','¡En avant!','¡Toma esto!','¡A muerte!','¡Mon Dieu!']),
+}
+# epílogo (2.69)
+X={
+'xmontiel':('xm',['Con una hora me sobra.','De todos.','Nuño Salcedo. Volvió para sujetar la puerta.','Ya está. Cuarenta y tres.','A casa de Antón de Cuéllar. Tenía quince años. Su madre aún lo espera.','Después quedan cuarenta y dos casas.']),
+'xurraca':('xu',['¿Te acuerdas de todos?','Déjame ayudarte. Tiramos los dos.','Mira abajo. Por cada campanada encienden una luz.','¿Y ahora adónde vamos?','Pues nos hace falta una mula.']),
+'xbracamonte':('xr',['Tenéis una hora, capitán. Luego volvéis conmigo.','Se ha acabado la hora, capitán.','Aunque con tanta campana, yo no la he oído dar. Marchaos.']),
+'xbernabe':('xb',['Yo guardé los papeles. Los nombres los guardasteis vos.']),
+'xvogel':('xg',['Subid, capitán. Yo no he visto a nadie.']),
+'xserrana':('xs',['He traído a mi gente. Quieren oír los nombres.']),
 }
 T['vw2']=(2,T['vw1'][1]); T['vw3']=(3,T['vw1'][1])
 w=441
@@ -43,6 +52,7 @@ def sal(n,x,v=.21):
     x=x.copy(); x[:220]*=np.linspace(0,1,220); x[-2205:]*=np.linspace(1,0,2205); x=lim(x/fuerza(x)*v)
     subprocess.run(['ffmpeg','-v','error','-y','-f','f32le','-ar',str(SR),'-ac','1','-i','-','-map_metadata','-1','-c:a','libvorbis','-q:a','4',f'{J}/snd/{n}.ogg'],input=x.astype('f4').tobytes(),check=True)
 if __name__=='__main__':
+  if 'epilogo' in sys.argv: T=X
   lua=[];tom=[]
   for n,(b,txt) in T.items():
     x=lee(n); seg,rat=dp(x,txt); bad=[(txt[i][:18],q) for i,q in enumerate(rat) if q<.6 or q>1.6]; print(n,rat,bad)

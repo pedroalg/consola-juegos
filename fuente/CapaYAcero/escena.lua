@@ -53,6 +53,7 @@ function E.load()
 end
 
 function E.count()
+  if E.story and E.story.count then return E.story.count() end      -- el epílogo cuenta campanadas
   local n = 0
   for _, nm in ipairs(E.names or {}) do if E.found[nm.id] then n = n + 1 end end
   return n, #(E.names or {})

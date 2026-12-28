@@ -614,11 +614,20 @@ Hilo de la historia: la página inicial de los doce capítulos empieza siempre c
 - El marqués de Valdehierro se nombra desde el capítulo 1 como quien negó la ayuda en Santa Brígida, y reaparece en el 4, 9, 10, 11 y 12. No se han tocado frases con voz.
 - Horizontal: página de 900x654 en y=40; el texto cabe en seis líneas. Más largo pisa el «Pulsa para empezar».
 
+## 2.69
+- Epílogo «Cuarenta y tres» (campanario.lua + cap13.lua, tema `epilogo`). Sin enemigos: calle, subida por dentro de la torre y campana. Coste real: 2.082 créditos.
+- `roll()` lee C.names de cap1..cap12: si se añade o quita un nombre en un capítulo, cambia aquí también el total (tienen que ser 43). Nuño va el 17.
+- 10 campanadas con ESPADA; luego la Urraca ayuda (`C.auto`) y siguen solas, más deprisa si se sigue pulsando. Una luz en Madrid por campanada.
+- `story.count()` sustituye a la cuenta de nombres del marcador y del final. `L.epilogue` cambia los rótulos a «Epílogo» y «Fin».
+- niveles.lua: el epílogo es el 13; las salas pasan al 14 y 15.
+- Voz de Montiel: su dueño retiró «Luca - Expressive» (J3CBTyagZLR7M4EvWrVr) de la biblioteca el 28-12. El epílogo usa «Luca – Expressive Stories» (IsQj2Jrbl2mVwgldjWJo), del mismo autor. Lo ya grabado no se toca.
+- `T.tall` (kit_taberna.lua): lámina vertical. Voces: `python3 sonidos268_voces.py epilogo` (usa voces.py).
+
 ## 2.68
 - Capítulos 9 a 12 en versión final (dejan de ser «borrador» en niveles.lua). Coste real: 19.580 créditos de ElevenLabs.
 - Personajes nuevos (img/pj_*.png): lesage, fadrique, bernabe, valon, hachero, valon2, corchete, librea y monedero. Todos menos hachero y valon2 toman la espada de otra hoja (`lend` en figura.lua). El hachero lleva el hacha entera en la mano (art.lua, rama del garrote). Caras de dolor y esfuerzo en caras2.png/caras2.lua (`caras/cortar.py dolor esfuerzo 2`).
 - Hojas de piezas: alud, nevadas (cap. 9), sanblas (10), ingenio (11), navidad y despacho (12). `xlamp` no se usa (farola del XIX).
 - Fondos: brigida, sanblas, claustro, refectorio, biblioteca, cripta, iglesia, segovia, laminado, canal, fundicion, recibos, navidad, soportales, retratos, despacho. `K.tb.backdrop` tiene un último dato, `fade`: la franja de arriba que se deshace en el cielo.
-- Sonido: `sonidos268_mus.py <carpeta>` (5 músicas, 3 ambientes, 5 efectos) y `sonidos268_voces.py` (corta las voces). Bancos en voces.lua: wm Montiel, wn Nuño, wu Urraca, ws Serrana, wb Bernabé, wv Vela, wo Vogel... (ver TOMAS en sfx.lua); vw = gritos de los valones, tres voces.
+- Sonido: `sonidos268_mus.py <carpeta>` (5 músicas, 3 ambientes, 5 efectos) y `sonidos268_voces.py` (corta las voces). Bancos en voces.lua: wm y wn Montiel, wu Urraca, ws Serrana, wb Bernabé, wv Vela, wo Nuño, wl Lesage, wf don Fadrique, wr Bracamonte, wg Vogel, wt soldados, wi guarda, wc correo, we vendedora; vw = gritos de los valones, tres voces.
 - Voces nuevas: Bernabé = Aldaci X5WUDb2zz1qYdHtteyEr, Lesage = Gregoire 6tFn0TWkv3WjwG4KPmEk, don Fadrique = Gabriel Jiménez García 0ax9MLYGdJqDICkrcrJ0, vendedora = Engracia CAUZuxZlJAKTgeXNvW7T, valones = Gaspard, Antoine y Leon.
 - Probado con el autómata (los doce capítulos) y con capturas; no en aparato, y las voces y músicas no se han escuchado.

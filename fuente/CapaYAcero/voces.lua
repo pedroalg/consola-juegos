@@ -20,6 +20,13 @@ V.T = {
   wi = {d = {'¡Gente en la nave! ¡A él!', '¡Prended los libros! ¡Orden del marqués!'}},
   wc = {d = {'¡Señor! ¡Se ha perdido la flota!'}},
   we = {d = {'¡Se ha perdido la flota! ¡Los holandeses la cogieron en Matanzas!'}},
+  -- epílogo (2.69)
+  xm = {d = {'Con una hora me sobra.', 'De todos.', 'Nuño Salcedo. Volvió para sujetar la puerta.', 'Ya está. Cuarenta y tres.', 'A casa de Antón de Cuéllar. Tenía quince años. Su madre aún lo espera.', 'Después quedan cuarenta y dos casas.'}},
+  xu = {d = {'¿Te acuerdas de todos?', 'Déjame ayudarte. Tiramos los dos.', 'Mira abajo. Por cada campanada encienden una luz.', '¿Y ahora adónde vamos?', 'Pues nos hace falta una mula.'}},
+  xr = {d = {'Tenéis una hora, capitán. Luego volvéis conmigo.', 'Se ha acabado la hora, capitán.', 'Aunque con tanta campana, yo no la he oído dar. Marchaos.'}},
+  xb = {d = {'Yo guardé los papeles. Los nombres los guardasteis vos.'}},
+  xg = {d = {'Subid, capitán. Yo no he visto a nadie.'}},
+  xs = {d = {'He traído a mi gente. Quieren oír los nombres.'}},
   vw = {alert={'¡Ahí está! ¡Es él!', '¡En avant!'}, atk={'¡Toma esto!', '¡A muerte!'}, die={'¡Mon Dieu!'}},
   vg = {
     alert = {'¡Alto a la justicia!', '¡Dese preso!', '¡Favor al rey!'},

@@ -114,7 +114,7 @@ local function title(A, t)
 
   ornament(my, 260*u)
   local a = N.list[L.index]
-  local over = L.sala and (L.sub or 'para probar las peleas') or ((L.story and 'Capítulo ' or 'Escenario ')..L.num)
+  local over = L.sala and (L.sub or 'para probar las peleas') or (L.epilogue and 'Epílogo' or (L.story and 'Capítulo ' or 'Escenario ')..L.num)
   local tw = 252*u
   local fo, fn = fit('it', 19, over, tw), fit('tf', 27, a.name, tw)
   put(fo, over, cx - tw/2, my + 16*u, tw, 'center', CREMA, 0.85, true)
@@ -167,7 +167,7 @@ local function finish(G)
   local s = floor(G.t)
   local rows = {{'Doblones', G.gold..' de '..G.goldMax}, {'Tiempo', string.format('%d:%02d', floor(s/60), s % 60)}}
   if E.story then local k, n = E.count(); rows[3] = {'Nombres', k..' de '..n} end
-  local head = L.story and 'Fin del capítulo '..L.num or 'Fin del escenario'
+  local head = L.epilogue and 'Fin' or L.story and 'Fin del capítulo '..L.num or 'Fin del escenario'
   local fb, fl, fr, ft = fit('tf', 44, head, tw), font('tf', 24), font('it', 24), font('it', 22)
   local outro = L.outro or 'Continuará…'
   local total = fb:getHeight() + 38*u + #rows*40*u + 14*u + lines(ft, outro, tw) + 34*u + 54*u

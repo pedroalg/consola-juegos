@@ -154,4 +154,10 @@ T.valdehierro.sky = T.taberna.sky
 T.valdehierro.layers = {}
 T.valdehierro.particles, T.valdehierro.shade = 'snow', 0.78
 T.valdehierro.colors = {stone={0.42, 0.38, 0.4}, trim={0.6, 0.54, 0.5}, damask={0.2, 0.09, 0.1}, panel={0.2, 0.13, 0.1}}
+-- El campanario (epílogo): Madrid nevado al amanecer
+T.epilogo = {}
+for k, v in pairs(T.valdehierro) do T.epilogo[k] = v end
+T.epilogo.painting = 'fondo_epilogo'
+T.epilogo.sheets = {'epilogo', 'nevadas', 'navidad', 'taberna', 'minas', 'obrador', 'cocinas'}
+T.epilogo.shade = 0.9
 return T

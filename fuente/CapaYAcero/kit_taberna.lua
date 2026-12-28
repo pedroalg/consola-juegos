@@ -66,6 +66,31 @@ function T.backdrop(name, x0, x1, y, h, m, fade)
   end
 end
 
+-- lámina vertical que llena el hueco (x0..x1) y se repite hacia abajo en espejo (la torre del epílogo)
+function T.tall(name, x0, x1, y, h, m)
+  T.bg = T.bg or {}
+  if T.bg[name] == nil then
+    local ok, img = pcall(lg.newImage, 'img/'..name..'.jpg', {mipmaps=true})
+    T.bg[name] = ok and img or false
+    if ok then img:setFilter('linear', 'linear') end
+  end
+  local img = T.bg[name]
+  if not img then lg.setColor(0.12, 0.11, 0.11); rect(x0, y, x1 - x0, h); return end
+  local iw, ih = img:getDimensions()
+  local s = (x1 - x0)/iw
+  local th = ih*s
+  lg.setColor(m, m, m)
+  for k = 0, floor(h/th) do
+    local a, b = y + k*th, min(y + h, y + (k+1)*th)
+    T.tq = T.tq or lg.newQuad(0, 0, 1, 1, 1, 1)
+    local u = (b - a)/s
+    if b > a then
+      T.tq:setViewport(0, k % 2 == 1 and ih - u or 0, iw, u, iw, ih)
+      if k % 2 == 1 then lg.draw(img, T.tq, x0, b, 0, s, -s) else lg.draw(img, T.tq, x0, a, 0, s, s) end
+    end
+  end
+end
+
 -- sombra que oscurece hacia abajo o hacia arriba un paño de muro
 local function edge(x, y, w, h, up)
   if w <= 0 then return end

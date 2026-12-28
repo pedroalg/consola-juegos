@@ -196,4 +196,6 @@ s += hoja('navidad', 'navidad', ['stall1', 'stall2', 'stall3', 'stall4', 'folk1'
           'sedan', 'snowwood', 'xlamp', 'xcart'], 4, 1280)
 s += hoja('despacho', 'despacho', ['mdesk', 'mcandle', 'mcandle0', 'mchair', 'marqport', 'ladyport', 'tornframe', 'parmor', 'ebony', 'mclock', 'mglobe', 'ledgpile',
           'emperor', 'console', 'mcurtain', 'mbrazier'], 4, 1280)
+# epílogo (2.69)
+s += hoja('epilogo', 'epilogo', ['bigbell', 'bellyoke', 'belfry2', 'candle1', 'candle2', 'candle3', 'votives', 'churchdoor', 'parapet'], 3, 1280)
 open(f'{J}/piezas.lua', 'w').write(s+'}\n')

@@ -9,7 +9,7 @@ os.makedirs(SAL, exist_ok=True)
 for n in 'fondo_villa', 'fondo_arenal', 'fondo_alcazar', 'fondo_sierra', 'portada', 'fondo_plaza', 'fondo_taberna', 'fondo_minas', 'fondo_cocinas', 'fondo_galeria', 'fondo_obrador', 'fondo_archivo', 'fondo_toledo', 'fondo_calle', 'fondo_forja', 'fondo_patio', 'fondo_camino', 'fondo_venta', 'fondo_cadiz', 'fondo_bateria', 'fondo_bodega', 'fondo_camara', 'fondo_celdas', 'fondo_patiocarcel', 'fondo_cocinacarcel', 'fondo_azotea':
     Image.open(f'{D}/{n}.png').convert('RGB').save(f'{SAL}/{n}.jpg', quality=90, subsampling=0)
 # capítulos 9 a 12 (2.68), algo más comprimidos porque el .love no puede pasar de 100 MB
-for n in 'sanblas', 'claustro', 'refectorio', 'biblioteca', 'cripta', 'iglesia', 'segovia', 'laminado', 'canal', 'fundicion', 'recibos', 'navidad', 'soportales', 'retratos', 'despacho', 'brigida':
+for n in 'sanblas', 'claustro', 'refectorio', 'biblioteca', 'cripta', 'iglesia', 'segovia', 'laminado', 'canal', 'fundicion', 'recibos', 'navidad', 'soportales', 'retratos', 'despacho', 'brigida', 'epilogo', 'torre':
     Image.open(f'{D}/fondo_{n}.png').convert('RGB').save(f'{SAL}/fondo_{n}.jpg', quality=86)
 
 CONTRASTE = {'stone': .13, 'brick': .14, 'plaster': .055, 'rock': .13, 'wood': .13}

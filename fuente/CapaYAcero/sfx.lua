@@ -19,6 +19,8 @@ local TOMAS = {
   vjm_d=5, vjb_d=2, vjc_d=3, vjp_d=2, vjl_d=2, vjg_d=2, vju_d=2, vjr_d=1,
   -- capítulos 9 a 12 (2.68): Montiel, Nuño, la Urraca, la Serrana, Bernabé, Vela, Vogel, Lesage, el marqués, Bracamonte, el guarda, soldados, el correo y la vendedora
   wm_d=20, wn_d=18, wu_d=18, ws_d=3, wb_d=8, wv_d=6, wo_d=8, wl_d=5, wf_d=7, wr_d=4, wg_d=2, wt_d=3, wi_d=2, wc_d=1, we_d=1,
+  -- epílogo (2.69)
+  xm_d=6, xu_d=5, xr_d=3, xb_d=1, xg_d=1, xs_d=1,
   alud=1, hacha=2, ariete=1, soplo=1, metal=1,
   vsm_d=7, vsn_d=5, vsu_d=2, vse_d=1, vsa_d=1, vsc_d=1,
 }

@@ -2258,7 +2258,7 @@ function A.drawTitle(G, ui, t)
   shadowText(A.fTitle, 'DE LAS SOMBRAS', 4, ty+34, W, 'center', 0.05, 0.02, 0.1, 0.6)
   shadowText(A.fTitle, 'DE LAS SOMBRAS', 0, ty+28, W, 'center', 1, 0.86, 0.5)
   if not A.keyArt then ornament(W/2, 246, 520) else ornament(W/2, my-14, 420) end
-  shadowText(A.fText, L.sala and (L.name..' · '..(L.sub or 'para probar las peleas')) or ((L.story and 'Capítulo ' or 'Escenario ')..L.num..' · '..L.name), 0, my, W, 'center', 1, 0.93, 0.82)
+  shadowText(A.fText, L.sala and (L.name..' · '..(L.sub or 'para probar las peleas')) or ((L.epilogue and 'Epílogo' or (L.story and 'Capítulo ' or 'Escenario ')..L.num)..' · '..L.name), 0, my, W, 'center', 1, 0.93, 0.82)
   if ui.acts > 1 then
     -- flechas para elegir acto
     local a = 0.6 + 0.4*sin(t*4)
@@ -2298,7 +2298,7 @@ function A.drawEnd(G, ui, t)
   local W = G.W
   lg.setColor(0.04, 0.01, 0.08, min(0.78, G.endT*1.2)); lg.rectangle('fill', 0, 0, W, 720)
   local a = clamp01(G.endT-0.3)
-  shadowText(A.fBig, L.story and 'Fin del capítulo '..L.num or 'Fin del escenario', 0, 170, W, 'center', 1, 0.86, 0.5, a)
+  shadowText(A.fBig, L.epilogue and 'Fin' or L.story and 'Fin del capítulo '..L.num or 'Fin del escenario', 0, 170, W, 'center', 1, 0.86, 0.5, a)
   local s = floor(G.t)
   local txt = string.format('Doblones: %d de %d      Tiempo: %d:%02d', G.gold, G.goldMax, floor(s/60), s % 60)
   if E.story then local k, n = E.count(); txt = txt..string.format('      Nombres: %d de %d', k, n) end

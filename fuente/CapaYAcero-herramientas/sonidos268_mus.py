@@ -8,3 +8,4 @@ for n in ('ventisca', 'ingenio', 'navidad'): ambiente('amb_'+n, 'v268-amb_'+n, d
 efecto('hacha1', 'v268-hacha1', 1.0, vol=.3); efecto('hacha2', 'v268-hacha2', 1.0, vol=.3)
 efecto('ariete1', 'v268-ariete', 1.8, vol=.4); efecto('soplo1', 'v268-soplo', .9, vol=.2); efecto('metal1', 'v268-metal', 1.8, vol=.18)
 efecto('alud1', 'v268-alud', 9.5, desde=0, vol=.3)
+musica('epilogo', .3, 48, 60, .055)      # epílogo (2.69)
