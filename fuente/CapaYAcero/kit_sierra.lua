@@ -33,7 +33,7 @@ function K.solid.rock(s, i)
     if hv > 0.35 then lg.ellipse('fill', s.x+10+k*34, s.y+7, 10+hv*8, 5+hv*5) end
   end
   snowc(0.8); rect(s.x-5, s.y+4, s.w+10, 2)
-  if s.h < 1000 then -- carámbanos bajo los salientes
+  if s.h < 1000 and not s.suelo then -- carámbanos bajo los salientes
     snowc(1.05)
     for k = 0, floor(s.w/22) do
       local hv = hash(i, k, 21)
@@ -67,12 +67,47 @@ end
 K.sizes.pines = function(r, h) return 160+r()*200, h*(0.55+r()*0.3), 0.75 end
 
 -- risco: aguja de roca con nieve en lo alto
+-- (malla con la textura de la peña: el lado de la luz más claro, el pie se funde en la sombra y nieve en los rellanos)
+local cragM = {}
 function K.crag(x, base, w, h, seed)
-  local cx = x + w*(0.35 + hash(seed, 1)*0.3)
-  col('rock', 0.8); lg.polygon('fill', x, base+40, x+w*0.2, base-h*0.5, cx, base-h, x+w*0.8, base-h*0.45, x+w, base+40)
-  col('rock', 1.1); lg.polygon('fill', cx, base-h, x+w*0.8, base-h*0.45, x+w, base+40, cx+w*0.1, base+40)
-  col('rock', 0.6); lg.setLineWidth(1.4); lg.line(cx, base-h, cx+w*0.08, base-h*0.4, cx-w*0.05, base)
-  snowc(1); lg.polygon('fill', cx, base-h, x+w*0.2+(cx-x-w*0.2)*0.55, base-h*0.78, cx-w*0.02, base-h*0.82, cx+w*0.1, base-h*0.7, x+w*0.8-(x+w*0.8-cx)*0.5, base-h*0.73)
+  local tex = K.tex and K.tex.rock
+  local key = seed..'_'..floor(w)..'_'..floor(h)
+  local c = cragM[key]
+  if not c then
+    local n, L, R = 9, {}, {}
+    local cx = w*(0.38 + hash(seed, 1)*0.24)
+    for i = 0, n do
+      local f = i/n                                             -- 0 arriba, 1 abajo
+      local sp = 0.16 + 0.84*f^0.62
+      local j = i == 0 and 0 or 0.11
+      L[i] = {cx - cx*sp + w*j*(hash(seed, i, 3) - 0.3), -h*(1-f) + (i > 0 and i < n and (hash(seed, i, 5) - 0.5)*h*0.05 or 0)}
+      R[i] = {cx + (w-cx)*sp - w*j*(hash(seed, i, 4) - 0.3), -h*(1-f) + (i > 0 and i < n and (hash(seed, i, 6) - 0.5)*h*0.05 or 0)}
+    end
+    local vs, snow = {}, {}
+    local function V(px, py, m) vs[#vs+1] = {px, py, (px + seed*37)/300, py/300, m, m, m, 1} end
+    for i = 0, n-1 do
+      local a, b, d, e = L[i], R[i], L[i+1], R[i+1]
+      local r0, r1 = a[1] + (b[1]-a[1])*(0.5 + 0.2*hash(seed, i, 7)), d[1] + (e[1]-d[1])*(0.5 + 0.2*hash(seed, i+1, 7))
+      local ym0, ym1 = (a[2]+b[2])/2, (d[2]+e[2])/2
+      local s0, s1 = 1 - 0.45*(i/n), 1 - 0.45*((i+1)/n)
+      local li, da = 1.0 + 0.12*hash(seed, i, 8), 0.58 + 0.12*hash(seed, i, 9)
+      V(a[1], a[2], li*s0); V(r0, ym0, li*s0); V(d[1], d[2], li*s1); V(r0, ym0, li*s0); V(r1, ym1, li*s1); V(d[1], d[2], li*s1)
+      V(r0, ym0, da*s0); V(b[1], b[2], da*s0); V(r1, ym1, da*s1); V(b[1], b[2], da*s0); V(e[1], e[2], da*s1); V(r1, ym1, da*s1)
+      if i > 0 and i < 6 then
+        if hash(seed, i, 11) > 0.35 then snow[#snow+1] = {a[1] + 8 + w*0.05*hash(seed, i, 12), a[2], 10 + w*0.06*hash(seed, i, 12)} end
+        if hash(seed, i, 13) > 0.35 then snow[#snow+1] = {b[1] - 8 - w*0.05*hash(seed, i, 14), b[2], 10 + w*0.06*hash(seed, i, 14)} end
+      end
+    end
+    local m = lg.newMesh(vs, 'triangles', 'static')
+    if tex then m:setTexture(tex) end
+    c = {m=m, snow=snow, x0=L[0][1], x1=R[0][1], y=-h}
+    cragM[key] = c
+  end
+  col('rock', tex and 1.9 or 1); lg.draw(c.m, x, base)
+  snowc(0.82); for _, q in ipairs(c.snow) do lg.ellipse('fill', x+q[1], base+q[2]+3, q[3], 5) end
+  snowc(1); for _, q in ipairs(c.snow) do lg.ellipse('fill', x+q[1], base+q[2], q[3]*0.92, 4) end
+  local mx, hw = x + (c.x0+c.x1)/2, (c.x1-c.x0)/2 + 7
+  lg.ellipse('fill', mx, base+c.y+2, hw, 9); lg.ellipse('fill', mx - hw*0.3, base+c.y-3, hw*0.6, 8)
 end
 K.sizes.crag = function(r, h) return 220+r()*200, h*(0.8+r()*0.7), 0.8 end
 
@@ -80,7 +115,7 @@ K.sizes.crag = function(r, h) return 220+r()*200, h*(0.8+r()*0.7), 0.8 end
 K.prop.cross = function(p)
   local x, y = p.x, p.y
   if not seen(x-40, y-150, 80, 150) then return end
-  if K.sprite('cross', x, y+2, nil, 128, 0.5, 1, 0.9) then return end
+  if K.sprite('crucero', x, y+2, nil, 128, 0.5, 1, 0.9) then return end
   col('trim', 0.75); rect(x-22, y-10, 44, 10); rect(x-15, y-20, 30, 10)
   col('trim', 0.9); rect(x-5, y-120, 10, 100); rect(x-24, y-100, 48, 9)
   rim(0.4); rect(x+2, y-120, 3, 100)

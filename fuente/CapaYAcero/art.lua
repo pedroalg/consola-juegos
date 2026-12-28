@@ -1518,6 +1518,7 @@ local function body(e, P, pal, mode, flat)
 end
 
 function A.fighter(e, mode, flat, alpha)
+  if e.ghost and not mode then mode, flat = 'flat', e.ghost end          -- figura de recuerdo (capítulo 9): solo su silueta, del color que diga
   local pal = PAL[e.kind]
   local P = A.pose(e)
   local sc = e.sc or (e.kind == 'elite' and 1.08 or 1)
@@ -2198,7 +2199,7 @@ function A.drawHud(G, ui, t)
     end
     shadowText(A.fHud, k..' / '..n, nx+20, y-17, 120, 'left', 1, 0.92, 0.75)
   end
-  if G.windWarn then shadowText(A.fText, '¡Arrecia el viento!', 0, 150, W, 'center', 0.85, 0.92, 1, 0.6+0.4*sin(t*10)) end
+  if G.windWarn and G.windHere then shadowText(A.fText, '¡Arrecia el viento!', 0, 150, W, 'center', 0.85, 0.92, 1, 0.6+0.4*sin(t*10)) end
   if G.cpFlash > 0 then
     E.tip('Farol encendido: aquí volverás', clamp01(G.cpFlash*2))
   end

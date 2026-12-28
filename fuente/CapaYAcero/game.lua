@@ -1090,6 +1090,7 @@ local function updatePlayer(dt, I)
     end
     if p.dashT <= 0 then p.vx = p.dashDir*RUN; p.dashCD = 0.28 end
   else
+    local icy = p.ground and p.support and p.support.ice and 0.17 or 1        -- hielo (capítulo 9): cuesta arrancar y cuesta parar
     local groundAct = p.ground and ((p.atk and p.atk.n ~= 'air') or p.parryT > 0 or p.capaT > 0)
     if p.slideT > 0 then
       p.vx = p.slideDir*(260 + 620*(p.slideT/0.48))
@@ -1098,14 +1099,14 @@ local function updatePlayer(dt, I)
     elseif p.lockT > 0 then
       -- impulso del salto de muro: sin control un instante
     elseif mx == 0 then
-      p.vx = approach(p.vx, 0, (p.ground and FRIC or 1500)*dt)
+      p.vx = approach(p.vx, 0, (p.ground and FRIC*icy or 1500)*dt)
     elseif p.ground and p.foeDir and mx == -p.foeDir and (p.backT or 0) < 0.75 and not G.noSword then
       -- rompe distancia: pasos cortos hacia atrás sin dejar de mirar al rival; si se insiste, se da la vuelta y corre
       p.backT = (p.backT or 0) + dt; p.retreat = true
       p.vx = approach(p.vx, mx*RUN*(p.charging and 0.4 or 0.62), ACC_G*dt)
       if not p.atk then p.face = p.foeDir end
     else
-      p.vx = approach(p.vx, mx*RUN*(p.charging and 0.5 or 1)*(L.soltura and SO.speed(p) or 1), (p.ground and ACC_G or ACC_A)*dt)
+      p.vx = approach(p.vx, mx*RUN*(p.charging and 0.5 or 1)*(L.soltura and SO.speed(p) or 1), (p.ground and ACC_G*icy or ACC_A)*dt)
       if not p.atk then p.face = mx end
     end
     if not (p.ground and p.foeDir and mx == -p.foeDir) then p.backT = 0 end
@@ -1609,7 +1610,7 @@ function G.step(dt, I)
   G.t = G.t + dt
 
   -- rachas de viento
-  G.windPush = 0
+  G.windPush, G.windHere = 0, false
   local w = L.wind
   if w then
     local ph = G.t % w.period
@@ -1619,7 +1620,7 @@ function G.step(dt, I)
     G.windOn = on
     G.windNow = approach(G.windNow or 0, on and w.dir or 0, dt*2.5)
     local px = p.x+p.w/2
-    for _, z in ipairs(w.zones) do if px > z[1] and px < z[2] then G.windPush = G.windNow*w.speed end end
+    for _, z in ipairs(w.zones) do if px > z[1] and px < z[2] then G.windPush = G.windNow*w.speed; G.windHere = true end end
   end
   -- corrientes de agua (capítulo 2): empujan dentro de su zona hasta que se cierra su compuerta (G.flags[id])
   G.flowPush, G.flowStrong = 0, false

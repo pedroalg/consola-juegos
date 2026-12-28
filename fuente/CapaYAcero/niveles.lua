@@ -1,4 +1,4 @@
--- La lista de niveles del juego. Los siete primeros son capítulos de la historia (L.story en su archivo);
+-- La lista de niveles del juego. Los nueve primeros son capítulos de la historia (L.story en su archivo);
 -- los demás son escenarios sueltos, a la espera de sus capítulos. Para añadir uno: un archivo nivelN.lua (solo datos) y una línea aquí.
 local N = {}
 N.list = {
@@ -10,7 +10,7 @@ N.list = {
   {file='arenal', num='6', name='El Arenal'},
   {file='carcel', num='7', name='La casa de los olvidados'},
   {file='galeon', num='8', name='Tres meses tarde'},
-  {file='nivel4', num='9',  name='El monasterio', ruta=4},
+  {file='sierra', num='9',  name='La sierra (borrador)'},
   {file='armas', num='', name='Sala de armas', sala=true},
   {file='recorrido', num='', name='El recorrido', sala=true},
 }

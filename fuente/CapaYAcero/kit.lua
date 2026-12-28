@@ -128,6 +128,7 @@ function K.sheet(name)
   if name == 'objetos' then K.obj = img end
   if name == 'franjas' then img:setWrap('mirroredrepeat', 'clamp') end
   local iw, ih = img:getDimensions()
+  if name == 'marcador' and K.box.cross then K.box.crucero, K.img.crucero, K.oq.crucero = K.box.cross, K.img.cross, K.oq.cross end   -- el crucero de piedra se llama igual que la cruz del marcador
   for n, b in pairs(all[name]) do K.box[n] = b; K.img[n] = img; K.oq[n] = lg.newQuad(b[1], b[2], b[3], b[4], iw, ih) end
   K.sheets[name] = img
 end

@@ -571,3 +571,13 @@ Pedro: «Ve metiendo los nuevos movimientos en los siguientes capítulos» (y qu
 - Espadas trabadas en los capítulos, solo con los jefes de espada: Gil Cordero (cap. 2), Luján (cap. 4), la Serrana (cap. 5) y don Nuño (cap. 8). `startLock` en game.lua: vale si `L.lock` (Sala de armas, como antes) o si el rival lleva `nokill` o `sub='twin'`. Siguen fuera Bracamonte (sin `sub`), Vogel y Blas (alabarda) y Mondragón.
 - Empiezan cuando un golpe del jefe da en la guardia (PARADA mantenida) o cuando chocan los dos aceros; la parada a tiempo sigue siendo parada. La primera vez sale el aviso del cronista.
 - prueba.lua: el autómata acierta el aro si hay forcejeo. `LOCKTEST=1` le hace aguantar en guardia ante el jefe para provocarlo y `LOCKFAIL=1` le hace fallar; imprime `LOCK t=...`. Probado así en los capítulos 2, 4, 5 y 8: todos terminan.
+
+## 2.62
+Pedro: «abre una sesión para capítulos nuevos» y después «haz varios capítulos». Capítulo 9 «La sierra» en borrador jugable: sin imágenes, voces ni música nuevas.
+- `sierra.lua` + `cap9.lua` (índice 9 de niveles.lua). `nivel4.lua` no se toca: sierra.lua lo carga y lo corre D=15500 a la derecha (es la subida al monasterio).
+- Frío (`C.frost` 0..1): sube en las zonas COLD, más deprisa con viento; a tope quita una vida cada 4,5 s. Lo bajan hogueras (`L.levers` con `candle, fire`, se encienden de un tajo), braseros y faroles encendidos. La escarcha del marco se dibuja por código (`C.overlay`).
+- Hielo: `ice=true` en un sólido (game.lua multiplica por 0,17 el agarre). Alud: `C.front` (AV0, AVV, AVEND). Santa Brígida: `C.mem` fall → men → wave (3 tandas) → wake. Siluetas: `e.ghost = {r,g,b,a}` (art.lua).
+- Provisional: Fray Bernabé usa la figura del fraile con rótulo; hielo, alud, puente de nieve y nevero por código.
+- kit_sierra: los riscos (`K.crag`) son mallas con la textura de la peña. El crucero salía con la cruz del marcador (mismo nombre en K.box): ahora es `crucero`.
+- «¡Arrecia el viento!» solo sale dentro de las zonas de viento (`G.windHere`).
+- Autómata: los nueve capítulos terminan; el 9 en unos 125 s.
