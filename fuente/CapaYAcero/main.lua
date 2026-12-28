@@ -106,6 +106,7 @@ end
 local function togglePause()
   if G.st == 'play' then G.st = 'pause' elseif G.st == 'pause' then G.st = 'play' end
 end
+local function toTitle() loadAct(G.act); G.st = 'title'; pressed = {} end      -- desde la pausa: volver a la portada, donde se elige capítulo
 local function startOrContinue()
   if G.st == 'title' then G.st = 'play'; pressed = {}; E.start()
   elseif G.st == 'pause' then G.st = 'play'; pressed = {}
@@ -126,6 +127,7 @@ function love.keypressed(k)
     pressed = {}
   elseif G.st ~= 'play' then
     if pressed.pause and G.st == 'pause' then togglePause(); pressed = {}
+    elseif G.st == 'pause' and (pressed.rew or k == 'backspace') then toTitle()
     elseif G.st == 'title' and (k == 'left' or k == 'a') then changeAct(-1)
     elseif G.st == 'title' and (k == 'right' or k == 'd') then changeAct(1)
     elseif pressed.start or pressed.jump then startOrContinue() end
@@ -141,7 +143,8 @@ function love.gamepadpressed(j, b)
     if b == 'start' then E.skip() elseif pressed.rew then E.press('rew') elseif pressed.jump or pressed.atk then E.press('go') end
     pressed = {}
   elseif G.st ~= 'play' then
-    if G.st == 'title' and b == 'dpleft' then changeAct(-1)
+    if G.st == 'pause' and (b == 'back' or b == 'b') then toTitle()
+    elseif G.st == 'title' and b == 'dpleft' then changeAct(-1)
     elseif G.st == 'title' and b == 'dpright' then changeAct(1)
     elseif pressed.start then startOrContinue() end
     pressed = {}
@@ -159,8 +162,9 @@ function love.touchpressed(id, x, y)
   end
   if G.st ~= 'play' then
     touches[id] = {a='none', x=x, y=y}
-    local w = lg.getDimensions()
-    if G.st == 'title' and x < w*0.25 then changeAct(-1)
+    local w, h = lg.getDimensions()
+    if G.st == 'pause' and y > h*0.72 then toTitle()
+    elseif G.st == 'title' and x < w*0.25 then changeAct(-1)
     elseif G.st == 'title' and x > w*0.75 then changeAct(1)
     else startOrContinue() end
     return

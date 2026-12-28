@@ -1,10 +1,10 @@
--- Capítulo 7: La casa de los olvidados (el guion está en cap7.lua). BORRADOR: la Cárcel Real de Sevilla con las piezas del
--- palacio que ya existían; Mondragón, los porteros y los presos son figuras provisionales con rótulo.
+-- Capítulo 7: La casa de los olvidados (el guion está en cap7.lua): la Cárcel Real de Sevilla. Los muros y suelos son
+-- los del kit del palacio; cap7.lua pone detrás las paredes pintadas de cada estancia y las piezas de la cárcel.
 -- Recorrido: la celda de olvido (0..560) -> los corredores de rejas, a oscuras (700..3600) -> el patio (3700..6200) ->
 -- cocina y enfermería, a oscuras (6300..8600) -> escalera y tejado (8700..11200) -> el archivo (11300..12700) ->
 -- escalera de bajada y el patio en pleno motín (13400..15400) -> Mondragón (15500..17300).
 local L = {}
-L.theme = 'alcazar'
+L.theme = 'carcel'
 L.story = 'cap7'
 L.heavy = true
 L.stealth = true               -- porteros de ronda (watch) y velas que se apagan
@@ -70,10 +70,10 @@ L.levers = {
 
 L.props = {
   {kind='torch', x=646, y=300}, {kind='torch', x=3686, y=300}, {kind='candelabra', x=3900, y=520}, {kind='candelabra', x=4500, y=520},
-  {kind='banner', x=4700, y=150, cloth='cloth3', w=70, h=190}, {kind='candelabra', x=5300, y=520}, {kind='candelabra', x=6050, y=520},
+  {kind='candelabra', x=5300, y=520}, {kind='candelabra', x=6050, y=520},
   {kind='torch', x=6286, y=300}, {kind='torch', x=8686, y=300}, {kind='candelabra', x=9700, y=220}, {kind='candelabra', x=10900, y=220},
   {kind='torch', x=11286, y=20}, {kind='candelabra', x=11600, y=220}, {kind='candelabra', x=12500, y=220}, {kind='torch', x=12786, y=20},
-  {kind='candelabra', x=13600, y=520}, {kind='candelabra', x=14400, y=520}, {kind='banner', x=14800, y=150, cloth='cloth1', w=70, h=190},
+  {kind='candelabra', x=13600, y=520}, {kind='candelabra', x=14400, y=520},
   {kind='torch', x=15486, y=300}, {kind='candelabra', x=15900, y=520}, {kind='candelabra', x=16900, y=520}, {kind='torch', x=17386, y=300},
 }
 

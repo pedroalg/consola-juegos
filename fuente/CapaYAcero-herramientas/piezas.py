@@ -154,4 +154,9 @@ s += hoja('galeon', 'galeon', ['gcannon', 'silver', 'kegs', 'papers', 'hlantern'
           'leak', 'balls', 'sternlamp', 'cargo2'], 4, 1024)
 s += hoja('galeon2', 'galeon2', ['mastseg', 'shrouds', 'burnsail', 'rail', 'pinrail', 'plankpanel', 'cabindoor', 'brokenlamp', 'burnheap', 'swivel', 'decksteps', 'flagburg',
           'bitts', 'pillar', 'spars', 'grating'], 4, 1024)
+# capítulo 7 (2.40): la Cárcel Real de Sevilla; Mondragón, el portero, dos presos y el pregonero
+for k in 'mondragon', 'portero', 'preso', 'preso2', 'pregonero':
+    if os.path.exists(f'{D}/{k}.png'): s += hoja(k, 'pj_'+k, PJ, 3, 512)
+s += hoja('carcel', 'carcel', ['moneybox', 'vellon', 'pallet', 'stocks', 'pfountain', 'cauldron', 'jtable', 'cot', 'shackles', 'keyring', 'jbench', 'brazier2',
+          'bundle', 'drum', 'ledgerdesk', 'ledgers'], 4, 1024)
 open(f'{J}/piezas.lua', 'w').write(s+'}\n')

@@ -8,7 +8,7 @@ N.list = {
   {file='toledo', num='4', name='La tarasca'},
   {file='camino', num='5', name='El camino real'},
   {file='arenal', num='6', name='El Arenal'},
-  {file='carcel', num='7', name='La casa de los olvidados (borrador)'},
+  {file='carcel', num='7', name='La casa de los olvidados'},
   {file='galeon', num='8', name='Tres meses tarde'},
   {file='nivel4', num='9',  name='El monasterio', ruta=4},
 }

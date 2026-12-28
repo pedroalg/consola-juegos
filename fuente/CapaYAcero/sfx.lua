@@ -16,6 +16,7 @@ local TOMAS = {
   -- capítulo 4 (2.30): la Urraca, Montiel, Luján y el espadero; los gritos de los alumnos se añaden abajo, una tanda por voz
   vtu_d=7, vtm_d=3, vtl_d=10, vte_d=1,
   vqu_d=10, vqm_d=2, vqs_d=8, vru_d=7, vre_d=2, vrv_d=2, vrn_d=2, vrm_d=2, vrb_d=1,
+  vjm_d=5, vjb_d=2, vjc_d=3, vjp_d=2, vjl_d=2, vjg_d=2, vju_d=2, vjr_d=1,
   vsm_d=7, vsn_d=5, vsu_d=2, vse_d=1, vsa_d=1, vsc_d=1,
 }
 for v = 1, 3 do

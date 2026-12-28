@@ -1755,14 +1755,19 @@ function A.drawPause(G, ui, t)
   ornament(W/2, 226, 320)
   local txt
   if ui.mode == 'kb' then
-    txt = 'Flechas o A / D: moverse\nEspacio o Z: saltar (doble salto, salto de muro)\nX: espada      C: carrera      V: parada\nM: silenciar      Esc o P: seguir'
+    txt = 'Flechas o A / D: moverse\nEspacio o Z: saltar (doble salto, salto de muro)\nX: espada      C: carrera      V: parada\nM: silenciar      Esc o P: seguir      R: salir a la portada'
   elseif ui.mode == 'pad' then
-    txt = 'Stick o cruceta: moverse\nA: saltar (doble salto, salto de muro)\nX: espada      B: carrera      Y: parada\nStart: seguir'
+    txt = 'Stick o cruceta: moverse\nA: saltar (doble salto, salto de muro)\nX: espada      B: carrera      Y: parada\nStart: seguir      B o SELECT: salir a la portada'
   else
-    txt = 'Flechas: moverse\nSALTO: doble salto y salto de muro\nESPADA, CARRERA y PARADA a la derecha\nToca la pantalla para seguir'
+    txt = 'Flechas: moverse\nSALTO: doble salto y salto de muro\nESPADA, CARRERA y PARADA a la derecha\nToca arriba para seguir'
   end
   txt = txt..(D.on and '\nLa Urraca: A salta, X pincha con la daga, SELECT la deja' or '\nSegundo jugador: pulsa Y en su mando y lleva a la Urraca')
   shadowText(A.fText, txt, 0, 262, W, 'center', 1, 0.93, 0.82)
+  if ui.mode ~= 'kb' and ui.mode ~= 'pad' then                -- táctil: el tercio de abajo es el botón de salir
+    lg.setColor(0.93, 0.85, 0.66, 0.92); lg.rectangle('fill', W/2 - 250, 560, 500, 70, 10, 10)
+    lg.setColor(0.35, 0.22, 0.1); lg.setLineWidth(3); lg.rectangle('line', W/2 - 250, 560, 500, 70, 10, 10)
+    lg.setFont(A.fText); lg.setColor(0.25, 0.12, 0.06); lg.printf('Salir a la portada y elegir capítulo', W/2 - 250, 580, 500, 'center')
+  end
 end
 
 function A.drawEnd(G, ui, t)

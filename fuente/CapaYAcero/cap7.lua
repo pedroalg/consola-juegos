@@ -1,4 +1,4 @@
--- Capítulo 7: La casa de los olvidados. Guion, disparadores y sucesos sobre carcel.lua (ver escena.lua). BORRADOR.
+-- Capítulo 7: La casa de los olvidados. Guion, disparadores y sucesos sobre carcel.lua (ver escena.lua).
 -- Reglas del capítulo: Bracamonte dice la verdad aunque le perjudique (ayuda sin decirlo); Mondragón no muere y pelea por su
 -- caja, no por la ley; los Cordero ayudan o venden según se les pague; la baja de la moneda se pregona el 7 de agosto de 1628;
 -- Montiel aún no sabe nada de la flota (capítulo 8).
@@ -141,16 +141,22 @@ function C.setup(G, E)
   G.night = false; E.goal = nil
   do local k, n = E.count(); if n > 0 and k == n then C.allNames(G, E) end end
   C.brac = E.npc('elite', 700, 520, 'idle', -1)
-  C.preso = E.npc('ibarra', 1840, 520, 'idle', -1); C.preso.skin = 'thug'; C.preso.tag = 'preso'
+  C.preso = E.npc('ibarra', 1840, 520, 'idle', -1); C.preso.skin = 'preso2'
   C.blas = E.npc('ibarra', 3960, 520, 'idle', -1); C.blas.skin = 'blas'
   C.gil = E.npc('ibarra', 4030, 520, 'idle', -1); C.gil.skin = 'gil'
   C.urraca = E.npc('urraca', 10125, 70, 'idle', -1); C.urraca.hidden = true
-  C.preg = E.npc('ibarra', 10300, 220, 'idle', -1); C.preg.hidden = true
+  C.preg = E.npc('ibarra', 10300, 220, 'idle', -1); C.preg.skin = 'pregonero'; C.preg.hidden = true
   C.mon = nil
-  for _, e in ipairs(G.enemies) do if e.sub == 'mondragon' then C.mon = e end end
+  for i, e in ipairs(G.enemies) do
+    if e.sub == 'mondragon' then C.mon = e; e.skin = 'mondragon'
+    elseif e.sub == 'thug' then e.skin = i % 2 == 0 and 'preso2' or 'preso'
+    elseif e.kind == 'guard' then e.skin = 'portero' end       -- los porteros, y el portero mayor con su porra
+    e.tag = nil
+  end
+  C.nP = 0
   C.riot = {}
   for i, x in ipairs{13700, 14050, 14500, 14950, 15250} do
-    local n = E.npc('ibarra', x, 520, 'idle', i % 2 == 0 and 1 or -1); n.skin = 'thug'; n.tag = 'preso'; n.hidden = true; C.riot[i] = n
+    local n = E.npc('ibarra', x, 520, 'idle', i % 2 == 0 and 1 or -1); n.skin = i % 2 == 0 and 'preso2' or 'preso'; n.hidden = true; C.riot[i] = n
   end
   C.endT, C.duel, C.coinT, C.throwT, C.lesT, C.payT, C.wasCharge, C.pa2 = nil, false, 0, nil, 0, 0, false, 0
   G.noSword = 0.42; arm(G, false)
@@ -184,6 +190,7 @@ end
 
 function C.update(G, E, dt)
   local p = G.p
+  for _, e in ipairs(G.enemies) do if e.kind == 'guard' and not e.skin and not e.sub then e.skin = 'portero' end end
   local pcx, feet = p.x + p.w/2, p.y + p.h
   C.lesT = max(0, (C.lesT or 0) - dt)
   p.noSword = G.noSword and true or nil
@@ -191,6 +198,10 @@ function C.update(G, E, dt)
   local lit = not ((pcx > 0 and pcx < 3600) or (pcx > 6300 and pcx < 8600))
   for lv in candles(G) do if abs(lv.x - pcx) < 250 and abs(lv.y - feet) < 220 then lit = true end end
   G.pLit = lit
+
+  -- música y ambiente: la cárcel de noche; desde el pregón, el motín
+  local sc = E.seen.tejado and 'motin/motin' or 'carcel/carcel'
+  if S.scene ~= sc then S.setScene(sc:match('^(%a+)'), sc:match('/(%a+)$')) end
 
   -- los atajos de pago
   pay(G, E, 'c7_pay1', 1840, PAY1, pcx, feet, dt, function() E.say{{PS, 'Arriba, y sin ruido.'}} end)
@@ -207,7 +218,8 @@ function C.update(G, E, dt)
       if (C.pa2 or 0) < 2 then
         C.pa2 = (C.pa2 or 0) + 1
         for _, x in ipairs(C.pa2 == 1 and {5200, 5700} or {4400, 5000, 5900}) do
-          local e = G.addEnemy{x=x, y=520, kind='guard', sub='thug', zone='pa', tag='preso', minX=3720, maxX=6160}
+          local e = G.addEnemy{x=x, y=520, kind='guard', sub='thug', zone='pa', minX=3720, maxX=6160}
+          C.nP = C.nP + 1; e.skin = C.nP % 2 == 0 and 'preso2' or 'preso'
           e.state = 'chase'; e.alert = 0.8; e.hunt = true
         end
       else G.flags.c7_pa = true; S.play('gate', 0.6) end
@@ -241,12 +253,14 @@ function C.update(G, E, dt)
     if C.coinT <= 0 and m.state == 'chase' and not p.dead then
       C.coinT = 9
       m.shout = '¡A las monedas, hijos!'; m.shoutT = 1.4
+      V.text('¡A las monedas, hijos!', nil, 0.8, 'vjm')
       S.play('coin', 0.7, 0.7)
       local n = 0
       for _, e in ipairs(G.enemies) do if e.coin and e.state ~= 'dead' then n = n + 1 end end
       for _, x in ipairs{15600, 17200} do
         if n < 2 then
-          local e = G.addEnemy{x=x, y=520, kind='guard', sub='thug', hp=1, tag='preso', minX=15560, maxX=17240}
+          local e = G.addEnemy{x=x, y=520, kind='guard', sub='thug', hp=1, minX=15560, maxX=17240}
+          C.nP = C.nP + 1; e.skin = C.nP % 2 == 0 and 'preso2' or 'preso'
           e.state = 'chase'; e.alert = 0.8; e.cool = 1; e.coin = true; n = n + 1
         end
       end
@@ -285,6 +299,48 @@ function C.bot(G, I)
 end
 
 ---------------------------------------------------------------- dibujo propio del capítulo
+-- detrás de los muros del kit: la pared pintada de cada estancia y las piezas de la cárcel
+function C.back(G, E, t, A)
+  local T = K.tb
+  local v = K.view
+  local function on(x0, x1) return x1 > v.x0 and x0 < v.x1 end
+  local function P(name, x, y, w, h, m, cy) T.spr(name, x, y, w, h, 0.5, cy or 1, 0, 1, m or 0.85) end
+  -- 1. la celda de olvido y los corredores de rejas
+  if on(0, 3640) then
+    T.backdrop('fondo_celdas', 0, 3640, -80, 750, 0.95)
+    P('pallet', 330, 522, 200); P('shackles', 110, 400, nil, 130, 0.8); P('jbench', 1480, 522, 170, nil, 0.7); P('stocks', 3050, 522, nil, 130, 0.7)
+    P('keyring', 2250, 330, nil, 80, 0.8, 0)
+  end
+  -- 2. el patio de la fuente
+  if on(3640, 6240) then
+    T.backdrop('fondo_patiocarcel', 3640, 6240, -80, 750, 0.95)
+    P('pfountain', 5025, 522, nil, 150); P('jbench', 4380, 522, 170); P('stocks', 5800, 522, nil, 130)
+  end
+  -- 3. cocina y enfermería
+  if on(6240, 8640) then
+    T.backdrop('fondo_cocinacarcel', 6240, 8640, -80, 750, 1)
+    P('cauldron', 6680, 522, nil, 170, 0.95); P('jtable', 7250, 522, 210); P('brazier2', 6480, 522, nil, 110, 0.95); P('cot', 7900, 522, 190); P('cot', 8250, 522, 190)
+  end
+  -- 4. las escaleras, la azotea y el archivo
+  if on(8640, 9500) then T.backdrop('fondo_celdas', 8640, 9500, -80, 750, 0.9) end
+  if on(9500, 11240) then
+    T.backdrop('fondo_azotea', 9500, 11240, -80, 375, 1)
+    if C.preg and not C.preg.hidden then P('drum', 10370, 222, 70) end
+  end
+  if on(11240, 12740) then
+    T.backdrop('fondo_archivo', 11240, 12740, -80, 330, 0.95)
+    P('ledgerdesk', 11860, 222, nil, 130); P('ledgers', 11520, 222, 110); P('ledgers', 12330, 222, 110)
+  end
+  if on(12740, 13400) then T.backdrop('fondo_celdas', 12740, 13400, -80, 750, 0.9) end
+  -- 5. el patio en pleno motín y la puerta
+  if on(13400, 17340) then
+    T.backdrop('fondo_patiocarcel', 13400, 17340, -80, 750, 0.95)
+    P('stocks', 13850, 522, nil, 130); P('pfountain', 14550, 522, nil, 150); P('brazier2', 15150, 522, nil, 110)
+    P('vellon', 16350, 522, 130); P('moneybox', 17120, 522, 110); P('vellon', 16960, 522, 110)
+  end
+  if on(17340, 18000) then T.backdrop('fondo_celdas', 17340, 18000, -80, 750, 0.9) end
+end
+
 function C.draw(G, E, t, A, x0, x1)
   local p = G.p
   if (p.gunT or 0) > 0 and not p.dead and K.box and K.box.pistol then K.tb.spr('pistol', p.x + p.w/2 + p.face*34, p.y + 30, p.face*40, 18, 0.3, 0.5, 0, 1, 1) end

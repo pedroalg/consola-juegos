@@ -415,3 +415,16 @@ Coste real en ElevenLabs: 3.454 créditos (4 fondos a 60, 2 hojas a 337, 2 perso
 - **Voces**: bancos `vsm` (7), `vsn` (5), `vsu` (2), `vse`, `vsa` y `vsc`, cortados por silencios sin oírlos. Nuño = Leónidas, Esperanza = la del capítulo 6, marinero = Marcos Vidal, contramaestre = Damián.
 - **Música y ambiente**: `mus_abordaje`, `mus_duelo`, `amb_barco`, `amb_incendio`; `C.update` cambia de escena al prender el fuego y al empezar el duelo.
 - El autómata termina el acto 8 en 112,9 s sin muertes; los otros ocho actos siguen pasando.
+
+## 2.40: capítulo 7 «La casa de los olvidados», versión final, y salir desde la pausa
+
+Coste real en ElevenLabs: 4.866 créditos (4 fondos a 60, 1 hoja a 337, 5 personajes a 580, voces 535, 2 músicas a 390, 2 ambientes a 37).
+
+- **Tema `carcel`** (`temas.lua`): copia de `alcazar` con las hojas `carcel` y `arenal2` (la pistola), música `carcel` y ambiente `carcel`. Los muros y suelos siguen siendo los del kit del palacio.
+- **Paredes pintadas** en `C.back` de `cap7.lua` con `K.tb.backdrop`: `fondo_celdas` (celda, corredores, escaleras y salida), `fondo_patiocarcel` (los dos patios), `fondo_cocinacarcel`, `fondo_azotea` (la galería alta con Sevilla al fondo) y `fondo_archivo`, que ya existía. Las láminas dejan oscuro el quinto de abajo: alto 750 para estancias de 600 y 375 para las de 300.
+- **Piezas** (hoja `carcel`): moneybox, vellon, pallet, stocks, pfountain, cauldron, jtable, cot, shackles, keyring, jbench, brazier2, bundle, drum, ledgerdesk, ledgers.
+- **Personajes**: `pj_mondragon` (su arma es la caja), `pj_portero` (todos los `guard` del nivel, también el portero mayor), `pj_preso` y `pj_preso2` (alternos) y `pj_pregonero`. `C.setup` reparte las figuras y quita los rótulos.
+- **Voces**: bancos `vjm` (Mondragón = Damián), `vjb` (Bracamonte = Javier de la Vega, Bc5XlbDodgyq0gU3krLW), `vjc` (Montiel), `vjp` (preso = Marcos Vidal), `vjl` y `vjg` (los Cordero), `vju` (la Urraca) y `vjr` (pregonero = Aaron Abad). Cortadas por silencios sin oírlas.
+- **Música y ambiente**: `mus_carcel`/`amb_carcel` hasta el pregón y `mus_motin`/`amb_motin` después.
+- **Pausa** (`main.lua`, `art.lua`): desde la pausa se vuelve a la portada para elegir capítulo: R o Retroceso en teclado, B o SELECT en el mando, y en táctil el botón «Salir a la portada» (tercio inferior de la pantalla).
+- El autómata termina el acto 7 en 107,1 s; los nueve actos pasan.

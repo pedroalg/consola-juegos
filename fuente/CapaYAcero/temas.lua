@@ -5,7 +5,7 @@
 -- Opciones de un tema: sky, sun (moon=true para luna), stars, cloud, birds, ridges (cordilleras), layers,
 -- water (lámina de agua tras un plano), front (bruma y siluetas), particles (embers, snow, mist, dust),
 -- lightning, rim (color del contraluz), shade (luz del plano de juego), colors (cambia colores del kit), snow.
-return {
+local T = {
   villa = {
     painting = 'fondo_villa',
     sky = {{0, 0.02, 0.02, 0.075}, {0.34, 0.075, 0.045, 0.17}, {0.56, 0.23, 0.08, 0.23},
@@ -124,3 +124,9 @@ return {
     layers = {},
   },
 }
+-- La Cárcel Real de Sevilla (capítulo 7): el palacio de noche con sus propias piezas, música y ambiente
+T.carcel = {}
+for k, v in pairs(T.alcazar) do T.carcel[k] = v end
+T.carcel.sheets = {'obrador', 'cocinas', 'minas', 'carcel', 'arenal2'}
+T.carcel.music, T.carcel.ambient = 'carcel', 'carcel'
+return T
