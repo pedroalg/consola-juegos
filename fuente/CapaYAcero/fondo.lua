@@ -319,6 +319,7 @@ end
 
 -- partículas de ambiente en primer plano, según el tema: pavesas, nieve o motas de bruma
 function F.particles(G, t)
+  for _, r in ipairs(G.L.indoor or {}) do local x = G.p.x; if x > r[1] and x < r[2] then return end end      -- bajo techo no nieva
   local W, cam, kind = G.W, G.cam, F.th.particles or 'embers'
   if kind == 'snow' then
     local wind = G.windNow or 0

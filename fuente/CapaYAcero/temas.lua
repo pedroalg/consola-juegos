@@ -129,4 +129,11 @@ T.carcel = {}
 for k, v in pairs(T.alcazar) do T.carcel[k] = v end
 T.carcel.sheets = {'obrador', 'cocinas', 'minas', 'carcel', 'arenal2'}
 T.carcel.music, T.carcel.ambient = 'carcel', 'carcel'
+-- El monasterio de San Blas (capítulo 10): la sierra de noche, con muros de piedra en vez de damasco
+T.monasterio = {}
+for k, v in pairs(T.sierra) do T.monasterio[k] = v end
+T.monasterio.sheets = {'obrador', 'cocinas', 'minas', 'fuego', 'arenal2'}
+T.monasterio.colors = {leaf={0.1, 0.19, 0.17}, tile={0.36, 0.33, 0.38}, stone={0.4, 0.4, 0.45}, damask={0.2, 0.2, 0.24}, panel={0.24, 0.17, 0.12}, trim={0.56, 0.56, 0.62}}
+T.monasterio.shade = 0.72
+T.monasterio.lightning = false
 return T

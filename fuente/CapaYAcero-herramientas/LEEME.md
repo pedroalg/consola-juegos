@@ -581,3 +581,12 @@ Pedro: «abre una sesión para capítulos nuevos» y después «haz varios capí
 - kit_sierra: los riscos (`K.crag`) son mallas con la textura de la peña. El crucero salía con la cruz del marcador (mismo nombre en K.box): ahora es `crucero`.
 - «¡Arrecia el viento!» solo sale dentro de las zonas de viento (`G.windHere`).
 - Autómata: los nueve capítulos terminan; el 9 en unos 125 s.
+
+## 2.63
+Capítulo 10 «San Blas de la Nieve» en borrador jugable (`monasterio.lua` + `cap10.lua`), sin imágenes, voces ni música nuevas.
+- `capitulo.lua`: lo común a los guiones 10 a 12 (tandas, Urraca que espera, autómata: `H.hunt`, `H.gates`).
+- Portillos: `L.levers` con `candle, port`; mientras no se corta la soga entran enemigos (`C.port`). Tranca: `C.bar` 0..100; los `e.axe` van al portón (`axeman`). Mosquete fijo en x=GUN. Tres tandas (`WAVES`) y Vela sostiene la puerta.
+- Lesage (`sub='lesage'`): ofrece rendición a 12, 8 y 4 de vida; dispara y queda vendido al recargar. `G.DUELO` lista a quienes solo se hiere tras parar.
+- `L.indoor = {{x0, x1}}`: tramos bajo techo, sin nieve. Tema `monasterio`.
+- Provisional: Lesage usa bandolero2 y Bernabé el fraile, con rótulo.
+- Los diez capítulos terminan con el autómata; el 10 en unos 135-150 s.

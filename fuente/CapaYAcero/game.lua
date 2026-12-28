@@ -122,7 +122,12 @@ local function updatePlatforms(dt)
     if s.move then
       local m = s.move
       local u = 0.5 - 0.5*math.cos(2*math.pi*(G.t/m.T + (m.ph or 0)))
-      local nx, ny = s.bx + m.dx*u, s.by + m.dy*u
+      local nx, ny
+      if m.R then                                                         -- pala de una rueda (capítulo 11): gira alrededor de (cx, cy); la rueda se para si su compuerta se cierra
+        m.a = (m.a or 0) + (m.off and G.flags[m.off] and 0 or (not m.on or G.flags[m.on]) and 1 or 0)*2*math.pi/m.T*dt
+        local a = m.a + (m.ph or 0)*2*math.pi
+        nx, ny = m.cx + math.cos(a)*m.R - s.w/2, m.cy + math.sin(a)*m.R
+      else nx, ny = s.bx + m.dx*u, s.by + m.dy*u end
       local rider = p.support == s and p.ground and not p.dead
       local ox = s.x
       for _, e in ipairs(G.enemies) do
@@ -132,7 +137,7 @@ local function updatePlatforms(dt)
       if rider then
         p.y = ny - p.h
         moveX(p, nx-ox)
-      elseif ny < s.by + m.dy*u + 1 and p.vy >= 0 and not p.dead and overlap(p.x, p.y, p.w, p.h, nx, ny, s.w, s.h) and p.y+p.h-ny < 16 then
+      elseif p.vy >= 0 and not p.dead and overlap(p.x, p.y, p.w, p.h, nx, ny, s.w, s.h) and p.y+p.h-ny < 16 then
         p.y = ny - p.h; p.vy = 0; p.ground = true; p.support = s
       end
     end
@@ -250,6 +255,7 @@ end
 function G.reset()
   for _, s in ipairs(L.solids) do
     s.bx, s.by = s.bx or s.x, s.by or s.y
+    if s.move then s.move.a = nil end
     s.x, s.y = s.bx, s.by; s.gone = false; s.ct = nil; s.open = nil; s.openT = nil; s.waved = nil; s.waved2 = nil
   end
   G.p = newPlayer()
@@ -328,6 +334,9 @@ local function pbark(kind, chance, cd)
   p.shout = V.say('vmk', kind, nil, 0.85); p.shoutT = 1.4; p.barkCD = cd or 3.5
 end
 
+-- rivales de duelo: solo se les hiere tras pararles la espada (o cuando el guion los deja vendidos)
+local DUELO = {serrana=true, mondragon=true, nuno=true, lesage=true, marques=true}
+G.DUELO = DUELO
 local function hitEnemy(e, dmg, dir, heavy)
   local p = G.p
   if e.state == 'kneel' then return end
@@ -356,7 +365,7 @@ local function hitEnemy(e, dmg, dir, heavy)
     S.play('clang', 0.5, 1.8); E.event('lampout', e)
   end
   local big = heavy == 'big'
-  if (e.sub == 'serrana' or e.sub == 'mondragon' or e.sub == 'nuno') and e.state ~= 'stun' then
+  if DUELO[e.sub] and e.state ~= 'stun' then
     -- la Serrana (capítulo 5): solo se la hiere mientras recarga las pistolas o tras pararle la espada
     e.flash = 0.05
     sparks(e.x+e.w/2-dir*14, e.y+34, 6, -dir)
@@ -367,7 +376,7 @@ local function hitEnemy(e, dmg, dir, heavy)
     e.took = 0
     return
   end
-  if e.sub == 'serrana' or e.sub == 'mondragon' or e.sub == 'nuno' then
+  if DUELO[e.sub] then
     -- cada acierto, una herida; a la cuarta seguida se zafa de un salto
     e.hp = e.hp - 1; e.flash = 0.14; e.hurtDir = dir; e.took = (e.took or 0) + 1
     sparks(e.x+e.w/2, e.y+e.h*0.4, 10, dir); G.hitstop = max(G.hitstop, 0.09); G.shake = max(G.shake, 7)
