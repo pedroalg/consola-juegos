@@ -87,8 +87,12 @@ local function heroPose(e, P, t)
     local k = min(1, (1.3-e.deadT)/0.5)
     set(P, {bend=-0.3+0.1*k, rot=-k*1.45, lean=-0.2-0.2*k, head=-0.4*k, armA=2.4, swA=2.7, f1x=16, f1y=-8*(1-k), ox=-18, oy=-60, rate=40, tw=-0.5})
   elseif e.hurtT > 0 then
-    -- recula y se lleva la mano al costado
-    set(P, {bend=-0.42, f1a=-0.5, lean=-0.3, head=-0.3, armA=1.9, swA=2.3, f1x=18, f1y=-8, f2x=-12, f2y=-2, ox=6, oy=-58, rate=45, tw=-0.6})
+    -- recula y se lleva la mano al costado; por la espalda lo empujan hacia delante, y no siempre encaja igual
+    if e.hurtBack then
+      set(P, {bend=0.4, f1a=0.3, lean=0.42, head=-0.3, armA=0.2, swA=0.9, f1x=22, f1y=-4, f2x=-6, f2y=-12, ox=24, oy=-72, rate=45, tw=0.7})
+    elseif (e.hurtN or 0) % 2 == 0 then
+      set(P, {bend=0.5, f1a=-0.2, lean=-0.12, hx=-7, hy=-45, head=0.35, armA=1.3, swA=2.0, armL=20, f1x=20, f1y=-3, f2x=-14, f2y=-6, ox=11, oy=-55, rate=45, tw=0.5})
+    else set(P, {bend=-0.42, f1a=-0.5, lean=-0.3, head=-0.3, armA=1.9, swA=2.3, f1x=18, f1y=-8, f2x=-12, f2y=-2, ox=6, oy=-58, rate=45, tw=-0.6}) end
   elseif (e.rollT or 0) > 0 then
     -- voltereta al caer de muy alto
     local k = 1 - e.rollT/0.34
@@ -106,6 +110,13 @@ local function heroPose(e, P, t)
     local k = min(1, (0.56 - e.parryT)/0.09)
     set(P, {bend=-0.16*k, f1a=-0.25*(1-k), lean=-0.07, hy=-47, f1x=18, f2x=-15, armA=-0.35, armL=24, swA=-0.2 - 1.3*k, ox=-4, oy=-68, guard=true, rate=70, tw=-0.5, exact=k < 1,
             trail=k < 1 and {from=0.5, to=-0.2 - 1.3*k, fade=0.8} or nil})
+  elseif (e.clashT or 0) > 0 and not e.atk then
+    -- los aceros chocan: la hoja rebota hacia atrás y el cuerpo la sigue
+    local k = e.clashT/0.26
+    set(P, {bend=-0.1 - 0.26*k, lean=-0.06 - 0.16*k, head=0.1, hy=-44, f1x=20, f1a=-0.45*k, f2x=-20, f2a=0.3, armA=-0.35 - 0.5*k, armL=20, swA=-0.7 - 0.9*k, ox=-18, oy=-60 - 12*k, rate=42, tw=-0.8*k})
+  elseif e.guarding and (e.blockT or 0) > 0 then
+    -- el golpe se queda en la guardia: el cuerpo lo absorbe
+    set(P, {bend=-0.26, lean=-0.14, hx=-6, hy=-41, f1x=21, f1a=-0.35, f2x=-21, f2a=0.35, armA=-0.4, armL=14, swA=-1.35, ox=4, oy=-66, rate=60, tw=-0.8})
   elseif e.guarding then
     -- en guardia: perfil, rodillas flojas y la hoja cruzada por delante
     set(P, {bend=-0.1, lean=-0.03, hy=-45 + sin(t*5)*0.6, f1x=20, f2x=-17, f2a=0.18, armA=-0.15, armL=20, swA=-1.05 + sin(t*5)*0.03, ox=10, oy=-70, rate=30, tw=-0.6})
@@ -138,7 +149,49 @@ local function heroPose(e, P, t)
     P.tw = -pull*2.4 + k*1.5 - 0.3
     P.ox = -15 - k*9 + pull*10; P.oy = -62 + k*12 - pull*14; P.head = -0.12*k + pull*0.3
     P.bend = -pull*0.55 + k*0.3 - rec*0.12; P.f2a = k*0.35          -- el pecho arma el golpe hacia atrás y lo acompaña; el pie de atrás empuja de puntera
-    if a.n == 1 then
+    local v = a.v or 0
+    if a.n == 1 and v == 'run' then
+      -- tajo a la carrera: zancada larga y la hoja sube desde atrás
+      P.swA = 2.7 + pull*0.5 - k*3.7; P.armA = P.swA*0.72; P.armL = 27; P.lean = 0.36 - 0.12*k; P.hy = -44
+      P.f1x = 30 + 6*k; P.f1a = -0.3*(1-k); P.f2x = -28; P.f2y = -5 - 5*k; P.f2a = 0.75; P.tw = 1.3 - 2.2*k; P.ox = 14 - 34*k; P.oy = -58 - 8*k
+      P.trail = {from=2.7, to=P.swA, fade=fade}
+    elseif a.n == 1 and v == 1 then
+      -- de abajo arriba: se agacha, la hoja roza el suelo y sube
+      P.swA = 2.3 + pull - k*3.4; P.armA = P.swA*0.7; P.armL = 26; P.lean = 0.24 - 0.2*k; P.bend = 0.3 - 0.5*k + pull*0.2; P.hy = -41 - 8*k; P.sq = 0.05*k*(1-rec)
+      P.f1x = 19; P.f2x = -17; P.f1a = -0.2*k; P.f2a = 0.5*k; P.ox = -10 - 12*k; P.oy = -58 + 10*k; P.tw = 0.9 - 1.8*k
+      P.trail = {from=2.3, to=P.swA, fade=fade}
+    elseif a.n == 1 and v == 2 then
+      -- molinete de muñeca: la hoja da la vuelta entera antes de caer
+      P.swA = -5.3 - pull*0.4 + k*6.3; P.armA = -0.9*(1-k) + 0.35*k; P.armL = 21 + 6*k; P.lean = 0.06 + 0.24*k; P.f1x = 13 + 10*k; P.f1y = -7*sin(sw*pi); P.f2x = -17
+      P.trail = {from=-5.3, to=P.swA, fade=fade}
+    elseif a.n == 2 and v == 1 then
+      -- giro: da la vuelta entera y descarga con el impulso
+      P.yaw = math.cos(2*pi*clamp01(u/0.5)); P.swA = -1.9 - pull*0.4 + k*3.1; P.armA = P.swA*0.6; P.armL = 27; P.lean = 0.12 + 0.18*k; P.hy = -46 + 3*k
+      P.f1x = 17 + 7*k; P.f2x = -15; P.f2y = -9*sin(sw*pi); P.f2a = 0.4; P.ox = -22; P.oy = -72 + 8*k
+      P.trail = {from=-1.9, to=P.swA, fade=fade}
+    elseif a.n == 2 and v == 2 then
+      -- revés con pasada: el pie de atrás cruza por delante
+      local c = clamp01(sw*1.2)
+      P.swA = 1.9 + pull*0.6 - k*3.4; P.armA = P.swA*0.65; P.armL = 27; P.lean = 0.24 - 0.04*k; P.hy = -45
+      P.f1x = 19 - 27*c; P.f2x = -17 + 42*c; P.f2y = -10*sin(c*pi); P.f2a = -0.3*sin(c*pi); P.f1a = 0.4*c; P.tw = 1.2 - 2.4*k; P.ox = 10 - 32*k; P.oy = -60
+      P.trail = {from=1.9, to=P.swA, fade=fade}
+    elseif a.n == 3 and v ~= 0 then
+      -- otras estocadas: 1 = a fondo y muy baja, con la mano en el suelo; 2 = tras un giro; 'resp' = respuesta a una parada, con la hoja en círculo
+      local circ = v == 'resp' and clamp01(u/0.2) or 1
+      if v == 2 then P.yaw = math.cos(2*pi*clamp01(u/0.24)) end
+      P.swA = v == 'resp' and -1.4 - 4.88*circ or 0
+      if v == 'resp' and circ >= 1 then P.swA = -2*pi end
+      P.armA = -0.08 + pull*0.6; P.armL = 9 + 20*k - pull*8
+      P.lean = 0.3 + (v == 1 and 0.55 or 0.38)*k - pull*0.5; P.hy = (v == 1 and -39 + 8*k - 3*rec or -42) - pull*3
+      P.f1x = 17 + (v == 1 and 27 or 24)*k - pull*18; P.f1a = -0.4*sin(min(1, sw*1.4)*pi); P.f2x = -27 - (v == 1 and 7*k or 0); P.f2y = -2; P.f2a = 0.3*k
+      if v == 1 then P.ox = -14 - 4*k; P.oy = -62 + 36*k else P.ox = -22 - 7*k; P.oy = -80 + 6*k end
+      P.head = -0.28*k; P.bend = -pull*0.3 + 0.1*k; P.thrust = fade*k
+    elseif a.n == 'air' and v == 1 then
+      -- voltereta con la espada: el cuerpo entero acompaña al tajo
+      P.rot = 2*pi*(1-(1-clamp01(u/0.85))^2); P.pv = 48; P.swA = -0.5; P.armA = -0.35; P.armL = 27; P.lean = 0.3; P.bend = 0.45; P.hy = -HIP + 4; P.head = 0.3
+      P.f1x = 13; P.f1y = -26; P.f2x = -5; P.f2y = -22; P.f1a = 0.4; P.f2a = 0.5
+      P.trail = {from=-2.4, to=-0.5, fade=fade}
+    elseif a.n == 1 then
       P.swA = -2.3 - pull + k*3.3; P.armA = P.swA*0.7; P.armL = 26; P.lean = 0.1+0.22*k-pull*0.3; P.f1x = 15+6*k; P.f2x = -17; P.f2y = -3*k
       P.trail = {from=-2.3, to=P.swA, fade=fade}
     elseif a.n == 2 then
@@ -170,6 +223,15 @@ local function heroPose(e, P, t)
   elseif e.sliding then
     -- pies contra el muro, mano en la piedra y la vista hacia el salto
     set(P, {lean=-0.12, head=0.3, f1x=13, f1y=-12, f2x=12, f2y=-44, armA=2.1, swA=2.4, ox=16, oy=-92, rate=22, tw=-0.6})
+  elseif not e.ground and (e.flipT or 0) > 0 then
+    -- doble salto: voltereta recogida que se abre al final
+    local u = 1 - e.flipT/0.38
+    local tuck = sin(min(1, u*1.15)*pi)
+    set(P, {rot=2*pi*(u*u*(3-2*u)), pv=46, hy=-HIP + 6*tuck, lean=0.2 + 0.3*tuck, bend=0.5*tuck, head=0.35*tuck, f1x=13, f1y=-16 - 20*tuck, f2x=-6, f2y=-8 - 24*tuck, f1a=0.5, f2a=0.5,
+      armA=1.9 - 0.5*tuck, armL=20, swA=2.5, ox=14, oy=-60 + 14*tuck, rate=45, tw=0.2, exact=true})
+  elseif not e.ground and (e.kickT or 0) > 0 then
+    -- sale despedido del muro: una pierna aún empuja y la otra ya sube
+    set(P, {sq=0.09, lean=0.4, bend=-0.16, head=-0.25, hy=-HIP, f1x=16, f1y=-34, f1a=0.5, f2x=-30, f2y=-14, f2a=0.9, armA=2.3, swA=2.6, ox=20, oy=-92, rate=50, tw=0.6})
   elseif not e.ground then
     local at = e.airT or 1
     if at < 0.09 and e.vy < 0 then
@@ -185,6 +247,10 @@ local function heroPose(e, P, t)
       P.tw = 0.2 - 0.4*k
       P.bend = mix(-0.1, 0.16) + 0.14*tuck; P.f1a = mix(0.55, -0.25); P.f2a = mix(0.7, 0.1); P.sq = mix(0.05, 0.02)   -- sube estirado y de puntas; cae buscando el suelo
     end
+  elseif (e.crouchT or 0) > 0 and spd < 90 then
+    -- cae desde alto sin correr: rodilla abajo, la mano toca el suelo y se incorpora
+    local k = clamp01(e.crouchT/0.18)
+    set(P, {hy=-HIP + 20*k, lean=0.24*k, bend=0.42*k, head=-0.35*k, f1x=17, f2x=-19, f2a=0.7*k, armA=0.3 + 1.8*k, swA=-0.18 + 2.9*k, armL=25, ox=16*k - 13*(1-k), oy=-73 + 62*k, rate=40, tw=0.3, sq=-0.05*k})
   elseif (e.turnT or 0) > 0 then
     -- giro en seco: se agacha y pivota
     set(P, {bend=0.25, f1a=0.3, hy=-43, lean=-0.18, head=0.1, f1x=14, f2x=-8, armA=1.9, swA=2.5, ox=15, oy=-62, rate=55, tw=0})
@@ -211,6 +277,11 @@ local function heroPose(e, P, t)
       P.armA = 2.25 + sin(e.runPh)*0.2; P.swA = 2.78 + sin(e.runPh)*0.06
     end
     P.ox = 5 + cos(e.runPh)*13; P.oy = -57 - abs(cos(e.runPh))*3; P.rate = 34
+    if not P.hide and e.foeDir and e.foeDir == e.face then
+      -- le entra al rival: las piernas corren y la espada ya va por delante
+      P.armA = 0.28 + sin(e.runPh)*0.07; P.armL = 22; P.swA = -0.32 + sin(e.runPh*2)*0.05
+      P.ox = -15 + cos(e.runPh)*4; P.oy = -70; P.tw = -0.35 + sin(e.runPh)*0.25; P.lean = P.lean + 0.05
+    end
   elseif P.hide then
     -- tranquilo: el peso en una pierna y la mano en la cadera; de vez en cuando se cala el sombrero o mira alrededor
     local c = (t + 3) % 9
@@ -231,6 +302,13 @@ local function heroPose(e, P, t)
     set(P, {hy=-46 + b*0.9 - foe*abs(sin(t*6.4))*1.1, lean=0.03 + tease*0.06, f1x=16 + tease*5, f2x=-14, f2a=0.12 + foe*0.1,
             armA=0.3 + b*0.02 + sin(t*4.3)*0.03*foe, armL=25 + tease*3, swA=-0.18 + sin(t*2.1)*0.035 + cos(t*4.3)*0.05*foe,
             ox=-13, oy=-73 + b*0.8, tw=-0.5, bend=-0.07 + b*0.012 + tease*0.08, f1a=-tease*0.3})
+    if foe == 1 then
+      -- cambia de guardia cada poco: tendida, alta (la punta cae sobre el rival) y baja (la mano a la cadera, la punta sube)
+      local q = floor(t/2.3) % 3
+      if q == 1 then set(P, {armA=-0.8 + b*0.03, armL=21, swA=0.24 + sin(t*4.3)*0.05, ox=-15, oy=-62 + b, lean=-0.03, bend=-0.13, f1x=13, f2x=-18, hy=P.hy + 1})
+      elseif q == 2 then set(P, {armA=0.95 + b*0.02, armL=20, swA=-0.62 + cos(t*4.3)*0.06, ox=-16, oy=-82 + b, lean=0.08, bend=0.05, f1x=20, f2x=-16, hy=P.hy + 3}) end
+      P.rate = 15
+    end
     local c = e.calmT or 0
     if (e.saluteT or 0) > 0 then
       -- saludo: la hoja sube vertical ante la cara y baja de un latigazo
@@ -297,7 +375,8 @@ local function enemyPose(e, P, t)
   local S = STANCE[kind] or STANCE.guard
   local style = styleOf(e)
   local Wk = WALK[style] or WALK.archer
-  local var = (e.atkN or 0) % 3
+  local var = (e.atkN or 0) % (kind == 'elite' and style == 'esgrima' and 4 or 3)
+  local hitN = e.hitN or 1
   local startle = (e.alert or 0) > 0.3 and (st == 'chase' or st == 'aim' or st == 'patrol')
   if e.npc then
     -- personajes que no pelean: sentados, heridos, a la carrera
@@ -362,6 +441,16 @@ local function enemyPose(e, P, t)
       set(P, {rot=-k*0.9 - e.t*2.2, lean=-0.3, head=-0.4, armA=2.6 + sin(t*22)*0.5, f1x=16 + sin(t*20)*6, f1y=-8, f2x=-10 - sin(t*20)*6, ox=-18, oy=-70})
     elseif v == 2 then  -- gira sobre sí y cae de bruces
       set(P, {rot=k*1.5, lean=0.3, head=0.4, armA=0.4, f1x=6, f1y=-6*(1-k), f2x=-18, ox=14, oy=-50, tw=k*2})
+    elseif v == 4 then  -- el revés lo hace girar como una peonza y cae
+      local q = min(1, e.t/0.5)
+      set(P, {yaw=math.cos(q*3*pi) < 0 and -max(0.3, -math.cos(q*3*pi)) or max(0.3, math.cos(q*3*pi)), rot=q*q*1.5, lean=0.1, bend=0.25*q, head=0.4, armA=-0.4, armL=26, f1x=9, f1y=-10*(1-q), f2x=-13, ox=-26, oy=-76, tw=1, rate=60})
+    elseif v == 5 then  -- el golpe fuerte lo levanta del suelo: piernas por delante, cae de espaldas y rebota
+      local q = min(1, e.t/0.34)
+      local b = e.t > 0.34 and max(0, sin((e.t-0.34)*17))*math.exp(-(e.t-0.34)*7) or 0
+      set(P, {rot=-q*1.52, lean=-0.1, bend=0.5*(1-q) - 0.15, head=0.5*(1-q) - 0.3, armA=-0.3, armL=27, f1x=24 - 8*q, f1y=-22*(1-q) - 14*b, f2x=8 - 10*q, f2y=-14*(1-q) - 9*b, ox=24 - 40*q, oy=-86, rate=55})
+    elseif v == 6 then  -- la estocada: se dobla sobre la herida, cae de rodillas y se vence de lado
+      local q, r = min(1, e.t/0.22), clamp01((e.t-0.4)/0.32)
+      set(P, {hy=-HIP + 18*q, lean=0.1 + 0.15*q, bend=0.6*q - 0.2*r, head=0.45*q, rot=r*r*1.35, f1x=14, f2x=-19, f2a=0.7*q, armA=1.5, armL=17, ox=9, oy=-46 + 12*q, rate=45})
     elseif v == 3 then  -- se dobla por las rodillas
       set(P, {hy=-HIP+22*k, rot=k*k*1.35, lean=0.5*k, head=0.5, armA=1.4, f1x=12, f2x=-14, f2y=0, ox=4, oy=-40})
     else                -- de espaldas
@@ -370,6 +459,12 @@ local function enemyPose(e, P, t)
   elseif st == 'hurt' then
     if (e.hurtDir or 0) == e.face then  -- le dan por la espalda: trastabilla hacia delante
       set(P, {bend=0.3, f1a=0.3, lean=0.5, head=0.3, armA=0.6, swA=1.2, f1x=20, f1y=-2, f2x=2, f2y=-8, ox=16, oy=-54, rate=45, tw=0.6})
+    elseif hitN == 3 then               -- estocada: se encoge sobre el vientre
+      set(P, {bend=0.6, lean=0.08, hx=-8, hy=-44, head=0.4, armA=1.3, swA=2.0, armL=20, f1x=18, f1a=-0.3, f2x=-16, f2a=0.3, ox=10, oy=-50, rate=50, tw=0.4})
+    elseif hitN == 2 or hitN == 'air' then   -- revés: la cara y los hombros se van con la hoja
+      set(P, {bend=-0.2, lean=0.1, head=0.5, armA=1.7, swA=2.2, armL=25, f1x=8, f1y=-3, f2x=-20, f2a=0.4, ox=26, oy=-84, rate=50, tw=1.5})
+    elseif hitN == 'h' then             -- golpe fuerte: sale despedido
+      set(P, {rot=-0.28, bend=-0.4, lean=-0.3, head=-0.4, armA=-0.9, swA=-1.6, f1x=24, f1y=-18, f1a=-0.6, f2x=-6, f2y=-6, ox=24, oy=-88, rate=55, tw=-0.4})
     else
       -- el golpe lo arquea: pecho atrás, un pie se le va del suelo y bracea para no caer
       local w = sin(e.t*30)
@@ -380,23 +475,43 @@ local function enemyPose(e, P, t)
     local w = sin(t*9)*0.05
     set(P, {bend=0.3 + sin(t*3)*0.08, f2a=0.7, hy=-33, lean=0.12 + w, head=0.45 + sin(t*3)*0.12, f1x=14, f1y=0, f2x=-20, f2y=0, armA=2.5 + w, swA=2.9, armL=22, ox=10, oy=-22, stars=true, rate=22, tw=-0.8})
   elseif st == 'block' then
+    -- la parada depende de por dónde le entra: arriba, de abajo arriba o apartando la estocada
     set(P, {bend=-0.16, f1a=-0.2, lean=-0.1, armA=-0.35, swA=-1.45, armL=22, f1x=15, f2x=-14, hy=-47, guard=true, rate=55, tw=-0.5})
+    if hitN == 1 or hitN == 'h' or hitN == 'air' then set(P, {armA=-1.05, armL=23, swA=-0.25, hy=-43, bend=-0.08, lean=-0.02, f1x=18, f2x=-18})
+    elseif hitN == 3 then set(P, {armA=0.35, armL=24, swA=1.05, lean=-0.16, tw=0.5, f1x=10, f2x=-19, hx=-4}) end
+    if kind == 'monk' or kind == 'halberd' then P.two = true end
+  elseif (e.clashT or 0) > 0 and st == 'recover' then
+    -- los aceros rebotan
+    local k = e.clashT/0.3
+    set(P, {bend=-0.1 - 0.3*k, lean=-0.08 - 0.18*k, head=-0.15*k, hy=-45, f1x=20, f1a=-0.5*k, f2x=-19, f2a=0.3, armA=-0.5 - 0.6*k, armL=22, swA=-0.8 - k, ox=-20, oy=-62 - 14*k, rate=42, tw=-k})
   elseif st == 'feint' then
     set(P, {bend=0.12, f2a=0.3, lean=-0.06, armA=1.7, swA=1.3, armL=21, f1x=14, f2x=-14, hy=-48, rate=40, tw=0.4})
   elseif kind == 'sailor' and (st == 'aim' or st == 'reload') then
     if st == 'aim' then
       local k = min(1, e.t/0.6)
-      set(P, {armA=-2.4*k, swA=-2.2*k, armL=24, lean=-0.14*k, f1x=15, f2x=-14, glint=k, rate=40, tw=-k})
-    else
-      set(P, {armA=0.7, swA=0.4, armL=24, lean=0.3, hy=-47, rate=40, tw=0.8})
+      if var == 1 then    -- por bajo: columpia el brazo hacia atrás
+        set(P, {armA=2.5*k, swA=2.7*k, armL=25, lean=0.12*k, bend=0.16*k, hy=-46, f1x=18, f2x=-16, f2a=0.3*k, ox=18*k - 8, oy=-66, glint=k, rate=40, tw=-0.9*k})
+      else                -- por alto: apunta con la mano libre y levanta la pierna de delante
+        local up = clamp01((e.t-0.3)/0.3)
+        set(P, {armA=-2.4*k, swA=-2.2*k, armL=24, lean=-0.16*k, bend=-0.3*k, f1x=15 + 3*up, f1y=-13*up, f1a=-0.3*up, f2x=-14, ox=-8 + 34*k, oy=-50 - 24*k, glint=k, rate=40, tw=-k})
+      end
+    elseif e.t < 0.24 then -- suelta y el cuerpo sigue al brazo
+      set(P, {armA=var == 1 and -0.5 or 0.7, swA=var == 1 and -0.6 or 0.6, armL=27, lean=0.26, bend=0.28, hy=-44, f1x=24, f2x=-20, f2y=-3, f2a=0.7, ox=-22, oy=-56, rate=60, tw=1.1})
+    elseif e.t < 0.72 then -- saca otro cuchillo del cinto sin perder de vista al rival
+      set(P, {armA=1.9, swA=1.2, armL=13, lean=0.04, bend=0.12, hy=-47, f1x=13, f2x=-14, head=-0.06, ox=22, oy=-66, rate=20, tw=0.2, hx=sin(t*5)*1.5})
+    else                   -- lo hace saltar en la mano
+      local c = (e.t-0.72)/0.28
+      set(P, {armA=0.5 - 0.5*sin(clamp01(c)*pi), swA=-0.4, armL=20, lean=0.03, hy=-48, ox=-10, oy=-56, rate=24, tw=-0.3})
     end
   elseif kind == 'archer' and (st == 'aim' or st == 'reload') then
     if st == 'aim' then
       set(P, {armA=e.aimL, swA=e.aimL, armL=25, lean=-0.04, f1x=15, f2x=-13, ox=14, oy=-74 + e.aimL*14, head=e.aimL*0.3, rate=30, tw=-0.3})
     else
-      -- arma la ballesta con el pie en el estribo, tirando de la cuerda
-      local pull = sin(min(1, e.t/1.2)*pi)
-      set(P, {armA=1.35, swA=1.55, armL=24, lean=0.5, hy=-42, head=0.4, f1x=14, f1y=-4-6*pull, f2x=-10, ox=10, oy=-34-14*pull, rate=22})
+      -- retrocede con el tiro; luego arma la ballesta con el pie en el estribo, a dos tirones, y pone el virote
+      local pull = abs(sin(clamp01((e.t-0.2)/0.86)*2*pi))
+      if e.t < 0.16 then set(P, {armA=(e.aimL or 0) - 0.3, swA=(e.aimL or 0) - 0.4, armL=17, lean=-0.18, bend=-0.2, f1x=16, f1a=-0.3, f2x=-18, ox=10, oy=-76, rate=65, tw=-0.7})
+      elseif e.t > 1.08 then set(P, {armA=0.7, swA=-0.1, armL=20, lean=0.04, bend=0.14, head=0.3, f1x=13, f2x=-12, ox=22, oy=-60, rate=18})
+      else set(P, {bend=0.25 - 0.4*pull, armA=1.35, swA=1.55, armL=24, lean=0.5, hy=-42, head=0.4, f1x=14, f1y=-4-6*pull, f2x=-10, ox=10, oy=-34-16*pull, rate=26}) end
     end
   elseif st == 'sand' then
     -- la mano libre atrás y arriba, con el puñado; luego el brazo sale hacia delante
@@ -412,6 +527,17 @@ local function enemyPose(e, P, t)
       else               -- mazazo: el arma arriba y atrás, el cuerpo arqueado y de puntillas
         set(P, {lean=-0.2*k, bend=-0.5*k, armA=-2.3*k, swA=-2.9*k + sh, armL=26, f1x=17, f2x=-18 - 5*k, f1a=-0.3*k, f2a=0.4*k, hy=-49, sq=0.06*k, tw=-k, hx=-6*k, head=-0.2*k, two=true})
       end
+    elseif style == 'monk' then
+      if var == 0 then       -- bastonazo de arriba abajo
+        set(P, {lean=-0.12*k, bend=-0.35*k, armA=-1.7*k, swA=-2.5*k + sh, armL=24, f1x=15, f2x=-15 - 4*k, f2a=0.4*k, hy=-49, tw=-0.8*k, two=true})
+      elseif var == 1 then   -- barrido a las piernas
+        set(P, {lean=0.12*k, bend=0.25*k, armA=1.5*k, swA=2.5*k + sh, armL=23, f1x=19, f2x=-18, hy=-42, tw=-1.3*k, head=-0.2*k, two=true})
+      else                   -- estocada con la contera, el bastón en ristre
+        set(P, {lean=-0.18*k, bend=-0.15*k, armA=0.6 + 0.5*k, swA=0.02 + sh, armL=22 - 11*k, f1x=14, f2x=-19, f2a=0.3*k, hy=-45, tw=-k, hx=-6*k, two=true})
+      end
+    elseif style == 'esgrima' and var == 3 then
+      -- molinete: la hoja da una vuelta entera por encima de la cabeza
+      set(P, {lean=-0.08*k, bend=-0.22*k, armA=-1.3*k, swA=0.2 - 2.7*k - 2*pi*k*k, armL=21, f1x=15, f2x=-17, f2a=0.25*k, hy=-47, tw=-1.1*k, hx=-3*k, ox=-20, oy=-74})
     elseif style == 'asta' and var ~= 1 then
       -- estocada de alabarda: recoge el asta a la cadera con las dos manos y carga el peso atrás
       set(P, {lean=-0.22*k, bend=-0.18*k, armA=0.5 + 0.9*k, swA=0.02 + sh, armL=24 - 12*k, f1x=14, f2x=-20 - 4*k, f2a=0.3*k, hy=-45, tw=-k, hx=-7*k, two=true})
@@ -425,8 +551,13 @@ local function enemyPose(e, P, t)
       set(P, {lean=-0.12*k, bend=-0.3*k, f2a=0.25*k, armA=-2.0*k, swA=0.2 - 2.7*k + sh, armL=25, f1x=16, f2x=-16-4*k, hy=-48, tw=-k, hx=-4*k})
     end
     P.glint = k; P.cold = e.feint; P.rate = 40
-  elseif st == 'strike' or st == 'recover' then
-    local k = st == 'strike' and min(1, e.t/0.08) or max(0, min(1, 1-e.t/0.3))
+  elseif st == 'recover' and e.t > 0.1 and (style == 'bruto' or style == 'asta') and e.t < 0.75 then
+    -- los pesados se quedan un momento vencidos por su propio golpe, resollando: ahí es donde se les entra
+    local pf = sin(t*11)
+    set(P, {hy=-43 + pf*0.8, lean=0.2, bend=0.34 + pf*0.05, head=0.3 - pf*0.06, f1x=20, f2x=-19, f2a=0.3, armA=1.0, armL=24, swA=0.75, ox=9, oy=-40 + pf, rate=17, tw=0.5, hx=3})
+  elseif st == 'strike' or (st == 'recover' and e.t <= 0.1) then
+    -- acabado el golpe lo aguanta un instante y vuelve a la guardia por derecho, sin rearmar el brazo
+    local k = st == 'strike' and min(1, e.t/0.08) or 1
     local hit = st == 'strike'
     local fade = max(0, 1-e.t/0.22)
     if style == 'bruto' then
@@ -437,6 +568,18 @@ local function enemyPose(e, P, t)
         set(P, {swA=0.5*k - 2.9*(1-k), armA=0.25*k - 2.3*(1-k), armL=26, lean=0.15+0.4*k, bend=-0.5 + 1.15*k, hy=-HIP+13*k, f1x=15+22*k, f2x=-15-11*k, f2y=-2*k, f2a=0.6*k, sq=-0.08*k, tw=k*1.4, hx=6*k, head=0.3*k, two=true,
                 trail=hit and {from=-2.9, to=0.5*k, fade=fade} or nil})
       end
+    elseif style == 'monk' then
+      if var == 0 then
+        set(P, {swA=0.35*k - 2.5*(1-k), armA=0.2*k - 1.7*(1-k), armL=26, lean=0.08+0.32*k, bend=-0.35+0.85*k, hy=-HIP+8*k, f1x=15+17*k, f2x=-17-7*k, f2a=0.5*k, tw=k, hx=4*k, two=true})
+      elseif var == 1 then
+        set(P, {swA=2.5 - 2.1*k, armA=1.5 - 0.7*k, armL=25, lean=0.14+0.2*k, bend=0.25+0.1*k, hy=-HIP+13*k, f1x=19+12*k, f2x=-19-6*k, f2a=0.5*k, tw=-1.3+2.5*k, hx=4*k, two=true})
+      else
+        set(P, {swA=0.02, armA=0.12, armL=12+17*k, lean=0.1+0.38*k, bend=-0.15+0.32*k, hy=-HIP+8*k, f1x=14+22*k, f1a=-0.35*(1-k), f2x=-18-8*k, f2a=0.5*k, tw=k*1.2, hx=6*k, two=true, thrust=hit and fade*k or nil})
+      end
+    elseif style == 'esgrima' and var == 3 then
+      -- descarga el molinete girando sobre sí
+      set(P, {yaw=hit and math.cos(2*pi*clamp01(e.t/0.16)) or 1, swA=0.3*k - 2.5*(1-k), armA=0.1*k - 0.9*(1-k), armL=20+8*k, lean=0.1+0.34*k, bend=-0.22+0.5*k, hy=-HIP+7*k, f1x=15+18*k, f2x=-17-7*k, f2y=-5*(1-k), f2a=0.4*k, tw=k*1.2, hx=5*k,
+              ox=-24, oy=-70, trail=hit and {from=-2.6, to=0.3*k, fade=fade} or nil})
     elseif style == 'asta' and var ~= 1 then
       set(P, {swA=0.02, armA=0.1, armL=12+17*k, lean=0.1+0.45*k, bend=-0.18 + 0.4*k, hy=-HIP+9*k, f1x=15+24*k, f1a=-0.35*(1-k), f2x=-18-10*k, f2a=0.5*k, tw=k*1.3, hx=7*k, two=true, thrust=hit and fade*k or nil})
     elseif style == 'esgrima' and var == 1 then
@@ -450,6 +593,15 @@ local function enemyPose(e, P, t)
               trail=hit and {from=-2.5, to=0.28*k, fade=fade} or nil})
     end
     P.rate = 50; P.exact = hit
+  elseif abs(e.vx) > 20 and (st == 'chase' or st == 'recover') and (e.vx*e.face < 0 or e.ring) then
+    -- juego de pies: pasos cortos sin cruzar las piernas ni perderle la cara, adelante o atrás
+    local ph = e.runPh*1.6
+    set(P, {hy=-HIP + 5 + abs(sin(ph))*1.8, lean=S.lean - 0.05*(e.vx*e.face < 0 and 1 or 0), bend=Wk.bend + sin(ph*2)*0.025, head=0.03,
+      f1x=(16 + sin(ph)*7)*S.feet, f1y=-max(0, cos(ph))*6, f1a=-max(0, cos(ph))*0.3, f2x=(-14 + sin(ph-1.3)*7)*S.feet, f2y=-max(0, cos(ph-1.3))*6, f2a=max(0, cos(ph-1.3))*0.35,
+      armA=0.4, armL=22, swA=-0.32 + sin(ph)*0.06, ox=-12 + sin(ph)*3, oy=-64, tw=-0.4, rate=30})
+    if style == 'bruto' then set(P, {armA=0.8, swA=-1.0 + sin(ph)*0.1, ox=17, oy=-52, bend=0.2, hx=sin(ph)*2.4})
+    elseif kind == 'halberd' then set(P, {armA=0.7, swA=-0.35 + sin(ph)*0.04, armL=17, two=true})
+    elseif kind == 'monk' then set(P, {armA=0.55, swA=-0.8 + sin(ph)*0.08, armL=18, two=true}) end
   elseif abs(e.vx) > 20 then
     local chase = st == 'chase'
     runLegs(P, e.runPh, (chase and 21 or 12)*S.stride, chase and 15 or 8)
@@ -470,7 +622,7 @@ local function enemyPose(e, P, t)
     -- plantado, cada uno a su manera
     local b = sin(t*2.2)
     P.hy = -HIP + (S.hy or 0) + b*0.9; P.lean = S.lean; P.f1x = 10*S.feet; P.f2x = -9*S.feet
-    local alert = st == 'chase'
+    local alert = st == 'chase' or st == 'recover'
     P.bend = Wk.bend + b*0.012
     if kind == 'elite' then
       set(P, {armA=0.22, swA=-0.14 + sin(t*2.5)*0.04, armL=25, ox=-13, oy=-50, tw=-0.6})     -- esgrimista: perfilado, mano a la espalda
@@ -487,12 +639,19 @@ local function enemyPose(e, P, t)
       if (e.alert or 0) > 0 then P.hy = P.hy - abs(sin(e.alert*16))*5 end                        -- golpea el suelo con el asta
     elseif kind == 'monk' then
       set(P, {armA=0.6, swA=-1.52 + sin(t*0.8)*0.02, armL=14, ox=9, oy=-58, head=0.12})
+      if alert then       -- hace girar el bastón y lo cruza en guardia
+        local c = (t + (e.home or 0)*0.013) % 3.4
+        set(P, {armA=0.45, swA=c < 0.8 and -0.75 + 2*pi*c/0.8 or -0.75 + sin(t*3)*0.05, armL=20, head=0, f1x=14, f2x=-14, hy=-47 + b*0.8, two=c >= 0.8, rate=30})
+      end
     elseif kind == 'sailor' then
       P.hx = sin(t*1.3)*1.8
       set(P, {armA=0.7, armL=20, swA=(t*5) % 6.283, ox=-8, oy=-50})                              -- juguetea con el cuchillo
       P.exact = true
     else
       set(P, {armA=0.95, swA=0.45, armL=20, ox=12, oy=-62})
+      local c = (t + (e.home or 0)*0.017) % 7
+      if c > 4.6 and c < 6.2 then set(P, {ox=15, oy=-91, head=sin((c-4.6)*3.9)*0.2, lean=0.08, rate=9})            -- otea con la mano de visera
+      elseif c > 2 and c < 2.9 then set(P, {armA=1.2, swA=-0.9, head=0.35, ox=16, oy=-58, rate=10}) end             -- repasa la cuerda
     end
     if alert then
       -- parado frente a Montiel, cada uno provoca a su manera
@@ -506,6 +665,31 @@ local function enemyPose(e, P, t)
       end
     end
   end
+  if (st == 'chase' or st == 'wait') and abs(e.vx) <= 20 then
+    local who = e.boss and 'alguacil' or e.sub == 'lujan' and 'lujan' or e.skin
+    local c = (t + 1.5) % 5.2
+    if who == 'alguacil' then
+      if c < 1.3 then set(P, {ox=11 + sin(c*13)*1.5, oy=-86, head=-0.12, lean=-0.05, rate=16}) end                 -- se atusa el bigote
+    elseif who == 'lujan' then
+      -- la verdadera destreza: recto como una vela, el brazo tendido y la punta trazando círculos
+      set(P, {hy=-HIP + 0.5, lean=0, bend=-0.08, f1x=9, f2x=-9, armA=0.02, armL=28, swA=-0.02 + sin(t*2.4)*0.07, ox=-15 + cos(t*2.4), oy=-46, tw=-0.7, rate=14})
+      if c < 0.9 then P.ox = 22; P.oy = -72 + sin(c*18)*4; P.head = -0.12; P.rate = 22 end                         -- corrige con el dedo
+    elseif who == 'nuno' then
+      set(P, {armA=-0.85, armL=22, swA=0.2 + sin(t*3)*0.04, ox=-14, oy=-60, lean=-0.02, bend=-0.12, f1x=15, f2x=-17, hy=-46 + sin(t*3.2)*0.9, tw=-0.6, rate=15})   -- la guardia alta, la misma de Montiel
+      if c < 0.8 then P.armA = 0.5; P.swA = -0.2 + 2*pi*c/0.8; P.rate = 34 end
+    elseif who == 'serrana' then
+      set(P, {ox=-11, oy=-54, hx=sin(t*2)*1.8, lean=0.02, head=-0.08, rate=16})                                    -- mano en la cadera
+      if c < 1.1 then P.swA = -0.2 - 4*pi*c/1.1; P.armA = 0.7; P.armL = 21; P.rate = 36 end                       -- y dos molinetes
+    elseif who == 'gil' then
+      set(P, {hy=-45 - abs(sin(t*7))*2.4, armA=0.9, swA=-0.5 + sin(t*7)*0.1, armL=21, ox=-16, oy=-78, lean=0.1, f1x=17 + sin(t*3.5)*3, f2x=-14 + sin(t*3.5)*3, rate=22})   -- no para quieto
+    elseif who == 'blas' then
+      if c < 1 then set(P, {head=sin(c*6.283)*0.42, bend=-0.08, lean=0.02, rate=16}) end                           -- se cruje el cuello
+    elseif who == 'mondragon' then
+      if c < 1.4 then set(P, {armA=-1.0, swA=-1.35 + sin(c*18)*0.12, armL=25, head=-0.25, bend=-0.2, lean=-0.08, rate=20}) end   -- agita el arma en alto
+    elseif who == 'vogel' then
+      if c < 1.2 then P.hy = P.hy - max(0, sin(c*10.5))*4; P.armA = 0.75 - max(0, sin(c*10.5))*0.5; P.swA = -1.5; P.rate = 32 end  -- golpea el suelo con la contera
+    end
+  end
   if startle and st ~= 'stun' then P.lean = P.lean - 0.22; P.head = P.head - 0.25; P.hy = P.hy - 3; P.rate = 50; P.bend = (P.bend or 0) - 0.15; P.sq = 0.05 end
   if P.two then
     -- arma a dos manos: la mano libre va al asta, un palmo por detrás de la otra
@@ -516,7 +700,7 @@ local function enemyPose(e, P, t)
 end
 
 function A.target(e)
-  local P = {hx=0, hy=-HIP, lean=0.03, head=0, f1x=10, f1y=0, f2x=-9, f2y=0, armA=1.25, armL=24, swA=0.85, ox=-8, oy=-50, rot=0, rate=13, tw=0, pv=0, bend=0, f1a=0, f2a=0, sq=0}
+  local P = {yaw=1, hx=0, hy=-HIP, lean=0.03, head=0, f1x=10, f1y=0, f2x=-9, f2y=0, armA=1.25, armL=24, swA=0.85, ox=-8, oy=-50, rot=0, rate=13, tw=0, pv=0, bend=0, f1a=0, f2a=0, sq=0}
   local t = e.animT or 0
   if e.kind == 'hero' then
     if (e.sheathK or 0) > 0.5 then P.hide = 'sheath' end
@@ -534,22 +718,56 @@ function A.target(e)
   return P
 end
 
-local NUM = {'hx', 'hy', 'lean', 'head', 'f1x', 'f1y', 'f2x', 'f2y', 'armL', 'ox', 'oy', 'tw', 'bend', 'f1a', 'f2a', 'sq'}
+local NUM = {'hx', 'hy', 'lean', 'head', 'f1x', 'f1y', 'f2x', 'f2y', 'armL', 'ox', 'oy', 'tw', 'bend', 'f1a', 'f2a', 'sq', 'yaw'}
+local ANG = {'armA', 'swA', 'rot'}
+-- Muelle con amortiguación crítica: llega igual de pronto que antes, pero conserva la velocidad que traía cada
+-- articulación, así que un gesto enlaza con el siguiente sin arrancar de golpe. Resuelto exacto: no se dispara con pocos fps
+local function spring(x, v, w, dt)
+  local c = (v + w*x)*dt
+  local k = math.exp(-w*dt)
+  return (x + c)*k, (v - w*c)*k
+end
+local function wrap(d) return (d + pi) % (2*pi) - pi end   -- por el camino corto: la espada arma el golpe por detrás
+-- qué gesto es: cuando cambia, las posturas exactas (golpes) reparten el salto en unas centésimas
+local function gesture(e)
+  if e.kind == 'hero' then return e.atk or ((e.rollT or 0) > 0 and 'roll') or ((e.parryT or 0) > 0 and 'parry') or ((e.flipT or 0) > 0 and 'flip') or 'libre' end
+  return e.state
+end
 function A.animate(e, dt)
   local Tg = A.target(e)
   local P = e.P
-  if not P then Tg.wxv, Tg.wyv = 0, 0; e.P = Tg; return end
+  if not P then Tg.wxv, Tg.wyv = 0, 0; Tg.v, Tg.off, Tg.offv, Tg.fk, Tg.id = {}, {}, {}, e.face, gesture(e); e.P = Tg; return end
+  if dt <= 0 then return end
   dt = min(dt, 1/20)
-  local k = 1 - math.exp(-Tg.rate*dt)
-  local N = {}
-  for _, key in ipairs(NUM) do N[key] = (P[key] or 0) + (Tg[key]-(P[key] or 0))*k end
-  for _, key in ipairs{'armA', 'swA', 'rot'} do
-    if Tg.exact then N[key] = Tg[key]
+  local w = Tg.rate*2
+  local N = {v={}, off={}, offv={}, id=gesture(e)}
+  local pv, poff, poffv = P.v or {}, P.off or {}, P.offv or {}
+  for _, key in ipairs(NUM) do
+    local x, v = spring((P[key] or 0) - Tg[key], pv[key] or 0, w, dt)
+    N[key] = Tg[key] + x; N.v[key] = v
+  end
+  local fresh = not P.exact or P.id ~= N.id
+  for _, key in ipairs(ANG) do
+    if Tg.exact then
+      -- la postura manda, y lo que faltaba para alcanzarla al empezar se va borrando
+      local off, ov
+      if fresh then off, ov = wrap(P[key] - Tg[key]), (pv[key] or 0)*0.4 else off, ov = poff[key] or 0, poffv[key] or 0 end
+      off, ov = spring(off, ov, 75, dt)
+      N[key] = Tg[key] + off; N.off[key] = off; N.offv[key] = ov
+      N.v[key] = max(-30, min(30, wrap(N[key] - P[key])/dt))
     else
-      local d = (Tg[key]-P[key]+pi) % (2*pi) - pi -- por el camino corto: la espada arma el golpe por detrás
-      N[key] = P[key] + d*k
+      local x, v = spring(wrap(P[key] - Tg[key]), pv[key] or 0, w, dt)
+      N[key] = Tg[key] + x; N.v[key] = v
     end
   end
+  N.exact = Tg.exact
+  if Tg.exact and Tg.trail then Tg.trail.to = Tg.trail.to + N.off.swA end   -- la estela sale de donde está la hoja
+  -- al darse la vuelta el cuerpo gira sobre sí (se estrecha y se abre) en vez de aparecer mirando al otro lado
+  -- la vuelta que empieza se acaba, y entre dos pasa un momento: si el rival le cruza por encima no se queda de canto
+  local fk, to, wait = P.fk or e.face, P.fto or e.face, max(0, (P.fwait or 0) - dt)
+  if to ~= e.face and fk == to and wait <= 0 then to = e.face; wait = 0.2 end
+  if fk < to then fk = min(to, fk + dt*19) else fk = max(to, fk - dt*19) end
+  N.fk, N.fto, N.fwait = fk, to, wait
   -- pluma y melena: muelle amortiguado, para que rebasen y vuelvan en vez de seguir sin gracia
   for _, key in ipairs{'wx', 'wy'} do
     local x, v = P[key] or 0, P[key..'v'] or 0
@@ -581,7 +799,13 @@ local function capeLocal(e, P)
   local ux, uy = sin(P.lean), -cos(P.lean)
   local ca = P.lean + (P.bend or 0) + (P.lag or 0)*0.5
   local up = TORSO-2-WAIST
-  return P.hx + ux*WAIST + sin(ca)*up - cos(ca)*6, P.hy + uy*WAIST - cos(ca)*up - sin(ca)*6
+  local x, y = P.hx + ux*WAIST + sin(ca)*up - cos(ca)*6, P.hy + uy*WAIST - cos(ca)*up - sin(ca)*6
+  local rot, pv = P.rot or 0, P.pv or 0
+  if rot ~= 0 then                                      -- en las volteretas y caídas el enganche da la vuelta con el cuerpo
+    local c, s = cos(rot), sin(rot)
+    x, y = x*c - (y+pv)*s, x*s + (y+pv)*c - pv
+  end
+  return x*(P.yaw or 1), y
 end
 
 function A.updateCape(e, dt, t)
@@ -1214,7 +1438,9 @@ function A.fighter(e, mode, flat, alpha)
     lg.push()
     if m == 'rim' then lg.translate(cx+1.5, fy-1.2) else lg.translate(cx, fy) end
     local sq = P.sq or 0
-    lg.scale(e.face*sc*(1 - sq*0.55), sc*(1 + sq))                    -- se aplasta al caer y se estira al saltar
+    local wide = (P.fk or e.face)*(P.yaw or 1)
+    if abs(wide) < 0.3 then wide = wide < 0 and -0.3 or 0.3 end        -- de canto, pero nunca una raya
+    lg.scale(wide*sc*(1 - sq*0.55), sc*(1 + sq))                    -- se aplasta al caer y se estira al saltar
     local pv = P.pv or 0
     lg.translate(0, -pv); lg.rotate(P.rot); lg.translate(0, pv)
     if m and S.skin[e.skin or e.kind] then lg.setShader(S.flat) end
@@ -1599,7 +1825,7 @@ function A.drawWorld(G, ui, t)
       elseif e.state == 'dead' and e.yield then
         if e.t < 2.2 then A.fighter(e) else A.fighter(e, 'flat', {0.08, 0.05, 0.12, clamp01((2.8-e.t)/0.6)}) end
       elseif e.state == 'dead' then
-        A.fighter(e, 'flat', {0.08, 0.05, 0.12, clamp01(1-e.t/(e.fall and 2.2 or 0.9))})
+        if e.t < 0.95 then A.fighter(e) else A.fighter(e, 'flat', {0.08, 0.05, 0.12, clamp01(1-(e.t-0.95)/(e.fall and 1.2 or 0.55))}) end
       elseif e.flash > 0 then
         A.fighter(e, 'flat', {1, 1, 1, 1})
       else
