@@ -450,3 +450,10 @@ Coste real en ElevenLabs: 4.866 créditos (4 fondos a 60, 1 hoja a 337, 5 person
 - Prueba de animación pintada por fotogramas, SOLO en la sala de armas y solo para Montiel en la pelea (guardia, pasos, tajo, revés, estocada, golpe fuerte, parada). `film.lua` elige hoja y fotograma (`F.pick`) y `art.lua` lo llama si `L.sala`; si devuelve false (salto, herido, barrido, cornisa…) pinta el muñeco de piezas de siempre.
 - Las hojas `img/mt_*.png` y `film_datos.lua` las hace `animacion.py <carpeta de clips>` a partir de clips de 5 s sobre verde (ElevenLabs, kling-2.5-turbo, 1.060 créditos cada uno, partiendo de `animacion/montiel_guardia_verde.png`). Clips originales en /mnt/project-files/capa-y-acero/animacion/.
 - Para cambiar el ritmo de un golpe, tocar los tramos (TAJO, REVES…) de `film.lua`: {u0, u1, primer fotograma, último}. El revés salió como molinete con giro de cuerpo.
+
+## 2.45
+- Montiel entero con animación pintada, en todos los capítulos: `art.lua` llama siempre a `film.draw`; solo vuelve al muñeco de piezas con el cuchillo del capítulo 7 (golpes sin espada) y en las imágenes fantasma de la embestida.
+- 10 clips más (correr, salto, herido, muerte, barrido, aire, pistola, colgado, envainar, paseo). `animacion.py` saca 23 hojas `img/mt_*.png`; cada movimiento lleva su ancho, alto y ancla en `film_datos.lua`. Modos: 'c' recentra por el cuerpo (ciclos en el sitio), 's' apoya el punto más bajo en el suelo (saltos: la altura la pone el juego), 't' cuelga de lo más alto (manos en la cornisa). Quita motas sueltas (el clip de herido trae sangre pintada; se usan solo los fotogramas limpios).
+- Correr y trote: un ciclo exacto de la hoja por cada 2π de `runPh` (ciclo medido en el vídeo: 23 y 16 fotogramas).
+- Flojos, por si se rehacen: el barrido salió de cabeza (el juego lo pide con los pies por delante), el tajo en el aire solo tiene dos fotogramas buenos, colgado usa una mano arriba con los pies «en el suelo», la voltereta es el fotograma encogido girado por código, cuerda y pared reutilizan colgado y caída.
+- Coste: 4 clips a 1.060 y 6 a 2.121 créditos (se acabó el descuento) = 16.966.
