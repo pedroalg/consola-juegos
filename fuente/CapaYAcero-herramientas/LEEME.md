@@ -519,3 +519,10 @@ Pedro, tras probar El recorrido: «Queda un poco raro el movimiento sobre la par
 - Las barras pasan a ser sogas de verdad (`SO.ROPE` de largo, `SO.tip(b)` da la punta): ceden la mitad de lo que se inclina el cuerpo y, al soltarlas, se quedan meciéndose. `L.bars` sigue siendo la punta en reposo.
 - En la pared corre como por el suelo, echado hacia delante (antes iba recostado hacia atrás y parecía flotar), con su sombra sobre la pared y algo más pequeño (`p.sc`).
 - Arreglo: al rebobinar tras fallar una pared no se podía volver a correr por ella (`p.wrLast` se limpia en `SO.clear`).
+
+## 2.54
+Pedro: «Haz todo» a cinco mejoras de movimiento. Antes de tocar nada: el despegue, el encaje de la caída, el giro en seco y la frenada YA existían (art.lua, rama del héroe en `target`).
+- En todo el juego (solo aspecto): impulso recogido en los primeros 0,04 s del salto; la caída se encaja más cuanto más alta (`p.landT` hasta 0,22) y la cámara da un golpe (`G.thump`); arranque con el cuerpo vencido y polvo (`p.startT`); la cámara se adelanta según la velocidad (hasta 200 px) y mira abajo al caer (`G.lookY`). No se aleja: el decorado solo se pinta al ancho de la pantalla.
+- Solo con `L.soltura`: voltereta al saltar desde la pared; giro en la soga soltando una mano (`bar.turnT`); cornisa de un tirón si viene enlazando (`hang.fast`, `climb.fast`); cada salto de muro deja volver a subir corriendo (`p.upUsed`), y así se trepa entre dos muros; vigas (`beam=true` en el sólido: 56 % de velocidad y postura de equilibrio); tapices (`L.tapices`, `p.tap`: baja a 330 px/s rasgando, SALTO suelta).
+- El recorrido ya no es gris: tema `villa` y piezas del capítulo 1. capR.lua pinta las casas del fondo por las que se corre (más claras que el resto del fondo), maromas y sogas (`LINES`), la viga y el tapiz (K.banner con su rasgón). Tres tramos nuevos al final: entre dos muros, viga y tapiz. El autómata lo acaba en 26,4 s.
+- Ojo: el LÖVE simulado de las pruebas no tiene `love.math.triangulate`.

@@ -2,6 +2,8 @@
 --   p.wr     carrera por la pared del fondo (paneles L.runwalls = {{x, y, w, h}})
 --   p.vrun   carrera hacia arriba por un muro, unos pasos, hasta agarrar el borde
 --   p.bar    colgado de una soga (L.bars = {{x, y}}, la punta en reposo): la soga cede y se balancea con él, y SALTO lo lanza
+--   p.tap    baja por un tapiz clavando la daga (L.tapices = {{x, y, w, h}}): lo rasga y frena la caída; SALTO lo suelta
+--   vigas    sólidos con beam=true: se cruzan despacio, haciendo equilibrio
 --   p.vault  brinco por encima de cajas y escalones bajos, sin pulsar nada
 --   p.brio   movimientos enlazados (0 a 5): cada uno da un poco más de carrera; se pierde al pararse
 local M = {}
@@ -19,7 +21,7 @@ function M.tip(b)
   return b.x + M.ROPE*sin(th), b.y - M.ROPE + M.ROPE*cos(th)
 end
 
-function M.clear(p) p.wr, p.vrun, p.bar, p.vault, p.wrLast = nil, nil, nil, nil, nil end
+function M.clear(p) p.wr, p.vrun, p.bar, p.vault, p.wrLast, p.tap = nil, nil, nil, nil, nil, nil end
 
 -- cuenta un movimiento enlazado
 function M.link(p, name)
@@ -27,7 +29,8 @@ function M.link(p, name)
   p.brio = min(5, (p.brio or 0) + 1); p.brioN = (p.brioN or 0) + 1; p.brioT = 0
   E.event('enlace', name, p.brioN)
 end
-function M.speed(p) return 1 + (p.brio or 0)*0.045 end
+function M.beam(p) return p.ground and p.support and p.support.beam end
+function M.speed(p) return M.beam(p) and 0.56 or 1 + (p.brio or 0)*0.045 end
 
 local function face(p, d) p.face = d; p.atk = nil; p.sliding = false; p.dashT = 0; p.parryT = 0 end
 
@@ -61,7 +64,8 @@ function M.step(p, I, dt, H)
     p.brioT = (p.brioT or 0) + dt
     if p.brioT > 0.4 then p.brio, p.brioN = 0, 0 end
   else p.brioT = 0 end
-  if p.ground then p.wrLast = nil; p.upUsed = false; p.barLast = nil end
+  if p.ground then p.wrLast = nil; p.upUsed = false; p.barLast = nil; p.tapLast = nil end
+  if M.beam(p) then p.brioT = 0 end                          -- en la viga va despacio, pero no pierde el hilo
 
   ---------------------------------------------------------------- brinco
   if p.vault then
@@ -101,7 +105,8 @@ function M.step(p, I, dt, H)
     if mx ~= 0 and w.om*mx > 0 then w.om = w.om + mx*5*dt end
     w.om = max(-6.4, min(6.4, w.om*(1 - 0.35*dt)))
     w.a = w.a + w.om*dt
-    if mx ~= 0 and mx ~= p.face and abs(w.a) < 0.5 and w.om*mx > 0 then p.face = mx end
+    w.turnT = max(0, (w.turnT or 0) - dt)
+    if mx ~= 0 and mx ~= p.face and abs(w.a) < 0.5 and w.om*mx > 0 then p.face = mx; w.turnT = 0.28 end
     local e = max(0, 1 - w.t/0.09)                            -- las manos llegan a la barra en un suspiro, sin saltos de imagen
     local kk = min(1, w.t/0.16)
     w.b.th = w.th0*(1-kk) + 0.5*w.a*kk; w.b.om = 0.5*w.om    -- la soga cede: va la mitad de inclinada que el cuerpo
@@ -144,7 +149,7 @@ function M.step(p, I, dt, H)
     w.t = w.t + dt
     local k = w.t/M.WR_T
     if I.jumpP then
-      p.wr = nil; p.vx = w.d*560; p.vy = -840; p.lockT = 0.14; p.jumps = 1; p.airDash = true; p.buf = 0; p.kickT = 0.15; p.holdUp = 0.3
+      p.wr = nil; p.vx = w.d*560; p.vy = -840; p.lockT = 0.14; p.jumps = 1; p.airDash = true; p.buf = 0; p.flipT = 0.38; p.holdUp = 0.3
       H.dust(cx, p.y+p.h-8, 5, -w.d); S.play('jump', 0.45, 1.15); I.jumpP = false; M.link(p, 'pared')
       return
     end
@@ -167,6 +172,35 @@ function M.step(p, I, dt, H)
       if z ~= p.wrLast and panel(z) then
         p.wr = {z=z, t=0, d=mx}; p.wrLast = z; p.upUsed = false; p.flipT = 0; p.barLast = nil
         face(p, mx); S.play('land', 0.3, 1.5); H.dust(cx, p.y+p.h-8, 4, -mx); E.event('pared', z)
+        return true
+      end
+    end
+  end
+
+  ---------------------------------------------------------------- tapiz
+  if p.tap then
+    local w = p.tap
+    local z = w.z
+    w.t = w.t + dt
+    if I.jumpP then
+      local d = mx ~= 0 and mx or p.face
+      p.tap = nil; p.tapLast = z; p.vx = d*470; p.vy = -760; p.lockT = 0.12; p.jumps = 1; p.airDash = true; p.buf = 0; p.holdUp = 0.25; p.flipT = 0.38
+      face(p, d); S.play('jump', 0.45, 1.15); M.link(p, 'tapiz'); I.jumpP = false
+      return
+    end
+    p.vx = 0; p.vy = min(330, 120 + w.t*700); face(p, p.face); p.jumps = 1; p.airDash = true
+    p.x = p.x + (z.x + z.w/2 - p.w/2 - p.x)*min(1, dt*10)
+    H.moveY(p, p.vy*dt)
+    z.tear = z.tear or {p.y - 8, p.y - 8}; z.tear[2] = max(z.tear[2], p.y - 8)
+    if math.random() < dt*26 then H.dust(p.x + p.w/2, p.y - 6, 1, 0) end
+    if p.ground or p.y - 8 > z.y + z.h then p.tap = nil; p.tapLast = z; M.link(p, 'tapiz'); return end
+    return true
+  end
+  if not p.ground and L.tapices and p.vy > 120 and p.dashT <= 0 and not p.hang and not p.climb then
+    for _, z in ipairs(L.tapices) do
+      if z ~= p.tapLast and cx > z.x and cx < z.x+z.w and p.y > z.y + 10 and p.y < z.y + z.h - 90 then
+        M.clear(p); p.tap = {z=z, t=0}; z.tear = nil; p.flipT = 0; p.atk = nil
+        S.play('rope', 0.6, 0.7); E.event('tapiz', z)
         return true
       end
     end
@@ -197,8 +231,9 @@ function M.pose(e, P, set, gait, t)
     -- las dos manos en la soga; el cuerpo va detrás y las piernas se recogen al pasar por abajo
     local f = e.bar.a*e.face
     local k = max(-1, min(1, e.bar.om*e.face/6))
+    local tu = (e.bar.turnT or 0)/0.28                          -- al darse la vuelta suelta una mano y gira colgado de la otra
     set(P, {rot=-f, pv=114, hy=-50, lean=0.05 - 0.14*k, bend=0.1 - 0.2*k, head=-0.2 + 0.25*f, f1x=9 + 12*k, f1y=-10 - 12*max(0, k), f2x=-4 + 10*k, f2y=-5 - 4*max(0, k), f1a=0.5, f2a=0.7,
-      hx=-9, armA=-1.2, swA=-1.2, armL=29, ox=3, oy=-109, rate=60, tw=0, noW=true, exact=true})
+      hx=-9, armA=-1.2, swA=-1.2, armL=29, ox=3 - 30*tu, oy=-109 + 62*tu, rate=60, tw=1.2*tu, noW=true, exact=true})
     return true
   elseif e.wr then
     -- corre por la pared del fondo como por el suelo, a zancada larga y echado hacia delante; la sombra y el polvo dicen que la pisa
@@ -209,6 +244,18 @@ function M.pose(e, P, set, gait, t)
     gait(P, e.runPh, 380)
     P.rot = -0.95; P.pv = 34; P.hx = (P.hx or 0) - 12; P.f1x = P.f1x*0.8 - 12; P.f2x = P.f2x*0.8 - 12; P.lean = 0.3; P.bend = 0.12; P.head = -0.1; P.armA = 0.5 + sin(e.runPh)*0.5; P.armL = 24; P.swA = 0.5; P.ox = 20 - 8*sin(e.runPh); P.oy = -78 - 10*sin(e.runPh)
     P.noW = true; P.rate = 60; P.tw = cos(e.runPh)*0.8
+    return true
+  elseif e.tap then
+    -- colgado de la daga clavada en el tapiz: el brazo arriba, el cuerpo a plomo y las piernas buscando la tela
+    local sw = sin(t*9)
+    set(P, {hy=-50, lean=-0.06 + sw*0.03, bend=0.06, head=-0.3, f1x=10 + sw*3, f1y=-14, f2x=-6 - sw*3, f2y=-4, f1a=0.5, f2a=0.7, armA=-1.45, swA=1.5, armL=28, ox=12, oy=-70 + sw*3, rate=45, tw=0.3})
+    return true
+  elseif e.ground and e.support and e.support.beam then
+    -- en la viga: pasos cortos, brazos abiertos y el cuerpo corrigiendo a cada lado
+    local spd = abs(e.vx)
+    local wob = sin(t*5.2)*0.07 + sin(t*8.1)*0.03
+    if spd > 30 then gait(P, e.runPh, spd) else set(P, {f1x=9, f2x=-9, hy=-46}) end
+    P.lean = wob; P.bend = -wob*0.6; P.head = wob*0.8; P.armA = 0.05 - wob*3; P.armL = 27; P.swA = -0.1 - wob*3; P.ox = -27; P.oy = -74 + wob*90; P.tw = 0; P.rate = 30
     return true
   elseif e.vault then
     -- una mano en la caja y las piernas pasan de lado

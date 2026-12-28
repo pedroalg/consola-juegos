@@ -293,7 +293,10 @@ local function heroPose(e, P, t)
     set(P, {sq=0.09, lean=0.4, bend=-0.16, head=-0.25, hy=-HIP, f1x=16, f1y=-34, f1a=0.5, f2x=-30, f2y=-14, f2a=0.9, armA=2.3, swA=2.6, ox=20, oy=-92, rate=50, tw=0.6})
   elseif not e.ground then
     local at = e.airT or 1
-    if at < 0.09 and e.vy < 0 then
+    if at < 0.04 and e.vy < 0 and not e.wr then
+      -- el impulso: un instante recogido antes de estirarse
+      set(P, {sq=-0.14, bend=0.3, hy=-HIP+13, lean=0.26, head=-0.1, f1x=12, f1y=0, f2x=-12, f2y=0, f1a=0.2, f2a=0.5, armA=2.4, swA=2.8, ox=-16, oy=-52, rate=80, tw=0.2})
+    elseif at < 0.11 and e.vy < 0 then
       -- despegue: piernas estiradas empujando, brazos arriba
       set(P, {sq=0.1, bend=-0.14, f1a=0.7, f2a=0.7, hy=-HIP-2, lean=0.2, head=-0.2, f1x=5, f1y=-1, f2x=-9, f2y=0, armA=-0.8, swA=-0.3, ox=14, oy=-98, rate=45, tw=0.3})
     else
@@ -328,6 +331,7 @@ local function heroPose(e, P, t)
     local acc = e.accK or 0
     P.lean = 0.08 + 0.25*k + acc*0.2; P.head = -0.24*k - acc*0.1 + sin(e.runPh*2)*0.03*k     -- el cuerpo tira hacia delante y la cara mira al frente
     P.tw = -c1*(0.5 + 0.8*k)                                    -- los hombros giran al revés que las piernas
+    if (e.startT or 0) > 0 then local q = e.startT/0.2; P.lean = P.lean + 0.3*q; P.hy = P.hy + 7*q; P.head = P.head - 0.12*q end   -- arranca empujando, con el cuerpo vencido
     P.bend = 0.05 + 0.1*k + sin(e.runPh*2 + 0.6)*0.05*k
     P.sq = -cos(2*(e.runPh - pi*0.4))*0.022*k
     if P.hide then  -- con la espada envainada bracea con los dos brazos, el codo doblado
@@ -809,7 +813,7 @@ end
 local function wrap(d) return (d + pi) % (2*pi) - pi end   -- por el camino corto: la espada arma el golpe por detrás
 -- qué gesto es: cuando cambia, las posturas exactas (golpes) reparten el salto en unas centésimas
 local function gesture(e)
-  if e.kind == 'hero' then return e.atk or ((e.finT or 0) > 0 and 'fin') or ((e.rollT or 0) > 0 and 'roll') or (e.bar and 'bar') or (e.wr and 'wr') or (e.vrun and 'vrun') or ((e.parryT or 0) > 0 and 'parry') or ((e.flipT or 0) > 0 and 'flip') or 'libre' end
+  if e.kind == 'hero' then return e.atk or ((e.finT or 0) > 0 and 'fin') or ((e.rollT or 0) > 0 and 'roll') or (e.bar and 'bar') or (e.wr and 'wr') or (e.vrun and 'vrun') or (e.tap and 'tap') or ((e.parryT or 0) > 0 and 'parry') or ((e.flipT or 0) > 0 and 'flip') or 'libre' end
   return e.state
 end
 function A.animate(e, dt)

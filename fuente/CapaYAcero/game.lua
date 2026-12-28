@@ -776,7 +776,7 @@ local function updatePlayer(dt, I)
 
   if L.soltura then
     p.holdUp = max(0, (p.holdUp or 0) - dt); if p.holdUp > 0 then I.jump = true end
-    if p.wr or p.bar or p.vrun or p.vault then p.airT = (p.airT or 0) + dt; p.calmT = 0; p.sheathK = 0; p.landT = 0 end
+    if p.wr or p.bar or p.vrun or p.vault or p.tap then p.airT = (p.airT or 0) + dt; p.calmT = 0; p.sheathK = 0; p.landT = 0 end
     if SO.step(p, I, dt, G.manos) then return end
   end
 
@@ -829,10 +829,12 @@ local function updatePlayer(dt, I)
   if p.climb then
     local c = p.climb
     c.t = c.t + dt
-    local k = min(1, c.t/0.26)
+    local k = min(1, c.t/(c.fast and 0.15 or 0.26))
     p.y = c.y0 + (c.y1-c.y0)*min(1, k*1.7); p.x = c.x0 + (c.x1-c.x0)*max(0, k*2.2-1.2)
     p.vx, p.vy = 0, 0; p.ground = false
-    if k >= 1 then p.climb = nil; p.ground = true; p.landT = 0.1; p.jumps = 1; p.airDash = true end
+    if k >= 1 then p.climb = nil; p.ground = true; p.landT = 0.1; p.jumps = 1; p.airDash = true
+      if c.fast then p.landT = 0; p.vx = (c.x1 > c.x0 and 1 or -1)*RUN*0.9; SO.link(p, 'cornisa') end
+    end
     return
   end
   if p.hang then
@@ -845,8 +847,8 @@ local function updatePlayer(dt, I)
       p.jumps = 1; p.airDash = true; p.atk = nil
       if I.down then p.hang = nil; p.hangCD = 0.45
       elseif p.buf > 0 and mx == -d then p.hang = nil; p.hangCD = 0.3; p.wallT = 0.11; p.wallDir = d; p.wjX = nil   -- salta hacia fuera
-      elseif p.buf > 0 or (mx == d and h.t > 0.16) then
-        p.climb = {t=0, x0=p.x, y0=p.y, x1=h.tx, y1=s.y-p.h}; p.hang = nil; p.buf = 0
+      elseif p.buf > 0 or (mx == d and h.t > (h.fast and 0.04 or 0.16)) then
+        p.climb = {t=0, x0=p.x, y0=p.y, x1=h.tx, y1=s.y-p.h, fast=h.fast}; p.hang = nil; p.buf = 0
         S.play('jump', 0.3, 0.8); E.event('climb')
         return
       else return end
@@ -1105,7 +1107,7 @@ local function updatePlayer(dt, I)
       if p.wall ~= 0 and p.vy > -140 and p.hangCD <= 0 and not p.atk and can and mx ~= -p.wall and not p.rope then
         local s, tx = ledge(p, p.wall)
         if s then
-          p.hang = {s=s, d=p.wall, t=0, tx=tx}; p.vx, p.vy = 0, 0; p.y = s.y + 4; p.face = p.wall
+          p.hang = {s=s, d=p.wall, t=0, tx=tx, fast=L.soltura and (p.brio or 0) > 0}; p.vx, p.vy = 0, 0; p.y = s.y + 4; p.face = p.wall
           S.play('land', 0.35, 1.4); dust(p.x+(p.wall > 0 and p.w or 0), s.y+2, 3, -p.wall); E.event('hang')
         end
       end
@@ -1129,7 +1131,7 @@ local function updatePlayer(dt, I)
     elseif p.wallT > 0 and p.dashT <= 0 and not (p.wjDir == p.wallDir and abs(p.x-(p.wjX or -1e9)) < 12) then
       p.vx = -p.wallDir*470; p.vy = -880; p.lockT = 0.15; p.face = -p.wallDir; p.kickT = 0.15
       p.wallT = 0; p.buf = 0; p.jumps = 1; p.airDash = true; p.sliding = false
-      p.wjDir, p.wjX = p.wallDir, p.x
+      p.wjDir, p.wjX = p.wallDir, p.x; p.upUsed = false
       dust(p.x+(p.wallDir > 0 and p.w or 0), p.y+p.h-10, 5, -p.wallDir)
       S.play('jump', 0.45, 1.15)
       E.event('walljump'); SO.link(p, 'muro')
@@ -1169,11 +1171,14 @@ local function updatePlayer(dt, I)
   end
   if p.face ~= face0 and p.ground and abs(vx0) > 220 and not p.atk then p.turnT = 0.15; dust(p.x+p.w/2, p.y+p.h, 3, -p.face) end
   p.accK = (p.accK or 0) + ((p.vx-vx0)/max(dt, 1e-4)/4200*p.face - (p.accK or 0))*min(1, dt*10)
+  p.startT = max(0, (p.startT or 0) - dt)
+  if p.ground and mx ~= 0 and abs(vx0) < 60 and abs(p.vx) >= 60 and not p.atk then p.startT = 0.2; dust(p.x+p.w/2-mx*10, p.y+p.h, 4, -mx) end   -- arranca: empujón y polvo
   if p.braking and abs(p.vx) > 200 and rnd() < dt*22 then dust(p.x+p.w/2+p.face*10, p.y+p.h, 1, p.face) end
   if p.ground then
     p.coyote = 0.1; p.jumps = 1; p.airDash = true; p.lockT = 0; p.wjDir = nil
     if not wasGround then
-      p.landT = 0.13
+      p.landT = 0.13 + 0.09*max(0, min(1, (vy0-500)/800))            -- cuanto más alto cae, más lo encaja
+      if vy0 > 600 then G.thump = min(24, (vy0-500)*0.03) end           -- y la cámara lo acusa
       if L.soltura and vy0 > 1000 and mx ~= 0 then
         -- cae rodando y sale más deprisa de lo que venía
         p.rollT = 0.34; p.landT = 0; p.vx = mx*max(abs(p.vx), RUN*1.2); SO.link(p, 'rodar')
@@ -1816,9 +1821,13 @@ function G.step(dt, I)
   end
 
   -- cámara
-  G.look = approach(G.look, p.face*120, 320*dt)
+  -- se adelanta hacia donde va (más cuanto más corre), mira abajo al caer y acusa los aterrizajes
+  local lead = abs(p.vx) > 120 and max(-200, min(200, p.vx*0.4)) or p.face*120
+  G.look = approach(G.look, lead, 380*dt)
+  G.thump = max(0, (G.thump or 0) - dt*110)
+  G.lookY = (G.lookY or 0) + (((p.ground or p.hang or p.climb or p.rope) and 0 or max(-30, min(110, p.vy*0.1))) - (G.lookY or 0))*min(1, dt*3.5)
   local tx = pcx + G.look - G.W/2
-  local ty = (p.y+p.h) - (L.camFeet or 440)
+  local ty = (p.y+p.h) - (L.camFeet or 440) + G.lookY + G.thump
   local c = G.cam
   c.x = c.x + (tx-c.x)*min(1, dt*6)
   c.y = c.y + (ty-c.y)*min(1, dt*4.5)
