@@ -1,6 +1,7 @@
 -- Guion del recorrido (recorrido.lua): cronómetro, cuenta de movimientos enlazados y dibujo en gris.
 local S = require 'sfx'
 local K = require 'kit'
+local SO = require 'soltura'
 local L = require 'level'
 local C = {names={}, scenes={}, triggers={}}
 local floor, max, abs = math.floor, math.max, math.abs
@@ -89,10 +90,22 @@ function C.back(G, E, t, A)
       lg.setColor(0, 0, 0, 0.3); lg.setLineWidth(2); lg.rectangle('line', z.x, z.y, z.w, z.h)
     end
   end
-  for _, b in ipairs(L.bars or {}) do                           -- barras: vistas de punta, con su soporte
-    lg.setColor(0.42, 0.42, 0.46); lg.setLineWidth(8); lg.line(b.x, b.y, b.x, b.y-1200)
-    lg.setColor(0.2, 0.2, 0.24); lg.circle('fill', b.x, b.y, 11)
-    lg.setColor(0.95, 0.8, 0.45); lg.circle('fill', b.x, b.y, 6)
+  for _, b in ipairs(L.bars or {}) do                           -- sogas: cuelgan de una viga y se mecen
+    if b.x > v.x0-300 and b.x < v.x1+300 then
+      local ay = b.y - SO.ROPE
+      local hx, hy = SO.tip(b)
+      lg.setColor(0.3, 0.3, 0.34); lg.rectangle('fill', b.x-46, ay-16, 92, 16, 3, 3)
+      lg.setColor(0.86, 0.86, 0.88); lg.rectangle('fill', b.x-46, ay-16, 92, 3)
+      lg.setColor(0.2, 0.2, 0.24); lg.setLineWidth(3); lg.circle('line', b.x, ay+5, 6)
+      if not K.ropeLine(b.x, ay+8, hx, hy, 9, 0.95) then lg.setColor(0.62, 0.5, 0.32); lg.setLineWidth(6); lg.line(b.x, ay+8, hx, hy) end
+      local th = b.th or 0                                      -- el cabo suelto, con su nudo
+      K.ropeLine(hx, hy, hx + 26*math.sin(th*0.6), hy + 26*math.cos(th*0.6), 9, 0.95)
+      lg.setColor(0.5, 0.38, 0.22); lg.circle('fill', hx, hy, 7.5)
+      lg.setColor(0.72, 0.58, 0.36); lg.circle('fill', hx-1.5, hy-1.5, 4)
+    end
+  end
+  if G.p.wr then                                               -- corriendo por la pared: su sombra pegada a ella
+    lg.push(); lg.translate(13, 17); A.fighter(G.p, 'flat', {0.05, 0.05, 0.1, 0.42}); lg.pop()
   end
   lg.setColor(1, 1, 1); lg.setLineWidth(1)
 end

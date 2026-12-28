@@ -513,3 +513,9 @@ Pedro: «Cómo podemos mejorar más aún rollo prince of Persia»; dijo «Sí» 
 
 ## 2.52
 Menús con el móvil de pie (Pedro: «Los menús en ciertos juegos no se ven bien en el móvil vertical»). `vertical.lua`: si alto > ancho x 1,15, portada, página de misión, pausa y final se dibujan en una columna con botones propios (`V.on`, `V.draw`, `V.hit`); en apaisado no cambia nada. La esquina de arriba a la izquierda queda libre para el botón de la Consola. La partida y los rótulos de capítulo siguen en su franja.
+
+## 2.53
+Pedro, tras probar El recorrido: «Queda un poco raro el movimiento sobre la pared» y «las sogas son rígidas» (las barras, con su soporte vertical, se leían como sogas tiesas).
+- Las barras pasan a ser sogas de verdad (`SO.ROPE` de largo, `SO.tip(b)` da la punta): ceden la mitad de lo que se inclina el cuerpo y, al soltarlas, se quedan meciéndose. `L.bars` sigue siendo la punta en reposo.
+- En la pared corre como por el suelo, echado hacia delante (antes iba recostado hacia atrás y parecía flotar), con su sombra sobre la pared y algo más pequeño (`p.sc`).
+- Arreglo: al rebobinar tras fallar una pared no se podía volver a correr por ella (`p.wrLast` se limpia en `SO.clear`).

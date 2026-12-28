@@ -33,7 +33,7 @@ L.solids = {
 L.runwalls = {
   {x=1440, y=250, w=1060, h=390},
   {x=5720, y=230, w=760, h=410},
-  {x=7180, y=130, w=720, h=430},
+  {x=7180, y=70, w=720, h=490},
 }
 L.bars = {
   {x=3190, y=360}, {x=3530, y=340}, {x=3870, y=330},
@@ -46,7 +46,7 @@ L.checkpoints = {{x=160, y=600}, {x=2600, y=600}, {x=4320, y=560}, {x=5200, y=60
 L.hints = {
   {x=420, y=600, txt='Corre contra las cajas: Montiel las pasa solo de un brinco'},
   {x=1340, y=600, txt='Salta hacia la pared rayada sin dejar de correr. Antes de que se acabe, SALTO otra vez'},
-  {x=2860, y=600, txt='Salta a la barra: se agarra solo. SALTO para lanzarte a la siguiente'},
+  {x=2860, y=600, txt='Salta a la soga: se agarra solo. SALTO para lanzarte a la siguiente'},
   {x=4520, y=560, txt='Salta contra el muro y sigue empujando: sube corriendo hasta el borde'},
   {x=5640, y=600, txt='Ahora todo seguido, sin pararte'},
 }

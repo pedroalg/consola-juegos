@@ -1,7 +1,7 @@
 -- Soltura: moverse por el escenario sin pararse. Solo actúa en los niveles que ponen L.soltura = true.
 --   p.wr     carrera por la pared del fondo (paneles L.runwalls = {{x, y, w, h}})
 --   p.vrun   carrera hacia arriba por un muro, unos pasos, hasta agarrar el borde
---   p.bar    colgado de una barra (L.bars = {{x, y}}): se balancea solo y SALTO lo lanza
+--   p.bar    colgado de una soga (L.bars = {{x, y}}, la punta en reposo): la soga cede y se balancea con él, y SALTO lo lanza
 --   p.vault  brinco por encima de cajas y escalones bajos, sin pulsar nada
 --   p.brio   movimientos enlazados (0 a 5): cada uno da un poco más de carrera; se pierde al pararse
 local M = {}
@@ -12,7 +12,14 @@ local abs, min, max, sin, cos, pi = math.abs, math.min, math.max, math.sin, math
 local HANG = 64                       -- de las manos a la cadera
 M.WR_T, M.WR_V = 0.95, 480            -- cuánto dura y a qué velocidad va la carrera por la pared
 
-function M.clear(p) p.wr, p.vrun, p.bar, p.vault = nil, nil, nil, nil end
+M.ROPE = 210                          -- largo de cada soga, del amarre a la punta
+-- dónde está ahora la punta de una soga (b.th = cuánto se ha apartado de la plomada)
+function M.tip(b)
+  local th = b.th or 0
+  return b.x + M.ROPE*sin(th), b.y - M.ROPE + M.ROPE*cos(th)
+end
+
+function M.clear(p) p.wr, p.vrun, p.bar, p.vault, p.wrLast = nil, nil, nil, nil, nil end
 
 -- cuenta un movimiento enlazado
 function M.link(p, name)
@@ -38,6 +45,16 @@ function M.step(p, I, dt, H)
   if abs(mx) < 0.3 then mx = 0 else mx = mx > 0 and 1 or -1 end
   local cx = p.x + p.w/2
   p.barCD = max(0, (p.barCD or 0) - dt)
+  -- las sogas sueltas se mecen solas hasta pararse; la que lleva a Montiel va con él
+  for _, b in ipairs(L.bars or {}) do
+    if not (p.bar and p.bar.b == b) and (b.th or b.om) then
+      b.om = ((b.om or 0) - 16*sin(b.th or 0)*dt)*(1 - 0.9*dt)
+      b.th = (b.th or 0) + b.om*dt
+      if abs(b.th) < 0.004 and abs(b.om) < 0.02 then b.th, b.om = nil, nil end
+    end
+  end
+  local sc = (p.sc or 1) + ((p.wr and 0.92 or 1) - (p.sc or 1))*min(1, dt*12)   -- en la pared está más al fondo: se ve algo menor
+  p.sc = abs(sc - 1) > 0.004 and sc or nil
   if p.hurtT > 0 then M.clear(p); p.brio, p.brioN = 0, 0; return end
   -- el brío se pierde al quedarse parado en el suelo
   if p.ground and abs(p.vx) < 300 and not p.vault then
@@ -86,17 +103,20 @@ function M.step(p, I, dt, H)
     w.a = w.a + w.om*dt
     if mx ~= 0 and mx ~= p.face and abs(w.a) < 0.5 and w.om*mx > 0 then p.face = mx end
     local e = max(0, 1 - w.t/0.09)                            -- las manos llegan a la barra en un suspiro, sin saltos de imagen
-    p.x = w.b.x - p.w/2 + w.ex*e; p.y = w.b.y + 24 + w.ey*e; p.vx, p.vy = 0, 0; p.ground = false; p.support = nil; p.jumps = 1; p.airDash = true
+    local kk = min(1, w.t/0.16)
+    w.b.th = w.th0*(1-kk) + 0.5*w.a*kk; w.b.om = 0.5*w.om    -- la soga cede: va la mitad de inclinada que el cuerpo
+    local hx, hy = M.tip(w.b)
+    p.x = hx - p.w/2 + w.ex*e; p.y = hy + 24 + w.ey*e; p.vx, p.vy = 0, 0; p.ground = false; p.support = nil; p.jumps = 1; p.airDash = true
     face(p, p.face)
     if I.down then p.bar = nil; p.barCD = 0.5; p.barLast = w.b; return end
     -- SALTO vale en cualquier momento: se suelta solo cuando el cuerpo va hacia delante
     local f = w.a*p.face
     if w.want and f > 0.3 and f < 1.5 then
       local good = max(0, 1 - abs(f-0.85)/0.55)              -- en lo alto del balanceo sale con más fuerza
-      p.x = w.b.x + HANG*sin(w.a) - p.w/2; p.y = w.b.y + HANG*cos(w.a) - 40
+      p.x = hx + HANG*sin(w.a) - p.w/2; p.y = hy + HANG*cos(w.a) - 40
       p.bar = nil; p.barCD = 0.18; p.barLast = w.b; p.buf = 0
       p.vx = p.face*(530 + 70*good); p.vy = -(770 + 90*good); p.lockT = 0.14; p.flipT = 0.38; p.airT = 0.1
-      H.dust(w.b.x, w.b.y, 3, -p.face); S.play('jump', 0.45, 1.2); M.link(p, 'barra')
+      H.dust(hx, hy, 3, -p.face); S.play('jump', 0.45, 1.2); M.link(p, 'barra')
       I.jumpP = false; I.jump = true; p.holdUp = 0.3         -- el salto no se acorta por soltar el botón
       return
     end
@@ -105,12 +125,13 @@ function M.step(p, I, dt, H)
   if not p.ground and p.barCD <= 0 and L.bars and p.dashT <= 0 and not p.hang and not p.climb then
     for _, b in ipairs(L.bars) do
       local lim = b == p.barLast and p.vy < 0
-      if not lim and abs(b.x-cx) < 34 and b.y-p.y > -76 and b.y-p.y < 66 and p.vy > -620 then
+      local bx, by = M.tip(b)
+      if not lim and abs(bx-cx) < 34 and by-p.y > -76 and by-p.y < 66 and p.vy > -620 then
         local d = abs(p.vx) > 60 and (p.vx > 0 and 1 or -1) or p.face
         M.clear(p); face(p, d)
-        p.bar = {b=b, a=-d*0.35, om=d*max(5.2, min(6.3, abs(p.vx)/80)), t=0, ex=cx-b.x, ey=p.y-b.y-24}
+        p.bar = {b=b, a=-d*0.35, om=d*max(5.2, min(6.3, abs(p.vx)/80)), t=0, ex=cx-bx, ey=p.y-by-24, th0=b.th or 0}
         p.flipT = 0; p.kickT = 0; p.holdUp = 0
-        S.play('rope', 0.5, 1.4); H.dust(b.x, b.y, 2, d); E.event('barra', b)
+        S.play('rope', 0.5, 1.4); H.dust(bx, by, 2, d); E.event('barra', b)
         return true
       end
     end
@@ -173,17 +194,16 @@ end
 ---------------------------------------------------------------- posturas (las pide art.lua). set(P, {...}) y gait(P, fase, velocidad)
 function M.pose(e, P, set, gait, t)
   if e.bar then
-    -- las dos manos en la barra; el cuerpo va detrás y las piernas se recogen al pasar por abajo
+    -- las dos manos en la soga; el cuerpo va detrás y las piernas se recogen al pasar por abajo
     local f = e.bar.a*e.face
     local k = max(-1, min(1, e.bar.om*e.face/6))
     set(P, {rot=-f, pv=114, hy=-50, lean=0.05 - 0.14*k, bend=0.1 - 0.2*k, head=-0.2 + 0.25*f, f1x=9 + 12*k, f1y=-10 - 12*max(0, k), f2x=-4 + 10*k, f2y=-5 - 4*max(0, k), f1a=0.5, f2a=0.7,
       hx=-9, armA=-1.2, swA=-1.2, armL=29, ox=3, oy=-109, rate=60, tw=0, noW=true, exact=true})
     return true
   elseif e.wr then
-    -- pisa la pared del fondo: el cuerpo se echa hacia fuera y una mano va rozando la piedra
-    gait(P, e.runPh, 430)
-    P.rot = -0.5; P.pv = 30; P.lean = 0.24; P.bend = 0.08; P.head = 0.05; P.hy = P.hy - 2; P.tw = -cos(e.runPh)*1.1
-    P.armA = 1.9 + cos(e.runPh)*0.3; P.armL = 23; P.swA = 2.7; P.ox = 27; P.oy = -82 + 3*sin(e.runPh); P.rate = 60; P.sq = 0.03
+    -- corre por la pared del fondo como por el suelo, a zancada larga y echado hacia delante; la sombra y el polvo dicen que la pisa
+    gait(P, e.runPh, 540)
+    P.rot = 0.16; P.pv = 30; P.lean = P.lean + 0.1; P.hy = P.hy - 3; P.rate = 60
     return true
   elseif e.vrun then
     gait(P, e.runPh, 380)
