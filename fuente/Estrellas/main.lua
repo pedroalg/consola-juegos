@@ -142,10 +142,17 @@ local pulso = { 0, 0 }
 local function movil() local s = love.system.getOS(); return s == 'iOS' or s == 'Android' end
 local function mandos() local l = {}; for _, j in ipairs(love.joystick.getJoysticks()) do if j:isGamepad() then l[#l + 1] = j end end; return l end
 local U, sx, sy, sw, sh = 4, 0, 0, W, H
+local vert, VH, antesW, antesH = false, 1280, 0, 0  -- de pie, los menús usan un lienzo propio de 720 x VH dentro del área segura
+local function lienzo(v)                         -- v: el de los menús de pie; si no, el del juego, 1280x720
+  local w, h = g.getDimensions()
+  if v then local ax, ay, aw, ah = love.window.getSafeArea(); esc = min(aw / 720, ah / 1180, .9); VH = ah / esc; ox, oy = ax + (aw - 720 * esc) / 2, ay
+  else esc = min(w / W, h / H); ox, oy = (w - W * esc) / 2, (h - H * esc) / 2 end
+  D.esc, D.mx, D.my = esc, ox, oy
+end
+local function pinta(v) lienzo(v); g.pop(); g.push(); g.translate(ox, oy); g.scale(esc) end
 local function medidas()
-  local w, h = g.getDimensions(); local e = min(w / W, h / H)
-  if e ~= esc then esc = e; D.olvidaLetras() end
-  ox, oy = (w - W * esc) / 2, (h - H * esc) / 2; D.esc, D.mx, D.my = esc, ox, oy
+  local w, h = g.getDimensions(); if w ~= antesW or h ~= antesH then antesW, antesH = w, h; D.olvidaLetras() end
+  vert = h > w * 1.15; D.vert = vert; lienzo(false)
   U = min(min(w, h) / 100, 4.2); sx, sy, sw, sh = love.window.getSafeArea()
   local partido = modo == 2 and #mandos() == 0
   for i = 1, partido and 2 or 1 do
@@ -223,6 +230,7 @@ local function atras()
 end
 local function mueveSel(dx, dy)
   if st == 'mapa' then
+    if vert then dx, dy = dy, dx end
     local c, f = floor((noche - 1) / 3), (noche - 1) % 3; c, f = (c + dx) % 5, (f + dy) % 3; noche = c * 3 + f + 1; suena('coge', .9, .25); return end
   local l = filas(); if #l == 0 then return end
   if dy ~= 0 then sel = (sel - 1 + dy) % #l + 1; suena('coge', .9, .25) elseif dx ~= 0 then usa(l[sel], dx) end
@@ -231,7 +239,8 @@ local function acepta()
   if st == 'mapa' then empiezaNoche(noche) elseif st == 'ayuda' then atras() elseif st == 'juego' and not pausa then return elseif st == 'fin' and reloj < .5 then return else usa(filas()[sel], 0) end
 end
 
-local function zona(x, y, w, h, f) zonas[#zonas + 1] = { x, y, w, h, f } end
+local function zona(x, y, w, h, f) zonas[#zonas + 1] = { ox + x * esc, oy + y * esc, w * esc, h * esc, f } end   -- en puntos de pantalla
+local function velo(a) local w, h = g.getDimensions(); g.setColor(.03, .02, .12, a); g.rectangle('fill', -ox / esc, -oy / esc, w / esc, h / esc) end
 local function caja(x, y, w, h, r, a) g.setColor(.07, .06, .23, a or .8); g.rectangle('fill', x, y, w, h, r or 18) end
 local function lista(x, y, w, alto, l)
   sel = min(sel, max(1, #l))
@@ -249,19 +258,44 @@ local function lista(x, y, w, alto, l)
     else local k = min(1, (w - 40) / D.ancho(f[1], tam)); D.texto(f[1], x + w / 2, yy + alto / 2 + 1, tam * k, 'center', c); zona(x, yy, w, alto, function() sel = i; usa(f, 0) end) end
   end
 end
-local function volver() caja(40, 648, 150, 52, 20); D.texto('‹ Volver', 115, 675, 28, 'center'); zona(30, 636, 180, 76, atras) end
+local function volver() if vert then caja(60, VH - 96, 600, 80, 28); D.texto('‹ Volver', 360, VH - 55, 38, 'center'); zona(60, VH - 106, 600, 100, atras); return end; caja(40, 648, 150, 52, 20); D.texto('‹ Volver', 115, 675, 28, 'center'); zona(30, 636, 180, 76, atras) end
 
 ---------------------------------------------------------------- pantallas
 local function rotulo(x, y, tam)
   D.texto('Estrellas', x + 3, y + 7, tam, 'center', { .05, .04, .16 }, .6); D.texto('Estrellas', x, y, tam, 'center', AMAR, 1, 6)
 end
 local function portada()
-  D.fondo('portada'); D.luz(620, 420, 200, AMAR, .05)
+  D.fondo('portada')
+  if vert then                                   -- título arriba, la cara del zorro en medio y el menú abajo, al alcance del pulgar
+    rotulo(360, 150, 150); local l = filas(); local alto = #l > 6 and 76 or 84; local y = VH - 14 - #l * (alto + 8)
+    if modo == 3 and R.listo() then local s = 'Conectado con ' .. R.nombre(); D.texto(s, 360, y - 28, min(28, 28 * 600 / D.ancho(s, 28)), 'center', { .6, 1, .7 }, 1, 2) end
+    lista(50, y, 620, alto, l); return end
+  D.luz(620, 420, 200, AMAR, .05)
   rotulo(300, 96, 122)
   local l = filas(); local alto = #l > 6 and 58 or 64; lista(64, 190, 470, alto, l)
   if modo == 3 and R.listo() then D.texto('Conectado con ' .. R.nombre() .. (R.otra and R.otra.en and '' or '  (esperando a que elija 2 consolas)'), 64, 690, 24, 'left', { .6, 1, .7 }, 1, 2) end
 end
+local function boton(k, x, y, w, h)              -- una noche de la aventura
+  local s, ok, e = k == noche, abierta(k), mias()[k] or 0; local c = s and { .16, .1, .3 } or { 1, 1, 1 }
+  g.setColor(s and .98 or .14, s and .78 or .13, s and .28 or .42, ok and 1 or .45); g.rectangle('fill', x, y, w, h, 20)
+  D.texto(k, x + w / 2, y + h * .36, 44, 'center', c, ok and 1 or .4)
+  if ok then for q = 1, 3 do D.centro('estrella.png', x + w / 2 + (q - 2) * 32, y + h * .76, 30, 0, 1, q <= e and 1 or .28, q <= e and { 1, 1, 1 } or { .3, .3, .5 }) end else D.texto('cerrada', x + w / 2, y + h * .76, 23, 'center', c, .5) end
+  zona(x, y, w, h, function() if noche == k or ok then empiezaNoche(k) end; noche = k end)
+end
+local function mapaVertical()
+  D.fondo('portada', .35); D.texto(duo() and 'Aventura en equipo' or 'Aventura', 370, 46, 54, 'center', AMAR, 1, 4)
+  local tot = 0; for _, v in pairs(mias()) do tot = tot + v end; D.centro('estrella.png', 320, 112, 38); D.texto(tot .. ' / 45', 346, 115, 32, 'left')
+  local paso = min(190, (VH - 420) / 5); local h = paso - 12
+  for a = 1, 5 do local y = 150 + (a - 1) * paso; local ab = abierta(a * 3 - 2); caja(24, y, 672, h, 22)
+    local i = D.img(N.arenas[a].id .. '_mini.jpg'); local k = min(210 / i:getWidth(), (h - 58) / i:getHeight()); g.setColor(1, 1, 1, ab and 1 or .3); g.draw(i, 142 - i:getWidth() * k / 2, y + 10, 0, k)
+    local nom = N.arenas[a].nombre; D.texto(nom, 142, y + h - 25, min(25, 25 * 214 / D.ancho(nom, 25)), 'center', ab and { 1, 1, 1 } or GRIS)
+    for f = 1, 3 do boton((a - 1) * 3 + f, 260 + (f - 1) * 144, y + 12, 134, h - 24) end end
+  local n = N.noches[noche]; local r = duo() and 'contra una pareja' or n.rivales == 1 and 'contra 1 rival' or 'contra ' .. n.rivales .. ' rivales'; local y = 150 + 5 * paso + 4
+  D.parrafo(('Noche %d: %s, %d segundos%s. %s'):format(noche, r, n.t, n.sombra and ', con la Sombra' or '', N.arenas[n.arena].truco), 30, y, 660, 26, 'center')
+  D.parrafo(('Una estrella por ganar, dos por ganar de %d y tres de %d.'):format(N.VENTAJA[1], N.VENTAJA[2]), 30, VH - 144, 660, 23, 'center', GRIS); volver()
+end
 local function mapa()
+  if vert then return mapaVertical() end
   D.fondo('portada', .35); D.texto(duo() and 'Aventura en equipo' or 'Aventura', 640, 52, 54, 'center', AMAR, 1, 4)
   local tot = 0; for _, v in pairs(mias()) do tot = tot + v end; D.centro('estrella.png', 1130, 50, 38); D.texto(tot .. ' / 45', 1156, 53, 30, 'left')
   for a = 1, 5 do local x = 52 + (a - 1) * 238; local ab = abierta(a * 3 - 2)
@@ -276,42 +310,50 @@ local function mapa()
   D.texto(('Una estrella por ganar, dos por ganar de %d y tres de %d.'):format(N.VENTAJA[1], N.VENTAJA[2]), 640, 620, 22, 'center', GRIS); volver()
 end
 local function pantallaLibre()
+  if vert then D.fondo('portada', .35); D.texto(duo() and 'Duelo y rápida' or 'Partida rápida', 370, 46, 54, 'center', AMAR, 1, 4)
+    local a = N.arenas[libre.arena]; local i = D.img(a.id .. '_mini.jpg'); local l = filas(); local alto = 80; local y = VH - 14 - #l * (alto + 8)
+    local k = min(620 / i:getWidth(), (y - 100 - 100) / i:getHeight()); g.setColor(1, 1, 1); g.draw(i, 360 - i:getWidth() * k / 2, 100, 0, k)
+    D.parrafo(a.truco, 40, 100 + i:getHeight() * k + 8, 640, 26, 'center'); lista(50, y, 620, alto, l); return end
   D.fondo('portada', .35); D.texto(duo() and 'Duelo y partida rápida' or 'Partida rápida', 640, 52, 54, 'center', AMAR, 1, 4)
   lista(90, 104, 700, 62, filas()); local a = N.arenas[libre.arena]; caja(830, 104, 390, 330, 22); g.setColor(1, 1, 1); g.draw(D.img(a.id .. '_mini.jpg'), 845, 119, 0, 360 / 400)
   D.parrafo(a.truco, 850, 338, 350, 25, 'center')
 end
 local function ayuda()
-  D.fondo('portada', .3); D.texto('Cómo se juega', 640, 52, 54, 'center', AMAR, 1, 4)
+  D.fondo('portada', .3); D.texto('Cómo se juega', vert and 370 or 640, vert and 46 or 52, 54, 'center', AMAR, 1, 4)
   local T = { { 'Recoge', 'Las estrellas que tocas te siguen en fila. Caben 12, y cuantas más llevas, más despacio vas.' },
     { 'Llévalas a tu nido', 'Las dos primeras valen 1, las dos siguientes 2, luego 3… Traer muchas de una vez da muchos más puntos.' },
     { 'Embiste', 'El impulso corta la cola de un rival y te quedas el trozo. Si le das en el cuerpo, lo sueltan todo.' },
     { 'Cuidado', 'La Sombra se traga la cola más larga. Embístela y lo escupe. En tu nido nadie te toca.' } }
-  for i, q in ipairs(T) do local x = 40 + (i - 1) * 303; caja(x, 104, 291, 400, 22)
-    local cx, cy = x + 145, 200
+  for i, q in ipairs(T) do local x = 40 + (i - 1) * 303; local y = 0; local aw, tam = 291, 22
+    if vert then aw, tam = 330, 23; x, y = 24 + (i - 1) % 2 * 342, i > 2 and 412 or 0 end; caja(x, 104 + y, aw, 400, 22)
+    local cx, cy = x + aw / 2, 200 + y
     if i == 1 then for k = 1, 4 do D.centro('estrella.png', cx - 20 - k * 25, cy + 8 + sin(reloj * 5 - k) * 5, 34) end; D.bicho(1, 2, cx + 40, cy + 50, 110)
     elseif i == 2 then D.centro('nido.png', cx, cy + 14, 124, 0, 1, 1, { 1, .8, .6 }); for k = 1, 5 do D.centro('estrella.png', cx + math.cos(k * 1.26) * 20 * (k > 1 and 1 or 0), cy + 10 + sin(k * 1.26) * 17, 36) end
     elseif i == 3 then D.bicho(1, 2, cx - 62, cy + 50, 100, false, .2, 1.1, .92); for k = 1, 3 do D.centro('estrella.png', cx + 2 + k * 6, cy - 30 + k * 26, 30) end; D.bicho(2, 2, cx + 78, cy + 50, 96)
     else D.luz(cx, cy, 110, { .7, .5, 1 }, .4); D.centro('sombra1.png', cx, cy + sin(reloj * 2.5) * 6, 140) end
-    D.texto(q[1], cx, 296, 31, 'center', AMAR); D.parrafo(q[2], x + 18, 322, 256, 22, 'center') end
-  caja(40, 516, 1200, 112, 22)
+    D.texto(q[1], cx, 296 + y, 31, 'center', AMAR); D.parrafo(q[2], x + 14, 322 + y, aw - 28, tam, 'center') end
+  local mandos = tactil and 'Mueve con el pulgar izquierdo y toca a la derecha para el impulso. A dobles sin mandos, cada uno usa media pantalla.' or 'Flechas o WASD y espacio, o mando y botón A. A dobles sin mandos: WASD y espacio, flechas e Intro.'
+  caja(vert and 24 or 40, vert and 928 or 516, vert and 672 or 1200, vert and VH - 928 - 108 or 112, 22)
   local px = { { 'iman', 'Atrae estrellas' }, { 'botas', 'Corres más' }, { 'escudo', 'Para un golpe' }, { 'rayo', 'Aturde a los rivales' } }
-  for i, q in ipairs(px) do local x = 72 + (i - 1) * 292; D.centro(q[1] .. '.png', x + 18, 548, 42); D.texto(q[2], x + 50, 549, 24, 'left') end
-  D.texto(tactil and 'Mueve con el pulgar izquierdo y toca a la derecha para el impulso. A dobles sin mandos, cada uno usa media pantalla.' or 'Flechas o WASD y espacio, o mando y botón A. A dobles sin mandos: WASD y espacio, flechas e Intro.', 640, 600, 21, 'center', GRIS)
+  for i, q in ipairs(px) do local x, y = 72 + (i - 1) * 292, 548; if vert then x, y = 54 + (i - 1) % 2 * 320, i > 2 and 1002 or 958 end; D.centro(q[1] .. '.png', x + 18, y, 42); D.texto(q[2], x + 50, y + 1, 24, 'left') end
+  if vert then if VH > 1160 then D.parrafo(mandos, 44, 1022, 632, VH > 1240 and 25 or 19, 'center', GRIS) end; volver(); return end
+  D.texto(mandos, 640, 600, 21, 'center', GRIS)
   volver()
 end
 local function pantallaFin()
-  D.partida(mio); g.setColor(.03, .02, .12, .66); g.rectangle('fill', -ox / esc, -oy / esc, W + 2 * ox / esc, H + 2 * oy / esc); local f = final; if not f then return end
+  if vert then pinta(false) end; D.partida(mio); if vert then pinta(true) end; velo(vert and .8 or .66); local f = final; if not f then return end
   local l = f.lados; local primero = l[1]; local empate = J.fin == 0
   local s = empate and '¡Empate!' or f.duelo and ('Gana ' .. D.NOMBRES[primero.jug[1].per]) or f.gana and '¡Victoria!' or 'Esta vez no'
-  D.texto(s, 640, 74, 84, 'center', (f.gana or f.duelo or empate) and AMAR or GRIS, 1, 5)
-  local nx = #primero.jug; for i, p in ipairs(primero.jug) do D.luz(330 + (i - (nx + 1) / 2) * 190, 400, 190, D.COL[p.per], .35); D.bicho(p.per, 1, 330 + (i - (nx + 1) / 2) * 190, 505 - abs(sin(reloj * 5 + i)) * 34, nx > 1 and 230 or 290) end
-  for i, q in ipairs(l) do local y = 150 + (i - 1) * 74; caja(640, y, 560, 64, 20, .85); D.texto(i, 672, y + 33, 30, 'center', GRIS)
-    for k = #q.jug, 1, -1 do D.cara(q.jug[k].per, 722 + (k - 1) * 40, y + 33, 24) end
-    local noms = {}; for k, p in ipairs(q.jug) do noms[k] = D.NOMBRES[p.per] end; D.texto(table.concat(noms, ' y '), 764 + (#q.jug - 1) * 40, y + 33, 28, 'left'); D.texto(floor(q.puntos * min(1, reloj / .8) + .5), 1170, y + 33, 40, 'right', AMAR) end
-  if actual and actual.noche then for k = 1, 3 do local on = k <= f.est; local q = max(0, min(1, (reloj - .5 - k * .22) * 5)); D.centro('estrella.png', 130 + k * 100, 590, 78, 0, 1, 1, { .25, .25, .45 }); if on and q > 0 then D.luz(130 + k * 100, 590, 90, AMAR, .4 * q); D.centro('estrella.png', 130 + k * 100, 590, 78 + (1 - q) * 60, 0, 1, q) end end
-    if f.gana and f.est < 3 then D.texto(('Has ganado de %d. Con %d, otra estrella.'):format(f.dif, N.VENTAJA[f.est]), 330, 662, 23, 'center', GRIS) end end
-  if reloj > .5 then lista(690, 150 + #l * 74 + 22, 460, 60, filas()) end
-  if invitada() then D.texto(R.nombre() .. ' elige la siguiente partida.', 920, 690, 24, 'center', GRIS) end
+  local V = vert; local tx, ty = V and 60 or 640, V and 640 or 150; local by, bx = V and 505 or 505, V and 360 or 330; local ey, ex = V and ty + #l * 74 + 52 or 590, V and 160 or 130
+  D.texto(s, V and 360 or 640, V and 128 or 74, V and min(84, 84 * 660 / D.ancho(s, 84)) or 84, 'center', (f.gana or f.duelo or empate) and AMAR or GRIS, 1, 5)
+  local nx = #primero.jug; for i, p in ipairs(primero.jug) do D.luz(bx + (i - (nx + 1) / 2) * 190, 400, 190, D.COL[p.per], .35); D.bicho(p.per, 1, bx + (i - (nx + 1) / 2) * 190, by - abs(sin(reloj * 5 + i)) * 34, nx > 1 and 230 or 290) end
+  for i, q in ipairs(l) do local y = ty + (i - 1) * 74; local x = tx - 640; caja(tx, y, V and 600 or 560, 64, 20, .85); D.texto(i, x + 672, y + 33, 30, 'center', GRIS)
+    for k = #q.jug, 1, -1 do D.cara(q.jug[k].per, x + 722 + (k - 1) * 40, y + 33, 24) end
+    local noms = {}; for k, p in ipairs(q.jug) do noms[k] = D.NOMBRES[p.per] end; D.texto(table.concat(noms, ' y '), x + 764 + (#q.jug - 1) * 40, y + 33, 28, 'left'); D.texto(floor(q.puntos * min(1, reloj / .8) + .5), x + (V and 1212 or 1170), y + 33, 40, 'right', AMAR) end
+  if actual and actual.noche then for k = 1, 3 do local on = k <= f.est; local q = max(0, min(1, (reloj - .5 - k * .22) * 5)); D.centro('estrella.png', ex + k * 100, ey, 78, 0, 1, 1, { .25, .25, .45 }); if on and q > 0 then D.luz(ex + k * 100, ey, 90, AMAR, .4 * q); D.centro('estrella.png', ex + k * 100, ey, 78 + (1 - q) * 60, 0, 1, q) end end
+    if f.gana and f.est < 3 then D.texto(('Has ganado de %d. Con %d, otra estrella.'):format(f.dif, N.VENTAJA[f.est]), V and 360 or 330, V and ey + 62 or 662, V and 26 or 23, 'center', GRIS) end end
+  if reloj > .5 then local q = filas(); if V then lista(60, VH - 14 - #q * 88, 600, 80, q) else lista(690, 150 + #l * 74 + 22, 460, 60, q) end end
+  if invitada() then D.texto(R.nombre() .. ' elige la siguiente partida.', V and 360 or 920, V and VH - 128 or 690, 24, 'center', GRIS) end
 end
 
 local function consejo()                         -- pistas la primera noche
@@ -332,15 +374,19 @@ end
 
 function love.draw()
   medidas(); zonas = {}
-  g.clear(.04, .04, .13); g.push(); g.translate(ox, oy); g.scale(esc)
+  g.clear(.04, .04, .13); g.push(); pinta(vert and st ~= 'juego')
   if st == 'portada' then portada() elseif st == 'mapa' then mapa() elseif st == 'libre' then pantallaLibre() elseif st == 'ayuda' then ayuda() elseif st == 'fin' then pantallaFin()
   elseif st == 'juego' then
     D.partida(mio); D.marcador(); consejo()
-    caja(1222, 10, 44, 44, 14, .6); g.setColor(1, 1, 1, .85); g.rectangle('fill', 1235, 21, 6, 22, 2); g.rectangle('fill', 1247, 21, 6, 22, 2); if not pausa then zona(1190, 0, 200, 86, function() ponPausa(true) end) end
+    if vert then if not pausa then pinta(true); caja(616, 12, 88, 88, 24, .7); g.setColor(1, 1, 1, .9); g.rectangle('fill', 641, 34, 13, 44, 4); g.rectangle('fill', 666, 34, 13, 44, 4); zona(600, 0, 120, 116, function() ponPausa(true) end); pinta(false) end
+    else caja(1222, 10, 44, 44, 14, .6); g.setColor(1, 1, 1, .85); g.rectangle('fill', 1235, 21, 6, 22, 2); g.rectangle('fill', 1247, 21, 6, 22, 2); if not pausa then zona(1190, 0, 200, 86, function() ponPausa(true) end) end end
     if espera then caja(400, 330, 480, 60); D.texto('Esperando a ' .. R.nombre() .. '…', 640, 361, 30, 'center') end
-    if pausa then g.setColor(.02, .02, .1, .6); g.rectangle('fill', -ox / esc, -oy / esc, W + 2 * ox / esc, H + 2 * oy / esc); D.texto('Pausa', 640, 160, 76, 'center', AMAR, 1, 5); lista(400, 230, 480, 66, filas()) end
+    if pausa and vert then pinta(true); velo(.75); D.texto('Pausa', 360, VH / 2 - 260, 96, 'center', AMAR, 1, 5); lista(60, VH / 2 - 170, 600, 88, filas())
+    elseif pausa then velo(.6); D.texto('Pausa', 640, 160, 76, 'center', AMAR, 1, 5); lista(400, 230, 480, 66, filas()) end
   end
-  if aviso then local w = min(1180, D.ancho(aviso.s, 26) + 60); local y = st == 'juego' and 628 or 8; local a = min(1, aviso.t * 3); g.setColor(.12, .1, .36, .95 * a); g.rectangle('fill', 640 - w / 2, y, w, 50, 20); D.texto(aviso.s, 640, y + 26, 26 * min(1, (w - 40) / D.ancho(aviso.s, 26)), 'center', nil, a) end
+  if aviso and vert then pinta(true); local a = min(1, aviso.t * 3); local n = math.ceil(D.ancho(aviso.s, 28) / 560); local h = n * 46 + 28; local y = st == 'portada' and 250 or 100
+    g.setColor(.12, .1, .36, .95 * a); g.rectangle('fill', 40, y, 640, h, 24); D.parrafo(aviso.s, 60, y + 14, 600, 28, 'center', nil, a)
+  elseif aviso then local w = min(1180, D.ancho(aviso.s, 26) + 60); local y = st == 'juego' and 628 or 8; local a = min(1, aviso.t * 3); g.setColor(.12, .1, .36, .95 * a); g.rectangle('fill', 640 - w / 2, y, w, 50, 20); D.texto(aviso.s, 640, y + 26, 26 * min(1, (w - 40) / D.ancho(aviso.s, 26)), 'center', nil, a) end
   g.pop()
   if st == 'juego' and tactil and not pausa and not J.fin then dibujaPads() end
 end
@@ -397,7 +443,7 @@ function love.gamepadaxis(j, a, v)               -- la palanca también mueve lo
   if a ~= 'leftx' and a ~= 'lefty' then return end; local k = j:getID() .. a
   if abs(v) < .35 then eje[k] = nil elseif abs(v) > .65 and not eje[k] then eje[k] = true; if not enJuego() then tactil = false; local s = v > 0 and 1 or -1; mueveSel(a == 'leftx' and s or 0, a == 'lefty' and s or 0) end end
 end
-local function toca(x, y) local lx, ly = (x - ox) / esc, (y - oy) / esc; for i = #zonas, 1, -1 do local z = zonas[i]; if lx >= z[1] and lx <= z[1] + z[3] and ly >= z[2] and ly <= z[2] + z[4] then z[5](); return true end end end
+local function toca(x, y) for i = #zonas, 1, -1 do local z = zonas[i]; if x >= z[1] and x <= z[1] + z[3] and y >= z[2] and y <= z[2] + z[4] then z[5](); return true end end end
 local function palanca(p, x, y) local dx, dy = (x - p.ox) / (p.sr * .8), (y - p.oy) / (p.sr * .8); local d = max(1, sqrt(dx * dx + dy * dy)); p.x, p.y = dx / d, dy / d end
 function love.touchpressed(id, x, y)
   tactil = true

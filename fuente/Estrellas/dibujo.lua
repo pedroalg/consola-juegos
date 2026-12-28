@@ -28,9 +28,10 @@ function D.limpia() chispas, textos, rayos, fantasmas, vuelan, temblor, D.cartel
 
 ---------------------------------------------------------------- letra: nítida a cualquier escala
 local function letra(tam)
-  local px = max(6, floor(tam * D.esc + .5)); local f = letras[px]
-  if not f then f = g.newFont('font/baloo2-bold.ttf', px); letras[px] = f end
-  return f, 1 / D.esc
+  -- en píxeles de verdad: LÖVE redondea el hueco entre letras a unidades enteras, y en letra pequeña se nota
+  local px = max(6, floor(tam * D.esc * g.getDPIScale() + .5)); local f = letras[px]
+  if not f then f = g.newFont('font/baloo2-bold.ttf', px, 'normal', 1); letras[px] = f end
+  return f, tam / px
 end
 function D.olvidaLetras() letras = {} end
 function D.ancho(s, tam) local f, k = letra(tam); return f:getWidth(s) * k end
@@ -52,7 +53,8 @@ function D.fondo(n, luz)
   local mx, my = D.mx or 0, D.my or 0
   g.setColor(luz, luz, luz)
   if n == 'portada' then                         -- la portada no se repite: se amplía hasta cubrir
-    local z = max((w + 2 * mx / D.esc) / w, (h + 2 * my / D.esc) / h); g.draw(i, 640, 360, 0, k * z, k * z, i:getWidth() / 2, i:getHeight() / 2); return end
+    local pw, ph = g.getDimensions(); local z = max(pw / i:getWidth(), ph / i:getHeight()); local sobra = pw - i:getWidth() * z
+    g.draw(i, (sobra * (D.vert and .55 or .5) - mx) / D.esc, ((ph - i:getHeight() * z) / 2 - my) / D.esc, 0, z / D.esc); return end
   if mx > 1 then g.draw(i, 0, 0, 0, -k, k); g.draw(i, 2 * w, 0, 0, -k, k) end
   if my > 1 then g.draw(i, 0, 0, 0, k, -k); g.draw(i, 0, 2 * h, 0, k, -k) end
   g.draw(i, 0, 0, 0, k)
