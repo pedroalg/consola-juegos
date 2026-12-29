@@ -166,7 +166,7 @@ local function finish(G)
   local x = cx - tw/2
   local s = floor(G.t)
   local rows = {{'Doblones', G.gold..' de '..G.goldMax}, {'Tiempo', string.format('%d:%02d', floor(s/60), s % 60)}}
-  if E.story then local k, n = E.count(); rows[3] = {'Nombres', k..' de '..n} end
+  if E.story and #E.names > 0 then local k, n = E.count(); rows[3] = {'Nombres', k..' de '..n} end
   local head = L.epilogue and 'Fin' or L.story and 'Fin del capítulo '..L.num or 'Fin del escenario'
   local fb, fl, fr, ft = fit('tf', 44, head, tw), font('tf', 24), font('it', 24), font('it', 22)
   local outro = L.outro or 'Continuará…'
@@ -190,7 +190,7 @@ local function brief(t)
   local pw = 382*u
   local x, tw = cx - pw/2, pw - 60*u
   local tx = x + 30*u
-  local where = B.chapter..'  ·  '..B.place
+  local where = require('niveles').chapter(B.chapter)..'  ·  '..B.place
   local fc, ft, fo = fit('tf', 16, where, tw), fit('tf', 34, B.title, tw), font('it', 21)
   local headH = K.box and K.box.head and 300*u*K.box.head[4]/K.box.head[3] or 0
   local cap, rest = B.text:sub(1, 1), B.text:sub(2)

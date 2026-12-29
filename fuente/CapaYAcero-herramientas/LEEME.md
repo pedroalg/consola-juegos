@@ -638,3 +638,15 @@ Pedro: el juego entero le dura unos 40 minutos, «Parece poco»; «Venga alarga 
 - Sonido: `sonidos268_mus.py <carpeta>` (5 músicas, 3 ambientes, 5 efectos) y `sonidos268_voces.py` (corta las voces). Bancos en voces.lua: wm y wn Montiel, wu Urraca, ws Serrana, wb Bernabé, wv Vela, wo Nuño, wl Lesage, wf don Fadrique, wr Bracamonte, wg Vogel, wt soldados, wi guarda, wc correo, we vendedora; vw = gritos de los valones, tres voces.
 - Voces nuevas: Bernabé = Aldaci X5WUDb2zz1qYdHtteyEr, Lesage = Gregoire 6tFn0TWkv3WjwG4KPmEk, don Fadrique = Gabriel Jiménez García 0ax9MLYGdJqDICkrcrJ0, vendedora = Engracia CAUZuxZlJAKTgeXNvW7T, valones = Gaspard, Antoine y Leon.
 - Probado con el autómata (los doce capítulos) y con capturas; no en aparato, y las voces y músicas no se han escuchado.
+
+## 2.71
+Cuatro capítulos nuevos en borrador («en gris»): solo piezas, fondos, figuras y músicas que ya estaban, sin créditos; hablan con murmullos.
+- **La numeración sale de `niveles.lua`** (N.list). Los archivos conservan su nombre (cap9.lua es hoy el capítulo 12) y los rótulos «Capítulo N» de páginas y finales se corrigen al vuelo (N.chapter, N.following, L.outro). `acto.txt` guarda ya el nombre del archivo; los números de antes se traducen con N.old. `borrador=true` añade «(borrador)» a la portada: quitarlo al pintar el capítulo.
+- **borrador.lua**: piezas del nivel (gate, plank, wave, rows), lances por tandas (B.start/step/retry), figuras por capítulo (B.dress) y autómata (B.bot).
+- **4 El corral de comedias** (corral.lua, capcorral.lua): barra de aplauso; al llenarse cae la nube y aturde. Jefe: el galán.
+- **7 Santa Brígida** (brigida.lua, capbrigida.lua): puestos de tiro; un tajo ordena la salva y gasta pólvora. Tres días, de sesenta hombres a diecisiete.
+- **11 La marea** (marea.lua, capmarea.lua): C.tt mueve L.water (tiempos LOW, UP, HIGH, DOWN en capmarea.lua). Bajo el agua empuja L.flows, se aguanta AIR segundos y los enemigos de abajo se ahogan; las balsas (float) flotan.
+- **15 El acueducto** (acueducto.lua, capacueducto.lua): contrapesos (L.lifts + palanca del mismo id): suben en UP, esperan STAY y bajan en DOWN. Jefe: el capitán de la guardia (sub capguardia).
+- Ninguno tiene nombres escondidos: siguen siendo 43. El marcador de nombres se oculta si no hay.
+- Autómata: 137, 223, 148 y 118 s. Los 17 capítulos pasan. Sin probar en aparato.
+- Falta para la versión final: fondos y piezas propios (corral, salinas, lo alto del acueducto), voces y músicas.

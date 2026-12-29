@@ -96,7 +96,7 @@ local function loadAct(i)
   G.W = (function() local w, h = lg.getDimensions(); return math.max(960, math.min(1560, w/h*720)) end)()
   G.snapCamera()
   D.reset()
-  pcall(function() love.filesystem.write('acto.txt', tostring(i)) end)
+  pcall(function() love.filesystem.write('acto.txt', N.list[i].file) end)
 end
 G.loadAct = loadAct
 local function changeAct(d)
@@ -210,7 +210,7 @@ function love.load()
   S.init()
   G.W = viewport()
   local saved = 1
-  pcall(function() saved = tonumber((love.filesystem.read('acto.txt'))) or 1 end)
+  pcall(function() saved = N.find((love.filesystem.read('acto.txt'))) end)
   loadAct(math.max(1, math.min(#N.list, saved)))
 end
 

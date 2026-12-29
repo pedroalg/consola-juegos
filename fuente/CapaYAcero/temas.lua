@@ -154,6 +154,12 @@ T.valdehierro.sky = T.taberna.sky
 T.valdehierro.layers = {}
 T.valdehierro.particles, T.valdehierro.shade = 'snow', 0.78
 T.valdehierro.colors = {stone={0.42, 0.38, 0.4}, trim={0.6, 0.54, 0.5}, damask={0.2, 0.09, 0.1}, panel={0.2, 0.13, 0.1}}
+-- Los cuatro capítulos en gris (2.71), con piezas y láminas de los demás: el corral de comedias, Santa Brígida, la marea y el acueducto
+local function como(base, t) local n = {}; for k, v in pairs(T[base]) do n[k] = v end; for k, v in pairs(t) do n[k] = v end; return n end
+T.corral = como('villa', {sheets={'taberna', 'toldos', 'minas', 'obrador', 'cocinas', 'carros', 'arenal2'}, music='taberna', ambient='fiesta', shade=0.75, layers={}})
+T.brigida = como('sierra', {sheets={'nevadas', 'fuego', 'camino', 'arenal2', 'galeon', 'galeon2', 'minas', 'carros'}, music='brigida', ambient='ventisca'})
+T.marea = como('cadiz', {sheets={'puerto', 'casco', 'arenal2', 'galeon', 'galeon2', 'minas', 'taberna', 'fuego', 'toldos'}, shade=0.95, ambient='waves'})
+T.acueducto = como('ingenio', {sheets={'ingenio', 'forja', 'minas', 'nevadas', 'navidad', 'taberna', 'toldos', 'fuego', 'puerto', 'arenal2', 'galeon'}, ambient='wind'})
 -- El campanario (epílogo): Madrid nevado al amanecer
 T.epilogo = {}
 for k, v in pairs(T.valdehierro) do T.epilogo[k] = v end

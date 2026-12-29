@@ -1,0 +1,3 @@
+-- rutas del autómata para el capítulo 11 (marea): el hueco entre los dos castillos del barco varado
+local L, G = ...
+return {}, {{9581, 9780, -175, 405}}

@@ -2189,8 +2189,8 @@ function A.drawHud(G, ui, t)
     lg.setColor(0.05, 0.02, 0.1, 0.5); lg.rectangle('fill', px-30, py-13, 60, 26, 3, 3)
     if on then K.icon('pistol', px, py, 52, nil, 1) else lg.setColor(0.35, 0.35, 0.4, 1); lg.draw(K.img.pistol, K.oq.pistol, px, py, 0, 52/K.box.pistol[3], 52/K.box.pistol[3], K.box.pistol[3]/2, K.box.pistol[4]/2) end
   end
-  if E.story then
-    -- nombres escondidos del capítulo
+  if E.story and #E.names > 0 then
+    -- nombres escondidos del capítulo (los de la 2.71 no llevan)
     local k, n = E.count()
     local nx = gx + 152 + (G.rewMax or 0)*28 + 22
     if not K.icon('letter', nx, y, 34) then
@@ -2301,7 +2301,7 @@ function A.drawEnd(G, ui, t)
   shadowText(A.fBig, L.epilogue and 'Fin' or L.story and 'Fin del capítulo '..L.num or 'Fin del escenario', 0, 170, W, 'center', 1, 0.86, 0.5, a)
   local s = floor(G.t)
   local txt = string.format('Doblones: %d de %d      Tiempo: %d:%02d', G.gold, G.goldMax, floor(s/60), s % 60)
-  if E.story then local k, n = E.count(); txt = txt..string.format('      Nombres: %d de %d', k, n) end
+  if E.story and #E.names > 0 then local k, n = E.count(); txt = txt..string.format('      Nombres: %d de %d', k, n) end
   shadowText(A.fText, txt, 0, 290, W, 'center', 1, 0.93, 0.82, a)
   shadowText(A.fText, L.outro or 'Continuará…', 0, 340, W, 'center', 1, 0.93, 0.82, a)
   if G.endT > 1.5 then

@@ -24,6 +24,7 @@ local GROUND = {
   forge = {body={0.2, 0.18, 0.17}, top={0.36, 0.33, 0.31}, tex='stone', band=20},
   patio = {body={0.42, 0.27, 0.2}, top={0.72, 0.47, 0.34}, tex='brick', band=20},
   road = {body={0.62, 0.47, 0.31}, top={0.93, 0.78, 0.54}, tex='plaster', btex='rock', band=16},      -- capítulo 5: la tierra del camino real
+  mud = {body={0.3, 0.27, 0.25}, top={0.44, 0.41, 0.36}, tex='plaster', btex='rock', band=16},      -- el fango de las salinas (2.71)
   yard = {body={0.34, 0.3, 0.28}, top={0.56, 0.52, 0.47}, tex='stone', band=20},        -- y el empedrado de la venta
 }
 function O.roof(s, i)

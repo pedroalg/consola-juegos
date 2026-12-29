@@ -1,0 +1,3 @@
+-- rutas del autómata para el capítulo 4 (corral): la trepa entre dos muros al telar
+local L, G = ...
+return {}, {{8911, 9110, -35, 565}, {19981, 20180, -35, 565}}

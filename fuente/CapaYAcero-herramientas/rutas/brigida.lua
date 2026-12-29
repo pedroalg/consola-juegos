@@ -1,0 +1,3 @@
+-- rutas del autómata para el capítulo 7 (brigida): las dos chimeneas de roca
+local L, G = ...
+return {}, {{8681, 8880, -35, 565}, {19681, 19880, -215, 385}}

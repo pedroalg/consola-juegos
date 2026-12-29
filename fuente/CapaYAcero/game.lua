@@ -335,7 +335,7 @@ local function pbark(kind, chance, cd)
 end
 
 -- rivales de duelo: solo se les hiere tras pararles la espada (o cuando el guion los deja vendidos)
-local DUELO = {serrana=true, mondragon=true, nuno=true, lesage=true, marques=true}
+local DUELO = {serrana=true, mondragon=true, nuno=true, lesage=true, marques=true, galan=true, capguardia=true}
 G.DUELO = DUELO
 local function hitEnemy(e, dmg, dir, heavy)
   local p = G.p

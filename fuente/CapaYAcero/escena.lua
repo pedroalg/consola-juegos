@@ -635,8 +635,9 @@ function E.draw(g, ui, t, A)
   if s.title then
     local a = min(1, c.t*2)
     lg.setColor(0.02, 0.01, 0.04, 0.5*a); lg.rectangle('fill', 0, 250, W, s.sub and 190 or 140)
-    text(A.fBig, s.title, 60, 286, W-120, 'center', 1, 0.86, 0.5, a)
-    if s.sub then text(A.fText, s.sub, 60, 360, W-120, 'center', 1, 0.93, 0.82, a) end
+    local title, sub = require('niveles').following(s.title, s.sub)
+    text(A.fBig, title, 60, 286, W-120, 'center', 1, 0.86, 0.5, a)
+    if sub then text(A.fText, sub, 60, 360, W-120, 'center', 1, 0.93, 0.82, a) end
   elseif s.paper then
     paper(A, W, s.paper, min(1, c.t*3))
   elseif s.brief then
@@ -670,7 +671,7 @@ function E.draw(g, ui, t, A)
     -- cabecera grabada, capítulo y título
     local ink = 0.88*a
     K.icon('head', W/2, y+30, 560, nil, ink, 0, 0.5, 0)
-    lg.setFont(A.fName); lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.printf(B.chapter..'  ·  '..B.place, tx, y+165, tw, 'center')
+    lg.setFont(A.fName); lg.setColor(ROJO[1], ROJO[2], ROJO[3], a); lg.printf(require('niveles').chapter(B.chapter)..'  ·  '..B.place, tx, y+165, tw, 'center')
     lg.setFont(A.fBig); lg.setColor(SEPIA[1], SEPIA[2], SEPIA[3], a); lg.printf(B.title, tx, y+190, tw, 'center')
     local oy = y + 280
     if not K.icon('rule', W/2, oy, 330, nil, ink) then

@@ -1,0 +1,3 @@
+-- rutas del autómata para el capítulo 15 (acueducto): el hueco entre los dos pilares
+local L, G = ...
+return {}, {{6031, 6230, -695, -275}}
