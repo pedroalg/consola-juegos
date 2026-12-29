@@ -3,11 +3,13 @@
 -- caja, no por la ley; los Cordero ayudan o venden según se les pague; la baja de la moneda se pregona el 7 de agosto de 1628;
 -- Montiel aún no sabe nada de la flota (capítulo 8).
 -- Mecánicas nuevas: sin espada hasta el tejado (G.noSword: golpe corto, sin parada ni golpe fuerte) y atajos que se pagan
--- con doblones (agacharse junto al preso).
+-- con doblones (agacharse junto al preso). Desde la 2.70, la fuga: tres llaves, persecución (C.front) y tres celdas que se abren.
 local S = require 'sfx'
 local K = require 'kit'
 local V = require 'voces'
 local C = {}
+local G0 = require 'game'
+local lg = love.graphics
 local abs, min, max, floor, sin = math.abs, math.min, math.max, math.floor, math.sin
 
 local M, U, BR, BL, GI, MO, PR, PS = 'MONTIEL', 'LA URRACA', 'BRACAMONTE', 'BLAS CORDERO', 'GIL CORDERO', 'MONDRAGÓN', 'PREGONERO', 'PRESO'
@@ -17,8 +19,8 @@ local function say(who, txt) return {who=who, txt=txt} end
 C.names = {
   {id='c7_salcedo', x=2240, y=200, name='Diego Salcedo', role='Piquero.', txt='Uno de tus cuarenta y tres soldados muertos.'},
   {id='c7_montoya', x=5025, y=300, name='Cristóbal Montoya', role='Arcabucero.', txt='Uno de tus cuarenta y tres soldados muertos.'},
-  {id='c7_arana', x=10545, y=40, name='Íñigo Arana', role='Cabo.', txt='Uno de tus cuarenta y tres soldados muertos.'},
-  {id='c7_paredes', x=12025, y=50, name='Baltasar Paredes', role='Mosquetero.', txt='Uno de tus cuarenta y tres soldados muertos.'},
+  {id='c7_arana', x=25245, y=40, name='Íñigo Arana', role='Cabo.', txt='Uno de tus cuarenta y tres soldados muertos.'},
+  {id='c7_paredes', x=26725, y=50, name='Baltasar Paredes', role='Mosquetero.', txt='Uno de tus cuarenta y tres soldados muertos.'},
 }
 
 ---------------------------------------------------------------- escenas (solo paran el juego la página del principio y el final)
@@ -37,6 +39,17 @@ C.scenes = {
   },
 }
 
+local function nkeys(G) local n = 0; for _, k in ipairs(G.L.keys) do if G.flags[k.id] then n = n + 1 end end; return n end
+function C.keyGoal(G, E)
+  local n = nkeys(G)
+  if n < 3 then E.setGoal('Busca las tres llaves: '..n..' de 3', function()
+    local best, d
+    for _, k in ipairs(G.L.keys) do if not G.flags[k.id] then local q = abs(k.x - G.p.x); if not d or q < d then best, d = k, q end end end
+    return best
+  end, 'Llave')
+  else E.setGoal('Abre la reja y corre', {x=17040, y=-360}, 'Reja') end
+end
+
 function C.who(G, E, who)
   if who == M then return G.p end
   if who == U then return C.urraca end
@@ -48,6 +61,7 @@ function C.who(G, E, who)
   if who == PR then return C.preg end
 end
 
+local AV0, AVV, AVEND = 16560, 338, 23180     -- la persecución (2.70): de dónde salen los porteros, a qué paso y dónde se cierra la reja
 local PAY1, PAY2 = 5, 8          -- lo que cobran el preso de la galería y los Cordero
 
 ---------------------------------------------------------------- disparadores por lugar
@@ -77,21 +91,30 @@ C.triggers = {
     E.note('Un cuchillo de cocina: llega algo más. Al portero mayor, de frente, no se le tumba', 6)
     E.setGoal('Pasa la cocina: al portero mayor, por la espalda', {x=8600, y=460}, 'Escalera')
   end},
-  {id='tejado', x0=9760, x1=9960, y0=210, y1=230, fn=function(G, E)
+  {id='patinillo', x0=8720, x1=9100, y0=510, y1=530, fn=function(G, E)
+    E.setGoal('La escalera está cerrada: trepa por el patinillo', {x=9350, y=40}, 'Arriba')
+  end},
+  {id='pasillo', x0=9460, x1=9700, y0=10, y1=30, fn=function(G, E) E.setGoal('Sigue subiendo hasta el patio de los locos', {x=10810, y=-440}, 'Arriba') end},
+  {id='locos', x0=10950, x1=11500, y0=-450, y1=-430, fn=function(G, E) E.setGoal('Cruza el patio por arriba', {x=13650, y=-360}, 'Enfrente') end},
+  {id='llaves', x0=13640, x1=13900, y0=-310, y1=-290, fn=function(G, E)
+    E.note('La reja del fondo tiene tres cerraduras. Las llaves están repartidas por la sala', 7)
+    C.keyGoal(G, E)
+  end},
+  {id='tejado', x0=24460, x1=24660, y0=210, y1=230, fn=function(G, E)
     C.urraca.hidden = false
     E.say{{U, '¡Capitán! ¡Arriba!'}}
     C.throwT = 0.9
   end},
-  {id='libros', x0=11800, x1=12100, y0=210, y1=230, fn=function(G, E)
+  {id='libros', x0=26500, x1=26800, y0=210, y1=230, fn=function(G, E)
     E.say{{M, 'Cambiaron el cobre ayer. Sabían el día.'}}
     G.flags.c7_libros = true
-    E.setGoal('Baja al patio: la cárcel entera está en la calle', {x=13400, y=460}, 'Patio')
+    E.setGoal('Baja al patio: la cárcel entera está en la calle', {x=33000, y=460}, 'Patio')
   end},
-  {id='motin', x0=13420, x1=13700, y0=510, y1=530, fn=function(G, E)
+  {id='motin', x0=33020, x1=34900, y0=510, y1=530, fn=function(G, E)
     E.note('El motín: los presos pelean contra los porteros, no contra ti', 5)
-    E.setGoal('Ábrete paso hasta la puerta', {x=15400, y=460}, 'Puerta')
+    E.setGoal('Ábrete paso hasta la puerta', {x=35000, y=460}, 'Puerta')
   end},
-  {id='mondragon', x0=15560, x1=15900, y0=510, y1=530, fn=function(G, E)
+  {id='mondragon', x0=38160, x1=38500, y0=510, y1=530, fn=function(G, E)
     E.q = {}; E.say{{MO, '¡Mi caja! ¡Media vida hay ahí dentro!'}}
     E.setGoal('Vence a Mondragón: solo se le hiere cuando suelta la caja')
     C.duel = true; C.coinT = 6
@@ -106,6 +129,19 @@ local function arm(G, sword)
 end
 C.on = {
   lever = function(G, E, lv)
+    if lv.cell then
+      -- una celda abierta: los presos salen y se echan encima de los porteros que haya cerca
+      S.play('gate', 0.8); G.shake = max(G.shake or 0, 7)
+      for i = -1, 1, 2 do
+        local n = E.npc('ibarra', G.L.cells[lv.cell] + i*46, 520, 'idle', i); n.skin = i > 0 and 'preso2' or 'preso'
+      end
+      local k = 0
+      for _, e in ipairs(G.enemies) do
+        if e.zone == 'cel' and e.state ~= 'dead' and abs(e.x - lv.x) < 620 and k < 2 then k = k + 1; G.slay(e, e.x > lv.x and 1 or -1) end
+      end
+      C.cellsLeft(G, E)
+      return
+    end
     if lv.candle then
       S.play('swish', 0.5, 0.7)
       if E.once('vela_fuera7') then E.note('A oscuras solo te ven si te tienen delante y cerca', 5) end
@@ -122,7 +158,9 @@ C.on = {
     C.duel = false; C.endT = 1.6
     for _, x in ipairs(G.enemies) do if x.coin and x.state ~= 'dead' then x.gone = true; x.state = 'dead'; x.t = 9 end end
   end,
+  rewind = function(G, E) C.rewound = true end,
   respawn = function(G, E, full)
+    if C.front then C.stopRun(G); E.seen.corre = nil end
     if E.seen.tejado then arm(G, true) else G.noSword = E.seen.cocina and 0.6 or 0.42; arm(G, false) end
     C.duel = false; E.seen.mondragon = nil
     for _, x in ipairs(G.enemies) do if x.coin and x.state ~= 'dead' then x.gone = true; x.state = 'dead'; x.t = 9 end end
@@ -144,8 +182,8 @@ function C.setup(G, E)
   C.preso = E.npc('ibarra', 1840, 520, 'idle', -1); C.preso.skin = 'preso2'
   C.blas = E.npc('ibarra', 3960, 520, 'idle', -1); C.blas.skin = 'blas'
   C.gil = E.npc('ibarra', 4030, 520, 'idle', -1); C.gil.skin = 'gil'
-  C.urraca = E.npc('urraca', 10125, 70, 'idle', -1); C.urraca.hidden = true
-  C.preg = E.npc('ibarra', 10300, 220, 'idle', -1); C.preg.skin = 'pregonero'; C.preg.hidden = true
+  C.urraca = E.npc('urraca', 24825, 70, 'idle', -1); C.urraca.hidden = true
+  C.preg = E.npc('ibarra', 25000, 220, 'idle', -1); C.preg.skin = 'pregonero'; C.preg.hidden = true
   C.mon = nil
   for i, e in ipairs(G.enemies) do
     if e.sub == 'mondragon' then C.mon = e; e.skin = 'mondragon'
@@ -155,9 +193,13 @@ function C.setup(G, E)
   end
   C.nP = 0
   C.riot = {}
-  for i, x in ipairs{13700, 14050, 14500, 14950, 15250} do
+  for i, x in ipairs{33300, 33650, 34100, 34550, 34850} do
     local n = E.npc('ibarra', x, 520, 'idle', i % 2 == 0 and 1 or -1); n.skin = i % 2 == 0 and 'preso2' or 'preso'; n.hidden = true; C.riot[i] = n
   end
+  C.hunters = {}
+  for i = 1, 4 do local n = E.npc('guard', 17000, -300, 'idle', 1); n.skin = 'portero'; n.hidden = true; C.hunters[i] = n end
+  C.front, C.rewound, C.celT, C.celN = nil, false, 0, 0
+  G.flags.c7_paso = true                                  -- la reja de la persecución está levantada hasta que pasas
   C.endT, C.duel, C.coinT, C.throwT, C.lesT, C.payT, C.wasCharge, C.pa2 = nil, false, 0, nil, 0, 0, false, 0
   G.noSword = 0.42; arm(G, false)
   if E.seen.tejado then arm(G, true) end
@@ -195,6 +237,86 @@ local function pay(G, E, id, x, cost, pcx, feet, dt, ok)
   end
 end
 
+---------------------------------------------------------------- la fuga (2.70)
+function C.stopRun(G)
+  C.front = nil
+  for _, n in ipairs(C.hunters) do n.hidden = true end
+end
+function C.cellsLeft(G, E)
+  local n = 0
+  for i = 1, 3 do if G.flags['c7_cel'..i] then n = n + 1 end end
+  if n < 3 then E.setGoal('Abre las tres celdas de un tajo: '..n..' de 3', function()
+    for _, lv in ipairs(G.L.levers) do if lv.cell and not G.flags[lv.id] then return {x=lv.x, y=lv.y - 60} end end
+  end, 'Celda')
+  else E.setGoal('Los presos te abren paso: acaba con los que quedan', {x=38020, y=460}, 'Puerta') end
+  return n
+end
+-- el suelo que pisa quien corre por x, cerca de la altura ref
+local function groundAt(x, ref)
+  local best, d
+  for _, s in ipairs(G0.L.solids) do
+    if (s.kind == 'floor' or s.kind == 'ledge') and x >= s.x and x <= s.x + s.w then
+      local q = abs(s.y - ref)
+      if not d or q < d then best, d = s.y, q end
+    end
+  end
+  return best or ref
+end
+
+local function fuga(G, E, dt, pcx, feet)
+  local p = G.p
+  -- las tres llaves
+  for _, k in ipairs(G.L.keys) do
+    if not G.flags[k.id] and abs(k.x - pcx) < 46 and abs(k.y - (p.y + 45)) < 66 then
+      G.flags[k.id] = true; S.play('coin', 0.7, 0.6); S.play('lever', 0.6, 1.3)
+      if nkeys(G) == 3 then G.flags.c7_llaves = true; E.note('Las tres llaves. La reja está abierta', 4) end
+      C.keyGoal(G, E)
+    end
+  end
+  -- la persecución: empieza al cruzar la reja y acaba cuando la de abajo cae detrás de Montiel
+  if not C.front and not G.flags.c7_libre and pcx > 17130 and pcx < 19000 and feet < 0 and not p.dead and E.once('corre') then
+    C.front = AV0; S.play('bell', 0.9, 1.3); G.shake = max(G.shake or 0, 6)
+    E.q = {}; E.note('¡La alarma! Vienen todos los porteros: corre y no te pares', 5)
+    E.setGoal('¡Corre!', {x=23240, y=460}, 'Salida')
+  end
+  if C.front and not p.dead then
+    if C.rewound then C.front = min(C.front, pcx - 600) end
+    C.front = min(AVEND, max(C.front + AVV*dt, pcx - 900))
+    if pcx < C.front + 24 and p.inv <= 0 then G.hurt(1); C.front = pcx - 430 end
+    C.bellT = (C.bellT or 0) - dt
+    if C.bellT <= 0 then C.bellT = 1.5; S.play('bell', 0.4, 1.3) end
+    for i, n in ipairs(C.hunters) do
+      local x = C.front - 6 - (i-1)*58
+      local gy = groundAt(x, feet)
+      local ty = gy - n.h
+      if n.hidden then n.y = ty end
+      n.hidden = false; n.x = x - n.w/2; n.y = n.y + (ty - n.y)*min(1, dt*9); n.face = 1; n.state = 'run'; n.vx = AVV; n.ground = true
+      n.runPh = n.runPh + AVV*dt/27
+    end
+    if pcx > 23310 and feet > 440 then
+      C.stopRun(G); G.flags.c7_paso = nil; G.flags.c7_libre = true
+      G.shake = max(G.shake or 0, 9); E.note('La reja ha caído detrás de ti. No pueden seguirte', 4)
+      E.setGoal('Sube a la azotea', {x=24600, y=160}, 'Azotea')
+    end
+  end
+  C.rewound = false
+  -- las tres celdas: mientras quede alguna cerrada siguen viniendo porteros
+  if pcx > 35120 and pcx < 38000 and feet > 440 and not G.flags.c7_cel and not p.dead then
+    if E.once('celdas') then E.note('Las palancas abren las celdas. Cada celda abierta echa a sus presos encima de los porteros', 7); C.cellsLeft(G, E); C.celT = 0.4 end
+    local n, alive = 0, 0
+    for i = 1, 3 do if G.flags['c7_cel'..i] then n = n + 1 end end
+    for _, e in ipairs(G.enemies) do if e.zone == 'cel' and e.state ~= 'dead' and not e.gone then alive = alive + 1 end end
+    C.celT = (C.celT or 0) - dt
+    if n < 3 and alive < 3 and C.celT <= 0 then
+      C.celT = 3.6; C.celN = (C.celN or 0) + 1
+      local x = pcx < 36500 and min(37900, pcx + 620) or max(35180, pcx - 620)
+      local e = G.addEnemy{x=x, y=520, kind=C.celN % 3 == 0 and 'halberd' or 'guard', zone='cel', minX=35120, maxX=37960}
+      e.state = 'chase'; e.alert = 0.8; e.hunt = true
+    end
+    if n == 3 and alive == 0 then G.flags.c7_cel = true; E.setGoal('Mondragón está al fondo', {x=38200, y=460}, 'Mondragón') end
+  end
+end
+
 function C.update(G, E, dt)
   local p = G.p
   for _, e in ipairs(G.enemies) do if e.kind == 'guard' and not e.skin and not e.sub then e.skin = 'portero' end end
@@ -202,7 +324,9 @@ function C.update(G, E, dt)
   C.lesT = max(0, (C.lesT or 0) - dt)
   p.noSword = G.noSword and true or nil
   -- ¿te da la luz? Junto a una vela encendida, o fuera de las estancias a oscuras
-  local lit = not ((pcx > 0 and pcx < 3600) or (pcx > 6300 and pcx < 8600))
+  local lit = true
+  for _, z in ipairs(G.L.dark) do if pcx > z.x0 and pcx < z.x1 then lit = false end end
+  fuga(G, E, dt, pcx, feet)
   for lv in candles(G) do if abs(lv.x - pcx) < 250 and abs(lv.y - feet) < 220 then lit = true end end
   G.pLit = lit
 
@@ -249,7 +373,7 @@ function C.update(G, E, dt)
       C.preg.hidden = false
       E.say{{PR, '¡El vellón vale desde hoy la mitad!'}}
       S.play('bell', 0.6); G.shake = max(G.shake or 0, 6)
-      E.setGoal('La cárcel se amotina: llega al archivo', {x=11300, y=160}, 'Archivo')
+      E.setGoal('La cárcel se amotina: llega al archivo', {x=26000, y=160}, 'Archivo')
       for _, n in ipairs(C.riot) do n.hidden = false end
     end
   end
@@ -270,9 +394,9 @@ function C.update(G, E, dt)
       S.play('coin', 0.7, 0.7)
       local n = 0
       for _, e in ipairs(G.enemies) do if e.coin and e.state ~= 'dead' then n = n + 1 end end
-      for _, x in ipairs{15600, 17200} do
+      for _, x in ipairs{38200, 39800} do
         if n < 2 then
-          local e = G.addEnemy{x=x, y=520, kind='guard', sub='thug', hp=1, minX=15560, maxX=17240}
+          local e = G.addEnemy{x=x, y=520, kind='guard', sub='thug', hp=1, minX=38160, maxX=39840}
           C.nP = C.nP + 1; e.skin = C.nP % 2 == 0 and 'preso2' or 'preso'
           e.state = 'chase'; e.alert = 0.8; e.cool = 1; e.coin = true; n = n + 1
         end
@@ -299,6 +423,15 @@ function C.bot(G, I)
   if G.p.bar or G.p.barLast or G.p.zip or G.p.shim then return require('soltura').bot(G, I) end
   local p = G.p
   if p.dead then return false end
+  do
+    local cx, feet = p.x + p.w/2, p.y + p.h
+    if G.flags.c7_ll2 and cx > 15400 and cx < 15680 and feet < -290 then I.jump = false; I.mx = p.ground and 1 or 0; return true end      -- ya tiene la llave de los muros: se deja caer
+    if C.front then                                                                                                                         -- la persecución: no se para a pelear
+      if p.ground and p.support and cx > p.support.x + p.support.w - 24 and p.support.name ~= 'f1' then I.jumpP = true end
+      I.jump = true
+      return true
+    end
+  end
   if C.duel and C.mon and G.hasGun and (G.gunN or 0) > 0 and C.mon.state == 'chase' and abs(C.mon.x - p.x) < 500 and abs(C.mon.x - p.x) > 120 then
     p.face = C.mon.x > p.x and 1 or -1; I.gunP = true
   end
@@ -309,6 +442,7 @@ function C.bot(G, I)
       if abs(d) > 90 then I.mx = d > 0 and 1 or -1; return true end
     end
   end
+  if p.x > 32900 and p.x < 38000 and p.ground and require('capitulo').gates(G, I) then return true end
   return false
 end
 
@@ -331,28 +465,75 @@ function C.back(G, E, t, A)
     P('pfountain', 5025, 522, nil, 150); P('jbench', 4380, 522, 170); P('stocks', 5800, 522, nil, 130)
   end
   -- 3. cocina y enfermería
-  if on(6240, 8640) then
-    T.backdrop('fondo_cocinacarcel', 6240, 8640, -80, 750, 1)
+  if on(6240, 8740) then
+    T.backdrop('fondo_cocinacarcel', 6240, 8740, -80, 750, 1)
     P('cauldron', 6680, 522, nil, 170, 0.95); P('jtable', 7250, 522, 210); P('brazier2', 6480, 522, nil, 110, 0.95); P('cot', 7900, 522, 190); P('cot', 8250, 522, 190)
   end
   -- 4. las escaleras, la azotea y el archivo
-  if on(8640, 9500) then T.backdrop('fondo_celdas', 8640, 9500, -80, 750, 0.9) end
-  if on(9500, 11240) then
-    T.backdrop('fondo_azotea', 9500, 11240, -80, 375, 1)
-    if C.preg and not C.preg.hidden then P('drum', 10370, 222, 70) end
+  -- 3b. la fuga: patinillos, patio de los locos, sala de las llaves y persecución. Cada planta, su pared (el pie de la lámina en fy)
+  local function B(name, xa, xb, fy, m) if on(xa, xb) and v.y1 > fy - 600 and v.y0 < fy + 150 then T.backdrop(name, xa, xb, fy - 600, 750, m or 0.92) end end
+  if on(8740, 11500) then
+    B('fondo_celdas', 8740, 11500, -1040); B('fondo_celdas', 8740, 11500, -440); B('fondo_celdas', 9260, 11500, 20); B('fondo_celdas', 8740, 9440, 520)
+    if on(9260, 9440) or on(10720, 10900) then                      -- la luz que baja por los patinillos
+      lg.setBlendMode('add')
+      for _, q in ipairs{{9260, -300, 820}, {10720, -1000, 1020}} do
+        for i = 0, 5 do lg.setColor(0.5, 0.62, 0.85, 0.13*(1 - i/7)); lg.rectangle('fill', q[1] + i*6, q[2], 180 - i*12, q[3]*(1 - i*0.1)) end
+      end
+      lg.setBlendMode('alpha')
+    end
+    P('jbench', 9760, 22, 170, nil, 0.7); P('shackles', 10420, -90, nil, 130, 0.8, 0); P('stocks', 11330, -438, nil, 130, 0.7)
   end
-  if on(11240, 12740) then
-    T.backdrop('fondo_archivo', 11240, 12740, -80, 330, 0.95)
-    P('ledgerdesk', 11860, 222, nil, 130); P('ledgers', 11520, 222, 110); P('ledgers', 12330, 222, 110)
+  if on(11500, 13600) then
+    B('fondo_patiocarcel', 11500, 13600, -680, 0.7); B('fondo_patiocarcel', 11500, 13600, -80, 0.8); B('fondo_patiocarcel', 11500, 13600, 520, 0.9)
+    K.wall(11462, -1000, 52, 560, 'stone', 7)
+    P('pfountain', 11900, 522, nil, 150); P('jbench', 12700, 522, 170)
   end
-  if on(12740, 13400) then T.backdrop('fondo_celdas', 12740, 13400, -80, 750, 0.9) end
+  B('fondo_celdas', 13600, 18700, -300, 1)
+  if on(13600, 17000) then
+    P('pallet', 13900, -298, 200); P('jtable', 15120, -298, 210); P('ledgers', 16330, -298, 100); P('keyring', 16900, -500, nil, 90, 0.9, 0)
+  end
+  if on(18700, 23340) then B('fondo_celdas', 18700, 23340, -680); B('fondo_celdas', 18700, 23340, -80); B('fondo_celdas', 18700, 23340, 520) end
+  if on(23340, 24200) then T.backdrop('fondo_celdas', 23340, 24200, -80, 750, 0.9) end
+  if on(24200, 25940) then
+    T.backdrop('fondo_azotea', 24200, 25940, -80, 375, 1)
+    if C.preg and not C.preg.hidden then P('drum', 25070, 222, 70) end
+  end
+  if on(25940, 27440) then
+    T.backdrop('fondo_archivo', 25940, 27440, -80, 330, 0.95)
+    P('ledgerdesk', 26560, 222, nil, 130); P('ledgers', 26220, 222, 110); P('ledgers', 27030, 222, 110)
+  end
+  -- 4b. los tejados: Sevilla al amanecer, con su paralaje
+  if on(27440, 33000) or (on(33000, 35040) and v.y0 < -60) then
+    T.bg = T.bg or {}
+    if T.bg.fondo_arenal == nil then local ok, img = pcall(lg.newImage, 'img/fondo_arenal.jpg', {mipmaps=true}); T.bg.fondo_arenal = ok and img or false end
+    local img = T.bg.fondo_arenal
+    if img then
+      local iw, ih = img:getDimensions()
+      local s = 860/ih
+      local xa, xb = max(27440, v.x0), min(35040, v.x1)
+      C.skyQ = C.skyQ or lg.newQuad(0, 0, 1, 1, iw, ih)
+      local u = max(0, min(iw - (xb - xa)/s, (G.cam.x - 27000)*0.12/s + (xa - v.x0)/s))
+      C.skyQ:setViewport(u, 0, (xb - xa)/s, ih, iw, ih)
+      lg.setColor(1, 0.95, 0.9); lg.draw(img, C.skyQ, xa, G.cam.y - 110 - G.cam.y*0.06, 0, s, s)
+    end
+  end
   -- 5. el patio en pleno motín y la puerta
-  if on(13400, 17340) then
-    T.backdrop('fondo_patiocarcel', 13400, 17340, -80, 750, 0.95)
-    P('stocks', 13850, 522, nil, 130); P('pfountain', 14550, 522, nil, 150); P('brazier2', 15150, 522, nil, 110)
-    P('vellon', 16350, 522, 130); P('moneybox', 17120, 522, 110); P('vellon', 16960, 522, 110)
+  if on(33000, 39940) then
+    T.backdrop('fondo_patiocarcel', 33000, 35040, -80, 750, 0.95)
+    T.backdrop('fondo_celdas', 35040, 38040, -80, 750, 1.7)
+    T.backdrop('fondo_patiocarcel', 38040, 39940, -80, 750, 0.95)
+    for i, x in ipairs(G.L.cells) do                                 -- celda abierta: sin barrotes, con la luz de dentro
+      if on(x - 200, x + 200) and G.flags['c7_cel'..i] then
+        lg.setColor(0.07, 0.05, 0.05); lg.rectangle('fill', x - 104, 215, 208, 305); lg.ellipse('fill', x, 217, 104, 86)
+        lg.setBlendMode('add'); lg.setColor(1, 0.62, 0.28, 0.5); lg.draw(A.glow, x - 150, 270, 0, 300/64); lg.setBlendMode('alpha')
+        P('pallet', x - 10, 522, 150, nil, 0.8)
+      end
+    end
+    if on(33000, 35040) then lg.setColor(0.42, 0.24, 0.17); lg.rectangle('fill', 33000, -92, 2040, 14); lg.setColor(0.62, 0.36, 0.24); lg.rectangle('fill', 33000, -92, 2040, 4) end
+    P('stocks', 33450, 522, nil, 130); P('pfountain', 34150, 522, nil, 150); P('brazier2', 34750, 522, nil, 110)
+    P('vellon', 38950, 522, 130); P('moneybox', 39720, 522, 110); P('vellon', 39560, 522, 110)
   end
-  if on(17340, 18000) then T.backdrop('fondo_celdas', 17340, 18000, -80, 750, 0.9) end
+  if on(39940, 40600) then T.backdrop('fondo_celdas', 39940, 40600, -80, 750, 0.9) end
 end
 
 function C.draw(G, E, t, A, x0, x1)
@@ -371,10 +552,31 @@ function C.draw(G, E, t, A, x0, x1)
     end
   end
   K.shade = 1
+  -- la fuga: cajas, llaves y celdas
+  for _, s in ipairs(G.L.solids) do
+    if s.crate and s.x + s.w > x0 - 60 and s.x < x1 + 60 then
+if s.w > 100 then for q = 0.25, 0.75, 0.5 do K.tb.spr('moneybox', s.x + s.w*q, s.y + s.h + 2, s.w*0.54, s.h + 6, 0.5, 1, 0, 1, 0.75 + q*0.2) end
+      else K.tb.spr('moneybox', s.x + s.w/2, s.y + s.h + 2, s.w + 10, s.h + 6, 0.5, 1, 0, 1, 0.9) end
+    end
+  end
+  for _, k in ipairs(G.L.keys) do
+    if not G.flags[k.id] and k.x > x0 - 80 and k.x < x1 + 80 then
+      local lg = love.graphics
+      lg.setBlendMode('add'); lg.setColor(1, 0.8, 0.4, 0.75 + 0.15*sin(t*4)); lg.draw(A.glow, k.x - 85, k.y - 85, 0, 170/64); lg.setBlendMode('alpha')
+      K.tb.spr('keyring', k.x, k.y + 4*sin(t*2.4), nil, 58, 0.5, 0.5, 0.08*sin(t*2), 1, 1.8)
+    end
+  end
+  for _, lv in ipairs(G.L.levers) do                                 -- las palancas de las celdas, bien a la vista
+    if lv.cell and not G.flags[lv.id] and lv.x > x0 - 120 and lv.x < x1 + 120 then
+      lg.setBlendMode('add'); lg.setColor(1, 0.62, 0.3, 0.42 + 0.12*sin(t*4)); lg.draw(A.glow, lv.x - 80, lv.y - 80, 0, 160/64); lg.setBlendMode('alpha')
+      K.shade = 1.5; K.lever(lv.x, lv.y); K.shade = 1
+    end
+  end
 end
 
 -- luces para la penumbra (art.lua): cada vela encendida
 function C.lights(G, E, add)
+  for _, k in ipairs(G.L.keys) do if not G.flags[k.id] then add(k.x, k.y, 300) end end
   for lv in candles(G) do add(lv.x, 420, 270) end
 end
 

@@ -614,6 +614,13 @@ Hilo de la historia: la página inicial de los doce capítulos empieza siempre c
 - El marqués de Valdehierro se nombra desde el capítulo 1 como quien negó la ayuda en Santa Brígida, y reaparece en el 4, 9, 10, 11 y 12. No se han tocado frases con voz.
 - Horizontal: página de 900x654 en y=40; el texto cabe en seis líneas. Más largo pisa el «Pulsa para empezar».
 
+## 2.70
+Pedro: el juego entero le dura unos 40 minutos, «Parece poco»; «Venga alarga el 7». El capítulo 7 pasa de 18000 a 40600 de ancho y de 77 a unos 190 s con el autómata (Pedro tarda cerca del doble). Sin créditos: todo con piezas y fondos ya pintados.
+- Lo de antes conserva sus coordenadas hasta x=8640; escalera, azotea y archivo van +14700; el patio del motín, +19600; Mondragón, +22600.
+- Nuevo: patinillos (trepar entre muros, 180 de hueco), patio de los locos (cornisa y barrotes; si caes, tablas l1..l5), sala de las llaves (`L.keys`, viga, muros y tablas), persecución (`C.front`, AVV=338; `C.hunters` corren; la reja `g_fuga` es `timed` y cae al pasar), tejados con espada (sogas, toldos, cornisa, tirolina) y tres celdas (`L.levers` con `cell`; `L.cells`, los arcos de fondo_celdas).
+- `L.dark` manda ahora también en si te da la luz (`G.pLit`). Techos por tramos, cada planta con su `B(lámina, x0, x1, y del suelo)`.
+- rutas/carcel.lua usa una tabla con `__index` para elegir según qué llaves faltan.
+
 ## 2.69
 - Epílogo «Cuarenta y tres» (campanario.lua + cap13.lua, tema `epilogo`). Sin enemigos: calle, subida por dentro de la torre y campana. Coste real: 2.082 créditos.
 - `roll()` lee C.names de cap1..cap12: si se añade o quita un nombre en un capítulo, cambia aquí también el total (tienen que ser 43). Nuño va el 17.
