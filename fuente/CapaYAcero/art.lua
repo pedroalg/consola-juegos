@@ -443,7 +443,7 @@ local function enemyPose(e, P, t)
   local var = (e.atkN or 0) % (kind == 'elite' and style == 'esgrima' and 4 or 3)
   local hitN = e.hitN or 1
   local startle = (e.alert or 0) > 0.3 and (st == 'chase' or st == 'aim' or st == 'patrol')
-  if e.npc then
+  if e.npc and not e.soldier then
     -- personajes que no pelean: sentados, heridos, a la carrera
     P.noW = true
     local talk = (e.talkT or 0) > 0

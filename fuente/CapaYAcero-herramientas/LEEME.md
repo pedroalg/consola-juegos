@@ -650,3 +650,10 @@ Cuatro capítulos nuevos en borrador («en gris»): solo piezas, fondos, figuras
 - Ninguno tiene nombres escondidos: siguen siendo 43. El marcador de nombres se oculta si no hay.
 - Autómata: 137, 223, 148 y 118 s. Los 17 capítulos pasan. Sin probar en aparato.
 - Falta para la versión final: fondos y piezas propios (corral, salinas, lo alto del acueducto), voces y músicas.
+
+## 2.72
+Pedro, de Santa Brígida: «Mis soldados están ahí como lelos sin moverse, deberían aparentar defender el puesto».
+- Los hombres son E.npc con `n.soldier = true`: art.lua (enemyPose) los pinta como tropa, con su arma y sus posturas de combate, en vez de como paisanos.
+- `soldier()` en capbrigida.lua: el ballestero apunta, tira y arma (uno de cada tres tiros hiere); los de espada y alabarda salen hasta 170 de su puesto (`n.post`), golpean, paran y vuelven. Nuño también se bate el primer día.
+- Al bajar la cuenta, los que sobran caen donde están (`fall`) en vez de desaparecer; al acabar el día, los que quedan celebran (`n.cheer`).
+- Autómata: 207 s (antes 224), porque ahora ayudan algo.

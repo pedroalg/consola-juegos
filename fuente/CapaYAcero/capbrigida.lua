@@ -69,19 +69,122 @@ local LINES = {
 local MX = {{2500, 2580, 2670, 2760, 2840, 3560, 3640, 3720, 3820, 4080}, {14600, 14690, 14780, 14880, 15040, 15380, 15720, 15800, 15890, 16000}, {24000, 24090, 24180, 24420, 24520, 24720, 24800, 24900, 25000, 25100}}
 local FACE = {1, 1, 1}
 
+-- Los hombres de Montiel defienden el paso (2.72). Son figuras del guion (E.npc) con n.soldier: art.lua las pinta como tropa, con su
+-- arma. Cada uno guarda su puesto (n.post): el ballestero apunta, tira y arma; los de espada y alabarda salen al paso del que se
+-- acerca, se baten con él y vuelven. Hieren poco: quien gana el día es el jugador. Los que caen se quedan en el suelo.
+local REACH = {guard=74, halberd=112}
+local function shown() return max(3, floor(C.count/6 + 0.5)) end
 local function setMen(day)
-  for i, n in ipairs(C.men) do H.put(n, MX[day][i], Y, i % 4 == 0 and day > 1 and -1 or 1); n.hidden = i > max(3, floor(C.count/6 + 0.5)) end
+  local k = shown()
+  for i, n in ipairs(C.men) do
+    if n.fallen and i <= k then n.fallen = nil end
+    if not n.fallen then
+      H.put(n, MX[day][i], Y, i % 4 == 0 and day > 1 and -1 or 1)
+      n.post, n.soldier, n.state, n.t, n.cheer, n.vx = MX[day][i], true, 'wait', 0, nil, 0
+      n.hidden = i > k
+    end
+  end
+end
+-- baja la cuenta: los que sobran caen donde están
+local function fall(G)
+  local k = shown()
+  for i, n in ipairs(C.men) do
+    if i > k and not n.hidden and not n.fallen then
+      n.fallen = true; n.soldier = false; n.vx = 0; n.state = i % 2 == 0 and 'dead' or 'slump'; n.t = 0
+      S.play('hurt', 0.25, 0.8 + (i % 3)*0.1)
+    end
+  end
+end
+local function foe(G, n, range)
+  local cx, best, bd = n.x + n.w/2
+  for _, e in ipairs(G.enemies) do
+    if e.state ~= 'dead' and e.state ~= 'kneel' and not e.gone and abs(e.y + e.h - Y) < 40 then
+      local d = e.x + e.w/2 - cx
+      if abs(d) < range and (not bd or abs(d) < abs(bd)) then best, bd = e, d end
+    end
+  end
+  return best, bd
+end
+local function soldier(G, E, n, dt, fight)
+  if n.fallen or n.hidden or n.path then if n.path then n.soldier = false end return end
+  n.soldier = true; n.post = n.post or (n.x + n.w/2)
+  local cx = n.x + n.w/2
+  local st = n.state
+  n.aimL = 0
+  if n.kind == 'archer' then
+    -- ballestero: no se mueve del parapeto
+    local e, d = foe(G, n, 950)
+    n.vx = 0
+    if st == 'aim' then
+      if e then n.face = d > 0 and 1 or -1 end
+      if n.t > 0.9 then
+        n.state = 'reload'; n.t = 0; S.play('twang', 0.3, 0.9 + math.random()*0.3)
+        G.fx[#G.fx+1] = {kind='spark', x=cx + n.face*30, y=n.y + 34, vx=n.face*1700, vy=-20, life=0.3, max=0.3, size=2.2}
+        if e and abs(d) > 120 then
+          e.flash = 0.12; e.flinchT = 0.3
+          n.shots = (n.shots or 0) + 1
+          if n.shots % 3 == 0 then e.hp = e.hp - 1; if e.hp <= 0 then G.slay(e, n.face); e.lance = nil end end
+        end
+      end
+    elseif st == 'reload' then if n.t > 1.5 + (n.post % 7)*0.1 then n.state = 'wait'; n.t = 0 end
+    elseif e and fight then n.state = 'aim'; n.t = 0; n.face = d > 0 and 1 or -1
+    else n.state = 'wait' end
+    return
+  end
+  local reach = REACH[n.kind] or 74
+  local e, d = foe(G, n, 330)
+  if e and abs(e.x + e.w/2 - n.post) > 420 then e = nil end           -- no deja el puesto por uno que pasa lejos
+  if st == 'windup' then
+    n.vx = 0
+    if n.t > 0.42 then n.state = 'strike'; n.t = 0; n.atkN = (n.atkN or 0) + 1; n.hitN = 1; n.struck = nil; S.play('swish', 0.25, 1.1) end
+  elseif st == 'strike' then
+    if not n.struck and e and abs(d) < reach + 16 then
+      n.struck = true
+      if e.state == 'block' or (e.guard or 0) > 0 and n.atkN % 3 ~= 0 then S.play('clang', 0.3, 1 + math.random()*0.3); G.fx[#G.fx+1] = {kind='spark', x=cx + n.face*reach*0.6, y=n.y + 36, vx=n.face*80, vy=-160, life=0.25, max=0.25, size=2, grav=600}
+      else
+        S.play('hit', 0.3); e.flash = 0.12; e.hp = e.hp - 1
+        if e.hp <= 0 then G.slay(e, n.face); e.lance = nil end
+      end
+    end
+    if n.t > 0.16 then n.state = 'recover'; n.t = 0 end
+  elseif st == 'block' then if n.t > 0.34 then n.state = 'chase'; n.t = 0 end
+  elseif st == 'recover' then if n.t > 0.5 + (n.post % 5)*0.12 then n.state = 'chase'; n.t = 0 end
+  else
+    local tx, sp = n.post, 130
+    if e and fight then
+      n.face = d > 0 and 1 or -1
+      if abs(d) <= reach then
+        n.vx = 0
+        if (e.state == 'windup' or e.state == 'strike') and n.t > 0.2 and (n.post + floor(G.t)) % 2 == 0 then n.state = 'block'; n.t = 0; S.play('block', 0.25)
+        elseif n.t > 0.25 then n.state = 'windup'; n.t = 0 end
+        return
+      end
+      tx, sp = cx + d - n.face*(reach - 14), 190
+      tx = max(n.post - 170, min(n.post + 170, tx))
+    end
+    local dx = tx - cx
+    if abs(dx) > 6 then
+      n.vx = (dx > 0 and 1 or -1)*sp; n.x = n.x + n.vx*dt; n.runPh = (n.runPh or 0) + sp*dt/27
+      if not e then n.face = dx > 0 and 1 or -1 end
+      n.state = 'chase'
+    else
+      n.vx = 0
+      if not fight then n.state = 'wait' elseif st ~= 'chase' then n.state = 'chase'; n.t = 0 end
+      if not e and fight then local f = foe(G, n, 1500); local _, fd = foe(G, n, 1500); if f then n.face = fd > 0 and 1 or -1 end end
+    end
+  end
 end
 local function startDay(G, E, day)
   local a = DAYS[day]
   C.day = day; C.pol = FULL[day]; C.count = a.men[1]; setMen(day)
   a.onWave = function(G, E, k)
     S.play('bell', 0.35, 0.6)
-    C.count = a.men[k]; setMen(day)
+    C.count = a.men[k]; fall(G)
     if LINES[day][k][1] then E.say(LINES[day][k]) end
   end
   a.onEnd = function(G, E)
-    C.count = a.men[4]; setMen(day); S.play('fanfare', 0.3, 0.8); E.q = {}
+    C.count = a.men[4]; fall(G); S.play('fanfare', 0.3, 0.8); E.q = {}
+    for _, n in ipairs(C.men) do if not n.fallen and not n.hidden then n.cheer = true end end
     if day == 1 then
       G.flags.sb_d1 = true
       E.say{{SO, 'No queda pólvora, capitán.'}, {M, 'Ellos sí tienen. Voy a por un barril.'}}
@@ -195,7 +298,8 @@ function C.setup(G, E)
   C.urraca = E.npc('urraca', 620, Y, 'idle', -1)
   C.nuno = E.npc('guard', 2440, Y, 'idle', 1); C.nuno.skin = 'nuno'
   C.men = {}
-  for i = 1, 10 do C.men[i] = E.npc(i % 3 == 0 and 'halberd' or (i % 3 == 1 and 'guard' or 'archer'), MX[1][i], Y, 'idle', 1); C.men[i].skin = ({'gris', 'mosquetero', false})[i % 3 + 1] or nil end
+  for i = 1, 10 do C.men[i] = E.npc(i % 3 == 0 and 'halberd' or (i % 3 == 1 and 'guard' or 'archer'), MX[1][i], Y, 'idle', 1); C.men[i].skin = ({'gris', 'mosquetero', false})[i % 3 + 1] or nil; C.men[i].fallen = nil end
+  C.nuno.post = nil
   C.lance, C.fade, C.day, C.pol, C.count, C.shotT, C.shot, C.barrel, C.nunoGo, C.wait, C.silent, C.ask = nil, nil, 0, 0, 60, 0, nil, false, false, nil, nil, false
   E.setGoal('Siéntate junto al fuego', {x=620, y=500}, 'Hoguera')
 end
@@ -242,6 +346,8 @@ function C.update(G, E, dt)
     end
   end
   if C.fin and not C.fade then C.fin = nil; E.q = {}; E.play('final') end
+  for _, n in ipairs(C.men) do soldier(G, E, n, dt, C.lance ~= nil and C.lance ~= CIMA) end
+  if C.nuno and not C.nuno.hidden then C.nuno.post = C.nuno.post or 2440; if C.day == 2 and C.nuno.post < 10000 then C.nuno.post = 14060 end; soldier(G, E, C.nuno, dt, C.lance ~= nil) end
   B.step(C, G, E, dt)
 end
 
