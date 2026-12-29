@@ -49,7 +49,9 @@ function P.draw(G, x0, x1)
     if on(z[1], z[2]) then
       lg.setColor(0.03, 0.02, 0.06, 0.4); lg.rectangle('fill', z[1] - 10, z[3] + 12, z[2] - z[1] + 20, 10)
       local q = z.stone and K.box and K.box.so_cornice
-      if q then
+      if z.piece and K.box and K.box[z.piece] then               -- viga pintada (el corral, 2.74)
+        K.strip(z.piece, z[1] - 16, z[3] - 8, z[2] - z[1] + 32, 32, 1.05, z[1])
+      elseif q then
         -- cornisa de piedra pintada: los dos remates y, entre ellos, el tramo central repetido
         local iw, ih = K.img.so_cornice:getDimensions()
         local hgt = 34
@@ -74,7 +76,11 @@ function P.draw(G, x0, x1)
       local b = K.box and K.box.awning
       local k = (z.t or 0)/0.4
       local dip = k > 0 and math.sin(k*math.pi)*14*(k > 0.5 and 1 or -0.5) or 0
-      if b then
+      local mb = z.piece and K.box and K.box[z.piece]
+      if mb then                                                -- cuatro hombres con una manta (el corral, 2.74): mantean a quien cae
+        local w = z.w + 150
+        K.sprite(z.piece, z.x + z.w/2, z.y + 62, w, w*mb[4]/mb[3]*(1 + dip/160), 0.5, 1, 1)
+      elseif b then
         if not P.awnQ then local iw, ih = K.img.awning:getDimensions(); P.awnQ = lg.newQuad(b[1], b[2], b[3], b[4]*0.5, iw, ih) end
         local w = z.w + 34
         local sx = w/b[3]

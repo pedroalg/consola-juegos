@@ -6,7 +6,7 @@ N.list = {
   {file='nivel1', name='Los tejados de Madrid'},
   {file='taberna', name='La Sirena Tuerta'},
   {file='alcazar', name='El Alcázar duerme', ruta=3},
-  {file='corral', name='El corral de comedias', borrador=true},
+  {file='corral', name='El corral de comedias'},
   {file='toledo', name='La tarasca'},
   {file='camino', name='El camino real'},
   {file='brigida', name='Santa Brígida', borrador=true},

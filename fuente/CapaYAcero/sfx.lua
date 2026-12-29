@@ -22,6 +22,8 @@ local TOMAS = {
   -- epílogo (2.69)
   xm_d=6, xu_d=5, xr_d=3, xb_d=1, xg_d=1, xs_d=1,
   alud=1, hacha=2, ariete=1, soplo=1, metal=1,
+  -- el corral de comedias (2.74)
+  yca_d=7, ycm_d=5, ycu_d=14, ycg_d=2, ycw_d=2, ycp_d=3, aplauso=1,
   vsm_d=7, vsn_d=5, vsu_d=2, vse_d=1, vsa_d=1, vsc_d=1,
 }
 for v = 1, 3 do

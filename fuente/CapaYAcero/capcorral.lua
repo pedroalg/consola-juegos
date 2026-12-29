@@ -1,4 +1,4 @@
--- Capítulo 4: El corral de comedias. Guion, sucesos y dibujo propio sobre corral.lua. BORRADOR EN GRIS (2.71).
+-- Capítulo 4: El corral de comedias. Guion, sucesos y dibujo propio sobre corral.lua. Pintado y con voces en la 2.74.
 -- Va entre El Alcázar y Toledo: Montiel ya sabe que la plata está en Toledo, pero no puede salir de Madrid. Nadie nombra al marqués.
 -- Mecánica nueva: el aplauso (C.ap). En el escenario cada lance lo sube, y más si no se repite el anterior; al llenarse, el tramoyista
 -- suelta la nube y aturde a todos los malos. Al galán solo se le hiere tras pararle o con la nube.
@@ -18,7 +18,7 @@ C.names = {}
 C.scenes = {
   intro = {
     {brief={chapter='CAPÍTULO CUARTO', title='El corral de comedias', place='Madrid, junio', goal='salir de la ciudad escondido entre los cómicos',
-      text='Lo que sabes: la plata de tus muertos está en Toledo. Pero robaste en el Alcázar, y ahora la guardia registra todas las puertas de Madrid. Una compañía de cómicos sale hoy hacia Toledo, para el Corpus. La Urraca conoce al autor.'}},
+      text='Lo que sabes: la plata de tus muertos está en Toledo. Pero robaste en el Alcázar, y ahora la guardia registra todas las puertas de Madrid. Lo que buscas: una compañía de cómicos que sale hoy hacia Toledo, para el Corpus. Actúa en el corral de la calle del Príncipe, y la Urraca conoce al autor.'}},
   },
   final = {
     say(AU, 'Nadie había peleado así en mi escenario.'),
@@ -55,38 +55,43 @@ local TXT = {
 
 C.triggers = {
   {id='salida', x0=150, x1=620, y0=550, y1=570, fn=function(G, E)
-    E.say{{U, 'Los cómicos salen esta tarde. Hay que llegar al corral.'}, {M, '¿Y la guardia?'}, {U, 'En cada esquina. Por eso vamos por arriba.'}}
-    E.setGoal('Llega al corral de comedias', {x=2700, y=170}, 'Tejados')
+    E.say{{U, 'Los cómicos actúan ahí dentro. Hay que hablar con el autor.'}, {M, '¿Y la guardia?'}, {U, 'En la puerta, mirando caras. Ábrete paso.'}}
+    E.setGoal('Entra en el corral de comedias', {x=1780, y=500}, 'Corral')
   end},
-  {id='tejados', x0=2620, x1=3200, y0=220, y1=240, fn=function(G, E) E.setGoal('Cruza los tejados', {x=6100, y=170}, 'Corral') end},
-  {id='bajada', x0=5430, x1=5900, y0=220, y1=240, say={{U, 'Ahí abajo es. Coge la maroma.'}}},
+  {id='zaguan', x0=1740, x1=2250, y0=550, y1=570, fn=function(G, E)
+    E.say{{U, 'El patio está lleno. Por abajo no se pasa.'}, {U, 'Sube a las galerías. Los mosqueteros te mantean por dos cuartos.'}}
+    E.setGoal('Sube a las galerías', {x=2700, y=170}, 'Galería')
+  end},
+  {id='tejados', x0=2620, x1=3200, y0=220, y1=240, fn=function(G, E) E.setGoal('Cruza las galerías hasta el tablado', {x=6100, y=170}, 'Tablado') end},
+  {id='bajada', x0=5430, x1=5900, y0=220, y1=240, say={{U, 'El vestuario está detrás del tablado. Baja por la maroma del toldo.'}}},
   {id='autor', x0=7060, x1=7500, y0=550, y1=570, fn=function(G, E)
-    E.say{{AU, '¡La guardia está registrando los baúles!'}, {U, 'Yo los distraigo. Tú sube al telar.'}}
-    E.setGoal('Sube al telar, encima del escenario', {x=9000, y=-60}, 'Telar')
+    E.say{{AU, '¡La guardia está registrando los baúles!'}, {U, 'Yo los distraigo. Tú sube a las tramoyas.'}}
+    E.setGoal('Sube a las tramoyas, encima del tablado', {x=9000, y=-60}, 'Tramoyas')
   end},
   {id='telar', x0=9210, x1=9420, y0=-50, y1=-30, fn=function(G, E)
     E.say{{U, 'Cruza por las vigas y baja por el telón.'}, {M, '¿Y qué hay abajo?'}, {U, 'La función.'}}
-    E.setGoal('Cruza el telar hasta el telón', {x=11840, y=-60}, 'Telón')
+    E.setGoal('Cruza las tramoyas hasta el telón', {x=11840, y=-60}, 'Telón')
   end},
   {id='tablas', x0=9260, x1=12250, y0=550, y1=570, fn=function(G, E)
     C.stage = true; E.q = {}
-    E.say{{GU, '¡Ahí está! ¡En el escenario!'}, {AU, '¡Seguid! ¡Hay seiscientas personas mirando!'}}
+    E.say{{GU, '¡Ahí está! ¡En el tablado!'}, {AU, '¡Seguid! ¡Hay seiscientas personas mirando!'}}
     E.setGoal('Pelea y gánate al público')
     E.note('El aplauso sube con cada lance, y más si varías. Cuando se llena, cae la nube sobre los malos', 8)
-    JOR.onWave = function(G, E, k) S.play('bell', 0.4, 1.3); E.say(TXT[k]) end
+    JOR.onWave = function(G, E, k) S.play('bell', 0.4, 1.3); if k > 1 then S.play('aplauso', 0.45) end; E.say(TXT[k]) end
     JOR.onEnd = function(G, E) C.boss = 1; C.bossT = 1.6 end
     JOR.delay = 2.2
     B.start(C, JOR)
   end},
   {id='huida', x0=12420, x1=12800, y0=550, y1=570, fn=function(G, E)
     C.stage = false; E.q = {}
-    E.say{{U, '¡El carro espera en la puerta de Toledo!'}}
+    E.say{{U, '¡El carro sale por el portón de atrás! ¡Da la vuelta por los tejados!'}}
     E.setGoal('Alcanza el carro de los cómicos', {x=23350, y=500}, 'Carro')
   end},
+  {id='publico', x0=17750, x1=18300, y0=550, y1=570, say={{PU, '¡Es el de la comedia! ¡Dejadle paso!'}}},
   {id='obra', x0=19280, x1=19800, y0=550, y1=570, fn=function(G, E)
-    E.say{{U, '¡Por la casa en obras! ¡Trepa!'}}
+    E.say{{U, '¡Por el cobertizo de las tramoyas! ¡Trepa!'}}
   end},
-  {id='puerta', x0=21650, x1=22400, y0=550, y1=570, say={{GU, '¡Cerrad la puerta! ¡Que no salga nadie!'}}},
+  {id='puerta', x0=21650, x1=22400, y0=550, y1=570, say={{GU, '¡Cerrad el portón! ¡Que no salga ningún carro!'}}},
   {id='carro', x0=23180, x1=23550, y0=550, y1=570, fn=function(G, E)
     E.q = {}; E.line = nil; E.setGoal(nil)
     H.put(G.p, 23260, 560, 1); H.put(C.urraca, 23360, 560, -1); H.put(C.autor, 23450, 560, -1)
@@ -115,8 +120,9 @@ C.on = {
   down = function(G, E, e)
     if e == C.galan then
       C.boss = 3; G.flags.cc_fin = true; E.q = {}
+      S.play('aplauso', 0.9)
       E.say{{GA, 'Me rindo... Pero que conste que yo lo hacía mejor.'}, {PU, '¡Bravo! ¡Bravo!'}, {U, 'Vienen más guardias. ¡Saluda y corre!'}}
-      E.setGoal('Sal del corral', {x=12500, y=500}, 'Salida')
+      E.setGoal('Sal por detrás del tablado', {x=12500, y=500}, 'Salida')
     end
   end,
   respawn = function(G, E)
@@ -134,15 +140,15 @@ local POSTS = {{430, 560}, {1900, 560}, {2980, 230}, {4450, 230}, {5500, 230}, {
 function C.setup(G, E)
   E.goal = nil
   C.urraca = E.npc('urraca', 430, 560, 'idle', -1); C.post = 1
-  C.autor = E.npc('monk', 7380, 560, 'idle', -1); C.autor.skin = 'pintor'
-  C.pub = E.npc('monk', 11000, 905, 'idle', -1); C.pub.skin = 'thug'
+  C.autor = E.npc('monk', 7380, 560, 'idle', -1); C.autor.skin = 'autor'
+  C.pub = E.npc('monk', 11000, 905, 'idle', -1); C.pub.skin = 'thug'; C.pub.hidden = true
   C.lance, C.ap, C.apT, C.nube, C.boss, C.bossT, C.galan, C.stage, C.lastClap = nil, 0, 0, nil, nil, 0, nil, false, nil
   C.ending = nil
   E.setGoal('Habla con la Urraca')
 end
 
 local function nubeCae(G, E)
-  S.play('crumble', 0.9, 0.8); S.play('thud', 0.9, 0.7); G.shake = 14; G.flash = 0.2
+  S.play('crumble', 0.9, 0.8); S.play('thud', 0.9, 0.7); S.play('aplauso', 0.8); G.shake = 14; G.flash = 0.2
   for _, e in ipairs(G.enemies) do
     if e.state ~= 'dead' and e.state ~= 'kneel' and e.x > ST0 - 500 and e.x < ST1 + 60 and abs(e.y + e.h - SY) < 400 then
       if e == C.galan then e.guard = 0; e.state = 'stun'; e.t = -1.2
@@ -174,7 +180,7 @@ function C.update(G, E, dt)
     C.bossT = C.bossT - dt
     if C.bossT <= 0 and not E.line and not E.q[1] and not p.dead then
       C.boss = 2
-      local e = G.addEnemy{x=12150, y=SY, kind='elite', sub='galan', skin='alumno3', hp=11, gmax=6, sc=1.04, nokill=true, minX=9300, maxX=ST1 - 40}
+      local e = G.addEnemy{x=12150, y=SY, kind='elite', sub='galan', skin='galan', hp=11, gmax=6, sc=1.04, nokill=true, minX=9300, maxX=ST1 - 40}
       e.state = 'chase'; e.alert = 0.8; e.cool = 1.6; e.hunt = true; C.galan = e
       E.say{{GA, '¡Ese papel era mío! Y mi espada es de verdad.'}, {M, 'Me alegro. La mía también.'}}
       E.setGoal('Vence al galán: párale la espada o llena el aplauso')
@@ -212,55 +218,116 @@ end
 
 ---------------------------------------------------------------- dibujo propio
 local function glow(A, x, y, r, a, cr, cg, cb) lg.setBlendMode('add'); lg.setColor(cr or 1, cg or 0.7, cb or 0.35, a); lg.draw(A.glow, x - r, y - r, 0, r*2/64); lg.setBlendMode('alpha') end
+-- galería de madera: el piso de tablas arriba y, debajo, las gradas llenas de gente
+function K.solid.grada(s, i)
+  K.tb.backdrop('fondo_gradas', s.x, s.x + s.w, s.y + 6, 340, 0.95)
+  lg.setColor(0, 0, 0, 0.3); lg.rectangle('fill', s.x, s.y + 6, 8, 340); lg.rectangle('fill', s.x + s.w - 8, s.y + 6, 8, 340)
+  if not K.strip('jwalk', s.x - 6, s.y - 2, s.w + 12, 20, 1.05, s.x) then K.strip('plank', s.x - 6, s.y - 2, s.w + 12, 18, 1.05, s.x) end
+end
+-- tabique de madera (en vez del muro de palacio) y puerta con su dintel
+function K.solid.cwall(s, i)
+  local h = min(s.h, 1700)
+  K.fill('wood', s.x, s.y, s.w, h, {0.36, 0.25, 0.17}, 1, s.x, s.y, 256)
+  lg.setColor(0, 0, 0, 0.38); lg.rectangle('fill', s.x, s.y, 8, h); lg.rectangle('fill', s.x + s.w - 8, s.y, 8, h)
+  lg.setColor(1, 0.85, 0.6, 0.1); lg.rectangle('fill', s.x + 8, s.y, 3, h)
+  if s.y + s.h < 520 then K.strip('jbeam', s.x - 10, s.y + s.h - 24, s.w + 20, 28, 0.95, s.x) end
+end
+K.solid.carch = K.solid.cwall
+-- suelo del corral: tablas en el zaguán y el vestuario, tierra apisonada en el patio
+function K.solid.cpiso(s, i)
+  local v = K.view
+  local x0, x1 = max(s.x, v.x0 - 300), min(s.x + s.w, v.x1 + 300)
+  if x1 <= x0 then return end
+  if s.piso == 'tierra' then
+    K.fill('rock', x0, s.y, x1 - x0, 900, {0.42, 0.33, 0.24}, 1, 0, 0, 256)
+    lg.setColor(0.75, 0.6, 0.42, 0.5); lg.rectangle('fill', x0, s.y, x1 - x0, 5)
+    lg.setColor(0, 0, 0, 0.25); lg.rectangle('fill', x0, s.y + 5, x1 - x0, 12)
+  else
+    K.fill('wood', x0, s.y + 20, x1 - x0, 900, {0.2, 0.14, 0.1}, 1, 0, 0, 256)
+    K.strip('jwalk', x0, s.y - 3, x1 - x0, 26, 1, 0)
+  end
+end
 function C.back(G, E, t, A)
-  P.back(G)
   local T, v = K.tb, K.view
   local function on(a, b) return v.x1 > a and v.x0 < b end
-  local function D(name, x, y, w, h, m) if on(x - 400, x + 400) then T.spr(name, x, y, w, h, 0.5, 1, 0, 1, m or 0.85) end end
-  if on(0, 2600) then T.backdrop('fondo_calle', 0, 2600, -60, 660, 0.66, 130) end
-  D('barrier', 960, 564, nil, 62); D('crowd', 420, 564, nil, 112, 0.7); D('flowers', 1980, 564, nil, 74)
-  -- el vestuario
-  if on(6400, 7050) then T.backdrop('fondo_calle', 6400, 7050, -60, 660, 0.66, 130) end
+  local function D(name, x, y, w, h, m, cy) if on(x - 500, x + 500) then T.spr(name, x, y, w, h, 0.5, cy or 1, 0, 1, m or 0.9) end end
+  -- 1. la calle del Príncipe y el zaguán (el zaguán va primero: la calle lo tapa hasta la puerta)
+  if on(1540, 2620) then
+    K.fill('wood', 1540, -1100, 1080, 1000, {0.2, 0.15, 0.12}, 1, 0, 0, 256)
+    T.backdrop('fondo_zaguan', 460, 2620, -112, 720, 0.92)
+  end
+  if on(0, 1560) then T.backdrop('fondo_corralfuera', 0, 1560, -112, 720, 0.95) end
+  D('mosqueteros', 520, 564, nil, 132, 0.8); D('cartel', 1230, 564, nil, 150); D('mosqueteros', 880, 564, nil, 128, 0.7)
+  D('cobrador', 1860, 564, 130); D('alojeria', 2090, 564, 210); D('banco', 2290, 564, 150, nil, 0.8)
+  -- 2. el patio: la pared de enfrente, con sus aposentos, y los mosqueteros de pie
+  if on(2600, 7010) then
+    T.backdrop('fondo_corralpatio', 2600, 7010, -436, 1010, 0.95)
+    if v.y0 < -436 then lg.setColor(0.93, 0.74, 0.5); lg.rectangle('fill', max(2600, v.x0), v.y0, min(7010, v.x1) - max(2600, v.x0), -436 - v.y0 + 2) end
+    for _, x in ipairs{3380, 3620, 3900, 4860, 5080, 6190, 6520, 6780} do D('mosqueteros', x, 566, nil, 136 + (x % 3)*4, 0.72) end
+    for _, s in ipairs{{2600, 3220}, {4300, 4720}, {5420, 6060}} do                -- la baranda de cada galería, por detrás de quien pasa
+      if on(s[1], s[2]) then K.strip('jrail', s[1], 196, s[2] - s[1], 36, 0.75, s[1]) end
+    end
+  end
+  -- 3. el vestuario
   if on(7000, 9120) then
-    T.backdrop('fondo_obrador', 7010, 9120, -60, 700, 0.9)
-    if v.y0 < -60 then K.fill('wood', 8900, -700, 220, 650, {0.16, 0.12, 0.1}, 1, 0, 0, 256) end
-    D('canvases', 7240, 564, 150); D('chest', 7470, 564, 110); D('curtain', 7650, 564, nil, 220, 0.8); D('armor', 8120, 564, nil, 150, 0.8); D('globe', 8480, 564, nil, 90); D('chest', 8650, 564, 110)
+    T.backdrop('fondo_vestuario', 7010, 9120, -92, 700, 0.92)
+    K.fill('wood', 7010, -1100, 2200, 1012, {0.17, 0.13, 0.11}, 1, 0, 0, 256); K.fill('wood', 8820, -100, 390, 80, {0.17, 0.13, 0.11}, 1, 0, 0, 256)
+    D('perchero', 7240, 564, nil, 168); D('baul', 7560, 564, 128); D('utileria', 7900, 564, 170); D('bastidor', 8140, 564, nil, 190, 0.85); D('dragon', 8520, 564, nil, 140); D('baul', 8700, 564, 120, nil, 0.8)
   end
-  -- el corral: la galería del fondo, el tablado y el telar encima
+  -- 4. el teatro: la fachada del fondo, con sus corredores y, arriba del todo, las tramoyas
   if on(9190, 12400) then
-    T.backdrop('fondo_patiocarcel', 9200, 12400, -80, 760, 0.9)
-    lg.setColor(0.05, 0.03, 0.04, 0.55); lg.rectangle('fill', max(9200, v.x0), v.y0, min(12400, v.x1) - max(9200, v.x0), max(0, 40 - v.y0))
-    for x = 9300, 12200, 580 do if on(x - 200, x + 200) then K.banner(x, -20, 130, 330, 'cloth1', x) end end
-    D('canopy', 10900, 564, nil, 190); D('altar', 10400, 564, nil, 104); D('giant', 11500, 564, nil, 210); D('chair', 11180, 564, nil, 110)
+    lg.setColor(0.07, 0.05, 0.05); lg.rectangle('fill', 9200, -1000, 3200, 560)
+    T.backdrop('fondo_tablado', 9200, 12400, -486, 1066, 0.92)
+    for _, q in ipairs{{9720, -470, 190}, {10160, -480, 170}, {11020, -474, 200}, {11420, -480, 180}} do D('saco', q[1], q[2], nil, q[3], 0.85, 0) end
+    D('sol', 10760, -470, nil, 190, 0.95, 0)
+    D('bastidor', 9520, 564, nil, 210, 0.9); D('trono', 11560, 564, nil, 160); D('bastidor', 12080, 564, nil, 210, 0.9)
   end
-  if on(12400, 13900) then T.backdrop('fondo_calle', 12400, 13900, -60, 660, 0.66, 130) end
-  if on(17600, 20270) then T.backdrop('fondo_calle', 17600, 20270, -60, 660, 0.66, 130); D('stallA', 18100, 564, 190); D('crowd', 18500, 564, nil, 112, 0.7); D('stallB', 19560, 564, 190) end
-  if on(20270, 23600) then T.backdrop('fondo_calle', 20270, 23600, -60, 660, 0.66, 130); D('cart', 23420, 566, 300, nil, 0.95); D('mules', 23130, 566, nil, 150, 0.9) end
+  -- 5. el callejón, la calle a la salida y el corralón de los carros
+  if on(12400, 13900) then T.backdrop('fondo_calle', 12400, 13900, -60, 660, 0.66, 130); D('baul', 12720, 564, 120); D('bastidor', 13020, 564, nil, 180, 0.8) end
+  P.back(G)
+  if on(17600, 20270) then
+    T.backdrop('fondo_corralfuera', 17600, 20270, -112, 720, 0.9)
+    D('mosqueteros', 18080, 564, nil, 134, 0.8); D('alojeria', 18520, 564, 210); D('mosqueteros', 18800, 564, nil, 130, 0.75); D('cartel', 19480, 564, nil, 150); D('mosqueteros', 19640, 564, nil, 134, 0.8)
+  end
+  if on(20270, 23600) then
+    T.backdrop('fondo_corralon', 20270, 23600, -112, 720, 0.92, 170)
+    D('baul', 22240, 564, 126); D('cart', 23420, 566, 300, nil, 0.95); D('mules', 23130, 566, nil, 150, 0.9)
+  end
 end
 
 function C.draw(G, E, t, A, x0, x1)
+  if x1 > 9200 and x0 < 12400 then                                -- el tablado: tablas a la vista y, debajo, el frente de madera
+    K.fill('wood', 9200, 578, 3200, 400, {0.2, 0.14, 0.1}, 1, 0, 0, 256)
+    if not K.strip('jwalk', 9200, 556, 3200, 26, 1, 0) then K.strip('plank', 9200, 556, 3200, 24, 1, 0) end
+  end
   P.draw(G, x0, x1)
-  -- la nube de tramoya: una plataforma pintada que cae de golpe
+  -- la nube de tramoya: un bastidor pintado que cae de golpe
   if x1 > 9200 and x0 < 12400 and C.stage then
     local k = C.nube and (C.nube < 0.7 and (C.nube/0.7)^2 or max(0, 1 - (C.nube - 0.7 - 0.6)/1.4)) or 0
     local cx = max(9900, min(12000, G.cam.x + G.W/2))
-    local y = -330 + 760*min(1, k)
-    for i = -1, 1 do K.ropeLine(cx + i*330, -700, cx + i*330, y - 40, 7, 0.9) end
-    for i = 0, 13 do
-      local a = (i*0.618) % 1
-      lg.setColor(0.86 - 0.1*a, 0.84 - 0.1*a, 0.8, 1); lg.circle('fill', cx - 470 + i*72, y - 20 + 26*sin(i*1.7), 62 + 18*a)
+    local y = -270 + 760*min(1, k)
+    local w = 780
+    local b = K.box and K.box.nube
+    if b then
+      local h = w*b[4]/b[3]
+      for _, f in ipairs{0.255, 0.49, 0.725} do K.ropeLine(cx + (f - 0.5)*w, -760, cx + (f - 0.5)*w, y - h + 14, 7, 0.9) end
+      K.tb.spr('nube', cx, y, w, nil, 0.5, 1, 0, 1, 1)
     end
-    lg.setColor(0.95, 0.93, 0.88); for i = 0, 11 do lg.circle('fill', cx - 420 + i*76, y - 46 + 18*sin(i*2.3), 44) end
-    if C.nube and C.nube < 0.7 then lg.setColor(0, 0, 0, 0.35*k); lg.ellipse('fill', cx, SY + 2, 480, 12) end
+    if C.nube and C.nube < 0.7 then lg.setColor(0, 0, 0, 0.35*k); lg.ellipse('fill', cx, SY + 2, 400, 12) end
   end
 end
 function C.drawFront(G, E, t, A, x0, x1)
-  -- el público, a contraluz, en el patio
-  if x1 > 9300 and x0 < 12300 and G.cam.y > -260 then
+  if x1 > 9200 and x0 < 12400 and G.cam.y > -260 then
+    for x = 9420, 12300, 520 do                                   -- las candilejas, al borde del tablado
+      if x > x0 - 200 and x < x1 + 200 then
+        K.tb.spr('candilejas', x, 590, 170, nil, 0.5, 1, 0, 1, 1); glow(A, x, 560, 120, 0.22 + 0.04*sin(t*7 + x))
+      end
+    end
+    -- el público, a contraluz, en el patio
     local amp = C.apT > 0 and 10 or (C.stage and 3 or 0)
-    for i = 0, 13 do
-      local x = 9400 + i*215
-      if x > x0 - 200 and x < x1 + 200 then K.tb.spr('crowd', x, 880 + amp*sin(t*9 + i*1.9), nil, 210, 0.5, 1, 0, 1, 0.3) end
+    for i = 0, 15 do
+      local x = 9330 + i*200
+      if x > x0 - 300 and x < x1 + 300 then K.tb.spr('mosqueteros', x, 900 + amp*sin(t*9 + i*1.9), nil, 250, 0.5, 1, 0, 1, 0.34) end
     end
   end
   lg.setColor(1, 1, 1); lg.setLineWidth(1)

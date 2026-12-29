@@ -679,3 +679,12 @@ y objetos (tirolinas etc)». Nada de recorrido ni de reglas: solo lo que se ve. 
 - cap7.lua: cajas variadas (cajón, barril, sacos, cesto), llaves colgadas de su escarpia, palancas de hierro pintadas (subida y
   bajada), celda abierta pintada, viga y madero de las sogas colgados de cadenas. Fuera los haces de luz y las celdas por código.
 - Autómata: acto 9 fin=true (191 s, 21/21 faroles, 0 muertes); actos 3, 4 y 5 fin=true.
+
+## 2.74
+El corral de comedias (acto 4), terminado. Pedro: «No veo como esto encaja con un corral de comedias… ¿es el itinerario el de un corral?». No lo era: de 23.600 px solo el tablado y el vestuario eran corral. La geometría (ya probada) no cambia; cambia lo que es cada sitio.
+- **Recorrido**: calle del Príncipe y puerta (0..1540) → zaguán con cobrador y alojería (1560..2600) → galerías sobre el patio: cazuela, aposento y corredor (bloques `grada`, 2600..6060) con el patio de mosqueteros debajo (suelo nuevo `mosq` a 560: ya no hay vacío) y tres mantas (`L.toldos` con `piece='manta'`) que devuelven arriba al que cae → maroma del toldo → vestuario (7000..9100) → trepa a las tramoyas → telón → tablado (tres jornadas y el galán) → callejón y tejados → calle a la salida de la función → cobertizo de las tramoyas → corralón de los carros.
+- **Kinds nuevos** (en capcorral.lua, solo dibujo): `K.solid.grada` (tablón + fondo_gradas), `cwall`/`carch` (tabique de madera, en vez de `pwall`/`arch`), `cpiso` (`piso='tabla'` o `'tierra'`). `L.cornisas` admite `piece` (viga pintada) y los toldos `piece` (solturaP.lua).
+- **Arte** (ElevenLabs): hoja `corral` (nube, mosqueteros, manta, cartel, alojeria, baul, perchero, utileria, bastidor, dragon, sol, candilejas, banco, cobrador, saco, trono), 7 fondos 3:1 (`fondo_corralfuera`, `zaguan`, `corralpatio`, `gradas`, `vestuario`, `tablado`, `corralon`) y dos personajes (`pj_autor`, `pj_galan`). La nube y el público ya no se dibujan por código.
+- **Voces**: bancos `yca` (autor, Rafael orF2qy9215xjwqqxqsWW), `ycm` (Montiel), `ycu` (Urraca), `ycg` (galán, Fernando qCpeKeRp8nkdJgckZbTo), `ycw` (guardia, Damián) e `ycp` (público, David). Cortadas con las marcas de tiempo por palabra que devuelve ElevenLabs, ajustadas al mínimo de energía (/tmp/w/voces3.py). Efecto `aplauso`.
+- **Coste real**: unos 2.875 créditos (hoja 667, fondos 7×60, personajes 2×580, voces 620, aplauso 8).
+- Sale de «borrador» en niveles.lua. Autómata: acto 4 fin=true (141 s, 16/16 faroles, 0 muertes); 7, 9 y 15 fin=true. Sin probar en aparato; nadie ha oído las voces.
