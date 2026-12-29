@@ -657,3 +657,25 @@ Pedro, de Santa Brígida: «Mis soldados están ahí como lelos sin moverse, deb
 - `soldier()` en capbrigida.lua: el ballestero apunta, tira y arma (uno de cada tres tiros hiere); los de espada y alabarda salen hasta 170 de su puesto (`n.post`), golpean, paran y vuelven. Nuño también se bate el primer día.
 - Al bajar la cuenta, los que sobran caen donde están (`fall`) en vez de desaparecer; al acabar el día, los que quedan celebran (`n.cheer`).
 - Autómata: 207 s (antes 224), porque ahora ayudan algo.
+
+## 2.73
+
+La cárcel (acto 9, carcel.lua + cap7.lua), repaso del decorado tras la 2.70. Pedro: «por correr no has cuidado detalles del decorado
+y objetos (tirolinas etc)». Nada de recorrido ni de reglas: solo lo que se ve. 1.616 créditos de ElevenLabs.
+
+- Hojas nuevas (originales en imagenes-originales): `carcel2.png` (16 piezas: zpost, zanchor, jcrate, jbarrel, jsacks, jhamper, clever,
+  clever2, cellopen, keyhook, jwindow, jcorbel, ibracket, jchain, jchimney, jlantern) y `franjas2.png` (6 franjas que se repiten en
+  espejo como las de franjas.png: jflag, jrail, jwalk, jceil, jbeam, jcourse). Se recortaron con `hoja()` de piezas.py y un detector de
+  filas; las tablas están añadidas a mano al final de piezas.lua (piezas.py no las regenera todavía).
+- Fondos nuevos: fondo_patinillo, fondo_naves (la nave de la persecución, una sola lámina de 1540 de alto), fondo_locos (el patio de
+  los locos, tres plantas y cielo en una lámina) y fondo_llaves.
+- kit_palacio.lua: si está cargada franjas2 (solo el tema `carcel`), floor, pwall, ceil y ledge se pintan de cárcel: losas sobre canes,
+  machones de sillería, viguería, y pasarelas de tablones con baranda de hierro (las cortas, repisas sobre palomillas). El resto de
+  capítulos con el kit del palacio no cambia. T.carcel.colors da la piedra parda.
+- solturaP.lua: la tirolina con postes usa el poste pintado con garrucha (zpost) si está la hoja carcel2, que ahora se carga en
+  cualquier capítulo con L.tiros. La de la persecución deja de ser `wall` y lleva postes.
+- carcel.lua: los tejados son `kind='roof'` (fachada y tejas del kit general); el techo del patio de los locos es `none` (cielo);
+  `L.casas7` son las casas vecinas que pinta cap7.back detrás (de ellas salen la maroma, la cornisa y los toldos).
+- cap7.lua: cajas variadas (cajón, barril, sacos, cesto), llaves colgadas de su escarpia, palancas de hierro pintadas (subida y
+  bajada), celda abierta pintada, viga y madero de las sogas colgados de cadenas. Fuera los haces de luz y las celdas por código.
+- Autómata: acto 9 fin=true (191 s, 21/21 faroles, 0 muertes); actos 3, 4 y 5 fin=true.

@@ -12,6 +12,14 @@ K.C.moon = {0.55, 0.68, 0.95}
 -- suelo de mármol ajedrezado sobre zócalo de piedra
 function K.solid.floor(s, i)
   local hgt = min(s.h, 700)
+  if K.box and K.box.jflag then                                -- la cárcel (2.73): losas gastadas sobre una hilada de canes
+    K.wall(s.x, s.y+18, s.w, hgt, 'stone', i*5)
+    lg.setColor(0.05, 0.03, 0.02, 0.5); lg.draw(K.gradUp, s.x, s.y+18, 0, s.w, 420/64); rect(s.x, s.y+438, s.w, max(0, hgt-420))
+    local v = K.view
+    local a, b = max(s.x, floor(v.x0/128)*128 - 128), min(s.x+s.w, v.x1 + 128)
+    if b > a then K.strip('jcourse', a, s.y+16, b-a, 34, 0.7, a); K.strip('jflag', a, s.y-3, b-a, 26, 1, a) end
+    return
+  end
   K.wall(s.x, s.y+16, s.w, hgt, 'stone', i*5)
   K.shadeDown(s.x, s.y+16, s.w, hgt)
   col('trim', 0.8); rect(s.x, s.y+12, s.w, 7)
@@ -28,6 +36,14 @@ end
 -- muro interior con molduras y un zócalo de madera
 function K.solid.pwall(s, i)
   local hgt = min(s.h, 1700)
+  if K.box and K.box.jflag then                                -- la cárcel: machón de sillería con las esquinas comidas
+    K.wall(s.x, s.y, s.w, hgt, 'stone', i*7)
+    lg.setColor(0, 0, 0, 0.34); rect(s.x, s.y, 7, hgt); rect(s.x+s.w-7, s.y, 7, hgt)
+    lg.setColor(1, 0.9, 0.75, 0.08); rect(s.x+7, s.y, 3, hgt)
+    lg.setColor(0.05, 0.03, 0.02, 0.3); rect(s.x, s.y, s.w, hgt)
+    if s.y + s.h < 500 or s.h < 600 then K.strip('jcourse', s.x-8, s.y+s.h-22, s.w+16, 26, 0.85, s.x) end
+    return
+  end
   col('damask', 0.7); rect(s.x, s.y, s.w, hgt)
   col('panel', 1.1); rect(s.x, s.y, 10, hgt); rect(s.x+s.w-10, s.y, 10, hgt)
   col('bronze', 0.8); rect(s.x+10, s.y, 2, hgt); rect(s.x+s.w-12, s.y, 2, hgt)
@@ -39,6 +55,13 @@ end
 -- artesonado del techo
 function K.solid.ceil(s, i)
   local y = s.y+s.h
+  if K.box and K.box.jceil then                                -- la cárcel: viguería oscura
+    col('panel', 0.4); rect(s.x, y-200, s.w, 160)
+    local v = K.view
+    local a, b = max(s.x, floor(v.x0/128)*128 - 128), min(s.x+s.w, v.x1 + 128)
+    if b > a then K.strip('jceil', a, y-44, b-a, 44, 0.8, a) end
+    return
+  end
   if K.box and K.box.coffer then
     col('panel', 0.55); rect(s.x, y-200, s.w, 168)
     local v = K.view
@@ -60,6 +83,17 @@ end
 
 -- balconada de mármol con balaustres (oneway)
 function K.solid.ledge(s, i)
+  if K.box and K.box.jwalk then                                -- la cárcel: pasarela de tablones con su baranda, o repisa sobre palomillas de hierro
+    if s.w >= 300 then
+      for x = s.x + 40, s.x + s.w - 30, 190 do K.sprite('ibracket', x, s.y + s.h - 2, nil, 44, 0.12, 0.06, 0.8) end
+      K.strip('jwalk', s.x-6, s.y-2, s.w+12, s.h+6, 1, s.x)
+      if not s.norail then K.strip('jrail', s.x-2, s.y-36, s.w+4, 36, 0.8, s.x) end
+    else
+      K.sprite('ibracket', s.x + 16, s.y + s.h - 2, nil, 38, 0.12, 0.06, 0.85); K.sprite('ibracket', s.x + s.w - 16, s.y + s.h - 2, -24, 38, 0.12, 0.06, 0.85)
+      K.strip('jwalk', s.x-5, s.y-2, s.w+10, s.h+5, 1.05, s.x)
+    end
+    return
+  end
   col('marble', 0.5)
   for k = 0, floor((s.w-20)/90) do
     local bx = s.x+12+k*90

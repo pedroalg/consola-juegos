@@ -473,27 +473,34 @@ function C.back(G, E, t, A)
   -- 3b. la fuga: patinillos, patio de los locos, sala de las llaves y persecución. Cada planta, su pared (el pie de la lámina en fy)
   local function B(name, xa, xb, fy, m) if on(xa, xb) and v.y1 > fy - 600 and v.y0 < fy + 150 then T.backdrop(name, xa, xb, fy - 600, 750, m or 0.92) end end
   if on(8740, 11500) then
-    B('fondo_celdas', 8740, 11500, -1040); B('fondo_celdas', 8740, 11500, -440); B('fondo_celdas', 9260, 11500, 20); B('fondo_celdas', 8740, 9440, 520)
-    if on(9260, 9440) or on(10720, 10900) then                      -- la luz que baja por los patinillos
-      lg.setBlendMode('add')
-      for _, q in ipairs{{9260, -300, 820}, {10720, -1000, 1020}} do
-        for i = 0, 5 do lg.setColor(0.5, 0.62, 0.85, 0.13*(1 - i/7)); lg.rectangle('fill', q[1] + i*6, q[2], 180 - i*12, q[3]*(1 - i*0.1)) end
-      end
-      lg.setBlendMode('alpha')
-    end
+    B('fondo_patinillo', 8740, 11500, -1040, 0.85); B('fondo_patinillo', 8740, 11500, -440, 0.95); B('fondo_patinillo', 9260, 11500, 20, 0.95); B('fondo_celdas', 8740, 9440, 520)
     P('jbench', 9760, 22, 170, nil, 0.7); P('shackles', 10420, -90, nil, 130, 0.8, 0); P('stocks', 11330, -438, nil, 130, 0.7)
+    P('jlantern', 9350, -250, nil, 74, 1.1, 0); P('jlantern', 10810, -940, nil, 74, 1.1, 0); P('jsacks', 11180, -438, 120, nil, 0.8); P('jbarrel', 9560, 22, nil, 92, 0.8)
   end
   if on(11500, 13600) then
-    B('fondo_patiocarcel', 11500, 13600, -680, 0.7); B('fondo_patiocarcel', 11500, 13600, -80, 0.8); B('fondo_patiocarcel', 11500, 13600, 520, 0.9)
-    K.wall(11462, -1000, 52, 560, 'stone', 7)
-    P('pfountain', 11900, 522, nil, 150); P('jbench', 12700, 522, 170)
+    lg.setColor(0.05, 0.07, 0.17); lg.rectangle('fill', 11500, -1720, 2100, 716)        -- el cielo, por encima del alero
+    T.backdrop('fondo_locos', 11500, 13600, -1010, 1590, 0.92)
+    P('pfountain', 11900, 522, nil, 150); P('jbench', 12700, 522, 170); P('jhamper', 13060, 522, 110, nil, 0.85)
   end
-  B('fondo_celdas', 13600, 18700, -300, 1)
-  if on(13600, 17000) then
-    P('pallet', 13900, -298, 200); P('jtable', 15120, -298, 210); P('ledgers', 16330, -298, 100); P('keyring', 16900, -500, nil, 90, 0.9, 0)
+  if on(13600, 17040) and v.y0 < -150 then
+    T.backdrop('fondo_llaves', 13600, 17040, -900, 606, 0.95)
+    P('pallet', 13900, -298, 200); P('jtable', 15120, -298, 210); P('ledgers', 16330, -298, 100)
+    P('jbarrel', 14010, -298, nil, 96, 0.85); P('jhamper', 15950, -298, 105, nil, 0.85)
   end
-  if on(18700, 23340) then B('fondo_celdas', 18700, 23340, -680); B('fondo_celdas', 18700, 23340, -80); B('fondo_celdas', 18700, 23340, 520) end
-  if on(23340, 24200) then T.backdrop('fondo_celdas', 23340, 24200, -80, 750, 0.9) end
+  B('fondo_patinillo', 17040, 18700, -300, 0.95)
+  if on(18700, 23340) then
+    T.backdrop('fondo_naves', 18700, 23340, -1010, 1540, 0.9)
+    -- la madre de las sogas: un madero colgado de cadenas, y las argollas en él
+    local SO = require 'soltura'
+    local ay = -430 - SO.ROPE - 16
+    if on(20560, 21340) then
+      for _, x in ipairs{20640, 21250} do for y = ay - 96, -1010, -96 do P('jchain', x, y + 100, nil, 100, 0.8) end end
+      K.strip('jbeam', 20590, ay - 20, 710, 30, 0.9, 40)
+    end
+    P('jsacks', 19050, 522, 150, nil, 0.8); P('jbarrel', 20980, 522, nil, 100, 0.8); P('jbarrel', 21060, 522, nil, 92, 0.7); P('jhamper', 22300, 522, 120, nil, 0.8)
+    P('jlantern', 19620, -160, nil, 70, 1.1, 0); P('jlantern', 21420, -20, nil, 70, 1.1, 0)
+  end
+  if on(23340, 24200) then T.backdrop('fondo_patinillo', 23340, 24200, -80, 750, 0.9) end
   if on(24200, 25940) then
     T.backdrop('fondo_azotea', 24200, 25940, -80, 375, 1)
     if C.preg and not C.preg.hidden then P('drum', 25070, 222, 70) end
@@ -517,19 +524,26 @@ function C.back(G, E, t, A)
       lg.setColor(1, 0.95, 0.9); lg.draw(img, C.skyQ, xa, G.cam.y - 110 - G.cam.y*0.06, 0, s, s)
     end
   end
+  if on(27900, 32600) then                                          -- casas vecinas: de ellas salen la maroma y la cornisa
+    K.shade, K.depth, K.haze = 0.8, 0.12, {0.5, 0.36, 0.3}
+    for i, z in ipairs(G.L.casas7) do
+      if on(z.x, z.x + z.w) then K.house(z.x, z.y + 1500, z.w, 1500, 40 + i*7, i == 2 and 'plaster2' or 'plaster1') end
+    end
+    K.shade, K.depth = 1, 0
+    P('zanchor', 28262, -232, nil, 60, 0.9, 0.2); P('zanchor', 29232, -282, nil, 60, 0.9, 0.2)
+  end
   -- 5. el patio en pleno motín y la puerta
   if on(33000, 39940) then
     T.backdrop('fondo_patiocarcel', 33000, 35040, -80, 750, 0.95)
-    T.backdrop('fondo_celdas', 35040, 38040, -80, 750, 1.7)
+    T.backdrop('fondo_celdas', 35040, 38040, -80, 750, 1.2)
     T.backdrop('fondo_patiocarcel', 38040, 39940, -80, 750, 0.95)
     for i, x in ipairs(G.L.cells) do                                 -- celda abierta: sin barrotes, con la luz de dentro
       if on(x - 200, x + 200) and G.flags['c7_cel'..i] then
-        lg.setColor(0.07, 0.05, 0.05); lg.rectangle('fill', x - 104, 215, 208, 305); lg.ellipse('fill', x, 217, 104, 86)
-        lg.setBlendMode('add'); lg.setColor(1, 0.62, 0.28, 0.5); lg.draw(A.glow, x - 150, 270, 0, 300/64); lg.setBlendMode('alpha')
-        P('pallet', x - 10, 522, 150, nil, 0.8)
+        T.spr('cellopen', x, 524, nil, 404, 0.655, 1, 0, 1, 1.05)
+        lg.setBlendMode('add'); lg.setColor(1, 0.62, 0.28, 0.32); lg.draw(A.glow, x - 130, 260, 0, 260/64); lg.setBlendMode('alpha')
       end
     end
-    if on(33000, 35040) then lg.setColor(0.42, 0.24, 0.17); lg.rectangle('fill', 33000, -92, 2040, 14); lg.setColor(0.62, 0.36, 0.24); lg.rectangle('fill', 33000, -92, 2040, 4) end
+    if on(33000, 35040) then K.strip('jcourse', 33000, -100, 2040, 30, 0.8, 0) end
     P('stocks', 33450, 522, nil, 130); P('pfountain', 34150, 522, nil, 150); P('brazier2', 34750, 522, nil, 110)
     P('vellon', 38950, 522, 130); P('moneybox', 39720, 522, 110); P('vellon', 39560, 522, 110)
   end
@@ -553,23 +567,38 @@ function C.draw(G, E, t, A, x0, x1)
   end
   K.shade = 1
   -- la fuga: cajas, llaves y celdas
+  local LOOK = {'jcrate', 'jbarrel', 'jsacks', 'jcrate', 'jhamper', 'jbarrel', 'jcrate', 'jsacks', 'jhamper'}
+  local nc = 0
   for _, s in ipairs(G.L.solids) do
-    if s.crate and s.x + s.w > x0 - 60 and s.x < x1 + 60 then
-if s.w > 100 then for q = 0.25, 0.75, 0.5 do K.tb.spr('moneybox', s.x + s.w*q, s.y + s.h + 2, s.w*0.54, s.h + 6, 0.5, 1, 0, 1, 0.75 + q*0.2) end
-      else K.tb.spr('moneybox', s.x + s.w/2, s.y + s.h + 2, s.w + 10, s.h + 6, 0.5, 1, 0, 1, 0.9) end
+    if s.crate then
+      nc = nc + 1
+      if s.x + s.w > x0 - 60 and s.x < x1 + 60 then
+        lg.setColor(0.03, 0.02, 0.06, 0.35); lg.ellipse('fill', s.x + s.w/2, s.y + s.h + 1, s.w*0.56, 5)
+        if s.w > 100 then
+          K.tb.spr('jcrate', s.x + s.w*0.27, s.y + s.h + 2, s.w*0.56, s.h + 6, 0.5, 1, 0, 1, 0.92); K.tb.spr(nc % 2 == 0 and 'jbarrel' or 'jhamper', s.x + s.w*0.75, s.y + s.h + 2, s.w*0.5, s.h + 5, 0.5, 1, 0, 1, 1)
+        else K.tb.spr(LOOK[(nc - 1) % #LOOK + 1], s.x + s.w/2, s.y + s.h + 2, s.w + 10, s.h + 6, 0.5, 1, 0, 1, 1) end
+      end
+    elseif s.beam and s.x + s.w > x0 - 60 and s.x < x1 + 60 then     -- la viga cuelga de dos cadenas
+      for _, x in ipairs{s.x + 26, s.x + s.w - 26} do for y = s.y - 90, -910, -90 do K.tb.spr('jchain', x, y + 94, nil, 94, 0.5, 1, 0, 1, 0.8) end end
+      K.strip('jbeam', s.x - 12, s.y - 3, s.w + 24, s.h + 12, 1, 60)
     end
   end
   for _, k in ipairs(G.L.keys) do
-    if not G.flags[k.id] and k.x > x0 - 80 and k.x < x1 + 80 then
-      local lg = love.graphics
-      lg.setBlendMode('add'); lg.setColor(1, 0.8, 0.4, 0.75 + 0.15*sin(t*4)); lg.draw(A.glow, k.x - 85, k.y - 85, 0, 170/64); lg.setBlendMode('alpha')
-      K.tb.spr('keyring', k.x, k.y + 4*sin(t*2.4), nil, 58, 0.5, 0.5, 0.08*sin(t*2), 1, 1.8)
+    if k.x > x0 - 80 and k.x < x1 + 80 then
+      K.tb.spr('keyhook', k.x, k.y - 44, nil, 62, 0.5, 0.3, 0, 1, 0.7)
+      if not G.flags[k.id] then
+        lg.setBlendMode('add'); lg.setColor(1, 0.8, 0.4, 0.6 + 0.15*sin(t*4)); lg.draw(A.glow, k.x - 85, k.y - 85, 0, 170/64); lg.setBlendMode('alpha')
+        K.tb.spr('keyring', k.x, k.y - 26, nil, 58, 0.5, 0.06, 0.07*sin(t*2), 1, 1.8)
+      end
     end
   end
   for _, lv in ipairs(G.L.levers) do                                 -- las palancas de las celdas, bien a la vista
-    if lv.cell and not G.flags[lv.id] and lv.x > x0 - 120 and lv.x < x1 + 120 then
-      lg.setBlendMode('add'); lg.setColor(1, 0.62, 0.3, 0.42 + 0.12*sin(t*4)); lg.draw(A.glow, lv.x - 80, lv.y - 80, 0, 160/64); lg.setBlendMode('alpha')
-      K.shade = 1.5; K.lever(lv.x, lv.y); K.shade = 1
+    if lv.cell and lv.x > x0 - 120 and lv.x < x1 + 120 then
+      if G.flags[lv.id] then K.tb.spr('clever2', lv.x, lv.y - 6, 96, nil, 0.21, 0.3, 0, 1, 0.9)
+      else
+        lg.setBlendMode('add'); lg.setColor(1, 0.62, 0.3, 0.42 + 0.12*sin(t*4)); lg.draw(A.glow, lv.x - 80, lv.y - 86, 0, 160/64); lg.setBlendMode('alpha')
+        K.tb.spr('clever', lv.x, lv.y - 6, nil, 118, 0.5, 0.66, 0, 1, 1.25)
+      end
     end
   end
 end

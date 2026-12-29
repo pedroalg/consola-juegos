@@ -127,8 +127,9 @@ local T = {
 -- La Cárcel Real de Sevilla (capítulo 7): el palacio de noche con sus propias piezas, música y ambiente
 T.carcel = {}
 for k, v in pairs(T.alcazar) do T.carcel[k] = v end
-T.carcel.sheets = {'obrador', 'cocinas', 'minas', 'carcel', 'arenal2'}
+T.carcel.sheets = {'obrador', 'cocinas', 'minas', 'carcel', 'arenal2', 'carcel2', 'franjas2'}
 T.carcel.music, T.carcel.ambient = 'carcel', 'carcel'
+T.carcel.colors = {stone={0.5, 0.43, 0.34}}                     -- sillería parda, no el gris del palacio (2.73)
 -- El monasterio de San Blas (capítulo 10): la sierra de noche, con muros de piedra en vez de damasco
 T.monasterio = {}
 for k, v in pairs(T.sierra) do T.monasterio[k] = v end

@@ -49,7 +49,7 @@ L.solids = {
   {x=9260, y=-1000, w=1380, h=700, kind='ceil'},
   {x=10640, y=-1700, w=80, h=1580, kind='pwall'},
   {x=10900, y=-440, w=600, h=960, kind='floor', name='u2'},
-  {x=10720, y=-1700, w=2880, h=700, kind='ceil'},
+  {x=10720, y=-1700, w=780, h=700, kind='ceil'}, {x=11500, y=-1700, w=2100, h=700, kind='none'},     -- el patio de los locos está a cielo abierto
   -- el patio de los locos: cornisa y barrotes por arriba; quien cae sube por las tablas del fondo
   {x=12180, y=-440, w=240, h=24, kind='ledge', oneway=true, name='q1'},
   {x=13420, y=385, w=150, h=18, kind='ledge', oneway=true, name='l1'}, {x=13170, y=250, w=150, h=18, kind='ledge', oneway=true, name='l2'},
@@ -76,7 +76,7 @@ L.solids = {
   {x=23600, y=440, w=200, h=700, kind='floor', name='e1'},
   {x=23800, y=360, w=200, h=780, kind='floor', name='e2'},
   {x=24000, y=290, w=200, h=850, kind='floor', name='e3'},
-  {x=24200, y=220, w=4100, h=900, kind='floor', name='f2'},
+  {x=24200, y=220, w=3280, h=900, kind='floor', name='f2'}, {x=27480, y=220, w=820, h=900, kind='roof', wall='plaster1', name='f2b'},
   {x=24740, y=70, w=170, h=18, kind='ledge', oneway=true, name='enfrente'},
   {x=25160, y=80, w=170, h=18, kind='ledge', oneway=true, name='tirador'},
   wall(25900, true), gate(25900, true, {zone='te', name='g_te', wave={{x=25400, y=220, kind='guard'}, {x=25700, y=220, kind='guard'}}, wave2={{x=25300, y=220, kind='halberd'}, {x=25600, y=220, kind='guard'}, {x=25800, y=220, kind='guard'}}}),
@@ -84,10 +84,10 @@ L.solids = {
   wall(27400, true), gate(27400, true, {zone='ar', name='g_libros', wave={{x=26950, y=220, kind='guard'}, {x=27200, y=220, kind='halberd'}}, wave2={{x=27000, y=220, kind='guard'}, {x=27250, y=220, kind='guard'}}}),
   {x=33000, y=520, w=7600, h=700, kind='floor', name='f3'},
   -- 5b. los tejados de la cárcel (2.70), ya con espada: sogas, toldos, cornisa y una tirolina hasta el patio
-  {x=29180, y=180, w=860, h=900, kind='floor', name='r2'},
-  {x=30900, y=160, w=820, h=920, kind='floor', name='r3'},
-  {x=31560, y=-220, w=80, h=260, kind='tower'}, {x=31560, y=-900, w=80, h=680, kind='none'}, {x=31580, y=40, w=40, h=120, kind='gate', zone='tj', name='g_tj', wave={{x=31100, y=160, kind='guard'}, {x=31350, y=160, kind='halberd'}}},
-  {x=32390, y=160, w=610, h=920, kind='floor', name='r4'},
+  {x=29180, y=180, w=860, h=900, kind='roof', wall='brick', name='r2'},
+  {x=30900, y=160, w=820, h=920, kind='roof', wall='plaster2', name='r3'},
+  {x=31560, y=-220, w=80, h=260, kind='tower', wall='brick'}, {x=31560, y=-900, w=80, h=680, kind='none'}, {x=31580, y=40, w=40, h=120, kind='gate', zone='tj', name='g_tj', wave={{x=31100, y=160, kind='guard'}, {x=31350, y=160, kind='halberd'}}},
+  {x=32390, y=160, w=610, h=920, kind='roof', wall='plaster1', name='r4'},
   -- 6. el patio en pleno motín
   wall(35000), gate(35000, false, {zone='mo', name='g_mo',
     wave={{x=34300, y=520, kind='guard'}, {x=34600, y=520, kind='halberd'}}, wave2={{x=34200, y=520, kind='guard'}, {x=34500, y=520, kind='guard'}, {x=34800, y=520, kind='halberd'}}}),
@@ -107,11 +107,13 @@ L.bars = {{x=6880, y=290, rigid=true, piece='iron'}, {x=7190, y=290, rigid=true,
   {x=20780, y=-430, ring=true}, {x=21110, y=-410, ring=true},
   {x=28600, y=-20}, {x=28930, y=-40}}                                                                                                    -- los tejados
 L.cornisas = {{11525, 12235, -630, stone=true}, {31745, 32440, -30, stone=true}}
-L.tiros = {{22020, -250, 22920, 300, wall=true}, {33012, -30, 33660, 330, b0=160, b1=520}}
+L.tiros = {{22020, -250, 22920, 300, b0=-60, b1=520}, {33012, -30, 33660, 330, b0=160, b1=520}}
 L.toldos = {{x=30120, y=400, w=220}, {x=30540, y=400, w=220}}
 L.maromas = {{a={28260, -210}, b={29230, -260}, bars={12, 13}}}
 L.keys = {{id='c7_ll1', x=14890, y=-600}, {id='c7_ll2', x=15570, y=-770}, {id='c7_ll3', x=16585, y=-742}}
 L.cells = {35518, 36378, 37778}
+-- casas del fondo (2.73): de ellas salen la maroma de los tejados y la cornisa
+L.casas7 = {{x=28030, y=-330, w=250}, {x=29215, y=-380, w=300}, {x=31690, y=-230, w=800}, {x=30030, y=250, w=880}}
 
 -- velas (candle): se apagan de un tajo; cap7.lua las dibuja y dice qué alumbran
 L.levers = {

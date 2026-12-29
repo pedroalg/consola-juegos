@@ -11,7 +11,8 @@ local WOOD = {0.36, 0.25, 0.16}
 local PIECE = {beam={'so_beam', 62, 0.30, 0.32}, branch={'so_branch', 104, 0.68, 0.55}, spar={'so_spar', 100, 0.17, 0.23}, iron={'so_iron', 92, 0.87, 0.27}}
 function P.setup()
   K.sheet('soltura'); P.corQ = nil                            -- asideros pintados (2.59)
-  if L.toldos then K.sheet('toldos') end                      -- la lona pintada del capítulo 4
+  if L.toldos then K.sheet('toldos') end
+  if L.tiros then K.sheet('carcel2') end                      -- el poste con garrucha de la tirolina (2.73)                      -- la lona pintada del capítulo 4
   for _, z in ipairs(L.tapices or {}) do z.tear = nil end
   for _, b in ipairs(L.bars or {}) do b.th, b.om = nil, nil end
   P.awnQ = nil
@@ -90,9 +91,16 @@ function P.draw(G, x0, x1)
       for q = 1, z.wall and 0 or 3, 2 do
         local x, y = z[q], z[q+1]
         local base = q == 1 and (z.b0 or y + 78) or (z.b1 or y + 160)
+        local zb = K.box and K.box.zpost
+        if zb then                                               -- poste pintado: la maroma sale de su garrucha
+          local h = (base - y)/0.6
+          lg.setColor(0.03, 0.02, 0.06, 0.3); lg.ellipse('fill', x + (q == 1 and -0.56 or 0.56)*h*zb[3]/zb[4], base + 2, h*0.16, 6)
+          K.sprite('zpost', x, y, (q == 1 and 1 or -1)*h*zb[3]/zb[4], h, 0.785, 0.40, 1.05)
+        else
         K.fill('wood', x - 8, y - 14, 16, base - y + 14, WOOD, 0.95, x - 8, 0, 256)
         lg.setColor(0, 0, 0, 0.3); lg.rectangle('fill', x + 3, y - 14, 5, base - y + 14)
         lg.setColor(0.2, 0.15, 0.1); lg.circle('fill', x, y, 7)
+        end
       end
       if z.wall then for q = 1, 3, 2 do lg.setColor(0.1, 0.09, 0.1); lg.circle('fill', z[q], z[q+1], 8); lg.setColor(0.45, 0.42, 0.4); lg.setLineWidth(2.5); lg.circle('line', z[q], z[q+1], 6) end end
       K.ropeLine(z[1], z[2], z[3], z[4], 10, 1.05)
