@@ -312,8 +312,10 @@ function C.bot(G, I) return SA.bot(C, G, I, C.routes[os.getenv('RUTA') or 'pinto
 
 ---------------------------------------------------------------- dibujo propio del capítulo
 -- fondo de cada sala (lámina a su escala, con el suelo abajo) y su decorado; luego, los macizos del palacio
-local FONDO = {minas='fondo_minas', cocinas='fondo_cocinas', guardia='fondo_llaves', ronda='fondo_bodega', galeria='fondo_galeria', obrador='fondo_obrador',
-  pasillo='fondo_retratos', zaguan='fondo_alcazar', salas='fondo_despacho', armeria='fondo_camara', archivo='fondo_archivo', rellano='fondo_alcazar', escalera='fondo_torre'}
+local FONDO = {minas='fondo_minas', cocinas='fondo_cocinas', guardia='fondo_guardia', ronda='fondo_ronda', galeria='fondo_galeria', obrador='fondo_obrador',
+  pasillo='fondo_tapices', zaguan='fondo_zaguanalc', salas='fondo_consejo', armeria='fondo_armeria', archivo='fondo_archivo', rellano='fondo_alcazar', escalera='fondo_caracol', subida='fondo_caracol2'}
+-- láminas hechas para estas salas: qué parte de arriba se recorta y cuánta es suelo pintado (queda bajo el suelo del juego)
+local FIT = {fondo_guardia={0.1, 0.22}, fondo_ronda={0, 0.2}, fondo_tapices={0, 0.19, false, 1}, fondo_consejo={0, 0.2}, fondo_armeria={0, 0.2}, fondo_zaguanalc={0, 0.19, true}}
 local order
 function C.back(G, E, t, A)
   local T, L, v = K.tb, G.L, K.view
@@ -325,6 +327,13 @@ function C.back(G, E, t, A)
     if x1 > v.x0 and x0 < v.x1 and y1 > v.y0 - 60 and y0 < v.y1 then
       local f = FONDO[r[6] or '']
       if not f then lg.setColor(0.13, 0.1, 0.1); lg.rectangle('fill', x0, y0, x1 - x0, y1 - y0)
+      elseif FIT[f] then
+        local q = FIT[f]; local h = (y1 - y0)/(1 - q[1] - q[2])
+        local ax, ay = lg.transformPoint(x0, y0); local bx, by = lg.transformPoint(x1, y1 + 40)
+        local sx, sy, sw, sh = lg.getScissor(); lg.intersectScissor(ax, ay, bx - ax, by - ay)
+        if q[3] then local tw = h*4/3; T.backdrop(f, (x0 + x1)/2 - tw/2, (x0 + x1)/2 + tw/2, y0, h, 0.92)
+        else T.backdrop(f, x0, x1, y0 - q[1]*h, h, q[4] or 0.92) end
+        lg.setScissor(sx, sy, sw, sh)
       elseif x1 - x0 < (y1 - y0)*0.6 then T.tall(f, x0, x1, y0, y1 - y0 + 40, 0.8)
       else local h = max(640, y1 - y0 + 40); T.backdrop(f, x0, x1, y1 + 40 - h, h, 0.92) end
       local k = r[6]

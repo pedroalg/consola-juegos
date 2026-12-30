@@ -736,3 +736,12 @@ Arreglo del Alcázar por salas. Pedro (30-12, en el iPad): «Si subo al nivel 2,
 - Las repisas del hueco de las cocinas a la galería tapaban el hueco entero y la de arriba quedaba con la cabeza dentro del hueco: no se podía ni caer ni salir andando. REGLA para todo nivel por salas: las repisas de un hueco nunca lo tapan entero (media anchura, alternadas) y ninguna queda a menos de 100 por debajo del techo de la sala. Arreglado igual en la escalera del pintor y en la subida a las buhardillas de El laberinto.
 - La vela v4 y el punto de vuelta de la galería estaban sobre el hueco: nada se apoya en `L.levers`, `L.props` o `L.cps` sin suelo debajo.
 - Ruta nueva del autómata, `RUTA=baja`, que sube y baja por los dos huecos (no llega a la puerta: se para al final).
+
+## 2.81: el Alcázar con sus salas pintadas
+
+- Siete fondos nuevos (ElevenLabs, gpt-image-2.5-sunburst, 1.065 créditos: cinco a 112, el zaguán 4:3 a 237 y la escalera 2:3 a 268): `fondo_guardia`, `fondo_ronda`, `fondo_tapices`, `fondo_consejo`, `fondo_armeria`, `fondo_zaguanalc` y `fondo_caracol` (de este salen dos recortes: `fondo_caracol` para la escalera de bajada y `fondo_caracol2` para la del pintor). Originales en `imagenes-originales`. Ya no hay salas con fondos prestados salvo el rellano de Vogel, que conserva el del Alcázar de siempre.
+- Sin personas pintadas; en el zaguán se oscurecieron los cuadros del fondo.
+- `cap3.lua`: tabla `FIT` por lámina (parte de arriba que se recorta, parte de suelo pintado que queda bajo el suelo del juego, centrada o no, brillo). La lámina se ajusta a la altura de la sala y se recorta con `intersectScissor` al hueco de la sala, para que no pise las vecinas. El zaguán va centrado y sin repetir.
+- No hizo falta la hoja de piezas presupuestada: muebles, armaduras, balaustres y lámparas ya eran piezas pintadas.
+- `mock.lua` admite `transformPoint` y las funciones de recorte.
+- Comprobado: rutas `pintor` y `zaguan` fin=true; diez capturas en LÖVE real.

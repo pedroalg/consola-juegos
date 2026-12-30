@@ -39,7 +39,7 @@ L.rooms = {
   {'El paso de ronda', 3800, 2100, 8760, 2400, 'ronda'},
   {'', 1600, 1900, 1760, 2040},                         -- de las cocinas a la galería
   {'La galería de los retratos', 560, 1480, 3000, 1900, 'galeria'},
-  {'', 300, 1000, 560, 1900},                           -- la escalera del pintor
+  {'', 300, 1000, 560, 1900, 'subida'},                           -- la escalera del pintor
   {'El obrador del pintor', 560, 900, 1700, 1300, 'obrador'},
   {'El pasillo de los tapices', 1700, 1040, 3100, 1300, 'pasillo'},
   {'', 3000, 1780, 3100, 1900},
