@@ -144,6 +144,20 @@ function C.setup(G, E)
   C.pub = E.npc('monk', 11000, 905, 'idle', -1); C.pub.skin = 'thug'; C.pub.hidden = true
   C.lance, C.ap, C.apT, C.nube, C.boss, C.bossT, C.galan, C.stage, C.lastClap = nil, 0, 0, nil, nil, 0, nil, false, nil
   C.ending = nil
+  -- el público (2.75): figuras del juego, a su escala y vivas, en vez de gente pintada en el fondo
+  local SK = {'thug', 'pintor', 'preso', 'pregonero', 'ines', 'portero', 'alumno', 'alumno2', 'librea', 'monedero', 'preso2'}
+  C.spect = {}
+  local function gente(y, st, ...)
+    for _, x in ipairs{...} do
+      local n = E.npc('monk', x, y, st, (#C.spect % 2 == 0) and 1 or -1)
+      n.skin = SK[(#C.spect*7 + math.floor(x/10)) % #SK + 1]; n.animT = (x*0.37) % 5; n.t = (x*0.13) % 7; n.spect = true
+      C.spect[#C.spect + 1] = n
+    end
+  end
+  gente(560, 'idle', 470, 545, 610, 830, 905, 1010)                                                  -- la cola de la calle
+  gente(560, 'idle', 3350, 3430, 3560, 3650, 3840, 3930, 4830, 4910, 5060, 6160, 6250, 6500, 6590, 6760, 6850)   -- los mosqueteros del patio
+  gente(230, 'sit', 2700, 3140, 4350, 5470, 5900)                                                    -- sentados en las galerías
+  gente(560, 'idle', 18040, 18120, 18200, 18760, 18850, 19590, 19680)                                -- la salida de la función
   E.setGoal('Habla con la Urraca')
 end
 
@@ -164,6 +178,12 @@ function C.update(G, E, dt)
   local p = G.p
   local pcx, feet = p.x + p.w/2, p.y + p.h
   B.dress(G, {guard={'corchete', 'guard', 'corchete'}})
+  for _, n in ipairs(C.spect or {}) do                           -- el público jalea al que salta o pelea cerca
+    local dx, dy = abs(n.x + 14 - pcx), abs(n.y + 90 - feet)
+    local on = dx < 460 and dy < 480 and (not p.ground or p.atk ~= nil or (C.apT or 0) > 0)
+    n.cheerHold = on and 0.9 or max(0, (n.cheerHold or 0) - dt)
+    n.cheer = (n.cheer or 0) + ((n.cheerHold > 0 and 1 or 0) - (n.cheer or 0))*min(1, dt*(5 + (n.x % 3)))
+  end
   if C.stage then H.scene(C.boss == 2 and 'esgrima' or 'corpus', 'fiesta')
   elseif pcx > 12400 then H.scene('emboscada', 'fiesta')
   else H.scene('taberna', 'fiesta') end
@@ -220,7 +240,7 @@ end
 local function glow(A, x, y, r, a, cr, cg, cb) lg.setBlendMode('add'); lg.setColor(cr or 1, cg or 0.7, cb or 0.35, a); lg.draw(A.glow, x - r, y - r, 0, r*2/64); lg.setBlendMode('alpha') end
 -- galería de madera: el piso de tablas arriba y, debajo, las gradas llenas de gente
 function K.solid.grada(s, i)
-  K.tb.backdrop('fondo_gradas', s.x, s.x + s.w, s.y + 6, 340, 0.95)
+  K.tb.backdrop('fondo_gradas2', s.x, s.x + s.w, s.y + 6, 340, 0.9)
   lg.setColor(0, 0, 0, 0.3); lg.rectangle('fill', s.x, s.y + 6, 8, 340); lg.rectangle('fill', s.x + s.w - 8, s.y + 6, 8, 340)
   if not K.strip('jwalk', s.x - 6, s.y - 2, s.w + 12, 20, 1.05, s.x) then K.strip('plank', s.x - 6, s.y - 2, s.w + 12, 18, 1.05, s.x) end
 end
@@ -257,13 +277,12 @@ function C.back(G, E, t, A)
     T.backdrop('fondo_zaguan', 460, 2620, -112, 720, 0.92)
   end
   if on(0, 1560) then T.backdrop('fondo_corralfuera', 0, 1560, -112, 720, 0.95) end
-  D('mosqueteros', 520, 564, nil, 132, 0.8); D('cartel', 1230, 564, nil, 150); D('mosqueteros', 880, 564, nil, 128, 0.7)
+  D('cartel', 1230, 564, nil, 150)
   D('cobrador', 1860, 564, 130); D('alojeria', 2090, 564, 210); D('banco', 2290, 564, 150, nil, 0.8)
   -- 2. el patio: la pared de enfrente, con sus aposentos, y los mosqueteros de pie
   if on(2600, 7010) then
-    T.backdrop('fondo_corralpatio', 2600, 7010, -436, 1010, 0.95)
-    if v.y0 < -436 then lg.setColor(0.93, 0.74, 0.5); lg.rectangle('fill', max(2600, v.x0), v.y0, min(7010, v.x1) - max(2600, v.x0), -436 - v.y0 + 2) end
-    for _, x in ipairs{3380, 3620, 3900, 4860, 5080, 6190, 6520, 6780} do D('mosqueteros', x, 566, nil, 136 + (x % 3)*4, 0.72) end
+    T.backdrop('fondo_patio2', 2600, 7010, -436, 1010, 0.8)
+    if v.y0 < -436 then lg.setColor(0.16, 0.12, 0.1); lg.rectangle('fill', max(2600, v.x0), v.y0, min(7010, v.x1) - max(2600, v.x0), -436 - v.y0 + 2) end
     for _, s in ipairs{{2600, 3220}, {4300, 4720}, {5420, 6060}} do                -- la baranda de cada galería, por detrás de quien pasa
       if on(s[1], s[2]) then K.strip('jrail', s[1], 196, s[2] - s[1], 36, 0.75, s[1]) end
     end
@@ -287,7 +306,7 @@ function C.back(G, E, t, A)
   P.back(G)
   if on(17600, 20270) then
     T.backdrop('fondo_corralfuera', 17600, 20270, -112, 720, 0.9)
-    D('mosqueteros', 18080, 564, nil, 134, 0.8); D('alojeria', 18520, 564, 210); D('mosqueteros', 18800, 564, nil, 130, 0.75); D('cartel', 19480, 564, nil, 150); D('mosqueteros', 19640, 564, nil, 134, 0.8)
+    D('alojeria', 18520, 564, 210); D('cartel', 19480, 564, nil, 150); 
   end
   if on(20270, 23600) then
     T.backdrop('fondo_corralon', 20270, 23600, -112, 720, 0.92, 170)
@@ -323,11 +342,15 @@ function C.drawFront(G, E, t, A, x0, x1)
         K.tb.spr('candilejas', x, 590, 170, nil, 0.5, 1, 0, 1, 1); glow(A, x, 560, 120, 0.22 + 0.04*sin(t*7 + x))
       end
     end
-    -- el público, a contraluz, en el patio
-    local amp = C.apT > 0 and 10 or (C.stage and 3 or 0)
-    for i = 0, 15 do
-      local x = 9330 + i*200
-      if x > x0 - 300 and x < x1 + 300 then K.tb.spr('mosqueteros', x, 900 + amp*sin(t*9 + i*1.9), nil, 250, 0.5, 1, 0, 1, 0.34) end
+    -- el público, a contraluz, al pie del tablado: dos filas de cabezas a la escala del juego, que se mueven cada una a su aire
+    local amp = C.apT > 0 and 9 or (C.stage and 3 or 1.5)
+    for row = 0, 1 do
+      for i = 0, 26 do
+        local x = 9260 + i*122 + row*61
+        if x > x0 - 200 and x < x1 + 200 then
+          K.tb.spr('mosqueteros', x, 716 + row*22 + amp*sin(t*(5 + (i*7 + row*3) % 4) + i*1.9), (i % 2 == 0) and nil or nil, 150 + ((i*5 + row) % 3)*8, 0.5, 1, 0, 1, 0.3 + row*0.12)
+        end
+      end
     end
   end
   lg.setColor(1, 1, 1); lg.setLineWidth(1)

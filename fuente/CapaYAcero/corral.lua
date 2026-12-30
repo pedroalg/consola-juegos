@@ -54,14 +54,14 @@ L.solids = {
   {x=12310, y=-900, w=80, h=1340, kind='cwall'}, gate(12310, 560, {lever='cc_fin', name='g_esc'}),
   -- 6. la huida
   street(12400, 13900, 'calle2'),
-  arch(13260, 440, 'arch'), gate(13310, 560, {zone='h1', name='g_h1', wave=wave(560, 'guard', 12800, 'halberd', 13100, 'guard', 13200)}),
+  arch(13260, 440), gate(13310, 560, {zone='h1', name='g_h1', wave=wave(560, 'guard', 12800, 'halberd', 13100, 'guard', 13200)}),
   roof(13900, 14400, 230, 'D', 'plaster3'),
   roof(15080, 15520, 230, 'F', 'brick'),
   roof(16640, 17240, 230, 'H', 'plaster1'),
   {x=17140, y=-500, w=80, h=610, kind='tower', wall='plaster2'}, gate(17140, 230, {zone='h2', name='g_h2', wave=wave(230, 'guard', 16750, 'guard', 16950)}),
   -- 7. la plaza de la Cebada y la casa en obras
   street(17600, 20180, 'plaza'),
-  arch(19140, 440, 'arch'), gate(19190, 560, {zone='pl', name='g_pl', wave=wave(560, 'guard', 18760, 'halberd', 18950, 'guard', 19100), wave2=wave(560, 'guard', 18750, 'halberd', 18900, 'halberd', 19000, 'archer', 19120)}),
+  arch(19140, 440), gate(19190, 560, {zone='pl', name='g_pl', wave=wave(560, 'guard', 18760, 'halberd', 18950, 'guard', 19100), wave2=wave(560, 'guard', 18750, 'halberd', 18900, 'halberd', 19000, 'archer', 19120)}),
   {x=19900, y=40, w=80, h=400, kind='cwall', name='izq2'},
   {x=20180, y=-40, w=90, h=2100, kind='cwall', name='der2'},
   {x=20270, y=-40, w=330, h=22, kind='plank', oneway=true, name='ob1'},

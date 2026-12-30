@@ -480,6 +480,10 @@ local function enemyPose(e, P, t)
       P.hy = -HIP + sin(t*2.2)*1.1
       set(P, {hx=sin(t*0.9)*2, lean=sin(t*0.9)*0.03, head=sin(t*0.7)*0.12, f1x=8, f2x=-8, armA=1.2, armL=22, ox=-8 + sin(t*1.8)*2, oy=-50 + sin(t*2.2)*1.5, rate=14})
       if talk then P.ox = 18 + sin(t*8)*7; P.oy = -62 + cos(t*6.3)*9; P.armL = 20; P.head = -0.1 + sin(t*5)*0.06; P.rate = 24 end
+      if (e.cheer or 0) > 0.05 then                             -- público que jalea (el corral, 2.75): brazo en alto y saltitos
+        local c = e.cheer
+        P.ox = P.ox + (14 - P.ox)*c; P.oy = P.oy - 46*c + sin(t*13)*7*c; P.hy = P.hy - abs(sin(t*6.5))*6*c; P.head = P.head - 0.15*c; P.rate = 24
+      end
     end
     if (e.landT or 0) > 0 and e.ground then P.hy = (P.hy or -HIP) + 12*(e.landT/0.14); P.lean = (P.lean or 0) + 0.12 end   -- encaja la caída
     if e.p2 then

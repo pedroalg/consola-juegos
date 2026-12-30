@@ -688,3 +688,10 @@ El corral de comedias (acto 4), terminado. Pedro: «No veo como esto encaja con 
 - **Voces**: bancos `yca` (autor, Rafael orF2qy9215xjwqqxqsWW), `ycm` (Montiel), `ycu` (Urraca), `ycg` (galán, Fernando qCpeKeRp8nkdJgckZbTo), `ycw` (guardia, Damián) e `ycp` (público, David). Cortadas con las marcas de tiempo por palabra que devuelve ElevenLabs, ajustadas al mínimo de energía (/tmp/w/voces3.py). Efecto `aplauso`.
 - **Coste real**: unos 2.875 créditos (hoja 667, fondos 7×60, personajes 2×580, voces 620, aplauso 8).
 - Sale de «borrador» en niveles.lua. Autómata: acto 4 fin=true (141 s, 16/16 faroles, 0 muertes); 7, 9 y 15 fin=true. Sin probar en aparato; nadie ha oído las voces.
+
+## 2.75
+El corral, sin «cuadro». Pedro (30-12): «personajes dibujados detrás estáticos y a una escala totalmente diferente, parece más que paseas por un cuadro que por un escenario del juego».
+- Fuera la gente pintada: `fondo_corralpatio` y `fondo_gradas` se sustituyen por `fondo_patio2` y `fondo_gradas2` (solo arquitectura, pisos bajos a la escala de Montiel, tono apagado); fuera los corros `mosqueteros` de la calle y del patio.
+- El público son figuras del juego (`E.npc` con `n.spect`, lista `C.spect` en capcorral.lua): cola en la calle, mosqueteros en el patio, sentados en las galerías y gente a la salida. Miran a Montiel y jalean (`n.cheer`, gesto nuevo en art.lua) cuando salta o pelea cerca.
+- Los hombres de la manta, a la talla de Montiel, y la manta se mueve. El público del tablado: dos filas de cabezas a escala del juego, cada grupo a su ritmo.
+- Regla: nada de personas pintadas en los fondos; la gente, siempre con figuras del juego y en movimiento. 120 créditos (dos fondos).

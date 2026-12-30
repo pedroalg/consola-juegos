@@ -78,8 +78,9 @@ function P.draw(G, x0, x1)
       local dip = k > 0 and math.sin(k*math.pi)*14*(k > 0.5 and 1 or -0.5) or 0
       local mb = z.piece and K.box and K.box[z.piece]
       if mb then                                                -- cuatro hombres con una manta (el corral, 2.74): mantean a quien cae
-        local w = z.w + 150
-        K.sprite(z.piece, z.x + z.w/2, z.y + 62, w, w*mb[4]/mb[3]*(1 + dip/160), 0.5, 1, 1)
+        local w = z.w + 76                                      -- los hombres, a la talla de Montiel; la manta sube y baja
+        local hv = math.sin((K.t or 0)*3 + z.x)*0.025
+        K.sprite(z.piece, z.x + z.w/2, z.y + 62, w, w*mb[4]/mb[3]*(1 + dip/110 + hv), 0.5, 1, 1)
       elseif b then
         if not P.awnQ then local iw, ih = K.img.awning:getDimensions(); P.awnQ = lg.newQuad(b[1], b[2], b[3], b[4]*0.5, iw, ih) end
         local w = z.w + 34
