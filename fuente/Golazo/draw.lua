@@ -730,12 +730,28 @@ function R.drawMatch(m, fonts, ctrl1, ctrl2)
     if x > -90 and x < W + 90 and y > -90 and y < H + 90 and not p.off then
       if cond.night then
         -- de noche, los focos dan varias sombras más tenues
-        R.spriteShadow(x + lift*.5, y - lift*.2, p.hs or 1, d, f, fl, .6, p.ws)
-        R.spriteShadow(x - lift*.5, y - lift*.2, p.hs or 1, d, f, not fl, .45, p.ws)
+        R.spriteShadow(x + lift*.5, y - lift*.2, p.hs or 1, d, f, fl, 1.25, p.ws)
+        R.spriteShadow(x - lift*.5, y - lift*.2, p.hs or 1, d, f, not fl, 1.0, p.ws)
       else R.spriteShadow(x + lift*.5, y - lift*.2, p.hs or 1, d, f, fl, cond.rain and .6 or nil, p.ws) end
     end
   end
   drawBallShadow(m.ball)
+  if cond.night then
+    -- noche (3.20): se oscurece el campo con sus sombras, pero no a los jugadores, que quedan iluminados por los focos
+    g.setBlendMode('multiply', 'premultiplied')
+    g.setColor(.4, .5, .66)
+    g.rectangle('fill', -40, -40, W + 80, H + 80)
+    -- focos: grandes charcos de luz cálida sobre el césped
+    g.setBlendMode('add')
+    for _, s in ipairs{-1, 0, 1} do
+      for _, t in ipairs{-1, 1} do
+        local x, y = P(s*HL*.62, t*HW*.5, 0)
+        g.setColor(1, .95, .78, .13)
+        g.draw(glowImg, x, y, 0, S*1.9, S*1.3, 32, 32)
+      end
+    end
+    g.setBlendMode('alpha')
+  end
   for i = #items, 1, -1 do items[i] = nil end
   for _, p in ipairs(m.everyone or m.all) do if not p.off then items[#items+1] = {-p.x, 'p', p} end end
   items[#items+1] = {-m.ball.x + .05, 'b'}
@@ -765,21 +781,10 @@ function R.drawMatch(m, fonts, ctrl1, ctrl2)
   if cond.night or cond.rain then
     -- luz del ambiente: se oscurece y enfría todo lo del campo
     g.setBlendMode('multiply', 'premultiplied')
-    if cond.night then g.setColor(.46, .53, .78) else g.setColor(.78, .83, .88) end
+    -- de noche el césped ya se oscureció antes de dibujar a los jugadores: aquí solo un velo frío para unirlo todo
+    if cond.night then g.setColor(.84, .88, 1) else g.setColor(.78, .83, .88) end
     g.rectangle('fill', 0, 0, W, H)
     g.setBlendMode('alpha')
-    if cond.night then
-      -- focos: charcos de luz sobre el césped
-      g.setBlendMode('add')
-      for _, s in ipairs{-1, 1} do
-        for _, t in ipairs{-1, 1} do
-          local x, y = P(s*HL*.5, t*HW*.45, 0)
-          g.setColor(1, .97, .85, .2)
-          g.draw(glowImg, x, y, 0, S*1.5, S*1.05, 32, 32)
-        end
-      end
-      g.setBlendMode('alpha')
-    end
   end
   if cond.rain then
     -- lluvia: salpicaduras en el suelo y trazos que caen (sin estado, según el reloj)
