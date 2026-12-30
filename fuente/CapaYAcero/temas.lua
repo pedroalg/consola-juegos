@@ -161,6 +161,9 @@ T.corral = como('villa', {sheets={'taberna', 'toldos', 'minas', 'obrador', 'coci
 T.brigida = como('sierra', {sheets={'nevadas', 'fuego', 'camino', 'arenal2', 'galeon', 'galeon2', 'minas', 'carros'}, music='brigida', ambient='ventisca'})
 T.marea = como('cadiz', {sheets={'puerto', 'casco', 'arenal2', 'galeon', 'galeon2', 'minas', 'taberna', 'fuego', 'toldos'}, shade=0.95, ambient='waves'})
 T.acueducto = como('ingenio', {sheets={'ingenio', 'forja', 'minas', 'nevadas', 'navidad', 'taberna', 'toldos', 'fuego', 'puerto', 'arenal2', 'galeon'}, ambient='wind'})
+-- El laberinto (nivel de prueba de la 2.76): sin lámina ni planos de fondo; lo pinta capL.lua en gris
+T.gris = {sky={{0, 0.10, 0.10, 0.11}, {1, 0.16, 0.16, 0.18}}, stars=false, birds=false, cloud=false, rim={0.8, 0.8, 0.85}, shade=0.9, music='carcel', ambient='carcel',
+  front={fog={0.2, 0.2, 0.22, 0}, silhouettes=false}, particles='mist', layers={}}
 -- El campanario (epílogo): Madrid nevado al amanecer
 T.epilogo = {}
 for k, v in pairs(T.valdehierro) do T.epilogo[k] = v end

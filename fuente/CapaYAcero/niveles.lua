@@ -22,6 +22,7 @@ N.list = {
   {file='campanario', name='Cuarenta y tres'},
   {file='armas', name='Sala de armas', sala=true},
   {file='recorrido', name='El recorrido', sala=true},
+  {file='laberinto', name='El laberinto', sala=true},
 }
 for i, a in ipairs(N.list) do a.num = a.sala and '' or tostring(i); a.title = a.name; if a.borrador then a.name = a.name..' (borrador)' end end
 -- el orden que tenía la lista hasta la 2.70, para las partidas guardadas con un número
