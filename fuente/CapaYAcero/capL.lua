@@ -1,11 +1,11 @@
--- Guion de El laberinto (laberinto.lua), nivel de prueba de la 2.76: todo lo que el nivel tiene de propio.
---  · dibujo esquemático en gris (los sólidos kind='none' con gris=true), con el nombre de cada sala (A4, C2...) para poder comentarla
+-- Guion de El laberinto (laberinto.lua), nivel de prueba (2.76; rehecho en la 2.77): todo lo que el nivel tiene de propio.
+--  · dibujo esquemático en gris: los sólidos con gris=true, el filo claro de los suelos (L.lips) y el nombre de cada sala
 --  · faroles que valen en cualquier orden: el último que tocas es donde vuelves (el juego solo sabe avanzar en fila: aquí
 --    L.checkpoints tiene un único punto y este guion lo va moviendo)
 --  · frascos: cada uno da una vida más para lo que queda de nivel
---  · la puerta no se abre hasta dar un tajo a la palanca de E4; no hay flecha de objetivo, solo avisos junto a cada cosa nueva
+--  · la puerta no se abre hasta dar un tajo a la palanca del capitán; no hay flecha de objetivo, solo avisos junto a cada cosa nueva
 --  · reloj y resumen al salir
---  · autómata por puntos de paso (C.routes), para comprobar que cada camino se puede hacer: RUTA=arriba|abajo|secreto|sotano
+--  · autómata por puntos de paso (C.routes), para comprobar que cada camino se puede hacer: RUTA=arriba|abajo|todo
 local S = require 'sfx'
 local K = require 'kit'
 local C = {names={}, scenes={}, triggers={}}
@@ -18,8 +18,9 @@ local function clock(t) return string.format('%d:%02d', floor(t/60), floor(t) % 
 C.on = {
   lever = function(G, E, lv)
     if lv.id == 'salida' then G.doorOpen = true; G.doorT = 0; S.play('gate', 0.7, 0.7); E.note('Lejos de aquí se ha abierto una reja. Vuelve a la puerta.', 6)
-    elseif lv.id == 'c3' then E.note('La reja de este cuarto se abre.', 4)
-    elseif lv.id == 'e4' then S.play('gate', 0.7, 0.7); E.note('Arriba del todo se ha abierto una reja.', 5) end
+    elseif lv.id == 'sec' then E.note('La reja de este cuarto se abre.', 4)
+    elseif lv.id == 'atajo' then E.note('Un atajo: esta reja ya no se cierra.', 4)
+    elseif lv.id == 'e' then S.play('gate', 0.7, 0.7); E.note('Muy arriba se ha abierto una reja.', 5) end
   end,
   door = function(G, E)
     if C.done then return C.endT ~= nil end
@@ -36,7 +37,7 @@ function C.setup(G, E)
   local L = G.L
   G.night = false; G.dusk = nil
   G.doorOpen = false; G.doorT = 0
-  C.t, C.done, C.endT, C.far, C.wp, C.wpAt, C.bt = 0, false, nil, 1, 1, 1, {}
+  C.t, C.done, C.endT, C.far, C.wp, C.wpAt, C.bt, C.room = 0, false, nil, 1, 1, 1, {}, nil
   for _, f in ipairs(L.frascos) do f.got = false end
   L.checkpoints[1].x, L.checkpoints[1].y = L.faroles[1].x, L.faroles[1].y
   for _, e in ipairs(G.enemies) do if e.tag == 'capitán' then e.hp, e.maxhp, e.gmax, e.guard = 7, 7, 5, 5 end end       -- el capitán aguanta más que un guardia
@@ -67,34 +68,44 @@ end
 
 ---------------------------------------------------------------- dibujo en gris
 local TIPS = {
-  {x=1030, f=3, txt='La puerta de salida está detrás de esta reja. Lo que la abre está lejos'},
-  {x=1275, f=4, txt='Una losa: abre una reja lejana solo unos segundos. Písala y corre'},
-  {x=3435, f=4, txt='Otra losa: abre la misma reja, para volver'},
-  {x=200, f=3, txt='Bajo un hueco del techo: salta dos veces, agárrate al borde y sube'},
-  {x=2420, f=2, txt='Tablas sueltas: se caen si te paras encima'},
-  {x=4300, f=4, flag='e4', txt='Esta reja se abre con una palanca que está en otra planta'},
+  {x=1040, y=1300, flag='salida', txt='La puerta de salida está detrás de esta reja. Lo que la abre está lejos'},
+  {x=395, y=1300, txt='El patinillo: salta contra un muro y, al subir por él, SALTO hacia el otro'},
+  {x=735, y=520, txt='Una losa: abre una reja lejana solo unos segundos. Písala y corre'},
+  {x=3160, y=520, txt='Otra losa: abre la misma reja, para volver'},
+  {x=3900, y=520, txt='Corre hasta el borde: Montiel pasa la espada sobre la maroma y baja por ella'},
+  {x=5520, y=520, flag='e', txt='Esta reja se abre con una palanca que está muy lejos'},
+  {x=6420, y=900, flag='atajo', txt='Esta reja solo se abre desde el otro lado'},
+  {x=6650, y=2060, txt='Las tablas se hunden al pisarlas: crúzalas sin pararte'},
+  {x=8000, y=1320, txt='Otro palo: salta hacia él y SALTO para soltarte'},
+  {x=8900, y=1320, txt='Entre el pilar y el muro se trepa hasta arriba'},
+  {x=5000, y=900, txt='El toldo te lanza hacia arriba: déjate caer encima'},
+  {x=2100, y=960, txt='Salta al palo: Montiel se cuelga solo. SALTO para lanzarte'},
+  {x=3200, y=1700, txt='Salta a los hierros: Montiel se cuelga solo. SALTO para lanzarte al siguiente'},
+  {x=4380, y=1700, txt='La viga se cruza despacio'},
+  {x=4330, y=1300, txt='Salta a la cornisa y crúzala colgado, mano sobre mano'},
+  {x=5950, y=1240, txt='Salta al tapiz: Montiel baja rasgándolo'},
+  {x=6400, y=1700, txt='Entre el pilar y el muro se trepa, como en el patinillo'},
+  {x=3380, y=960, txt='Bajo un hueco del techo: salta dos veces, agárrate al borde y sube'},
 }
-local function room(x, y) return string.char(65 + floor(x/1100))..(4 - floor((y - 80)/340)) end
+local function room(L, x, y)
+  for _, r in ipairs(L.rooms) do if r[1] ~= '' and x >= r[2] and x <= r[4] and y >= r[3] and y <= r[5] then return r[1] end end
+end
 
 function C.back(G, E, t, A)
   local L, v = G.L, K.view
-  local FY = L.FY
-  lg.setColor(0.2, 0.2, 0.22); lg.rectangle('fill', 0, 80, L.width, FY[1] - 80)
-  lg.setFont(A.fSmall)
-  for f = 1, 4 do
-    for c = 0, 4 do
-      local x, y = c*L.CW, FY[f] - 300
-      if x + L.CW > v.x0 and x < v.x1 then
-        lg.setColor(0.24, 0.24, 0.265); lg.rectangle('fill', x + 40, y + 10, L.CW - 80, 280)
-        lg.setColor(0.62, 0.62, 0.67, 0.8); lg.print(string.char(65 + c)..f, x + 52, y + 16)
-      end
-    end
-  end
+  lg.setColor(0.2, 0.2, 0.225); lg.rectangle('fill', v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0)
+  lg.setFont(A.fSmall); lg.setColor(0.6, 0.6, 0.65, 0.7)
+  for _, r in ipairs(L.rooms) do if r[1] ~= '' and r[4] > v.x0 and r[2] < v.x1 then lg.print(r[1], r[2] + 16, r[3] + 8) end end
+  lg.setColor(0.4, 0.4, 0.43)
   for _, s in ipairs(L.solids) do
-    if s.gris and s.x + s.w > v.x0 and s.x < v.x1 and s.y + s.h > v.y0 and s.y < v.y1 then
-      lg.setColor(0.42, 0.42, 0.45); lg.rectangle('fill', s.x, s.y, s.w, s.h)
-      lg.setColor(0.62, 0.62, 0.66); lg.rectangle('fill', s.x, s.y, s.w, 3)
-      lg.setColor(0.3, 0.3, 0.33); lg.rectangle('fill', s.x, s.y + s.h - 3, s.w, 3)
+    if s.gris and not s.oneway and s.x + s.w > v.x0 and s.x < v.x1 and s.y + s.h > v.y0 and s.y < v.y1 then lg.rectangle('fill', s.x, s.y, s.w, s.h) end
+  end
+  lg.setColor(0.62, 0.62, 0.66)
+  for _, e in ipairs(L.lips) do if e[2] > v.x0 and e[1] < v.x1 then lg.rectangle('fill', e[1], e[3], e[2] - e[1], 3) end end
+  for _, s in ipairs(L.solids) do
+    if s.gris and (s.oneway or s.name == 'pilar') and s.x + s.w > v.x0 and s.x < v.x1 then
+      lg.setColor(0.5, 0.5, 0.54); lg.rectangle('fill', s.x, s.y, s.w, s.oneway and s.h or 3)
+      lg.setColor(0.7, 0.7, 0.74); lg.rectangle('fill', s.x, s.y, s.w, 3)
     end
   end
 end
@@ -123,7 +134,7 @@ function C.draw(G, E, t, A, x0, x1)
   if G.st == 'play' and not C.done then
     for _, h in ipairs(TIPS) do
       local d = abs(h.x - pcx)
-      if d < 200 and abs(feet - L.FY[h.f]) < 6 and not (h.f == 3 and h.x == 1030 and G.flags.salida) and not (h.flag and G.flags[h.flag]) then E.tip(h.txt, min(1, (200 - d)/80)) end
+      if d < 200 and abs(feet - h.y) < 6 and not (h.flag and G.flags[h.flag]) then E.tip(h.txt, min(1, (200 - d)/80)) end
     end
   end
   lg.setColor(1, 1, 1); lg.setLineWidth(1)
@@ -131,29 +142,37 @@ end
 
 function C.overlay(G, E, t, A)
   if G.st ~= 'play' then return end
-  lg.setFont(A.fSmall); lg.setColor(0.04, 0.04, 0.05, 0.7); lg.printf(clock(C.t or 0)..'  ·  sala '..room(G.p.x + 14, G.p.y + 89), 1, 15, G.W, 'center')
-  lg.setColor(0.92, 0.92, 0.95, 0.85); lg.printf(clock(C.t or 0)..'  ·  sala '..room(G.p.x + 14, G.p.y + 89), 0, 14, G.W, 'center')
+  local r = room(G.L, G.p.x + 14, G.p.y + 60); if r then C.room = r end
+  local txt = clock(C.t or 0)..(C.room and '  ·  '..C.room or '')
+  lg.setFont(A.fSmall); lg.setColor(0.04, 0.04, 0.05, 0.7); lg.printf(txt, 1, 15, G.W, 'center')
+  lg.setColor(0.92, 0.92, 0.95, 0.85); lg.printf(txt, 0, 14, G.W, 'center')
   lg.setColor(1, 1, 1)
 end
 
 ---------------------------------------------------------------- autómata por puntos de paso
--- {x, f}: andar hasta x en la planta f · up={hueco, lado}: subir por un hueco agarrándose al borde de ese lado · down=hueco: dejarse caer
--- hit=id: dar un tajo a esa palanca · retry=n: si la reja de losa se cierra antes de llegar, vuelve al punto n
-local RET = {{x=3435, f=4}, {x=330, f=4, retry=1, rel=true}, {x=200, f=3, down=200}, {x=1650, f=3}}
-local function route(a) for _, w in ipairs(RET) do local c = {}; for k, v in pairs(w) do c[k] = v end; if c.rel then c.retry = #a + 1 end; a[#a+1] = c end return a end
--- desde el sótano: palanca de E1, y arriba por E2, E3 y D3 hasta el capitán
-local function tail(a)
-  for _, w in ipairs{{x=5340, f=1}, {x=5340, f=1, hit='e4'}, {x=4670, f=2, up={4560, 1}}, {x=5280, f=2}, {x=5170, f=3, up={5280, -1}}, {x=3680, f=3},
-    {x=3790, f=4, up={3680, 1}}, {x=5340, f=4}, {x=5340, f=4, hit='salida'}} do a[#a+1] = w end
-  return route(a)
-end
+-- {x, y}: andar hasta x (y = suelo donde se llega) · up={hueco, lado}: subir por un hueco agarrándose al borde de ese lado
+-- down=x: dejarse caer por ahí · hop=x: salto recto a la repisa de encima · chim=lado: trepar entre dos muros empezando por ese
+-- from=x: saltar desde ahí hasta el punto · toldo=x: rebotar en el toldo · hit=id: dar un tajo a esa palanca · retry=n: si la reja de losa se cierra, vuelve al punto n
+local function join(...) local o = {}; for _, t in ipairs{...} do for _, w in ipairs(t) do local c = {}; for k, v in pairs(w) do c[k] = v end; o[#o+1] = c end end return o end
+local INI = {{x=345, y=520, chim=-1, cx=345}, {x=735, y=520}}
+local HALL = {{x=3200, y=520, retry=2}, {x=3600, y=520}, {x=5000, y=900}}
+local TORRE = {{x=6000, y=900}, {x=5830, y=1240, down=5780}, {x=6105, y=1700, down=6105}, {x=5830, y=2060, down=5830}}
+local SUBE = {{x=5930, y=1700, up={5830, 1}}, {x=6280, y=1240, chim=1, cx=6450}, {x=5900, y=1240}, {x=5880, y=900, up={5780, 1}}}
+local ESTE = {{x=6640, y=2060}, {x=6760, y=1960, from=6650}, {x=7740, y=1960}, {x=7850, y=2060}, {x=8040, y=2060},
+  {x=8225, y=1912, from=8110}, {x=8005, y=1764, from=8150}, {x=8225, y=1616, from=8080}, {x=8005, y=1468, from=8150}, {x=7985, y=1320, hop=7985},
+  {x=8700, y=1320}, {x=8700, y=900, chim=1, cx=8950}, {x=8500, y=900}, {x=8500, y=900, hit='e'}, {x=6650, y=900}, {x=6650, y=900, hit='atajo'}, {x=5950, y=900}, {x=5450, y=900}}
+local FIN = {{x=5460, y=520, toldo=5180}, {x=6350, y=520}, {x=6350, y=520, hit='salida'},
+  {x=5400, y=520}, {x=3800, y=900}, {x=3800, y=773, hop=3800}, {x=3800, y=646, hop=3800}, {x=3800, y=520, hop=3800},
+  {x=3160, y=520}, {x=560, y=520, back=true}, {x=395, y=1300, down=395}, {x=1450, y=1300}}
+local FOSO = {{x=3250, y=1700}, {x=4350, y=1700}, {x=5300, y=1700}, {x=5830, y=2060, down=5830}}
 C.routes = {
-  arriba = tail{{x=320, f=4, up={200, 1}}, {x=1275, f=4}, {x=3440, f=4, retry=2}, {x=3680, f=3, down=3680}, {x=5280, f=2, down=5280}, {x=4560, f=1, down=4560}},
-  abajo = tail{{x=880, f=2, down=880}, {x=4560, f=1, down=4560}},
-  secreto = tail{{x=320, f=4, up={200, 1}}, {x=1275, f=4}, {x=2780, f=3, down=2780}, {x=2420, f=3}, {x=3140, f=3, hit='c3'}, {x=5280, f=2, down=5280}, {x=4560, f=1, down=4560}},
-  sotano = tail{{x=880, f=2, down=880}, {x=2740, f=1, down=2740}, {x=1650, f=1}, {x=180, f=1}, {x=290, f=2, up={180, 1}}, {x=880, f=2}, {x=770, f=3, up={880, -1}},
-    {x=880, f=2, down=880}, {x=2740, f=1, down=2740}},
+  arriba = join(INI, HALL, TORRE, ESTE, FIN),
+  abajo = join({{x=1200, y=1700, down=980}, {x=2500, y=1700}}, FOSO, ESTE, FIN),
+  todo = join(INI, {{x=1580, y=960, down=1580}, {x=1400, y=960}, {x=1790, y=960, hit='sec'}, {x=2100, y=960}, {x=2800, y=960}, {x=3380, y=960}, {x=3380, y=800, hop=3380},
+    {x=3480, y=520, up={3380, 1}}, {x=3600, y=520}, {x=5000, y=900}, {x=4620, y=1300, down=4620}, {x=3300, y=1300}, {x=2800, y=1300}, {x=2640, y=1700, down=2700}},
+    FOSO, {{x=2700, y=2060}, {x=5990, y=2060}}, SUBE, TORRE, ESTE, FIN),
 }
+for _, R in pairs(C.routes) do for i, w in ipairs(R) do if w.back then w.retry = i - 1 end end end
 function C.bot(G, I)
   local p, L = G.p, G.L
   local R = C.routes[os.getenv('RUTA') or 'arriba']
@@ -161,17 +180,28 @@ function C.bot(G, I)
   I.mx = 0; I.jump = true; I.jumpP = nil
   if p.dead or not w then return true end
   local cx, feet = p.x + p.w/2, p.y + p.h
-  local ty = L.FY[w.f]
+  local ty = w.y
   local b = C.bt
+  if b.wp ~= C.wp then b.wp = C.wp; b.ph = nil; b.dn = nil; if os.getenv('TRAZA') then print(string.format('  t=%.1f punto %d (x=%d y=%d) vida=%d', G.t, C.wp, cx, feet, p.hp)) end end
   local function at(x, y) for _, s in ipairs(L.solids) do if not s.gone and x >= s.x and x < s.x + s.w and y >= s.y and y < s.y + s.h then return s end end end
+  local function below(x, d) for k = 0, d, 20 do if at(x, feet + 4 + k) then return true end end end
+  local here = p.ground and abs(feet - ty) < 4
+  if os.getenv('DEPURA') and b.hp ~= p.hp then print(string.format('    VIDA %s -> %s en x=%d pies=%d t=%.1f', tostring(b.hp), tostring(p.hp), cx, feet, G.t)); b.hp = p.hp end
+  if os.getenv('DEPURA') then b.dt = (b.dt or 0) + 1; if b.dt % 30 == 0 then print(string.format('    t=%.2f wp=%d x=%d pies=%d vy=%d suelo=%s ph=%s %s%s%s%s', G.t, C.wp, cx, feet, p.vy, tostring(p.ground), tostring(b.ph), p.hang and 'hang ' or '', p.bar and 'bar ' or '', p.vrun and 'vrun ' or '', p.shim and 'shim ' or '')) end end
   -- llegada
-  if p.ground and abs(feet - ty) < 4 and abs(cx - w.x) < 26 and not w.hit then C.wp = C.wp + 1; b.ph = nil; return true end
+  if here and not w.hit and (abs(cx - w.x) < 26 or w.chim or w.up) then C.wp = C.wp + 1; return true end
   if w.hit then
     local lv; for _, l in ipairs(L.levers) do if l.id == w.hit then lv = l end end
     if G.flags[w.hit] then C.wp = C.wp + 1; return true end
     if abs(cx - (lv.x - 50)) > 10 then I.mx = cx < lv.x - 50 and 1 or -1 else p.face = 1; b.atk = (b.atk or 0) - 1/120; if b.atk <= 0 then I.atkP = true; b.atk = 0.25 end end
     return true
   end
+  -- colgado de algo: seguir
+  if p.hang then I.mx = p.hang.d; return true end
+  local dir = w.x > cx and 1 or -1
+  if p.zip or p.tap then I.mx = dir; return true end
+  if p.shim then I.mx = dir; return true end
+  if p.bar then I.mx = dir; if p.bar.t > 0.05 then I.jumpP = true end; return true end
   -- pelea: como el autómata general
   local near
   for _, e in ipairs(G.enemies) do
@@ -188,23 +218,71 @@ function C.bot(G, I)
     end
     return true
   end
-  if p.hang then I.mx = p.hang.d; return true end
-  -- subir por un hueco
-  if w.up and abs(feet - ty) > 4 then
-    local hx, d = w.up[1], w.up[2]
+  -- trepar entre dos muros
+  if w.chim and not here then
     if p.ground then
-      b.ph = nil
-      if abs(cx - hx) > 6 then I.mx = cx < hx and 1 or -1; if abs(cx - hx) < 40 then I.mx = I.mx*0.5 end else I.jumpP = true; b.ph = 1 end
+      b.dir = w.chim
+      if abs(cx - w.cx) > 12 then I.mx = cx < w.cx and 1 or -1 else I.mx = w.chim; I.jumpP = true end
     else
-      if b.ph == 1 and p.vy > -80 and p.jumps > 0 then I.jumpP = true; b.ph = 2 end
-      if p.y < ty + 36 then I.mx = d end
+      I.mx = b.dir or w.chim
+      if p.vrun then I.mx = p.vrun.d; if p.vrun.t > 0.24 then I.jumpP = true; b.dir = -p.vrun.d end end
     end
     return true
   end
-  local tx = w.down and abs(feet - ty) > 4 and w.down or w.x
-  local dir = tx > cx and 1 or -1
+  -- subir por un hueco
+  if w.up and not here then
+    local hx, d = w.up[1], w.up[2]
+    if p.ground then
+      b.ph = nil
+      if abs(cx - hx) > 6 then I.mx = cx < hx and 1 or -1; if abs(cx - hx) < 40 then I.mx = I.mx*0.5 end elseif abs(p.vx) > 60 then I.mx = 0 else I.jumpP = true; b.ph = 1 end
+    else
+      if b.ph == 1 and p.vy > -80 and p.jumps > 0 then I.jumpP = true; b.ph = 2 end
+      if p.y < ty + 36 then I.mx = d elseif abs(cx - hx) > 10 then I.mx = cx < hx and 0.5 or -0.5 end
+    end
+    return true
+  end
+  -- salto recto a la repisa de encima
+  if w.hop and not here then
+    if p.ground then if abs(cx - w.hop) > 8 then I.mx = cx < w.hop and 1 or -1; if abs(cx - w.hop) < 40 then I.mx = I.mx*0.5 end else I.jumpP = true end end
+    return true
+  end
+  -- salto desde un sitio hasta el punto (repisas en zigzag, poyos)
+  if w.from and not here then
+    if p.ground then
+      if abs(cx - w.from) > 8 then I.mx = cx < w.from and 1 or -1; if abs(cx - w.from) < 40 then I.mx = I.mx*0.5 end
+      else I.mx = w.x > cx and 1 or -1; I.jumpP = true end
+    else
+      I.mx = cx < w.x - 12 and 1 or (cx > w.x + 12 and -1 or 0)
+      if p.vy > -60 and p.jumps > 0 and feet > ty + 2 then I.jumpP = true end
+    end
+    return true
+  end
+  -- rebotar en el toldo y caer en el balcón
+  if w.toldo and not here then
+    local d = w.toldo > cx and 1 or -1
+    if p.ground then
+      b.ph = nil
+      local sx = w.toldo - d*190
+      if abs(cx - sx) > 14 and (sx - cx)*d > 0 then I.mx = d elseif abs(cx - sx) > 14 then I.mx = -d else I.mx = d; I.jumpP = true end
+    else
+      if p.vy < -1000 then b.ph = 2 end
+      if b.ph == 2 then
+        I.mx = cx < w.x - 10 and 1 or (cx > w.x + 10 and -1 or 0)
+        if p.vy > -60 and p.jumps > 0 and feet > ty then I.jumpP = true end
+      else I.mx = cx < w.toldo - 20 and 1 or (cx > w.toldo + 20 and -1 or 0) end
+    end
+    return true
+  end
+  local tx = w.x
+  if w.down and not p.ground and p.vy > 300 and abs(cx - w.down) < 100 then b.dn = true end
+  if w.down and not here and not b.dn then tx = w.down end
+  dir = tx > cx and 1 or -1
   I.mx = dir
-  if not p.ground then return true end
+  if not p.ground then
+    if w.down and b.dn then I.mx = 0 end
+    if p.vy > 100 and p.jumps > 0 and not w.down and feet > ty - 40 and not below(cx, 300) then I.jumpP = true end   -- se queda corto sobre un hueco
+    return true
+  end
   -- cuchillas: esperar a que la hoja pase al otro lado y se aleje
   for _, tr in ipairs(L.traps) do
     if tr.kind == 'pendulum' and tr.tx and abs(tr.y + 230 - feet) < 10 then
@@ -220,7 +298,7 @@ function C.bot(G, I)
     if g and g.kind == 'gate' then C.wp = w.retry; return true end
   end
   for _, h in ipairs(L.hazards) do if abs(h.y + h.h - feet) < 6 and (dir > 0 and h.x - cx < 64 and h.x + h.w > cx or dir < 0 and cx - h.x - h.w < 64 and h.x < cx) then I.jumpP = true end end
-  if not at(cx + dir*30, feet + 6) and not (w.down and abs(cx - w.down) < 220 and abs(feet - ty) > 4) then I.jumpP = true end
+  if ty < feet + 5 and not at(cx + dir*30, feet + 6) and not (w.down and not b.dn and abs(cx - w.down) < 220) then I.jumpP = true end
   return true
 end
 -- la hoja del fotograma anterior, para saber hacia dónde va

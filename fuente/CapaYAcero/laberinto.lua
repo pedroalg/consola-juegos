@@ -1,98 +1,176 @@
--- El laberinto: nivel de PRUEBA de la 2.76, en gris y fuera de la historia. Pone a prueba otro tipo de nivel: salas en cuatro
--- plantas que se recorren en cualquier dirección, losas que abren rejas unos segundos, suelos falsos, pocas peleas (tres duelos)
--- y cosas escondidas. No hay flecha de objetivo. Todo lo propio (dibujo en gris, faroles, frascos, autómata) está en capL.lua.
+-- El laberinto: nivel de PRUEBA, en gris y fuera de la historia (2.76; rehecho en la 2.77 con salas de formas distintas).
+-- Pone a prueba otro tipo de nivel: salas de tamaños muy diferentes que se recorren en cualquier dirección, losas que abren rejas
+-- unos segundos, suelos falsos, pocas peleas y cosas escondidas, y un sitio para cada movimiento. No hay flecha de objetivo.
+-- Todo lo propio (dibujo en gris, faroles, frascos, autómata) está en capL.lua.
 --
--- Plano (cinco columnas A..E de 1100 de ancho; plantas 4..1 de arriba abajo; suelo de cada planta en FY):
---   4: A4 = B4 (losa) = C4 (cuchillas, suelo falso) |reja de losa| D4 (losa de vuelta) |reja, palanca en E1| E4 (capitán y palanca de la salida)
---   3: A3 (INICIO) |reja de la salida| B3 (PUERTA) |muro| C3 (cuarto secreto: frasco) |reja, palanca dentro| D3 = E3
---   2: A2 = B2 (guardia) = C2 (puente de tablas sueltas sobre el foso) = D2 (saeteras) = E2 (alabardero)
---   1: el sótano, de punta a punta: púas, saeteras, cuchillas, el otro frasco y, al fondo (E1), la palanca que abre E4
--- Huecos entre plantas: A4-A3, D4-D3, C4->C3 (suelo falso), A3-A2, E3-E2, A2-A1, E2-E1 y el foso de C2 -> C1.
+-- El nivel se «excava»: L.rooms son los huecos (salas, pozos, pasos) y los sólidos son todo lo demás, calculados al final.
+-- Para cambiar el plano basta con tocar los rectángulos {nombre, x0, y0, x1, y1} (el suelo de una sala es su y1).
 local L = {}
 L.theme = 'gris'
 L.story = 'capL'
 L.sala = true
 L.sub = 'prueba de nivel con salas, losas y secretos'
 L.heavy = true
-L.width = 5500
+L.soltura = true
+L.width = 9060
+L.height = 2200
 L.camMinX = 0
-L.killY = 1900
-L.camMinY = -60
-L.camMaxY = 790
+L.killY = 2600
+L.camMinY = 0
+L.camMaxY = 1480
 L.camFeet = 470
-L.indoor = {{-400, 6000}}
-local CW = 1100
-local FY = {1400, 1060, 720, 380}
-L.FY, L.CW = FY, CW
-local S = {}
-local function add(x, y, w, h, o) local s = {x=x, y=y, w=w, h=h, kind='none', gris=true}; for k, v in pairs(o or {}) do s[k] = v end; S[#S+1] = s; return s end
--- forjado de la planta f, con sus huecos {x0, x1}
-local function slab(f, holes)
-  local x = 0
-  for _, h in ipairs(holes) do add(x, FY[f], h[1] - x, 40); x = h[2] end
-  add(x, FY[f], L.width - x, 40)
-end
--- entre dos salas: 'vano' (dintel y paso libre), 'muro', o una reja (tabla con lever/timed)
-local function between(f, c, what)
-  local x, top = (c - 1)*CW - 30, FY[f] - 300
-  if what == 'muro' then add(x, top, 60, 300)
-  else
-    add(x, top, 60, 180)
-    if type(what) == 'table' then what.x, what.y, what.w, what.h, what.kind = x + 10, FY[f] - 120, 40, 120, 'gate'; S[#S+1] = what end
-  end
-end
+L.waveDrop = 150
+L.indoor = {{-400, 9600}}
 
-add(-300, -400, 300, 2600); add(L.width, -400, 300, 2600)           -- muros de fuera
-add(0, -400, L.width, 480)                                            -- techo de la planta 4 (hasta y=80)
-add(0, FY[1], L.width, 500)                                           -- suelo del sótano
-slab(4, {{120, 280}, {2700, 2860}, {3600, 3760}})
-slab(3, {{800, 960}, {5200, 5360}})
-slab(2, {{100, 260}, {2500, 2980}, {4480, 4640}})
--- planta 4
-between(4, 2, 'vano'); between(4, 3, 'vano'); between(4, 4, {lever='losa1', timed=true, name='g_losa'}); between(4, 5, {lever='e4', name='g_e4'})
--- planta 3
-between(3, 2, {lever='salida', name='g_salida'}); between(3, 3, 'muro'); between(3, 4, {lever='c3', name='g_c3'}); between(3, 5, 'vano')
--- plantas 2 y 1
-for c = 2, 5 do between(2, c, 'vano'); between(1, c, 'vano') end
--- suelo falso de C4 y tablas sueltas sobre el foso de C2
-S[#S+1] = {x=2700, y=FY[4], w=160, h=16, kind='crumble', oneway=true, crumble=true, name='falso'}
-for i = 0, 2 do S[#S+1] = {x=2500 + i*160, y=FY[2], w=160, h=16, kind='crumble', oneway=true, crumble=true, name='tabla'..i} end
-L.solids = S
+L.rooms = {
+  {'Inicio', 300, 1000, 1100, 1300},
+  {'', 1100, 1180, 1160, 1300},                       -- reja de la salida
+  {'La puerta', 1160, 1060, 1700, 1300},
+  {'El patinillo', 300, 520, 490, 1000},              -- se trepa entre los dos muros
+  {'La galería', 300, 240, 3000, 520},
+  {'', 3000, 400, 3060, 520},                         -- reja de losa
+  {'', 1500, 520, 1660, 700},                         -- bajo el suelo falso
+  {'El cuarto secreto', 1300, 700, 1900, 960},
+  {'', 1900, 840, 1960, 960},                         -- reja del cuarto secreto
+  {'El pozo', 1960, 620, 2900, 1700},
+  {'', 900, 1300, 1060, 1400},                        -- hueco del suelo del inicio
+  {'El corredor bajo', 500, 1400, 1960, 1700},
+  {'La antesala', 3060, 240, 3700, 520},
+  {'', 3300, 520, 3460, 700},
+  {'El cuarto del paso', 3060, 700, 3640, 960},
+  {'', 2900, 840, 3060, 960},
+  {'La gran sala', 3700, 100, 5600, 900},
+  {'', 5600, 400, 5660, 520},                         -- reja del capitán
+  {'La sala del capitán', 5660, 240, 6500, 520},
+  {'', 5600, 780, 5660, 900},
+  {'La sala de guardia', 5660, 640, 6500, 900},
+  {'', 5700, 900, 5860, 1000},
+  {'La torre', 5660, 1000, 6500, 1700},
+  {'', 4540, 900, 4700, 1000},
+  {'La cornisa', 3200, 1000, 4700, 1300},
+  {'', 2900, 1180, 3200, 1300},
+  {'El foso', 2900, 1400, 5660, 1700},
+  {'', 3300, 1700, 4240, 1800}, {'', 4500, 1700, 5100, 1800}, {'', 5750, 1700, 5910, 1800},
+  {'El sótano', 2600, 1800, 6500, 2060},
+  {'', 6500, 1940, 6560, 2060},
+  {'La cisterna', 6560, 1700, 7900, 2060},
+  {'El aljibe', 7900, 1000, 9000, 2060},
+  {'', 8810, 900, 9000, 1000},                        -- por aquí se sale trepando al desván
+  {'El desván', 6560, 560, 9000, 900},
+  {'', 6500, 780, 6560, 900},
+}
+local function gate(x, feet, t) t.x, t.y, t.w, t.h, t.kind = x, feet - 120, 40, 120, 'gate'; return t end
+local function ledge(x0, x1, y, name) return {x=x0, y=y, w=x1 - x0, h=16, kind='none', gris=true, oneway=true, name=name} end
+-- lo que se añade a lo excavado: rejas, repisas (oneway), pilares, viga y tablas sueltas
+L.extra = {
+  gate(1110, 1300, {lever='salida', name='g_salida'}),
+  gate(3010, 520, {lever='losa1', timed=true, name='g_losa'}),
+  gate(1910, 960, {lever='sec', name='g_sec'}),
+  gate(5610, 520, {lever='e', name='g_cap'}),
+  gate(6510, 900, {lever='atajo', name='g_atajo'}),                                   -- solo se abre desde el desván: un atajo de vuelta
+  {x=1500, y=520, w=160, h=16, kind='crumble', oneway=true, crumble=true, name='falso'},
+  ledge(900, 1060, 1540, 'paso'),                                                     -- para volver a subir al inicio
+  -- el pozo: dos balcones, un palo entre ellos y repisas para subir desde el fondo
+  ledge(1960, 2170, 960, 'balcon1'), ledge(2690, 2900, 960, 'balcon2'), ledge(2730, 2900, 1300, 'balcon3'),
+  ledge(2200, 2370, 1552), ledge(1980, 2150, 1404), ledge(2200, 2370, 1256), ledge(2400, 2570, 1108),
+  ledge(3300, 3460, 800, 'escalon'),                                                  -- el cuarto del paso: para alcanzar el hueco
+  -- la gran sala: balcón de la tirolina, repisas para volver a él y balcón del capitán
+  ledge(3700, 3980, 520, 'balconT'), ledge(3720, 3880, 773), ledge(3720, 3880, 646), ledge(5320, 5600, 520, 'balconC'),
+  -- la torre: balcón bajo el hueco, pilar (entre él y el muro se trepa) 
+  ledge(5660, 6000, 1240, 'balconG'),
+  {x=6250, y=1240, w=60, h=340, kind='none', gris=true, name='pilar'},
+  -- la cisterna: dos poyos y, entre ellos, tablas que se hunden sobre las púas
+  {x=6720, y=1960, w=80, h=100, kind='none', gris=true, name='poyo'}, {x=7700, y=1960, w=80, h=100, kind='none', gris=true, name='poyo'},
+  -- el aljibe: repisas en zigzag, dos balcones con un palo en medio y un pilar que cuelga del techo (entre él y el muro se trepa)
+  ledge(8140, 8310, 1912), ledge(7920, 8090, 1764), ledge(8140, 8310, 1616), ledge(7920, 8090, 1468),
+  ledge(7900, 8070, 1320, 'balconA1'), ledge(8590, 9000, 1320, 'balconA2'),
+  {x=8750, y=1000, w=60, h=200, kind='none', gris=true, name='pilar'},
+  -- el foso: viga sobre el segundo hueco
+  {x=4500, y=1700, w=600, h=14, kind='none', gris=true, beam=true, oneway=true, name='viga'},
+}
+for i = 0, 8 do L.extra[#L.extra+1] = {x=6800 + i*100, y=1960, w=100, h=16, kind='crumble', oneway=true, crumble=true} end
+L.bars = {{x=2460, y=710, rigid=true}, {x=3590, y=1450, rigid=true, piece='iron'}, {x=3920, y=1450, rigid=true, piece='iron'}, {x=8360, y=1070, rigid=true}}
+L.cornisas = {{3470, 4230, 1110, stone=true}}
+L.tiros = {{3992, 442, 4500, 700, b0=520, b1=900}}
+L.toldos = {{x=5080, y=860, w=200}}
+L.tapices = {{x=6030, y=1160, w=150, h=540}}
 
--- losas: abren la reja de C4|D4 unos segundos. La de D4 es para la vuelta
-L.plates = {{x=1240, y=FY[4], w=70, id='losa1', time=7.5}, {x=3400, y=FY[4], w=70, id='losa1', time=7.5}}
--- palancas (de un tajo): la de la salida, al fondo de E4; la del cuarto secreto, dentro; y la que abre E4, al fondo del sótano
-L.levers = {{x=5400, y=FY[4]-50, id='salida'}, {x=3190, y=FY[3]-50, id='c3'}, {x=5400, y=FY[1]-50, id='e4'}}
+L.plates = {{x=700, y=520, w=70, id='losa1', time=9.5}, {x=3125, y=520, w=70, id='losa1', time=9.5}}
+L.levers = {{x=6400, y=470, id='salida'}, {x=1840, y=910, id='sec'}, {x=8560, y=850, id='e'}, {x=6700, y=850, id='atajo'}}
 L.hazards = {
-  {x=1700, y=FY[4]-24, w=130, h=24},                                  -- B4, en plena carrera
-  {x=3900, y=FY[2]-24, w=130, h=24},                                  -- D2
-  {x=1400, y=FY[1]-24, w=130, h=24}, {x=1900, y=FY[1]-24, w=130, h=24},   -- sótano: a los lados del frasco
-  {x=3400, y=FY[1]-24, w=130, h=24},
+  {x=1100, y=496, w=130, h=24},                                       -- la galería
+  {x=3500, y=1276, w=700, h=24},                                      -- bajo la cornisa
+  {x=2850, y=2036, w=130, h=24}, {x=4700, y=2036, w=130, h=24},       -- el sótano
+  {x=6800, y=2036, w=900, h=24},                                      -- la cisterna
+  {x=7420, y=876, w=130, h=24},                                       -- el desván
 }
 L.traps = {
-  {kind='pendulum', x=2450, y=FY[4]-230, len=200, T=3.0},
-  {kind='pendulum', x=3060, y=FY[4]-230, len=200, T=3.0, ph=0.5},
-  {kind='pendulum', x=3900, y=FY[3]-230, len=200, T=2.8},
-  {kind='pendulum', x=4100, y=FY[1]-230, len=200, T=2.8, ph=0.3},
-  {kind='darts', x=4370, y=FY[2]-42, dir=-1, T=2.6},
-  {kind='darts', x=40, y=FY[1]-42, dir=1, T=3.0},
+  {kind='pendulum', x=1950, y=290, len=200, T=3.0},
+  {kind='pendulum', x=2500, y=290, len=200, T=3.0, ph=0.5},
+  {kind='pendulum', x=3150, y=1830, len=200, T=2.8},
+  {kind='pendulum', x=4300, y=1830, len=200, T=2.8, ph=0.4},
+  {kind='pendulum', x=7050, y=670, len=200, T=2.6},
+  {kind='pendulum', x=7800, y=670, len=200, T=3.2, ph=0.3},
+  {kind='darts', x=540, y=1658, dir=1, T=2.8},
+  {kind='darts', x=4670, y=1258, dir=-1, T=2.6},
 }
 L.enemies = {
-  {x=1700, y=FY[2], kind='guard', minX=1160, maxX=2140, tag='guardia'},
-  {x=4900, y=FY[2], kind='halberd', minX=4700, maxX=5180, tag='alabardero'},
-  {x=5000, y=FY[4], kind='guard', sc=1.15, minX=4470, maxX=5330, tag='capitán'},
+  {x=1500, y=1700, kind='guard', minX=1150, maxX=1900, tag='guardia'},
+  {x=4800, y=900, kind='halberd', minX=4760, maxX=5040, tag='alabardero'},
+  {x=5400, y=2060, kind='guard', minX=5150, maxX=6150, tag='guardia'},
+  {x=8150, y=900, kind='guard', minX=7950, maxX=8450, tag='guardia'},
+  {x=6000, y=520, kind='guard', sc=1.15, minX=5700, maxX=6330, tag='capitán'},
 }
--- faroles (los lleva capL.lua: valen en cualquier orden) y frascos de vida
-L.faroles = {{x=420, y=FY[3]}, {x=700, y=FY[4]}, {x=3560, y=FY[2]}, {x=4250, y=FY[3]}, {x=4150, y=FY[4]}, {x=900, y=FY[1]}}
-L.frascos = {{x=2420, y=FY[3]}, {x=1650, y=FY[1]}}
-L.checkpoints = {{x=420, y=FY[3], ride='-'}}                          -- el juego solo usa el primero; capL lo va moviendo
-L.start = {x=420, y=FY[3]}
-L.door = {x=1650, y=FY[3]}
+L.faroles = {{x=600, y=1300}, {x=3560, y=520}, {x=2600, y=1700}, {x=5500, y=900}, {x=6150, y=900}, {x=5300, y=1700}, {x=4000, y=2060}, {x=7850, y=2060}, {x=8650, y=900}}
+L.frascos = {{x=1400, y=960}, {x=3300, y=1300}, {x=2700, y=2060}}
+L.checkpoints = {{x=600, y=1300, ride='-'}}                           -- el juego solo usa el primero; capL lo va moviendo
+L.start = {x=600, y=1300}
+L.door = {x=1450, y=1300}
 L.props, L.back, L.hints = {}, {}, {}
 L.coins = {}
-local function row(x, y, n, dx) for i = 0, n-1 do L.coins[#L.coins+1] = {x=x+i*dx, y=y} end end
-row(1900, FY[4]-40, 4, 70); row(3500, FY[4]-40, 2, 190); row(4500, FY[4]-40, 3, 80)
-row(2300, FY[3]-40, 6, 70); row(3500, FY[3]-40, 3, 80); row(4600, FY[3]-40, 4, 80)
-row(300, FY[2]-40, 4, 80); row(2540, FY[2]-60, 3, 160); row(3300, FY[2]-40, 3, 80)
-row(500, FY[1]-40, 4, 80); row(1560, FY[1]-40, 3, 90); row(2300, FY[1]-40, 5, 90); row(4700, FY[1]-40, 5, 90)
+local function row(x, y, n, dx, dy) for i = 0, n-1 do L.coins[#L.coins+1] = {x=x+i*dx, y=y+i*(dy or 0)} end end
+row(395, 900, 4, 0, -90); row(1300, 480, 2, 80); row(2150, 480, 3, 90); row(1700, 920, 2, 70); row(2460, 640, 1, 0); row(2285, 1500, 1, 0); row(2065, 1350, 1, 0)
+row(1200, 1660, 3, 90); row(3200, 920, 2, 80); row(4100, 560, 3, 130, 66); row(5180, 700, 1, 0); row(5800, 480, 3, 90); row(5900, 860, 3, 90)
+row(3590, 1530, 2, 330); row(4600, 1650, 5, 100); row(3700, 1040, 3, 150); row(4480, 1260, 1, 0); row(6405, 1500, 3, 0, -110); row(6105, 1300, 3, 0, 130)
+row(6850, 1900, 9, 100); row(8225, 1860, 1, 0); row(8005, 1712, 1, 0); row(8225, 1564, 1, 0); row(8005, 1416, 1, 0); row(8360, 1010, 1, 0); row(8905, 1250, 3, 0, -100); row(7200, 860, 3, 90)
+row(3300, 2020, 4, 100); row(5000, 2020, 4, 90); row(6200, 2020, 2, 80)
+
+---------------------------------------------------------------- de los huecos a los sólidos
+do
+  local xs, ys, sx, sy = {0, L.width}, {0, L.height}, {}, {}
+  for _, r in ipairs(L.rooms) do xs[#xs+1] = r[2]; xs[#xs+1] = r[4]; ys[#ys+1] = r[3]; ys[#ys+1] = r[5] end
+  local function uniq(t) table.sort(t); local o = {}; for _, v in ipairs(t) do if o[#o] ~= v then o[#o+1] = v end end return o end
+  xs, ys = uniq(xs), uniq(ys)
+  local function empty(i, j)
+    local x, y = (xs[i] + xs[i+1])/2, (ys[j] + ys[j+1])/2
+    for _, r in ipairs(L.rooms) do if x > r[2] and x < r[4] and y > r[3] and y < r[5] then return true end end
+    return false
+  end
+  local S, open, lips = {}, {}, {}
+  for j = 1, #ys - 1 do
+    local i, runs = 1, {}
+    while i < #xs do
+      if empty(i, j) then i = i + 1
+      else
+        local i0 = i
+        while i < #xs and not empty(i, j) do i = i + 1 end
+        runs[#runs+1] = {xs[i0], xs[i]}
+      end
+    end
+    -- cada tramo macizo se une al de la franja de arriba si ocupa lo mismo
+    local now = {}
+    for _, r in ipairs(runs) do
+      local key = r[1]..':'..r[2]
+      local s = open[key]
+      if s then s.h = ys[j+1] - s.y else s = {x=r[1], y=ys[j], w=r[2] - r[1], h=ys[j+1] - ys[j], kind='none', gris=true}; S[#S+1] = s end
+      now[key] = s
+    end
+    open = now
+    -- bordes de suelo (para el filo claro): macizo con hueco encima
+    if j > 1 then for i = 1, #xs - 1 do if not empty(i, j) and empty(i, j-1) then lips[#lips+1] = {xs[i], xs[i+1], ys[j]} end end end
+  end
+  S[#S+1] = {x=-300, y=-200, w=300, h=L.height + 400, kind='none'}; S[#S+1] = {x=L.width, y=-200, w=300, h=L.height + 400, kind='none'}
+  for _, s in ipairs(L.extra) do S[#S+1] = s end
+  L.solids, L.lips = S, lips
+end
 return L
