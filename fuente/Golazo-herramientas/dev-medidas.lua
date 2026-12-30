@@ -208,6 +208,25 @@ return function(app, ctx)
       local function on() if waitGoal then return seen ~= nil end return fr > skip end
       local c = 0; while not on() and c < 4000 do love.update(); c = c + 1 end
       od()
+      local PO = os.getenv('POSE')
+      if PO then
+        -- captura solo cuando alguien hace una de esas poses (y unos fotogramas después) y apunta dónde está
+        POf = POf or loadstring('local p, m = ... return ' .. PO)
+        local hit
+        local function look() local m = ctx.getMatch(); for _, p in ipairs(m.all) do if not p.off and POf(p, m) then return p end end end
+        hit = look()
+        local c = 0
+        while not hit and not (POp and POt > 0) and c < 3000 do love.update(); c = c + 1; hit = look() end
+        if hit then POp, POt = hit, 8 end
+        if POp and POt > 0 and fr > skip then
+          POt = POt - 1; n = n + 1; local nn = n
+          local x, y = R.P(POp.x, POp.y, 0)
+          local f = io.open('/tmp/an/pose_' .. tag .. '.txt', 'a'); f:write(nn, ' ', math.floor(x), ' ', math.floor(y), ' ', POp.dr[2], ' ', fr, '\n'); f:close()
+          g.captureScreenshot(function(d) d:encode('png', tag .. ('%03d.png'):format(nn)) end)
+        end
+        if n >= max or fr > 30000 then love.event.quit() end
+        return
+      end
       if fr % each == 0 and on() then n = n + 1; local nn = n; g.captureScreenshot(function(d) d:encode('png', tag .. ('%03d.png'):format(nn)) end) end
       if n >= max then if fr % each == 2 then love.event.quit() end end
     end

@@ -158,8 +158,9 @@ def frameJoints(kind, ph=0.0):
         return pose({'L': (.2, .15), 'R': (-.25, .2)}, None, lean=-.14, pelz=.94,
                     armsAbs={'L': (v(-.04, -.05, .27), v(.05, -.1, .2)), 'R': (v(.04, -.05, .27), v(-.05, -.1, .2))})
     if kind == 'slide':
-        J = pose({'R': (.35, .0), 'L': (1.0, 1.5)}, {'L': (-.9, .5, .5), 'R': (-.7, .4, .6)}, lean=.25)
-        return tilt(J, lambda p: rotx(p, 1.2), .2)
+        # sentado sobre la cadera: una pierna estirada al balón, la otra recogida, tronco medio incorporado y un brazo de apoyo
+        J = pose({'R': (.75, .0), 'L': (1.25, 1.7)}, {'L': (-1.3, .3, .6), 'R': (-.5, .6, .8)}, lean=.55, twist=-.25)
+        return tilt(J, lambda p: roty(rotx(p, 1.25), .18), .24)
     if kind == 'down':
         J = pose({'L': (.1, .3), 'R': (-.15, .1)}, {'L': (2.4, .6, .5), 'R': (2.0, .9, .6)})
         return tilt(J, lambda p: rotx(p, -1.5), .15)
@@ -213,13 +214,41 @@ def frameJoints(kind, ph=0.0):
     if kind == 'ask':        # pide el balón con el brazo en alto
         return pose({'L': (.3, .3), 'R': (-.25, .5)}, None, lean=.08, pelz=.94, stance=.09,
                     armsAbs={'L': (v(-.05, .1, -.24), v(0, .16, -.08)), 'R': (v(.1, .04, .27), v(.03, .03, .27))})
+    # ---- 3.19: fotogramas intermedios para que los gestos tengan principio y final
+    if kind == 'follow':     # final del chut: la pierna sube cruzada, el cuerpo se va atrás y el brazo contrario adelante
+        J = pose({'R': (1.5, .3), 'L': (-.35, .15)}, {'L': (.9, .5, .45), 'R': (-.8, .4, .7)}, lean=-.2, twist=-.6, pelz=.99)
+        return tilt(J, lambda p: roty(p, -.12), 1.02)
+    if kind == 'lunge':      # arranque de la entrada: se deja caer con una pierna por delante
+        J = pose({'R': (.95, .1), 'L': (.35, 1.25)}, {'L': (-.5, .5, .75), 'R': (-.9, .4, .7)}, lean=.05)
+        return tilt(J, lambda p: rotx(p, .62), .5)
+    if kind == 'divestart':  # el portero se impulsa de lado: piernas flexionadas y brazos buscando el balón
+        J = pose({'L': (.35, .9), 'R': (-.1, .35)}, None, pelz=.8,
+                 armsAbs={'L': (v(-.1, .1, .2), v(.02, .08, .24)), 'R': (v(.18, .1, .16), v(.08, .08, .24))})
+        return tilt(J, lambda p: roty(p, .7), .82)
+    if kind == 'diveland':   # cae de costado y se queda tendido con los brazos estirados
+        J = pose({'L': (.55, .9), 'R': (.1, .35)}, None,
+                 armsAbs={'L': (v(-.05, .1, .26), v(.02, .08, .24)), 'R': (v(.1, .14, .24), v(.03, .1, .22))})
+        return tilt(J, lambda p: roty(p, 1.52), .22)
+    if kind == 'throwrel':   # saque de banda, soltando: brazos adelante y el cuerpo vencido
+        return pose({'L': (.45, .2), 'R': (-.4, .45)}, None, lean=.34, pelz=.92,
+                    armsAbs={'L': (v(-.06, .2, .16), v(.02, .22, .04)), 'R': (v(.06, .2, .16), v(-.02, .22, .04))})
+    if kind == 'cut':        # recorte: muy bajo, apoyado en la pierna de fuera y el cuerpo ya girado hacia el otro lado
+        J = pose({'L': (.6, .8), 'R': (-.45, .55)}, {'L': (-.4, .6, .85), 'R': (.5, .7, .75)}, lean=.2, twist=-.55, pelz=.83, stance=.16)
+        return tilt(J, lambda p: roty(p, .3), .83)
+    if kind == 'headstrike': # cabezazo: latigazo de cuello, brazos atrás y piernas recogidas
+        return pose({'L': (-.45, .9), 'R': (-.25, .7)}, {'L': (-.9, .3, .6), 'R': (-.9, .3, .6)}, lean=.36, pelz=1.0, stance=.09)
+    if kind == 'jockeyA':    # defensa perfilado, paso lateral abierto
+        return pose({'L': (.42, .7), 'R': (.2, .55)}, {'L': (.1, .8, .7), 'R': (.25, .8, .55)}, lean=.24, twist=.18, pelz=.82, stance=.3)
+    if kind == 'jockeyB':    # defensa perfilado, pies juntos entre paso y paso
+        return pose({'L': (.22, .5), 'R': (.36, .62)}, {'L': (.25, .8, .5), 'R': (.1, .8, .65)}, lean=.2, twist=-.12, pelz=.87, stance=.12)
     raise ValueError(kind)
 
 FRAMES = [('idle', 0)] + [('run', i/12*2*math.pi) for i in range(12)] + [('jog', i/8*2*math.pi) for i in range(8)] + \
          [('windup', 0), ('strike', 0), ('slide', 0), ('down', 0), ('dive', 0), ('celebrate', 0), ('throw', 0),
           ('ready', 0), ('jump', 0), ('pass', 0), ('rue', 0), ('trap', 0), ('kneel', 0), ('hold', 0), ('shield', 0), ('poke', 0), ('punch', 0), ('tussle', 0), ('card', 0),
           ('volley', 0), ('bicycle', 0), ('divehead', 0), ('divehigh', 0), ('smother', 0), ('catch', 0), ('kneeslide', 0), ('plane', 0),
-          ('sad', 0), ('stepover', 0), ('tumble', 0), ('protest', 0), ('chest', 0), ('thigh', 0), ('ask', 0)]
+          ('sad', 0), ('stepover', 0), ('tumble', 0), ('protest', 0), ('chest', 0), ('thigh', 0), ('ask', 0),
+          ('follow', 0), ('lunge', 0), ('divestart', 0), ('diveland', 0), ('throwrel', 0), ('cut', 0), ('headstrike', 0), ('jockeyA', 0), ('jockeyB', 0)]
 
 def heading(J, ang):
     return {k: rotz(p, ang) for k, p in J.items()}
@@ -447,6 +476,9 @@ def dorsal(F):
     return cx, cy, ex[0], ex[1], ey[0], ey[1], float(F['fwd'] @ DIR)
 
 WRAP = 32
+# SOLO=57,60 dibuja solo esas poses; DIRS=0,1 solo esas direcciones (para repartir el trabajo en varios procesos)
+SOLO = set(int(x) for x in os.environ.get('SOLO', '').split(',') if x)
+DIRS = set(int(x) for x in os.environ.get('DIRS', '').split(',') if x)
 def players(OUT, only_extras=False, start=0):
     nF = len(FRAMES)
     sheets = {}
@@ -462,7 +494,7 @@ def players(OUT, only_extras=False, start=0):
         for fi, (kind, ph) in enumerate(FRAMES):
             J = heading(frameJoints(kind, ph), -di*2*math.pi/NDIR)
             P, F = build(J)
-            if fi < start:
+            if fi < start or (SOLO and fi not in SOLO) or (DIRS and di not in DIRS):
                 meta.setdefault(di, []).append(dorsal(F)); continue
             geo = render(P, F, full=not only_extras)
             for name, (sh, a) in extras(P, F, geo).items(): put(name, di, fi, sh, a)
@@ -481,15 +513,17 @@ def players(OUT, only_extras=False, start=0):
                     put('shirt', di, fi, np.where(tot > 0, (s1*a1 + s2*a2)/np.maximum(tot, 1e-6), np.maximum(s1, s2)), tot)
                 put('shirt2_' + pat, di, fi, *L['shirt2'])
         print('dir', di, flush=True)
-    if start > 0:
+    if start > 0 or SOLO or DIRS:
         # solo las poses nuevas: se pegan sobre las hojas que ya había (misma anchura; la hoja crece hacia abajo por bloques)
         for i, (a, b) in enumerate(list(PACK) + list(PACK2)):
             old = np.asarray(Image.open(os.path.join(OUT, 'jug%d.png' % i)).convert('RGBA'))
             for k, name in enumerate((a, b)):
                 keep = np.zeros(sheets[name].shape[:2], dtype=bool)
-                for fi in range(start):
-                    r0, c0 = NDIR*(fi//WRAP), fi % WRAP
-                    keep[r0*CELL:(r0 + NDIR)*CELL, c0*CELL:(c0 + 1)*CELL] = True
+                for fi in range(nF):
+                    for di in range(NDIR):
+                        if fi < start or (SOLO and fi not in SOLO) or (DIRS and di not in DIRS):
+                            r0, c0 = di + NDIR*(fi//WRAP), fi % WRAP
+                            keep[r0*CELL:(r0 + 1)*CELL, c0*CELL:(c0 + 1)*CELL] = True
                 hh, ww = min(old.shape[0], keep.shape[0]), min(old.shape[1], keep.shape[1])
                 sub = sheets[name][:hh, :ww]
                 sub[keep[:hh, :ww]] = old[:hh, :ww, k*2:k*2 + 2][keep[:hh, :ww]]

@@ -378,7 +378,7 @@ local function kick(m, p, vx, vy, vz, human)
   end
   if (vz or 0) > 0 then b.z = max(b.z, .05) end
   p.kcd = .28
-  p.kickA = .24
+  p.kickA = .34          -- solo para el dibujo: golpe y final del gesto
   b.kickT = m.t
   b.lastTeam, b.lastP = p.team, p
   clearPass(m)
@@ -432,7 +432,7 @@ local function passTo(m, p, q, lob, human, err)
   end
   tm.passTo, tm.passT = q, 0
   if tm.human then tm.ctrl = q end
-  if not lob then p.passA = .24 end
+  if not lob then p.passA, p.kickA = .24, .24 end
   if human and not p.gk and p.role ~= 'cb' then
     -- pared: el que da el pase arranca hacia delante para la devolución
     local rx = clamp(p.x*tm.dir + 13, -HL + 10, HL - 8)*tm.dir
@@ -725,7 +725,7 @@ local function throughTo(m, p, q, dx, dy, human)
   kick(m, p, ux*v, uy*v, 0, human)
   tm.passTo, tm.passT = q, 0
   q.run = {kind='behind', x=tx, y=ty, t=2.6}
-  p.passA = .24
+  p.passA, p.kickA = .24, .24
   if tm.human then tm.ctrl = q end
   ev(m, 'pass', tm.id)
 end

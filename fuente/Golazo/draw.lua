@@ -45,7 +45,7 @@ local okD, DORSAL = pcall(require, 'sprites.dorsal')
 local numT = love.math.newTransform()
 local shader
 local quads = {}          -- quads[dir][frame]
-local CELL, NF, ND = 128, 55, 8
+local CELL, NF, ND = 128, 64, 8
 local PXM = 48
 local ANCX, ANCY = 64, 64 + .22*PXM
 local F_IDLE, F_RUN, F_JOG, F_WINDUP, F_STRIKE, F_SLIDE, F_DOWN, F_DIVE, F_CELEB, F_THROW, F_READY, F_JUMP = 0, 1, 13, 21, 22, 23, 24, 25, 26, 27, 28, 29
@@ -440,11 +440,20 @@ local function poseOf(m, p)
   local frame, flip, lift = F_IDLE, false, 0
   local b = m.ball
   local sp2 = p.vx*p.vx + p.vy*p.vy
-  if p.slide > 0 then frame = F_SLIDE
+  -- los gestos van en varios tiempos: arranque, golpe y final (3.19)
+  if p.slide > 0 then
+    p.aSl = p.aSl or p.slide                                   -- lo que dura esta entrada
+    frame = (p.aSl - p.slide < .07) and 56 or F_SLIDE          -- se deja caer y luego resbala
+    p.aFrom = 'slide'
   elseif p.dive > 0 then
-    frame = p.diveKind == 'high' and 43 or F_DIVE
+    local t = .55 - p.dive
+    if t < .09 then frame = 57                                 -- impulso
+    elseif p.dive < .1 and p.diveKind ~= 'high' then frame = 58   -- cae de costado
+    else frame = p.diveKind == 'high' and 43 or F_DIVE end
     if p.team.dir > 0 then d = 0; flip = p.vy < 0 else d = 4; flip = p.vy > 0 end
-    lift = sin(min(1, (.55 - p.dive)/.55)*math.pi)*(p.diveKind == 'high' and .75 or .5)*S*KZ
+    p.aD, p.aFl = d, flip
+    lift = sin(min(1, t/.55)*math.pi)*(p.diveKind == 'high' and .75 or .5)*S*KZ
+    p.aFrom = 'dive'
   elseif (p.bikeA or 0) > 0 then
     frame = 41; lift = sin(min(1, (.6 - p.bikeA)/.6)*math.pi)*.55*S*KZ
   elseif (p.planchaA or 0) > 0 then
@@ -452,24 +461,39 @@ local function poseOf(m, p)
   elseif (p.volleyA or 0) > 0 then
     frame = 40; lift = sin(min(1, (.4 - p.volleyA)/.4)*math.pi)*.25*S*KZ
   elseif (p.smotherA or 0) > 0 then frame = 44
-  elseif p.down > 0 then frame = (p.tumbleA or 0) > 0 and 50 or (p.down < .16 and 33 or F_DOWN)
+  elseif p.down > 0 then
+    p.aSl = nil
+    if (p.tumbleA or 0) > 0 then frame = 50
+    elseif p.aFrom == 'dive' then
+      -- tras la estirada sigue tendido de costado y luego se incorpora
+      if p.down > .2 then frame = 58; d, flip = p.aD or d, p.aFl else frame = 33 end
+    elseif p.aFrom == 'slide' then frame = p.down > .2 and F_SLIDE or 33
+    else frame = p.down < .16 and 33 or F_DOWN end
   elseif m.phase == 'goal' and p.celebK then
     frame = p.celebK == 'knees' and 46 or 47
     if p.celebK == 'plane' then lift = abs(sin(m.phaseT*11))*.12*S*KZ end
   elseif (p.catchA or 0) > 0 and b.owner == p then frame = 45
   elseif (p.protestT or 0) > 0 and m.phase == 'foul' and m.phaseT > .5 then frame = 51
   elseif (p.feintA or 0) > 0 and p.feintK and b.owner == p then
-    if p.feintK == 'step' then frame = 49
-    else d = (d + floor((.28 - p.feintA)/.28*8)) % 8; frame = F_JOG + 2 end
+    if p.feintK == 'step' then frame = p.feintA > .1 and 49 or 60
+    elseif p.feintK == 'spin' then d = (d + floor((.28 - p.feintA)/.28*8)) % 8; frame = F_JOG + 2
+    else frame = 60 end                                        -- recorte seco: se clava y sale hacia el otro lado
   elseif p.cardA then frame = 39
   elseif p.gk and (p.punchA or 0) > 0 then
     frame = 37
     lift = sin(min(1, (.32 - p.punchA)/.32)*math.pi)*.5*S*KZ
   elseif (p.pokeA or 0) > 0 then frame = 36
   elseif (p.headA or 0) > 0 then
-    frame = F_JUMP
+    frame = p.headA > .2 and F_JUMP or 61                      -- sube y da el latigazo
     lift = sin(min(1, (.4 - p.headA)/.4)*math.pi)*.55*S*KZ
-  elseif (p.kickA or 0) > 0 then frame = (p.passA or 0) > 0 and 30 or F_STRIKE
+  elseif (p.kickA or 0) > 0 and b.thrown and b.lastP == p then frame = 59      -- saque de banda: suelta el balón
+  elseif (p.kickA or 0) > 0 then
+    if (p.passA or 0) > 0 then frame = 30
+    elseif p.kickA > .2 then frame = F_STRIKE
+    else
+      frame = 55                                               -- final del chut: la pierna sigue arriba y da un saltito
+      lift = sin((.2 - p.kickA)/.2*math.pi)*.1*S*KZ
+    end
   elseif p.gk and b.owner == p and b.hold and not (m.rs and m.rs.kind == 'throw') and sp2 < 9 then frame = 34
   elseif (p.shield or 0) > 0 and b.owner == p then frame = 35
   elseif (p.trapA or 0) > 0 and b.owner == p and (sp2 < 30 or p.trapK) then frame = p.trapK == 'chest' and 52 or (p.trapK == 'thigh' and 53 or 32)
@@ -486,7 +510,23 @@ local function poseOf(m, p)
     local r = sqrt(sp2)/(p.base or 9)
     if p.sprint then if r < .5 then p.sprint = false end elseif r > .64 then p.sprint = true end
     local cyc = (p.anim*2.2/12) % 1
-    if p.sprint then frame = F_RUN + floor(cyc*12) % 12 else frame = F_JOG + floor(cyc*8) % 8 end
+    -- defensa perfilado: cerca del que lleva el balón y sin correr, pasos laterales mirándole
+    local jk = false
+    if not p.sprint and sp2 < (p.jd and 27 or 18) and m.phase == 'play' and not p.gk and not p.ref and b.owner and b.owner.team ~= p.team then
+      local bx, by = b.x - p.x, b.y - p.y
+      local bd2 = bx*bx + by*by
+      if bd2 < (p.jd and 72 or 46) and bd2 > .5 then
+        jk = true
+        local ba = atan2(by, bx)
+        local jd = p.jd or floor(ba/(math.pi/4) + .5) % 8
+        local df = (ba - jd*math.pi/4 + math.pi) % (2*math.pi) - math.pi
+        if abs(df) > math.pi/8*1.35 then jd = floor(ba/(math.pi/4) + .5) % 8 end
+        p.jd = jd; d = jd
+      end
+    end
+    if not jk then p.jd = nil end
+    if jk then frame = 62 + floor(cyc*4) % 2
+    elseif p.sprint then frame = F_RUN + floor(cyc*12) % 12 else frame = F_JOG + floor(cyc*8) % 8 end
     -- hombro con hombro: dos rivales corriendo pegados en la misma dirección se cargan
     if sp2 > 12 and m.phase == 'play' and not p.gk then
       for _, o in ipairs(p.team.opp.players) do
@@ -502,6 +542,7 @@ local function poseOf(m, p)
     local near = (b.x - p.x)^2 + (b.y - p.y)^2 < 18*18
     if m.phase == 'play' and not p.ref and (p.gk or (near and m.poss ~= p.team)) then frame = F_READY end
   end
+  if p.slide <= 0 and p.dive <= 0 and p.down <= 0 then p.aFrom, p.aSl = nil, nil end
   return d, frame, flip, lift
 end
 
