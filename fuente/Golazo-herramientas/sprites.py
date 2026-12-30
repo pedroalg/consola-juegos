@@ -241,6 +241,26 @@ def frameJoints(kind, ph=0.0):
         return pose({'L': (.42, .7), 'R': (.2, .55)}, {'L': (.1, .8, .7), 'R': (.25, .8, .55)}, lean=.24, twist=.18, pelz=.82, stance=.3)
     if kind == 'jockeyB':    # defensa perfilado, pies juntos entre paso y paso
         return pose({'L': (.22, .5), 'R': (.36, .62)}, {'L': (.25, .8, .5), 'R': (.1, .8, .65)}, lean=.2, twist=-.12, pelz=.87, stance=.12)
+    # ---- 3.21: más fotogramas para el portero
+    if kind == 'divemid':    # estirada a media altura: ya ladeado, empujando con la pierna de abajo
+        J = pose({'L': (.3, .55), 'R': (-.3, .15)}, None,
+                 armsAbs={'L': (v(-.08, .08, .26), v(0, .05, .25)), 'R': (v(.14, .08, .22), v(.05, .05, .25))})
+        return tilt(J, lambda p: roty(p, 1.05), .66)
+    if kind == 'divehighup': # despegue de la estirada alta: cuerpo aún vertical, los dos brazos arriba
+        J = pose({'L': (.25, .65), 'R': (-.2, .1)}, None,
+                 armsAbs={'L': (v(-.08, .04, .27), v(.02, .03, .25)), 'R': (v(.14, .05, .22), v(.06, .04, .24))})
+        return tilt(J, lambda p: roty(p, .45), .98)
+    if kind == 'getupside':  # se incorpora de lado, apoyado en un brazo
+        J = pose({'L': (1.15, 1.35), 'R': (.7, 1.25)}, None, lean=.25,
+                 armsAbs={'L': (v(-.12, .12, -.1), v(.02, .16, -.06)), 'R': (v(.16, .0, -.24), v(.04, .0, -.25))})
+        return tilt(J, lambda p: roty(p, .7), .44)
+    if kind == 'gkset':      # portero armado ante el tiro: muy flexionado, de puntillas y manos abiertas abajo
+        return pose({'L': (.45, .85), 'R': (.45, .85)}, None, lean=.32, pelz=.79, stance=.27,
+                    armsAbs={'L': (v(-.2, .08, -.14), v(-.08, .17, -.13)), 'R': (v(.2, .08, -.14), v(.08, .17, -.13))})
+    if kind == 'highcatch':  # atrapa por alto: salta con una rodilla arriba y las dos manos sobre la cabeza
+        return pose({'L': (-.1, .3), 'R': (.75, 1.0)}, None, lean=-.05, pelz=1.0, stance=.09,
+                    armsAbs={'L': (v(-.07, .06, .27), v(.04, .04, .25)), 'R': (v(.07, .06, .27), v(-.04, .04, .25))})
+    if kind.endswith('+'): return frameJoints(kind[:-1], ph)     # la misma pose, girada media dirección (ver players)
     raise ValueError(kind)
 
 FRAMES = [('idle', 0)] + [('run', i/12*2*math.pi) for i in range(12)] + [('jog', i/8*2*math.pi) for i in range(8)] + \
@@ -248,7 +268,10 @@ FRAMES = [('idle', 0)] + [('run', i/12*2*math.pi) for i in range(12)] + [('jog',
           ('ready', 0), ('jump', 0), ('pass', 0), ('rue', 0), ('trap', 0), ('kneel', 0), ('hold', 0), ('shield', 0), ('poke', 0), ('punch', 0), ('tussle', 0), ('card', 0),
           ('volley', 0), ('bicycle', 0), ('divehead', 0), ('divehigh', 0), ('smother', 0), ('catch', 0), ('kneeslide', 0), ('plane', 0),
           ('sad', 0), ('stepover', 0), ('tumble', 0), ('protest', 0), ('chest', 0), ('thigh', 0), ('ask', 0),
-          ('follow', 0), ('lunge', 0), ('divestart', 0), ('diveland', 0), ('throwrel', 0), ('cut', 0), ('headstrike', 0), ('jockeyA', 0), ('jockeyB', 0)]
+          ('follow', 0), ('lunge', 0), ('divestart', 0), ('diveland', 0), ('throwrel', 0), ('cut', 0), ('headstrike', 0), ('jockeyA', 0), ('jockeyB', 0)] + \
+         [('idle+', 0)] + [('run+', i/12*2*math.pi) for i in range(12)] + [('jog+', i/8*2*math.pi) for i in range(8)] + \
+         [('divemid', 0), ('divehighup', 0), ('getupside', 0), ('gkset', 0), ('highcatch', 0)]
+# 3.21: tercer bloque (64-95). 64-84 = parado, carrera y trote girados 22,5 grados: con ellos el desplazamiento tiene 16 direcciones
 
 def heading(J, ang):
     return {k: rotz(p, ang) for k, p in J.items()}
@@ -284,9 +307,12 @@ def build(J):
     h = J['head']
     hf = np.cross(up, slat*.5 + lat*.5); hf /= np.linalg.norm(hf)
     hl = np.cross(hf, up)
-    ell(h, hl*.15, hf*.162, up*.168, 'skin', 2)
-    cap(h + hf*.13 - up*.02, h + hf*.155 - up*.04, .024, 'skin')
-    for sg in (-1, 1): cap(h + hl*.142*sg - up*.01, h + hl*.148*sg - up*.03, .028, 'skin')
+    # 3.21: cabeza un 6 % mayor y pelo con volumen (casquete que sobresale por arriba y por detrás, y flequillo)
+    ell(h, hl*.159, hf*.171, up*.177, 'skin', 2)
+    cap(h + hf*.138 - up*.02, h + hf*.164 - up*.04, .025, 'skin')
+    for sg in (-1, 1): cap(h + hl*.15*sg - up*.01, h + hl*.157*sg - up*.03, .029, 'skin')
+    ell(h + up*.036 - hf*.03, hl*.168, hf*.174, up*.17, 'hair', 0)
+    ell(h + up*.125 + hf*.085, hl*.118, hf*.075, up*.058, 'hair', 0)
     return P, dict(pelvis=pel, up=up, lat=lat, head=h, fwd=fwd, hf=hf)
 
 # ---------------------------------------------------------------- trazado de rayos
@@ -361,6 +387,11 @@ def render(P, F, full=True):
     ao = .72 + .28*np.clip(pos[..., 2]/1.7, 0, 1)
     shade = np.clip((.46 + .74*wrap*lit)*ao + rim, 0, 1)
     spec = np.clip(nrm @ HALF, 0, 1)**30*.5*lit
+    # mechones: vetas finas a lo largo de la cabeza sobre todo lo que sea pelo
+    hm = np.array([pr[-2] == 'hair' for pr in P] + [False])[pid]
+    rel = pos - F['head']
+    strand = 1 + .16*np.sin((rel @ np.cross(F['hf'], F['up']))*150 + np.sin((rel @ F['hf'])*40)*1.5)
+    shade = np.where(hm, np.clip(shade*strand, 0, 1), shade)
     # sombra proyectada en el suelo
     G = O + DIR*(O[..., 2:3]/-DIR[2])
     tg, _, pg = trace(P, G, LIGHT, normals=False)
@@ -427,7 +458,7 @@ def extras(P, F, geo):
     hl = np.cross(hf, up)
     O, tb = geo['O'], geo['t']
     out = {}
-    def addon(prims, keep=None, curl=False):
+    def addon(prims, keep=None, curl=False, strands=False):
         t, nrm, pid = trace(prims, O, DIR)
         vis = (pid >= 0) & (t < tb + 1e-4)
         pos = O + np.where(vis, t, 0)[..., None]*DIR
@@ -441,6 +472,9 @@ def extras(P, F, geo):
         if curl:
             rel = pos - h
             shade = np.clip(shade*(1 + .2*np.sin((rel @ hl)*95)*np.sin((rel @ up)*95 + (rel @ hf)*70)), 0, 1)
+        if strands:
+            rel = pos - h
+            shade = np.clip(shade*(1 + .17*np.sin((rel @ hl)*150 + np.sin((rel @ up)*45)*1.5)), 0, 1)
         c = down(vis.astype(float))
         sh = down(np.where(vis, shade, 0))
         sh = np.where(c > 0, sh/np.maximum(c, 1e-6), 0)
@@ -448,19 +482,25 @@ def extras(P, F, geo):
     def E(c, rl, rf, ru): return ('ell', c, np.stack([hl*rl, hf*rf, up*ru], axis=1), 'hair', 0)
     def C(a, b, r): return ('cap', a, b, r, 'hair', 0)
     face = lambda u, f, l: ~((f > .07) & (u < .075))
-    out['afro'] = addon([E(h + up*.055 - hf*.012, .215, .22, .2)], face, curl=True)
-    out['long'] = addon([E(h + up*.03 - hf*.02, .172, .182, .178), C(h - hf*.075 - up*.02, h - hf*.115 - up*.2, .125),
-                         C(h + hl*.1 - hf*.03 - up*.05, h + hl*.12 - hf*.06 - up*.2, .06), C(h - hl*.1 - hf*.03 - up*.05, h - hl*.12 - hf*.06 - up*.2, .06)],
-                        lambda u, f, l: ~((f > .05) & (u < .09)))
-    out['tail'] = addon([C(h - hf*.14 + up*.06, h - hf*.25 - up*.02, .055), C(h - hf*.25 - up*.02, h - hf*.27 - up*.17, .045)])
-    out['bun'] = addon([E(h - hf*.085 + up*.17, .082, .082, .075)])
+    out['afro'] = addon([E(h + up*.06 - hf*.015, .228, .232, .212)], lambda u, f, l: ~((f > .08) & (u < .08)), curl=True)
+    # melena: casco con raya, caída por la nuca hasta los hombros y mechones a los lados de la cara
+    out['long'] = addon([E(h + up*.035 - hf*.022, .183, .192, .188), C(h - hf*.085 - up*.02, h - hf*.13 - up*.23, .128),
+                         C(h + hl*.11 - hf*.03 - up*.04, h + hl*.135 - hf*.07 - up*.23, .062), C(h - hl*.11 - hf*.03 - up*.04, h - hl*.135 - hf*.07 - up*.23, .062),
+                         C(h - hf*.13 - up*.2, h - hf*.12 - up*.27, .1)],
+                        lambda u, f, l: ~((f > .06) & (u < .095)), strands=True)
+    # coleta: goma, arranque grueso y cola que cae afinándose
+    out['tail'] = addon([E(h - hf*.165 + up*.07, .05, .05, .05), C(h - hf*.17 + up*.07, h - hf*.27 - up*.0, .058),
+                         C(h - hf*.27 - up*.0, h - hf*.3 - up*.14, .05), C(h - hf*.3 - up*.14, h - hf*.29 - up*.24, .034)], strands=True)
+    # moño alto, con su base
+    out['bun'] = addon([E(h - hf*.09 + up*.19, .095, .095, .085), E(h - hf*.07 + up*.15, .11, .11, .05)], curl=True)
     # barba y cinta: zonas de la propia cabeza
     pos, pid = geo['pos'], geo['pid']
     kinds = np.array([pr[-1] for pr in P] + [0])
     rel = pos - h
     u, f = rel @ up, rel @ hf
     head = (kinds[pid] == 2) & geo['hit']
-    for name, mask in (('beard', head & (u < -.005) & (f > -.03) & ~((u > -.05) & (f > .11))), ('band', head & (np.abs(u - .062) < .024))):
+    hairp = np.array([pr[-2] == 'hair' for pr in P] + [False])[pid] & geo['hit']
+    for name, mask in (('beard', head & (u < -.005) & (f > -.03) & ~((u > -.05) & (f > .116))), ('band', (head | hairp) & (np.abs(u - .066) < .025))):
         c = down(mask.astype(float))
         sh = down(np.where(mask, geo['shade'], 0))
         sh = np.where(c > 0, sh/np.maximum(c, 1e-6), 0)
@@ -492,7 +532,7 @@ def players(OUT, only_extras=False, start=0):
     meta = {}
     for di in range(NDIR):
         for fi, (kind, ph) in enumerate(FRAMES):
-            J = heading(frameJoints(kind, ph), -di*2*math.pi/NDIR)
+            J = heading(frameJoints(kind, ph), -(di + (.5 if kind.endswith('+') else 0))*2*math.pi/NDIR)
             P, F = build(J)
             if fi < start or (SOLO and fi not in SOLO) or (DIRS and di not in DIRS):
                 meta.setdefault(di, []).append(dorsal(F)); continue

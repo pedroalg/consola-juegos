@@ -55,7 +55,7 @@ function N.pack(m, seq, flags, unit)
     else
       local dr = p.dr
       w2((p.x + 67)*60); w2((p.y + 67)*60)
-      w2(((dr and dr[1] or 0) % 8)*128 + (dr and dr[3] and 64 or 0) + min(63, dr and dr[2] or 0))
+      w2(((dr and dr[1] or 0) % 8)*256 + (dr and dr[3] and 128 or 0) + min(127, dr and dr[2] or 0))
       local face = floor((atan2(p.fy or 0, p.fx or 1) % (2*math.pi))/(2*math.pi)*64 + .5) % 64
       w2(face*100 + min(99, max(0, floor((dr and dr[4] or 0)/unit*120 + .5))))
       w1((p.off and 1 or 0) + (p.cardA == 'yellow' and 2 or (p.cardA and 4 or 0)) + ((p.slide or 0) > 0 and 8 or 0))
@@ -91,7 +91,7 @@ function N.unpack(s)
     local e = {}
     e.x = r2()/60 - 67; e.y = r2()/60 - 67
     local ps = r2()
-    e.d = floor(ps/128) % 8; e.flip = floor(ps/64) % 2 == 1; e.frame = ps % 64
+    e.d = floor(ps/256) % 8; e.flip = floor(ps/128) % 2 == 1; e.frame = ps % 128
     local fl = r2()
     e.face = floor(fl/100) % 64; e.lift = (fl % 100)/120
     e.fl = r1()

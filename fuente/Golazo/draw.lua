@@ -45,7 +45,7 @@ local okD, DORSAL = pcall(require, 'sprites.dorsal')
 local numT = love.math.newTransform()
 local shader
 local quads = {}          -- quads[dir][frame]
-local CELL, NF, ND = 128, 64, 8
+local CELL, NF, ND = 128, 96, 8
 local PXM = 48
 local ANCX, ANCY = 64, 64 + .22*PXM
 local F_IDLE, F_RUN, F_JOG, F_WINDUP, F_STRIKE, F_SLIDE, F_DOWN, F_DIVE, F_CELEB, F_THROW, F_READY, F_JUMP = 0, 1, 13, 21, 22, 23, 24, 25, 26, 27, 28, 29
@@ -447,9 +447,12 @@ local function poseOf(m, p)
     p.aFrom = 'slide'
   elseif p.dive > 0 then
     local t = .55 - p.dive
-    if t < .09 then frame = 57                                 -- impulso
-    elseif p.dive < .1 and p.diveKind ~= 'high' then frame = 58   -- cae de costado
-    else frame = p.diveKind == 'high' and 43 or F_DIVE end
+    local hi = p.diveKind == 'high'
+    if t < .08 then frame = 57                                 -- impulso
+    elseif t < .17 then frame = hi and 86 or 85                -- despega: a media altura o hacia arriba
+    elseif p.dive < .1 then frame = 58                         -- cae de costado
+    elseif hi and p.dive < .2 then frame = F_DIVE              -- de la estirada alta baja ya tendido
+    else frame = hi and 43 or F_DIVE end
     if p.team.dir > 0 then d = 0; flip = p.vy < 0 else d = 4; flip = p.vy > 0 end
     p.aD, p.aFl = d, flip
     lift = sin(min(1, t/.55)*math.pi)*(p.diveKind == 'high' and .75 or .5)*S*KZ
@@ -466,13 +469,19 @@ local function poseOf(m, p)
     if (p.tumbleA or 0) > 0 then frame = 50
     elseif p.aFrom == 'dive' then
       -- tras la estirada sigue tendido de costado y luego se incorpora
-      if p.down > .2 then frame = 58; d, flip = p.aD or d, p.aFl else frame = 33 end
+      if p.down > .27 then frame = 58; d, flip = p.aD or d, p.aFl
+      elseif p.down > .13 then frame = 33                      -- rodilla en tierra
+      else frame = 88 end                                      -- y se levanta agachado
     elseif p.aFrom == 'slide' then frame = p.down > .2 and F_SLIDE or 33
     else frame = p.down < .16 and 33 or F_DOWN end
   elseif m.phase == 'goal' and p.celebK then
     frame = p.celebK == 'knees' and 46 or 47
     if p.celebK == 'plane' then lift = abs(sin(m.phaseT*11))*.12*S*KZ end
-  elseif (p.catchA or 0) > 0 and b.owner == p then frame = 45
+  elseif (p.catchA or 0) > 0 and b.owner == p then
+    if p.catchHi then
+      frame = p.catchA > .2 and 90 or 34                       -- atrapa por alto y baja con el balón al pecho
+      lift = p.catchA > .2 and sin((.55 - p.catchA)/.35*math.pi)*.4*S*KZ or 0
+    else frame = 45 end
   elseif (p.protestT or 0) > 0 and m.phase == 'foul' and m.phaseT > .5 then frame = 51
   elseif (p.feintA or 0) > 0 and p.feintK and b.owner == p then
     if p.feintK == 'step' then frame = p.feintA > .1 and 49 or 60
@@ -512,10 +521,10 @@ local function poseOf(m, p)
     local cyc = (p.anim*2.2/12) % 1
     -- defensa perfilado: cerca del que lleva el balón y sin correr, pasos laterales mirándole
     local jk = false
-    if not p.sprint and sp2 < (p.jd and 27 or 18) and m.phase == 'play' and not p.gk and not p.ref and b.owner and b.owner.team ~= p.team then
+    if not p.sprint and sp2 < (p.jd and 27 or 18) and m.phase == 'play' and not p.ref and ((b.owner and b.owner.team ~= p.team) or (p.gk and b.owner ~= p)) then
       local bx, by = b.x - p.x, b.y - p.y
       local bd2 = bx*bx + by*by
-      if bd2 < (p.jd and 72 or 46) and bd2 > .5 then
+      if (bd2 < (p.jd and 72 or 46) or (p.gk and bd2 < 40*40)) and bd2 > .5 then
         jk = true
         local ba = atan2(by, bx)
         local jd = p.jd or floor(ba/(math.pi/4) + .5) % 8
@@ -540,9 +549,23 @@ local function poseOf(m, p)
   else
     -- parado: en guardia si el balón anda cerca (y siempre el portero); si no, de pie
     local near = (b.x - p.x)^2 + (b.y - p.y)^2 < 18*18
-    if m.phase == 'play' and not p.ref and (p.gk or (near and m.poss ~= p.team)) then frame = F_READY end
+    if m.phase == 'play' and not p.ref and (p.gk or (near and m.poss ~= p.team)) then
+      frame = F_READY
+      -- el portero se arma cuando el rival tiene el balón a tiro
+      if p.gk and b.owner and b.owner.team ~= p.team and (b.x - p.x)^2 + (b.y - p.y)^2 < 26*26 then frame = 89 end
+    end
   end
   if p.slide <= 0 and p.dive <= 0 and p.down <= 0 then p.aFrom, p.aSl = nil, nil end
+  if frame <= 20 and d == p.dd then
+    -- parado, carrera y trote tienen también las medias direcciones (poses 64-84): el giro va en 16 pasos
+    local q = math.pi/8
+    local d16 = p.d16 or floor(a/q + .5) % 16
+    local df = (a - d16*q + math.pi) % (2*math.pi) - math.pi
+    if abs(df) > q/2*1.3 then d16 = floor(a/q + .5) % 16 end
+    p.d16 = d16
+    d = floor(d16/2)
+    if d16 % 2 == 1 then frame = frame + 64 end
+  else p.d16 = nil end
   return d, frame, flip, lift
 end
 

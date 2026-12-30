@@ -62,3 +62,12 @@ Para publicar: `cd fuente/Golazo && zip -9 -r -X ../../juegos/Golazo.love . -x '
 Poses nuevas (55 a 63; la hoja queda llena, 64): 55 final del chut, 56 arranque de la entrada, 57 impulso de la estirada, 58 caída de costado, 59 saque de banda soltando, 60 recorte, 61 cabezazo, 62 y 63 defensa perfilado. La 23 (entrada) se rehízo sentada sobre la cadera. `poseOf` (draw.lua) las encadena: chut = golpe y final con saltito (`kickA` dura .34, solo dibujo); entrada = arranque, resbalón, sigue sentado y rodilla en tierra; estirada = impulso, vuelo, caída de costado, tendido y se incorpora; cabezazo = salto y latigazo; quien defiende cerca del que lleva el balón va perfilado mirándole.
 
 `SOLO=23,57 DIRS=0,1 python3 sprites.py <dir> desde 0` dibuja solo esas poses y direcciones; con cuatro procesos (dos direcciones cada uno) y pegando las filas, nueve poses salen en menos de un minuto. `dev-medidas.lua`: `GZ=peli POSE="p.slide>0"` captura solo los fotogramas en que algún jugador cumple la condición y apunta su posición en pantalla para recortar tiras.
+
+## 3.21: peinados, 16 direcciones, portero y césped
+
+- Cabeza un 6 % mayor y pelo con volumen (casquete y flequillo como piezas de material `hair`, con vetas de mechones). Melena, coleta, moño y rizado rehechos a esa medida.
+- Tercer bloque de poses (64-95): la hoja pasa a 4096x3072, unos 503 MB de texturas entre las diez hojas (antes 335). Si algún aparato va justo de memoria, es lo primero que mirar.
+- 64-84 son parado, carrera y trote girados 22,5 grados (`'idle+'`, `'run+'`, `'jog+'`): `poseOf` elige entre 16 direcciones para esas poses (`p.d16`). El resto de gestos sigue en 8.
+- Portero: 85 estirada a media altura, 86 despegue de la alta, 88 se levanta agachado, 89 armado ante el tiro, 90 atrapa por alto (`p.catchHi`). Se mueve con pasos laterales (62-63) mirando al balón, y al encajar un gol termina la estirada y se queda en el suelo. Quedan libres 87 y 91-95.
+- En red la pose viaja con 7 bits (antes 6): las dos consolas tienen que tener la 3.21.
+- `cesped.py` hace la baldosa de césped por código, sin juntas (ruido periódico). `sprites_par.sh todo` (en /mnt/project-files/golazo/analisis/) dibuja todo con un proceso por dirección en unos 5 minutos.

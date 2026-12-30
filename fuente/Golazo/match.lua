@@ -1780,6 +1780,7 @@ local function contacts(m, dt)
       ev(m, 'save', tm.id); m.shake = .15
       return
     end
+    local catchZ = b.z
     b.owner, b.hold, b.vx, b.vy, b.vz, b.z, b.after = p, true, 0, 0, 0, 0, nil
     p.holdT, p.decide = 0, .3
     if b.lastP and b.lastP.team ~= tm and b.shotT and m.t - b.shotT < 2.5 then b.lastP.rueT = 1.5 end
@@ -1787,7 +1788,7 @@ local function contacts(m, dt)
     m.poss = tm
     clearPass(m)
     ev(m, 'catch', tm.id)
-    if p.dive <= 0 then p.catchA = .55 end                  -- blocaje abrazando el balón
+    if p.dive <= 0 then p.catchA = .55; p.catchHi = catchZ > .75 end                  -- blocaje abrazando el balón
     if tm.human then tm.ctrl = tm.players[10] end
     return
   end
@@ -2014,7 +2015,8 @@ function M.update(m, dt, inputs)
         -- piña: todos a por el goleador
         moveTo(p, cx + cos(p.idx*1.9)*1.5, cy + sin(p.idx*1.9)*1.5, cb and 1 or .8, .8)
       else p.tvx, p.tvy = 0, 0 end
-      p.stun, p.slide, p.dive = 0, 0, 0
+      p.stun, p.slide = 0, 0
+      if not p.gk then p.dive = 0 end       -- el portero batido termina su estirada y se queda en el suelo
     end
     updatePlayers(m, dt)
     if m.phaseT > 2.8 then

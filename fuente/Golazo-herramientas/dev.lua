@@ -196,7 +196,7 @@ return function(app, ctx)
       local kit = Teams[16].home
       for row, d in ipairs{0, 1, 2, 4} do
         if os.getenv('JOG') then
-          for i, f in ipairs(os.getenv("JOG") == "5" and {22, 55, 56, 23, 57, 25, 58, 59, 60, 61, 62, 63} or os.getenv("JOG") == "3" and {40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51} or os.getenv("JOG") == "4" and {52, 53, 54, 25, 27, 26} or os.getenv("JOG") == "2" and {33, 35, 36, 37, 38, 32} or {13, 14, 15, 16, 17, 18, 19, 20, 0, 28, 29, 26}) do R.sprite(i*100 - 30, row*170, 2.6, kit, d, f, {.9, .7, .55}, {.15, .1, .07}, false) end
+          for i, f in ipairs(os.getenv("JOG") == "6" and {0, 64, 1, 65, 2, 66, 85, 86, 88, 89, 90, 58} or os.getenv("JOG") == "5" and {22, 55, 56, 23, 57, 25, 58, 59, 60, 61, 62, 63} or os.getenv("JOG") == "3" and {40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51} or os.getenv("JOG") == "4" and {52, 53, 54, 25, 27, 26} or os.getenv("JOG") == "2" and {33, 35, 36, 37, 38, 32} or {13, 14, 15, 16, 17, 18, 19, 20, 0, 28, 29, 26}) do R.sprite(i*100 - 30, row*170, 2.6, kit, d, f, {.9, .7, .55}, {.15, .1, .07}, false) end
         else
           for f = 1, 12 do R.sprite(f*100 - 30, row*170, 2.6, kit, d, f, {.9, .7, .55}, {.15, .1, .07}, false) end
         end
