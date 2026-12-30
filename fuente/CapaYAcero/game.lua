@@ -1579,6 +1579,23 @@ function G.step(dt, I)
   G.zoom = approach(G.zoom or 1, G.zoomT > 0 and (G.zoomTo or 1.18) or 1, dt*(G.zoomT > 0 and 1.5 or 0.7))
   if (G.slowT or 0) > 0 then G.slowT = G.slowT - dt; dt = dt*0.3 end
   if G.hitstop > 0 then G.hitstop = G.hitstop - dt; return end
+  -- el guion pide enseñar algo (G.peek = {x=, y=pies, gates={sólidos}}): la cámara va hasta allí, las rejas se abren a la vista
+  -- y vuelve; mientras tanto el juego espera
+  if G.peek then
+    local k, c, q = G.peek, G.cam, G.p
+    k.t = (k.t or 0) + dt
+    local back = k.t > (k.T or 1.8)
+    local tx = (back and q.x+q.w/2 or k.x) - G.W/2
+    local ty = (back and q.y+q.h or k.y) - (L.camFeet or 440)
+    c.x = max(L.camMinX or 0, min(L.width-G.W, c.x + (tx-c.x)*min(1, dt*(back and 9 or 5))))
+    c.y = max(L.camMinY or -1500, min(L.camMaxY or 130, c.y + (ty-c.y)*min(1, dt*(back and 9 or 5))))
+    for _, s in ipairs(k.gates or {}) do
+      if k.t > 0.7 and not s.open then s.open = true; s.gone = true; s.openT = 0; S.play('gate', 0.8) end
+      if s.open then s.openT = min(1, (s.openT or 0) + dt*1.5) end
+    end
+    if k.t > (k.T or 1.8) + 0.45 then G.peek = nil end
+    return
+  end
   local p = G.p
   if G.rew then
     local r = G.rew

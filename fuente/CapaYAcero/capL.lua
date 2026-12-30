@@ -15,12 +15,26 @@ function C.who(G, E, who) if who == 'MONTIEL' then return G.p end end
 
 local function clock(t) return string.format('%d:%02d', floor(t/60), floor(t) % 60) end
 
+-- la cámara enseña la reja que abre una palanca o una losa (G.peek, en game.lua)
+function C.peek(G, id)
+  local gs = {}
+  for _, s in ipairs(G.L.solids) do if s.kind == 'gate' and s.lever == id then gs[#gs+1] = s end end
+  if gs[1] then G.peek = {x=gs[1].x + 20, y=gs[1].y + 120, gates=gs, t=0} end
+end
+function C.locks(G) local n = 0; for _, id in ipairs{'salida', 'salida2', 'salida3', 'salida4'} do if G.flags[id] then n = n + 1 end end return n end
+-- cada palanca y su reja llevan la misma marca
+local MARK = {salida='I', salida2='II', salida3='III', salida4='IV', e='A', sec='B', atajo='C', atajo2='D', losa1='L'}
+
 C.on = {
   lever = function(G, E, lv)
-    if lv.id == 'salida' then G.doorOpen = true; G.doorT = 0; S.play('gate', 0.7, 0.7); E.note('Lejos de aquí se ha abierto una reja. Vuelve a la puerta.', 6)
+    C.peek(G, lv.id)
+    if lv.id:sub(1, 6) == 'salida' then
+      local n = C.locks(G)
+      if n == 4 then G.doorOpen = true; G.doorT = 0; E.note('Las cuatro rejas de la salida están abiertas. Vuelve a la puerta.', 6)
+      else E.note('Se abre una de las cuatro rejas de la salida. '..(n == 3 and 'Queda una.' or 'Quedan '..(4 - n)..'.'), 5) end
     elseif lv.id == 'sec' then E.note('La reja de este cuarto se abre.', 4)
-    elseif lv.id == 'atajo' then E.note('Un atajo: esta reja ya no se cierra.', 4)
-    elseif lv.id == 'e' then S.play('gate', 0.7, 0.7); E.note('Muy arriba se ha abierto una reja.', 5) end
+    elseif lv.id == 'atajo' or lv.id == 'atajo2' then E.note('Un atajo: esta reja ya no se cierra.', 4)
+    elseif lv.id == 'e' then E.note('Se abre la sala del capitán.', 5) end
   end,
   door = function(G, E)
     if C.done then return C.endT ~= nil end
@@ -39,6 +53,7 @@ function C.setup(G, E)
   G.doorOpen = false; G.doorT = 0
   C.t, C.done, C.endT, C.far, C.wp, C.wpAt, C.bt, C.room = 0, false, nil, 1, 1, 1, {}, nil
   for _, f in ipairs(L.frascos) do f.got = false end
+  for _, pl in ipairs(L.plates) do pl.seen = nil end
   L.checkpoints[1].x, L.checkpoints[1].y = L.faroles[1].x, L.faroles[1].y
   for _, e in ipairs(G.enemies) do if e.tag == 'capitán' then e.hp, e.maxhp, e.gmax, e.guard = 7, 7, 5, 5 end end       -- el capitán aguanta más que un guardia
   E.note('Busca la salida. Aquí nadie te dice por dónde.', 6)
@@ -57,6 +72,7 @@ function C.update(G, E, dt)
       p.hp = p.maxhp; G.rewN = G.rewMax; G.cpFlash = 1.2; S.play('check', 0.5)
     end
   end
+  for _, pl in ipairs(L.plates) do if pl.down and not pl.seen then pl.seen = true; C.peek(G, pl.id) end end
   for _, f in ipairs(L.frascos) do
     if not f.got and abs(pcx - f.x) < 30 and abs(feet - f.y) < 70 then
       f.got = true; p.maxhp = p.maxhp + 1; p.hp = p.maxhp
@@ -68,7 +84,14 @@ end
 
 ---------------------------------------------------------------- dibujo en gris
 local TIPS = {
-  {x=1040, y=1300, flag='salida', txt='La puerta de salida está detrás de esta reja. Lo que la abre está lejos'},
+  {x=1040, y=1300, txt='La salida está detrás de cuatro rejas. Cada una tiene su palanca, con su misma marca, en un rincón distinto'},
+  {x=940, y=520, txt='Por el hueco del techo se sube a las buhardillas'},
+  {x=1250, y=40, txt='Salta a los hierros: Montiel se cuelga solo. SALTO para lanzarte al siguiente'},
+  {x=3420, y=40, txt='Salta al toldo: te lanza al otro lado de las púas'},
+  {x=5330, y=40, txt='Por este hueco se cae al balcón del capitán'},
+  {x=1940, y=2560, txt='Corre hasta el borde y baja por la maroma'},
+  {x=380, y=2860, txt='Entre el pilar y el muro se trepa'},
+  {x=700, y=2100, flag='atajo2', txt='Esta reja solo se abre desde el otro lado'},
   {x=395, y=1300, txt='El patinillo: salta contra un muro y, al subir por él, SALTO hacia el otro'},
   {x=735, y=520, txt='Una losa: abre una reja lejana solo unos segundos. Písala y corre'},
   {x=3160, y=520, txt='Otra losa: abre la misma reja, para volver'},
@@ -131,6 +154,15 @@ function C.draw(G, E, t, A, x0, x1)
       lg.setColor(1, 0.7, 0.7, 0.8); lg.circle('fill', f.x - 4, y - 4, 3)
     end
   end
+  lg.setFont(A.fSmall)
+  local function mark(m, x, y)
+    if not m or x < x0 or x > x1 then return end
+    lg.setColor(0.08, 0.08, 0.1, 0.8); lg.circle('fill', x, y, 17)
+    lg.setColor(0.95, 0.85, 0.5); lg.circle('line', x, y, 17); lg.printf(m, x - 30, y - 11, 60, 'center')
+  end
+  for _, lv in ipairs(L.levers) do mark(MARK[lv.id], lv.x, lv.y - 78) end
+  for _, pl in ipairs(L.plates) do mark(MARK[pl.id], pl.x + pl.w/2, pl.y - 150) end
+  for _, s in ipairs(L.solids) do if s.kind == 'gate' and s.lever then mark(MARK[s.lever], s.x + 20, (s.by or s.y) - 26) end end
   if G.st == 'play' and not C.done then
     for _, h in ipairs(TIPS) do
       local d = abs(h.x - pcx)
@@ -143,7 +175,7 @@ end
 function C.overlay(G, E, t, A)
   if G.st ~= 'play' then return end
   local r = room(G.L, G.p.x + 14, G.p.y + 60); if r then C.room = r end
-  local txt = clock(C.t or 0)..(C.room and '  ·  '..C.room or '')
+  local txt = clock(C.t or 0)..(C.room and '  ·  '..C.room or '')..'  ·  rejas de la salida '..C.locks(G)..'/4'
   lg.setFont(A.fSmall); lg.setColor(0.04, 0.04, 0.05, 0.7); lg.printf(txt, 1, 15, G.W, 'center')
   lg.setColor(0.92, 0.92, 0.95, 0.85); lg.printf(txt, 0, 14, G.W, 'center')
   lg.setColor(1, 1, 1)
@@ -161,16 +193,20 @@ local SUBE = {{x=5930, y=1700, up={5830, 1}}, {x=6280, y=1240, chim=1, cx=6450},
 local ESTE = {{x=6640, y=2060}, {x=6760, y=1960, from=6650}, {x=7740, y=1960}, {x=7850, y=2060}, {x=8040, y=2060},
   {x=8225, y=1912, from=8110}, {x=8005, y=1764, from=8150}, {x=8225, y=1616, from=8080}, {x=8005, y=1468, from=8150}, {x=7985, y=1320, hop=7985},
   {x=8700, y=1320}, {x=8700, y=900, chim=1, cx=8950}, {x=8500, y=900}, {x=8500, y=900, hit='e'}, {x=6650, y=900}, {x=6650, y=900, hit='atajo'}, {x=5950, y=900}, {x=5450, y=900}}
-local FIN = {{x=5460, y=520, toldo=5180}, {x=6350, y=520}, {x=6350, y=520, hit='salida'},
-  {x=5400, y=520}, {x=3800, y=900}, {x=3800, y=773, hop=3800}, {x=3800, y=646, hop=3800}, {x=3800, y=520, hop=3800},
-  {x=3160, y=520}, {x=560, y=520, back=true}, {x=395, y=1300, down=395}, {x=1450, y=1300}}
+local CAP = {{x=5460, y=520, toldo=5180}, {x=6350, y=520}, {x=6350, y=520, hit='salida'}, {x=5400, y=520}, {x=5000, y=900}}
+local CORN = {{x=5000, y=900}, {x=4620, y=1300, down=4620}, {x=3240, y=1300}, {x=3240, y=1300, hit='salida2'}, {x=2800, y=1300}, {x=2640, y=1700, down=2700}}
 local FOSO = {{x=3250, y=1700}, {x=4350, y=1700}, {x=5300, y=1700}, {x=5830, y=2060, down=5830}}
+local CATA = {{x=2720, y=2560, down=2720}, {x=1960, y=2560}, {x=1100, y=2860}, {x=350, y=2860, hit='salida3'}, {x=600, y=2100, chim=-1, cx=345},
+  {x=530, y=2100, hit='atajo2'}, {x=830, y=2100}, {x=830, y=1960, hop=830}, {x=930, y=1700, up={830, 1}}, {x=980, y=1540, hop=980}, {x=1080, y=1300, up={980, 1}}}
+local ATIC = {{x=940, y=520}, {x=940, y=380, hop=940}, {x=940, y=240, hop=940}, {x=940, y=100, hop=940}, {x=1090, y=40, from=940}, {x=1250, y=40}, {x=2260, y=40},
+  {x=3300, y=40}, {x=4120, y=40, toldo=3660}, {x=4890, y=40, toldo=4430}, {x=5200, y=40, hit='salida4'}, {x=5480, y=520, down=5480}, {x=5000, y=900}}
+local VUELTA = {{x=3800, y=900}, {x=3800, y=773, hop=3800}, {x=3800, y=646, hop=3800}, {x=3800, y=520, hop=3800}, {x=3160, y=520}, {x=560, y=520, back=true}, {x=395, y=1300, down=395}}
+local PUERTA = {{x=1550, y=1300}}
 C.routes = {
-  arriba = join(INI, HALL, TORRE, ESTE, FIN),
-  abajo = join({{x=1200, y=1700, down=980}, {x=2500, y=1700}}, FOSO, ESTE, FIN),
+  arriba = join(INI, ATIC, CORN, FOSO, ESTE, CAP, TORRE, CATA, PUERTA),
+  abajo = join({{x=1200, y=1700, down=980}, {x=2500, y=1700}}, FOSO, ESTE, CAP, CORN, FOSO, CATA, INI, ATIC, VUELTA, PUERTA),
   todo = join(INI, {{x=1580, y=960, down=1580}, {x=1400, y=960}, {x=1790, y=960, hit='sec'}, {x=2100, y=960}, {x=2800, y=960}, {x=3380, y=960}, {x=3380, y=800, hop=3380},
-    {x=3480, y=520, up={3380, 1}}, {x=3600, y=520}, {x=5000, y=900}, {x=4620, y=1300, down=4620}, {x=3300, y=1300}, {x=2800, y=1300}, {x=2640, y=1700, down=2700}},
-    FOSO, {{x=2700, y=2060}, {x=5990, y=2060}}, SUBE, TORRE, ESTE, FIN),
+    {x=3480, y=520, up={3380, 1}}, {x=3600, y=520}}, CORN, FOSO, {{x=5990, y=2060}}, SUBE, TORRE, ESTE, CAP, TORRE, CATA, INI, ATIC, VUELTA, PUERTA),
 }
 for _, R in pairs(C.routes) do for i, w in ipairs(R) do if w.back then w.retry = i - 1 end end end
 function C.bot(G, I)
