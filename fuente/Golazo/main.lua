@@ -65,11 +65,23 @@ function V.lienzo(menu)
     W, H = 720, ah/gs
     ox, oy = ax + (aw - W*gs)/2, ay
     V.x, V.y, V.w, V.h = -ox/gs, -oy/gs, w/gs, h/gs     -- la pantalla entera, para fondos y velos
-  else
+  elseif menu then
     W, H = 1280, 720
     gs = min(w/W, h/H)
     ox, oy = (w - W*gs)/2, (h - H*gs)/2
+    V.x, V.y, V.w, V.h = -ox/gs, -oy/gs, w/gs, h/gs
+  else
+    -- el partido llena la pantalla entera, tenga la forma que tenga: se ve más campo en vez de franjas negras
+    if h > w*1.15 then W = 860; H = W*h/w
+    elseif w/h >= 16/9 then H = 720; W = H*w/h
+    else W = 1280; H = W*h/w end
+    gs = w/W
+    ox, oy = 0, 0
     V.x, V.y, V.w, V.h = 0, 0, W, H
+    local ax, ay, aw, ah = 0, 0, w, h
+    if love.window.getSafeArea then ax, ay, aw, ah = love.window.getSafeArea() end
+    V.top, V.right, V.bottom = ay/gs, max(0, w - ax - aw)/gs, max(0, h - ay - ah)/gs
+    R.setView(W, H)
   end
 end
 function V.pinta(menu)
@@ -1553,7 +1565,7 @@ end
 local function drawScoreboard(m)
   local t1, t2 = m.teams[1], m.teams[2]
   local w, h = 400, 54
-  local x, y = W/2 - w/2, 12
+  local x, y = W/2 - w/2, 12 + (V.top or 0)
   panel(x, y, w, h, 16, .82)
   R.badge(x + 28, y + 28, 36, t1.def)
   txt(t1.def.short, x + 50, y + 8, 30, WHITE)
@@ -1592,7 +1604,7 @@ end
 
 local function drawRadar(m)
   local w, h = 92, 140
-  local x, y = W - w - 14, H/2 - h/2 - 40
+  local x, y = W - w - 14 - (V.right or 0), H/2 - h/2 - 40
   panel(x, y, w, h, 10, .5, {.05, .2, .1})
   g.setColor(1, 1, 1, .3); g.setLineWidth(1)
   g.rectangle('line', x + 6, y + 6, w - 12, h - 12)
@@ -1608,10 +1620,10 @@ local function drawRadar(m)
   g.setColor(1, 1, 1); g.circle('fill', bx, by, 3)
 end
 
-local function drawBanner(text, sub, a, big)
-  local size = big and 96 or 44
-  local w = tw(text, size) + 80
-  local y = big and 250 or 110
+local function drawBanner(text, sub, a, big, at)
+  local size = big and (at and 64 or 96) or 44
+  local w = max(tw(text, size) + 80, sub and tw(sub, 26) + 50 or 0)
+  local y = at or (big and 250 or 110)
   panel(W/2 - w/2, y, w, size*1.35 + (sub and 40 or 0), 22, .78*a)
   txt(text, W/2, y + size*.12, size, big and GOLD or WHITE, 'center', a)
   if sub then txt(sub, W/2, y + size*1.25, 26, MUTED, 'center', a) end
@@ -1974,7 +1986,7 @@ local function drawMatchScreen()
   -- potencia del disparo
   for i, tm in ipairs(m.teams) do
     local fk = m.phase == 'restart' and m.rs and m.rs.ready and m.rs.team == tm and (m.rs.kind == 'penalty' or (m.rs.kind == 'freekick' and m.rs.wall))
-    if fk and tm.human and mine(tm) and not m.demo and not (m.rs.set and m.rs.set.plays[m.rs.set.sel] ~= 'direct') then
+    if fk and not replay and tm.human and mine(tm) and not m.demo and not (m.rs.set and m.rs.set.plays[m.rs.set.sel] ~= 'direct') then
       -- hacia dónde irá el tiro: puntos del balón al palo elegido
       local gx = M.HL*tm.dir
       local sy = tm.stickY or 0
@@ -1987,14 +1999,16 @@ local function drawMatchScreen()
         g.circle('fill', px, py, 3.5)
       end
     end
-    if tm.charge and tm.charge > .26 and tm.ctrl then
+    if tm.charge and tm.charge > .26 and tm.ctrl and not replay then
       R.power(tm.ctrl, (tm.charge - .26)/.46, i == 1 and R.P1 or R.P2, fk and m.rs.kind == 'freekick' and {.3, .75} or nil)
     end
   end
   drawScoreboard(m)
   drawRadar(m)
+  local top = V.top or 0
+  g.translate(0, top)
   -- saque del humano: qué pulsar
-  if m.phase == 'restart' and m.rs and m.rs.ready and m.rs.team.human and mine(m.rs.team) and not m.demo and helpT <= 0 then
+  if m.phase == 'restart' and m.rs and m.rs.ready and m.rs.team.human and mine(m.rs.team) and not m.demo and helpT <= 0 and not replay then
     local key = inputMode == 'touch' and 'toca PASE' or (inputMode == 'pad' and 'pulsa A' or (app.mode == 2 and (m.rs.team.id == 1 and 'pulsa Z' or 'pulsa K') or 'pulsa Z'))
     local s = 'Elige dirección y ' .. key
     if m.rs.kind == 'penalty' then s = 'Elige lado y mantén para tirar: ' .. key
@@ -2024,13 +2038,13 @@ local function drawMatchScreen()
       local t = set.tgt[play == 'cross' and 'far' or play]
       local who = play == 'short' and set.short or (play == 'near' and set.near or ((play == 'far' or play == 'cross') and set.far or nil))
       if t then
-        local px, py = R.P(t[1], t[2], 0)
+        local px, py = R.P(t[1], t[2], 0); py = py - top
         local pu = .7 + .3*sin(app.t*6)
         g.setColor(1, .85, .2, .25*pu); g.ellipse('fill', px, py, 34, 20)
         g.setColor(1, .85, .2, .9); g.setLineWidth(2.5); g.ellipse('line', px, py, 34, 20)
       end
       if who then
-        local px, py = R.P(who.x, who.y, 0)
+        local px, py = R.P(who.x, who.y, 0); py = py - top
         g.setColor(1, .85, .2, .9); g.setLineWidth(2.5); g.ellipse('line', px, py, 20, 12)
       end
     else
@@ -2045,15 +2059,28 @@ local function drawMatchScreen()
     panel(W/2 - w/2, 110, w, 46, 14, .82*a)
     txt(banner.text, W/2, 114, 30, GOLD, 'center', a)
   end
+  g.translate(0, -top)
+  if replay then
+    -- rótulo de repetición, parpadeando, bajo el marcador
+    local a = .65 + .35*sin(app.t*5)
+    local slow = replay.i > replay.goal - 36 and replay.i < replay.goal + 8
+    local s = slow and 'REPETICIÓN · cámara lenta' or 'REPETICIÓN'
+    local w = tw(s, 26) + 62
+    panel(W/2 - w/2, 112 + top, w, 44, 14, .85)
+    g.setColor(.95, .2, .2, a); g.circle('fill', W/2 - w/2 + 24, 134 + top, 8)
+    txt(s, W/2 + 14, 116 + top, 26, WHITE, 'center')
+    txt('Cualquier botón la salta', W/2, 162 + top, 16, MUTED, 'center', .8)
+  end
   if m.phase == 'goal' and replay then
   elseif m.phase == 'goal' then
     local a = min(1, m.phaseT*4, (2.8 - m.phaseT)*3)
     local sc = m.scorer
     local k = 1 + .08*sin(m.phaseT*10)
-    g.push(); g.translate(W/2, 300); g.scale(k, k); g.translate(-W/2, -300)
+    local gy = H - 190 - (V.bottom or 0)
+    g.push(); g.translate(W/2, gy + 50); g.scale(k, k); g.translate(-W/2, -gy - 50)
     local gl = m.goalsList and m.goalsList[#m.goalsList]
     local who = gl and gl.name and (gl.name .. (gl.own and ' (p.p.)' or '') .. "  " .. gl.min .. "'  ·  " .. sc.def.name) or sc.def.name
-    drawBanner('¡GOOOL!', who, max(0, a), true)
+    drawBanner('¡GOOOL!', who, max(0, a), true, gy)
     g.pop()
   elseif m.phase == 'half' then
     V.pinta(true)

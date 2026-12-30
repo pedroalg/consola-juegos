@@ -138,6 +138,12 @@ function R.load()
     end
   end
   crowd:setColor(1, 1, 1, 1)
+  R.setView(W, H, true)
+end
+-- tamaño del lienzo del partido (lo fija main.lua según la forma de la pantalla)
+function R.setView(w, h, force)
+  if not force and abs(w - W) < .5 and abs(h - H) < .5 then return end
+  W, H = w, h
   local verts = {{W/2, H/2, 0, 0, 1, 1, 1, 0}}
   for i = 0, 48 do
     local a = i/48*math.pi*2
