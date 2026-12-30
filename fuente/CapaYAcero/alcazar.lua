@@ -64,11 +64,12 @@ L.extra = {
   gate(8710, 1300, {lever='vogel_ok', name='g_vogel'}),
   gate(3730, 2400, {lever='atajo', name='g_atajo'}),                   -- del paso de ronda al cuerpo de guardia: solo se abre desde el paso
   -- de las cocinas a la galería
-  ledge(1600, 1760, 2260), ledge(1600, 1760, 2120),
+  -- (las repisas de un hueco nunca lo tapan entero ni quedan a la altura del techo: hay que poder bajar por él)
+  ledge(1600, 1690, 2270), ledge(1670, 1760, 2140),
   -- la galería: repisas y, arriba, la cornisa (primer nombre)
   ledge(1000, 1420, 1720), ledge(1540, 1760, 1580, 'cornisa'), ledge(2560, 2900, 1720),
   -- la escalera del pintor
-  ledge(340, 540, 1760), ledge(340, 540, 1620), ledge(340, 540, 1480), ledge(340, 540, 1340),
+  ledge(300, 430, 1760), ledge(430, 560, 1620), ledge(300, 430, 1480), ledge(430, 560, 1340),
   -- el obrador: el andamio de los lienzos (segundo nombre)
   ledge(1260, 1430, 1120), ledge(1480, 1650, 990, 'andamio'),
   -- el zaguán: balcones de la planta noble, lámparas entre ellos y la escalinata del lado este
@@ -91,7 +92,7 @@ L.levers = {
   {x=6900, y=1850, id='a'}, {x=3600, y=2350, id='c'}, {x=3860, y=2350, id='atajo'},
   -- velas (candle): se apagan de un tajo; cap3.lua las dibuja y dice qué alumbran
   {x=1060, y=2350, id='v1', candle=true}, {x=2100, y=2350, id='v2', candle=true},
-  {x=900, y=1850, id='v3', candle=true}, {x=1700, y=1850, id='v4', candle=true}, {x=2450, y=1850, id='v5', candle=true},
+  {x=900, y=1850, id='v3', candle=true}, {x=1950, y=1850, id='v4', candle=true}, {x=2450, y=1850, id='v5', candle=true},
   {x=2400, y=1250, id='v6', candle=true},
 }
 L.traps = {
@@ -116,7 +117,7 @@ L.props = {
 L.start = {x=560, y=2400}
 L.door = {x=400, y=2400}
 L.checkpoints = {{x=560, y=2400, ride='-'}}                           -- solo el primero; cap3 lo va moviendo (L.cps)
-L.cps = {{560, 2400}, {1680, 1900}, {3300, 2400}, {660, 1300}, {3250, 1900}, {4700, 1900}, {4700, 1300}, {6640, 1300}, {7060, 1300}, {7820, 1300}, {8880, 2400}, {3900, 2400}}
+L.cps = {{560, 2400}, {1850, 1900}, {3300, 2400}, {660, 1300}, {3250, 1900}, {4700, 1900}, {4700, 1300}, {6640, 1300}, {7060, 1300}, {7820, 1300}, {8880, 2400}, {3900, 2400}}
 L.enemies = {
   -- centinelas de ronda (watch): van y vienen entre minX y maxX con su farol
   {x=1500, y=2400, kind='guard', watch=true, lamp=true, face=-1, minX=1200, maxX=1560},
@@ -135,8 +136,8 @@ L.enemies = {
 }
 L.coins = {}
 local function row(x, y, n, dx, dy) for i = 0, n-1 do L.coins[#L.coins+1] = {x=x+i*dx, y=y+i*(dy or 0)} end end
-row(900, 2360, 3, 70); row(1760, 2360, 3, 70); row(2500, 2360, 3, 70); row(1680, 2200, 2, 0, -140)
-row(1040, 1680, 5, 80); row(1580, 1540, 3, 70); row(1860, 1595, 6, 76); row(2600, 1680, 4, 80); row(440, 1700, 4, 0, -140)
+row(900, 2360, 3, 70); row(1760, 2360, 3, 70); row(2500, 2360, 3, 70); row(1645, 2230, 1, 0); row(1715, 2100, 1, 0)
+row(1040, 1680, 5, 80); row(1580, 1540, 3, 70); row(1860, 1595, 6, 76); row(2600, 1680, 4, 80); row(365, 1720, 1, 0); row(495, 1580, 1, 0); row(365, 1440, 1, 0); row(495, 1300, 1, 0)
 row(760, 1260, 3, 70); row(1290, 1080, 2, 60); row(1510, 950, 2, 60); row(2000, 1260, 4, 80)
 row(3590, 1240, 3, 210); row(4360, 1700, 3, 0, -150); row(3500, 1860, 4, 100)
 row(5340, 1680, 5, 70); row(6130, 1700, 3, 270); row(4800, 1860, 3, 70)

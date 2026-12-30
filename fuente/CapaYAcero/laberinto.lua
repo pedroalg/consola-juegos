@@ -77,7 +77,7 @@ local function ledge(x0, x1, y, name) return {x=x0, y=y, w=x1 - x0, h=16, kind='
 -- lo que se añade a lo excavado: rejas, repisas (oneway), pilares, viga y tablas sueltas
 L.extra = {
   gate(1110, 1300, {lever='salida', name='g_salida'}), gate(1170, 1300, {lever='salida2'}), gate(1230, 1300, {lever='salida3'}), gate(1290, 1300, {lever='salida4'}),
-  ledge(860, 1020, 380), ledge(860, 1020, 240), ledge(860, 1020, 100),                -- la subida a las buhardillas
+  ledge(860, 1020, 380), ledge(860, 950, 250), ledge(930, 1020, 130),                -- la subida a las buhardillas
   gate(640, 2100, {lever='atajo2'}),                                                  -- solo se abre viniendo de la cripta
   {x=900, y=2860, w=520, h=40, kind='none', gris=true, name='anden'},                 -- la grieta: donde deja la maroma
   {x=490, y=2560, w=60, h=180, kind='none', gris=true, name='pilar'},                 -- la cripta: entre él y el muro se trepa

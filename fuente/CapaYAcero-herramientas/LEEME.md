@@ -730,3 +730,9 @@ El Alcázar (capítulo 3) rehecho como nivel por salas. Pedro (30-12) dio por bu
 - `cap3.lua` pinta: fondo por sala (`FONDO`, con `K.tb.backdrop`, de abajo arriba para que cada sala tape lo que le sobra a la de debajo), decorado, macizos de sillería (`K.wall`), mármol en `L.lips` y artesonado en `L.roofs`. Fondos prestados de otros capítulos mientras no se pinten los suyos: llaves (cuerpo de guardia), bodega (paso de ronda), retratos (pasillo), despacho (salas), camara (armería), alcazar (zaguán y rellano), torre (escalera).
 - Vuelta al último sitio seguro en cualquier orden (`L.cps`, como los faroles del laberinto). Vogel, vencido, sigue de rodillas tras morir Montiel.
 - Autómata: `RUTA=pintor|zaguan python3 run.py . ../CapaYAcero 3`; terminan en unos 130 s, con una o dos muertes en la armería (la versión de pasillo, 77 s). `rutas/alcazar.lua` está vacío a propósito. Visto con LÖVE real en 13 sitios. Sin créditos.
+
+## 2.80
+Arreglo del Alcázar por salas. Pedro (30-12, en el iPad): «Si subo al nivel 2, no puedo volver a bajar, me lo impiden las plataformas» y un candelabro en el aire.
+- Las repisas del hueco de las cocinas a la galería tapaban el hueco entero y la de arriba quedaba con la cabeza dentro del hueco: no se podía ni caer ni salir andando. REGLA para todo nivel por salas: las repisas de un hueco nunca lo tapan entero (media anchura, alternadas) y ninguna queda a menos de 100 por debajo del techo de la sala. Arreglado igual en la escalera del pintor y en la subida a las buhardillas de El laberinto.
+- La vela v4 y el punto de vuelta de la galería estaban sobre el hueco: nada se apoya en `L.levers`, `L.props` o `L.cps` sin suelo debajo.
+- Ruta nueva del autómata, `RUTA=baja`, que sube y baja por los dos huecos (no llega a la puerta: se para al final).

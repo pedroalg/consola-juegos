@@ -296,13 +296,15 @@ end
 ---------------------------------------------------------------- autómata de pruebas: por puntos de paso (salas.lua). RUTA=pintor|zaguan
 local LAMPS = {{x=6130, y=1760, from=5960}, {x=6400, y=1760, from=6180}, {x=6670, y=1760, from=6450}, {x=6880, y=1900, from=6720}, {x=6850, y=1900, hit='a'},
   {x=6670, y=1760, from=6850}, {x=6400, y=1760, from=6620}, {x=6130, y=1760, from=6350}, {x=5900, y=1900, from=6080}}
-local COC = {{x=3300, y=2400}, {x=3550, y=2400, hit='c'}, {x=1680, y=2400}, {x=1680, y=2260, hop=1680}, {x=1680, y=2120, hop=1680}, {x=1790, y=1900, up={1680, 1}}}
-local PINTOR = {{x=440, y=1900}, {x=440, y=1760, hop=440}, {x=440, y=1620, hop=440}, {x=440, y=1480, hop=440}, {x=440, y=1340, hop=440}, {x=640, y=1300, from=440},
+local COC = {{x=3300, y=2400}, {x=3550, y=2400, hit='c'}, {x=1645, y=2400}, {x=1645, y=2270, hop=1645}, {x=1715, y=2140, from=1672}, {x=1800, y=1900, up={1715, 1}}}
+local PINTOR = {{x=365, y=1900}, {x=365, y=1760, hop=365}, {x=495, y=1620, from=410}, {x=365, y=1480, from=450}, {x=495, y=1340, from=410}, {x=640, y=1300, from=530},
   {x=900, y=1300, wait='pintor_ok'}}
 local SUBE = {{x=4360, y=1900}, {x=4360, y=1750, hop=4360}, {x=4360, y=1600, hop=4360}, {x=4360, y=1450, hop=4360}, {x=4360, y=1300, hop=4360}}
 local FIN = {{x=4700, y=1300}, {x=6640, y=1300}, {x=7300, y=1300}, {x=7470, y=1300, wait='arch_ok'}, {x=8000, y=1300, wait='vogel_ok'}, {x=8875, y=2400, down=8875},
   {x=3920, y=2400}, {x=3810, y=2400, hit='atajo'}, {x=700, y=2400}, {x=400, y=2400}}
 C.routes = {
+  -- subir y volver a bajar por los dos huecos con repisas (que no dejen encerrado)
+  baja = SA.join(COC, {{x=1900, y=2400, down=1730}, {x=1645, y=2400}, {x=1645, y=2270, hop=1645}, {x=1715, y=2140, from=1672}, {x=1800, y=1900, up={1715, 1}}}, PINTOR, {{x=365, y=1480, down=365}, {x=495, y=1620, down=495}, {x=365, y=1760, down=365}, {x=495, y=1900, down=495}, {x=1900, y=2400, down=1640}, {x=400, y=2400, wait='nunca'}}),
   pintor = SA.join(COC, PINTOR, {{x=3000, y=1300}, {x=3250, y=1300}, {x=4350, y=1300}, {x=4140, y=1900, down=4140}, {x=4700, y=1900}, {x=5900, y=1900}}, LAMPS, SUBE, FIN),
   zaguan = SA.join(COC, {{x=2950, y=1900}, {x=3250, y=1900}, {x=4700, y=1900}, {x=5900, y=1900}}, LAMPS, SUBE, {{x=4010, y=1300, from=4215}, {x=3800, y=1300, from=3955}, {x=3590, y=1300, from=3745}, {x=3330, y=1300, from=3535}, {x=1800, y=1300}, {x=900, y=1300, wait='pintor_ok'}, {x=3250, y=1300}, {x=4350, y=1300}}, FIN),
 }
@@ -382,7 +384,7 @@ end
 local TIPS = {
   {x=700, y=2400, txt='Los centinelas solo ven por delante: de lejos, si estás junto a una vela encendida;\nde cerca, lo que alumbra su farol'},
   {x=1000, y=2400, txt='Un tajo apaga la vela. Por la espalda, un golpe los deja sin sentido'},
-  {x=1680, y=2400, txt='Por las repisas del hueco se sube a la galería'},
+  {x=1645, y=2400, txt='Por las repisas del hueco se sube a la galería'},
   {x=1200, y=1720, txt='Por las repisas no miran. Desde la cornisa de piedra, Montiel cruza colgado por encima de la ronda'},
   {x=440, y=1900, txt='La escalera del pintor: arriba hay luz'},
   {x=1340, y=1120, txt='Déjate caer por el tapiz: Montiel clava el acero y baja rasgándolo'},
