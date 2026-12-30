@@ -1,195 +1,147 @@
--- Capítulo 3: El Alcázar duerme (el guion está en cap3.lua). BORRADOR: recorrido y mecánicas con las piezas del palacio
--- que ya existían; los personajes nuevos (Vogel, tudescos, Inés, el pintor) son figuras provisionales con rótulo.
--- Recorrido: sótanos y cocinas (-6000..-4040) -> galería de los retratos (-3960..-1540) -> obrador del pintor (-1460..-160) ->
--- las salas del consejero (0..4700, las del antiguo Acto III) -> escalinata y planta noble -> archivo de la cifra (6700..7300) ->
--- rellano de Vogel (7340..8240) -> escalera de bajada -> la huida por la planta baja (8900..12000).
+-- Capítulo 3: El Alcázar duerme (el guion está en cap3.lua). Desde la 2.79 es un nivel por salas (salas.lua), como El laberinto:
+-- un corte del palacio con tres plantas que se recorre en cualquier dirección. La versión de pasillo quedó en la 2.78.
+--   sótano (suelo 2400): minas del agua (inicio y salida) · cocinas · cuerpo de guardia · paso de ronda (la huida)
+--   planta baja (1900):  galería de los retratos · zaguán · salas del consejero
+--   planta noble (1300): obrador del pintor · pasillo de los tapices · (zaguán, balcones) · armería · archivo · rellano de Vogel
+-- El archivo tiene tres cerrojos (rejas I, II y III): la palanca de las salas del consejero, posar para el pintor y la palanca
+-- del cuerpo de guardia. Con la clave: alarma, Vogel, escalera de bajada y huida por el paso de ronda hasta las minas.
+-- El ala oeste (x < 3080) duerme a oscuras, con centinelas de ronda y velas; el ala este está despierta.
+local SA = require 'salas'
 local L = {}
 L.theme = 'alcazar'
 L.story = 'cap3'
-L.soltura = true              -- movimientos de soltura.lua (2.58): cornisa sobre la ronda, tapiz del obrador, caer sobre un centinela
-L.heavy = true                 -- golpe fuerte (capítulo 2)
-L.stealth = true               -- centinelas de ronda (watch) y velas que se apagan
+L.soltura = true
+L.heavy = true
+L.stealth = true
 L.outro = 'Continuará en el capítulo 4: La tarasca'
 L.bossName = 'EL SARGENTO VOGEL'
-L.width = 12000
-L.killY = 1050
-L.camMaxY = 130
-L.camMinY = -330
-L.camFeet = 530
-local D = 6000                 -- lo nuevo queda a la izquierda del origen: las salas antiguas no cambian de sitio
-L.camMinX = -D
--- penumbra: el palacio duerme. Solo alumbran las velas encendidas y los faroles de la ronda
-L.dark = {{x0=-D, x1=-170}}
+L.width = 9060
+L.height = 2600
+L.top = 600
+L.killY = 3000
+L.camMinX = 0
+L.camMinY = 600
+L.camMaxY = 1880
+L.camFeet = 500
+L.waveDrop = 150
+L.indoor = {{-400, 9600}}
+L.dark = {{x0=-300, x1=3080}}
 L.darkAmb = 0.4
-L.lights = {{x=-1000, y=380, r=380}, {x=-520, y=380, r=380}}     -- el obrador del pintor, siempre con luz
--- kind: floor (mármol), pwall (muro interior), ceil (artesonado), ledge (balconada; oneway),
---       chandelier (lámpara de araña; oneway, move = vaivén), gate (lever = palanca que la abre, o zone)
-L.solids = {
-  {x=-D-300, y=-900, w=300, h=2400, kind='pwall'},
-  {x=-D,   y=-700, w=D+12000, h=620, kind='ceil'},
-  {x=-D,   y=520, w=D+4700, h=700, kind='floor', name='f1'},
-  -- 1. sótanos y cocinas: dos centinelas y dos velas para aprender
-  {x=-4040, y=-80, w=80, h=480, kind='pwall'},
-  -- 2. galería de los retratos: por el suelo, de sombra en sombra; o por las cornisas, donde no miran
-  {x=-3720, y=340, w=420, h=18, kind='ledge', oneway=true},
-  {x=-3180, y=200, w=220, h=18, kind='ledge', oneway=true, name='cornisa'},   -- la más alta: primer nombre
-  -- (aquí hay ahora una cornisa de la que se cuelga: L.cornisas)
-  {x=-2160, y=340, w=420, h=18, kind='ledge', oneway=true},
-  {x=-1540, y=-80, w=80, h=480, kind='pwall'},
-  -- 3. el obrador del pintor: la tarima donde se posa y, arriba, el andamio de los lienzos
-  {x=-640, y=340, w=170, h=18, kind='ledge', oneway=true},
-  {x=-420, y=210, w=170, h=18, kind='ledge', oneway=true, name='andamio'},    -- segundo nombre
-  {x=-120, y=-80, w=80, h=480, kind='pwall'},
-  {x=-100, y=400, w=40, h=120, kind='gate', lever='pintor_ok', name='g_pin'},
-  -- sala 1: la palanca está alta; se llega por la balconada y la lámpara
-  {x=480,  y=400, w=160, h=18, kind='ledge', oneway=true, name='l1'},
-  {x=760,  y=330, w=140, h=14, kind='chandelier', oneway=true, move={dx=250, dy=0, T=4.6}, name='c1'},
-  {x=1380, y=-80, w=80,  h=480, kind='pwall'},
-  {x=1400, y=400, w=40,  h=120, kind='gate', lever='a', name='g1'},
-  -- sala 2: galería alta
-  {x=1700, y=370, w=140, h=14, kind='chandelier', oneway=true, move={dx=180, dy=0, T=4.2}, name='c2'},
-  {x=2200, y=220, w=780, h=24, kind='ledge', oneway=true, name='gal'},
-  {x=2980, y=-80, w=80,  h=480, kind='pwall'},
-  {x=3000, y=400, w=40,  h=120, kind='gate', zone='p2', name='g2'},
-  -- sala 3: suelo de púas, se cruza de lámpara en lámpara
-  {x=3420, y=380, w=140, h=14, kind='chandelier', oneway=true, move={dx=120, dy=0, T=3.8}, name='c4'},
-  {x=3740, y=380, w=140, h=14, kind='chandelier', oneway=true, move={dx=120, dy=0, T=3.8, ph=0.5}, name='c5'},
-  {x=4050, y=380, w=140, h=14, kind='chandelier', oneway=true, move={dx=100, dy=0, T=3.4, ph=0.2}, name='c6'},
-  -- escalinata y planta noble
-  {x=4700, y=440, w=200, h=700, kind='floor', name='e1'},
-  {x=4900, y=360, w=200, h=780, kind='floor', name='e2'},
-  {x=5100, y=290, w=200, h=850, kind='floor', name='e3'},
-  {x=5300, y=220, w=3000, h=900, kind='floor', name='f2'},
-  {x=6580, y=-80, w=80,  h=180, kind='pwall'},
-  {x=6600, y=100, w=40,  h=120, kind='gate', lever='losa', timed=true, name='g3'},
-  -- 5. el archivo de la cifra: la reja no se abre hasta que cae la guardia que acude a la alarma
-  {x=6780, y=90, w=160, h=18, kind='ledge', oneway=true, name='estante'},      -- cuarto nombre
-  {x=7280, y=-80, w=80, h=180, kind='pwall'},
-  {x=7300, y=100, w=40, h=120, kind='gate', lever='arch_ok', name='g_arch'},
-  -- 6. el rellano de Vogel y la escalera de bajada
-  {x=8220, y=-80, w=80, h=180, kind='pwall'},
-  {x=8240, y=100, w=40, h=120, kind='gate', lever='vogel_ok', name='g_vogel'},
-  {x=8300, y=290, w=200, h=850, kind='floor'},
-  {x=8500, y=360, w=200, h=780, kind='floor'},
-  {x=8700, y=440, w=200, h=700, kind='floor'},
-  {x=8900, y=520, w=3100, h=700, kind='floor', name='f3'},
-  -- 7. la huida por la planta baja: ya saben que estás dentro. Guardia, cuchillas y la última reja
-  {x=9980, y=-80, w=80, h=480, kind='pwall'},
-  {x=10000, y=400, w=40, h=120, kind='gate', zone='hu1', name='g_hu1'},
-  {x=10840, y=340, w=260, h=18, kind='ledge', oneway=true, name='tribuna'},
-  {x=11480, y=-80, w=80, h=480, kind='pwall'},
-  {x=11500, y=400, w=40, h=120, kind='gate', zone='hu2', name='g_hu2'},
-  {x=12000, y=-900, w=300, h=2400, kind='pwall'},
+L.lights = {{x=900, y=1160, r=380}, {x=1380, y=1160, r=380}}        -- el obrador del pintor, siempre con luz
+
+-- {nombre, x0, y0, x1, y1, fondo}
+L.rooms = {
+  {'Las minas del agua', 300, 2160, 760, 2400, 'minas'},
+  {'Las cocinas', 760, 2040, 2900, 2400, 'cocinas'},
+  {'', 2900, 2280, 3000, 2400},
+  {'El cuerpo de guardia', 3000, 2100, 3700, 2400, 'guardia'},
+  {'', 3700, 2280, 3800, 2400},
+  {'El paso de ronda', 3800, 2100, 8760, 2400, 'ronda'},
+  {'', 1600, 1900, 1760, 2040},                         -- de las cocinas a la galería
+  {'La galería de los retratos', 560, 1480, 3000, 1900, 'galeria'},
+  {'', 300, 1000, 560, 1900},                           -- la escalera del pintor
+  {'El obrador del pintor', 560, 900, 1700, 1300, 'obrador'},
+  {'El pasillo de los tapices', 1700, 1040, 3100, 1300, 'pasillo'},
+  {'', 3000, 1780, 3100, 1900},
+  {'El zaguán', 3100, 800, 4500, 1900, 'zaguan'},
+  {'', 4500, 1780, 4600, 1900},
+  {'Las salas del consejero', 4600, 1480, 7000, 1900, 'salas'},
+  {'', 4500, 1180, 4600, 1300},
+  {'La armería', 4600, 900, 6700, 1300, 'armeria'},
+  {'', 6700, 1180, 7000, 1300},                         -- los tres cerrojos
+  {'El archivo de la cifra', 7000, 960, 7700, 1300, 'archivo'},
+  {'', 7700, 1180, 7760, 1300},
+  {'El rellano de Vogel', 7760, 900, 8700, 1300, 'rellano'},
+  {'', 8700, 1180, 8760, 1300},
+  {'La escalera de bajada', 8760, 1000, 9000, 2400, 'escalera'},
 }
-
-L.cornisas = {{-2900, -2420, 160, stone=true}}                        -- sobre la ronda de la galería
-L.tapices = {{x=-245, y=190, w=110, h=330}}              -- del andamio del pintor al suelo
-
-L.hazards = {
-  {x=3350, y=496, w=900, h=24},
+local function gate(x, feet, t) t.x, t.y, t.w, t.h, t.kind = x, feet - 120, 40, 120, 'gate'; return t end
+local function ledge(x0, x1, y, name) return {x=x0, y=y, w=x1 - x0, h=18, kind='ledge', oneway=true, name=name} end
+local function lamp(x, y, name) return {x=x - 70, y=y, w=140, h=14, kind='chandelier', oneway=true, name=name} end
+L.extra = {
+  gate(6720, 1300, {lever='a', name='g_I'}), gate(6810, 1300, {lever='pintor_ok', name='g_II'}), gate(6900, 1300, {lever='c', name='g_III'}),
+  gate(7710, 1300, {lever='arch_ok', name='g_arch'}),
+  gate(8710, 1300, {lever='vogel_ok', name='g_vogel'}),
+  gate(3730, 2400, {lever='atajo', name='g_atajo'}),                   -- del paso de ronda al cuerpo de guardia: solo se abre desde el paso
+  -- de las cocinas a la galería
+  ledge(1600, 1760, 2260), ledge(1600, 1760, 2120),
+  -- la galería: repisas y, arriba, la cornisa (primer nombre)
+  ledge(1000, 1420, 1720), ledge(1540, 1760, 1580, 'cornisa'), ledge(2560, 2900, 1720),
+  -- la escalera del pintor
+  ledge(340, 540, 1760), ledge(340, 540, 1620), ledge(340, 540, 1480), ledge(340, 540, 1340),
+  -- el obrador: el andamio de los lienzos (segundo nombre)
+  ledge(1260, 1430, 1120), ledge(1480, 1650, 990, 'andamio'),
+  -- el zaguán: balcones de la planta noble, lámparas entre ellos y la escalinata del lado este
+  ledge(3100, 3400, 1300, 'balconO'), ledge(4200, 4500, 1300, 'balconE'),
+  lamp(3590, 1300, 'c1'), lamp(3800, 1300, 'c2'), lamp(4010, 1300, 'c3'),
+  ledge(4240, 4480, 1750), ledge(4240, 4480, 1600), ledge(4240, 4480, 1450),
+  -- las salas del consejero: balconada del ballestero y lámparas sobre las púas (tercer nombre)
+  ledge(5300, 5700, 1720, 'tribuna'),
+  lamp(6130, 1760, 'c4'), lamp(6400, 1760, 'c5'), lamp(6670, 1760, 'c6'),
+  -- la armería
+  ledge(5700, 6000, 1120, 'tribuna2'),
+  -- el archivo: el estante (cuarto nombre)
+  ledge(7120, 7280, 1170, 'estante'),
 }
+L.cornisas = {{1820, 2300, 1540, stone=true}}                         -- sobre la ronda de la galería
+L.tapices = {{x=1150, y=970, w=110, h=330}, {x=8810, y=1330, w=130, h=960}}    -- el del obrador y el de la escalera de bajada
 
--- palancas: se accionan de un tajo. Cada una abre la reja que lleva su "lever"
+L.hazards = {{x=6000, y=1876, w=780, h=24}}
 L.levers = {
-  {x=1215, y=292, id='a'},
+  {x=6900, y=1850, id='a'}, {x=3600, y=2350, id='c'}, {x=3860, y=2350, id='atajo'},
   -- velas (candle): se apagan de un tajo; cap3.lua las dibuja y dice qué alumbran
-  {x=-5480, y=470, id='v1', candle=true}, {x=-4620, y=470, id='v2', candle=true},
-  {x=-3500, y=470, id='v3', candle=true}, {x=-2640, y=470, id='v4', candle=true}, {x=-1900, y=470, id='v5', candle=true},
+  {x=1060, y=2350, id='v1', candle=true}, {x=2100, y=2350, id='v2', candle=true},
+  {x=900, y=1850, id='v3', candle=true}, {x=1700, y=1850, id='v4', candle=true}, {x=2450, y=1850, id='v5', candle=true},
+  {x=2400, y=1250, id='v6', candle=true},
 }
-
--- trampas: pendulum (cuchilla que barre; T = periodo) y darts (saetera; dir = hacia dónde tira)
 L.traps = {
-  {kind='pendulum', x=4520, y=290, len=200, T=3.0},
-  {kind='pendulum', x=5520, y=-10, len=200, T=3.0, ph=0.4},
-  {kind='darts', x=3074, y=478, dir=1, T=2.4},
-  {kind='pendulum', x=10300, y=290, len=200, T=2.8},
-  {kind='pendulum', x=10620, y=290, len=200, T=2.8, ph=0.5},
+  {kind='pendulum', x=5000, y=1070, len=200, T=3.0},
+  {kind='pendulum', x=5400, y=1070, len=200, T=3.0, ph=0.4},
+  {kind='darts', x=4640, y=1858, dir=1, T=2.6},
+  {kind='pendulum', x=7600, y=2170, len=200, T=2.8},
+  {kind='pendulum', x=6900, y=2170, len=200, T=2.8, ph=0.5},
+  {kind='pendulum', x=5200, y=2170, len=200, T=2.6, ph=0.2},
 }
-
--- losas de presión: al pisarlas abren un rato la reja que lleva su id
-L.plates = {
-  {x=6180, y=220, w=70, id='losa', time=4},
-}
-
+L.plates = {}
 L.props = {
-  {kind='candelabra', x=260, y=520}, {kind='armor', x=1000, y=520}, {kind='candelabra', x=1560, y=520},
-  {kind='armor', x=1900, y=520}, {kind='armor', x=2500, y=520}, {kind='candelabra', x=2880, y=520},
-  {kind='candelabra', x=3200, y=520}, {kind='candelabra', x=4450, y=520}, {kind='armor', x=4560, y=520},
-  {kind='candelabra', x=5400, y=220}, {kind='armor', x=5560, y=220}, {kind='candelabra', x=6480, y=220},
-  {kind='candelabra', x=6740, y=220},
-  {kind='banner', x=330, y=150, cloth='cloth1', w=70, h=190}, {kind='banner', x=1620, y=120, cloth='cloth3', w=70, h=190},
-  {kind='banner', x=3140, y=120, cloth='cloth1', w=70, h=190}, {kind='banner', x=4380, y=120, cloth='cloth4', w=70, h=190},
-  {kind='banner', x=6050, y=-50, cloth='cloth1', w=70, h=170}, {kind='banner', x=6300, y=-50, cloth='cloth3', w=70, h=170},
-  
-  {kind='armor', x=-3000, y=520},
-  {kind='armor', x=-1700, y=520}, {kind='candelabra', x=-1300, y=520}, {kind='candelabra', x=-300, y=520},
-  {kind='candelabra', x=7200, y=220}, {kind='armor', x=7600, y=220}, {kind='candelabra', x=8100, y=220}, {kind='candelabra', x=9100, y=520}, {kind='banner', x=9300, y=150, cloth='cloth3', w=70, h=190}, {kind='candelabra', x=10100, y=520},
-  {kind='armor', x=10800, y=520}, {kind='banner', x=11250, y=150, cloth='cloth1', w=70, h=190}, {kind='candelabra', x=11620, y=520}, {kind='torch', x=10066, y=300}, {kind='torch', x=11566, y=300},
-  {kind='torch', x=1466, y=300}, {kind='torch', x=3066, y=300}, {kind='torch', x=6666, y=20},
+  {kind='candelabra', x=3260, y=1900}, {kind='armor', x=3480, y=1900}, {kind='armor', x=4120, y=1900}, {kind='banner', x=3800, y=1000, cloth='cloth1', w=80, h=230},
+  {kind='banner', x=3450, y=1420, cloth='cloth3', w=70, h=190}, {kind='banner', x=4150, y=1420, cloth='cloth4', w=70, h=190},
+  {kind='candelabra', x=4760, y=1900}, {kind='armor', x=5080, y=1900}, {kind='candelabra', x=5880, y=1900}, {kind='banner', x=4900, y=1540, cloth='cloth1', w=70, h=190},
+  {kind='armor', x=4760, y=1300}, {kind='armor', x=5200, y=1300}, {kind='armor', x=5600, y=1300}, {kind='armor', x=6200, y=1300}, {kind='candelabra', x=6560, y=1300},
+  {kind='candelabra', x=7860, y=1300}, {kind='armor', x=8250, y=1300}, {kind='candelabra', x=8600, y=1300}, {kind='banner', x=8100, y=960, cloth='cloth3', w=70, h=190},
+  {kind='torch', x=4300, y=2250}, {kind='torch', x=5800, y=2250}, {kind='torch', x=7300, y=2250}, {kind='torch', x=8500, y=2250},
+  {kind='torch', x=3130, y=2250}, {kind='armor', x=3420, y=2400},
+  {kind='armor', x=2000, y=1300}, {kind='armor', x=2800, y=1300},
 }
-
-L.start = {x=160-D, y=520}
-L.checkpoints = {
-  {x=160-D, y=520},
-  {x=-3900, y=520},
-  {x=-1420, y=520},
-  {x=160,  y=520},
-  {x=1560, y=520},
-  {x=3150, y=520},
-  {x=4420, y=520},
-  {x=5380, y=220},
-  {x=6700, y=220},
-  {x=7420, y=220},
-  {x=9000, y=520},
-  {x=10120, y=520},
-  {x=11560, y=520},
-}
+L.start = {x=560, y=2400}
+L.door = {x=400, y=2400}
+L.checkpoints = {{x=560, y=2400, ride='-'}}                           -- solo el primero; cap3 lo va moviendo (L.cps)
+L.cps = {{560, 2400}, {1680, 1900}, {3300, 2400}, {660, 1300}, {3250, 1900}, {4700, 1900}, {4700, 1300}, {6640, 1300}, {7060, 1300}, {7820, 1300}, {8880, 2400}, {3900, 2400}}
 L.enemies = {
   -- centinelas de ronda (watch): van y vienen entre minX y maxX con su farol
-  {x=-5000, y=520, kind='guard', watch=true, lamp=true, face=-1, minX=-5300, maxX=-4800},
-  {x=-4400, y=520, kind='guard', watch=true, lamp=true, face=-1, minX=-4560, maxX=-4150},
-  {x=-3500, y=520, kind='halberd', watch=true, lamp=true, face=-1, minX=-3800, maxX=-3100},
-  {x=-2600, y=520, kind='guard', watch=true, lamp=true, face=1, minX=-2950, maxX=-2250},
-  {x=-1900, y=520, kind='halberd', watch=true, lamp=true, face=-1, minX=-2150, maxX=-1650},
-  {x=9500, y=520, kind='halberd', zone='hu1'}, {x=9750, y=520, kind='guard', zone='hu1'}, {x=9880, y=520, kind='halberd', zone='hu1'},
-  {x=10970, y=340, kind='archer'},
-  {x=11150, y=520, kind='guard', zone='hu2'}, {x=11330, y=520, kind='halberd', zone='hu2'}, {x=11420, y=520, kind='guard', zone='hu2'},
-  {x=7950, y=220, kind='halberd', sub='vogel', hp=14, gmax=4, sc=1.3, label='VOGEL', skin='vogel', nokill=true, minX=7400, maxX=8190},
-  {x=760,  y=520, kind='guard'},
-  {x=2100, y=520, kind='halberd', zone='p2'},
-  {x=2620, y=520, kind='guard', zone='p2'},
-  {x=2720, y=220, kind='archer'},
-  {x=5820, y=220, kind='halberd'},
-  {x=6120, y=220, kind='guard'},
-  {x=6400, y=220, kind='archer'},
+  {x=1500, y=2400, kind='guard', watch=true, lamp=true, face=-1, minX=1200, maxX=1560},
+  {x=2400, y=2400, kind='guard', watch=true, lamp=true, face=-1, minX=1900, maxX=2750},
+  {x=1200, y=1900, kind='halberd', watch=true, lamp=true, face=-1, minX=820, maxX=1500},
+  {x=2100, y=1900, kind='guard', watch=true, lamp=true, face=1, minX=1850, maxX=2400},
+  {x=2700, y=1900, kind='halberd', watch=true, lamp=true, face=-1, minX=2500, maxX=2940},
+  {x=2600, y=1300, kind='guard', watch=true, lamp=true, face=-1, minX=1900, maxX=3000},
+  -- el cuerpo de guardia: despiertos
+  {x=3350, y=2400, kind='guard', minX=3060, maxX=3660}, {x=3520, y=2400, kind='halberd', minX=3060, maxX=3660},
+  -- las salas del consejero
+  {x=5000, y=1900, kind='guard', minX=4700, maxX=5900}, {x=5600, y=1900, kind='halberd', minX=4700, maxX=5900}, {x=5500, y=1720, kind='archer'},
+  -- la armería
+  {x=5900, y=1300, kind='halberd', minX=5560, maxX=6600}, {x=6300, y=1300, kind='guard', minX=5560, maxX=6600}, {x=5850, y=1120, kind='archer'},
+  {x=8350, y=1300, kind='halberd', sub='vogel', hp=14, gmax=4, sc=1.3, label='VOGEL', skin='vogel', nokill=true, minX=7830, maxX=8640},
 }
-L.door = {x=11800, y=520}
-
 L.coins = {}
 local function row(x, y, n, dx, dy) for i = 0, n-1 do L.coins[#L.coins+1] = {x=x+i*dx, y=y+i*(dy or 0)} end end
-row(300-D, 480, 3, 60); row(-5200, 480, 4, 70); row(-4500, 480, 3, 70)
-row(-3680, 300, 5, 80); row(-3150, 160, 3, 70); row(-2840, 215, 6, 76); row(-2120, 300, 5, 80); row(-3300, 480, 3, 70); row(-2400, 480, 3, 70)
-row(-1300, 480, 4, 70); row(-610, 300, 2, 60); row(-390, 170, 2, 60)
-row(6800, 50, 2, 60); row(7500, 180, 4, 70); row(8350, 250, 2, 60); row(8550, 320, 2, 60); row(8750, 400, 2, 60); row(9000, 480, 5, 70); row(10160, 480, 2, 60); row(10440, 480, 2, 60); row(10880, 300, 4, 60); row(11600, 480, 3, 60)
-row(300, 480, 3, 60)
-row(520, 360, 2, 60); row(830, 290, 5, 60)
-row(1770, 330, 4, 50)
-row(2300, 180, 8, 80)
-row(3490, 340, 1, 0); row(3600, 300, 2, 60); row(3810, 340, 1, 0); row(3920, 300, 2, 60); row(4120, 340, 1, 0)
-row(4770, 400, 2, 60); row(4970, 320, 2, 60); row(5170, 250, 2, 60)
-row(5460, 180, 4, 60); row(5870, 100, 2, 60)
-
-L.hints = {
-  {x=-5700, y=340, txt='Los centinelas solo ven por delante: de lejos, si estás junto a una vela encendida;\nde cerca, lo que alumbra su farol'},
-  {x=-5300, y=340, txt='Un tajo apaga la vela. Por la espalda, un golpe los deja sin sentido'},
-  {x=-3850, y=340, txt='Por las cornisas no miran'},
-  {x=-3200, y=60, txt='Salta a la cornisa de piedra: Montiel la cruza colgado, por encima de la ronda.\nSi te sueltas sobre un centinela, lo derribas'},
-  {x=-460, y=80, txt='Déjate caer por el tapiz: Montiel clava el acero y baja rasgándolo'},
-  {x=330,  y=340, txt='Busca la palanca que abre cada reja'},
-  {x=1010, y=180, txt='Las palancas se accionan de un tajo'},
-  {x=1880, y=380, txt='El alabardero llega lejos y no se arredra:\npárale el golpe o búscale la espalda'},
-  {x=3260, y=330, txt='De lámpara en lámpara, sobre las púas'},
-  {x=4380, y=330, txt='Las cuchillas barren el paso: cruza cuando suben'},
-  {x=6200, y=60, txt='La losa abre la reja unos instantes: ¡corre!'},
-}
+row(900, 2360, 3, 70); row(1760, 2360, 3, 70); row(2500, 2360, 3, 70); row(1680, 2200, 2, 0, -140)
+row(1040, 1680, 5, 80); row(1580, 1540, 3, 70); row(1860, 1595, 6, 76); row(2600, 1680, 4, 80); row(440, 1700, 4, 0, -140)
+row(760, 1260, 3, 70); row(1290, 1080, 2, 60); row(1510, 950, 2, 60); row(2000, 1260, 4, 80)
+row(3590, 1240, 3, 210); row(4360, 1700, 3, 0, -150); row(3500, 1860, 4, 100)
+row(5340, 1680, 5, 70); row(6130, 1700, 3, 270); row(4800, 1860, 3, 70)
+row(4750, 1260, 3, 70); row(5740, 1080, 4, 70); row(7150, 1130, 2, 60); row(7900, 1260, 4, 70)
+row(8875, 1500, 5, 0, 170); row(8000, 2360, 4, -90); row(6300, 2360, 4, -90); row(4600, 2360, 4, -90); row(3200, 2360, 3, 70)
+L.hints = {}
+SA.carve(L)
 return L
