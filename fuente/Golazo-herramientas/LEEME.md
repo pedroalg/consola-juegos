@@ -68,6 +68,6 @@ Poses nuevas (55 a 63; la hoja queda llena, 64): 55 final del chut, 56 arranque 
 - Cabeza un 6 % mayor y pelo con volumen (casquete y flequillo como piezas de material `hair`, con vetas de mechones). Melena, coleta, moño y rizado rehechos a esa medida.
 - Tercer bloque de poses (64-95): la hoja pasa a 4096x3072, unos 503 MB de texturas entre las diez hojas (antes 335). Si algún aparato va justo de memoria, es lo primero que mirar.
 - 64-84 son parado, carrera y trote girados 22,5 grados (`'idle+'`, `'run+'`, `'jog+'`): `poseOf` elige entre 16 direcciones para esas poses (`p.d16`). El resto de gestos sigue en 8.
-- Portero: 85 estirada a media altura, 86 despegue de la alta, 88 se levanta agachado, 89 armado ante el tiro, 90 atrapa por alto (`p.catchHi`). Se mueve con pasos laterales (62-63) mirando al balón, y al encajar un gol termina la estirada y se queda en el suelo. Quedan libres 87 y 91-95.
+- Portero: 85 estirada a media altura, 86 despegue de la alta, 87 se incorpora de lado, 88 armado ante el tiro, 89 atrapa por alto (`p.catchHi`). Se mueve con pasos laterales (62-63) mirando al balón, y al encajar un gol termina la estirada y se queda en el suelo. Quedan libres 90-95.
 - En red la pose viaja con 7 bits (antes 6): las dos consolas tienen que tener la 3.21.
 - `cesped.py` hace la baldosa de césped por código, sin juntas (ruido periódico). `sprites_par.sh todo` (en /mnt/project-files/golazo/analisis/) dibuja todo con un proceso por dirección en unos 5 minutos.

@@ -471,7 +471,7 @@ local function poseOf(m, p)
       -- tras la estirada sigue tendido de costado y luego se incorpora
       if p.down > .27 then frame = 58; d, flip = p.aD or d, p.aFl
       elseif p.down > .13 then frame = 33                      -- rodilla en tierra
-      else frame = 88 end                                      -- y se levanta agachado
+      else frame = 87; d, flip = p.aD or d, p.aFl end          -- y se incorpora apoyado en un brazo
     elseif p.aFrom == 'slide' then frame = p.down > .2 and F_SLIDE or 33
     else frame = p.down < .16 and 33 or F_DOWN end
   elseif m.phase == 'goal' and p.celebK then
@@ -479,7 +479,7 @@ local function poseOf(m, p)
     if p.celebK == 'plane' then lift = abs(sin(m.phaseT*11))*.12*S*KZ end
   elseif (p.catchA or 0) > 0 and b.owner == p then
     if p.catchHi then
-      frame = p.catchA > .2 and 90 or 34                       -- atrapa por alto y baja con el balón al pecho
+      frame = p.catchA > .2 and 89 or 34                       -- atrapa por alto y baja con el balón al pecho
       lift = p.catchA > .2 and sin((.55 - p.catchA)/.35*math.pi)*.4*S*KZ or 0
     else frame = 45 end
   elseif (p.protestT or 0) > 0 and m.phase == 'foul' and m.phaseT > .5 then frame = 51
@@ -552,7 +552,7 @@ local function poseOf(m, p)
     if m.phase == 'play' and not p.ref and (p.gk or (near and m.poss ~= p.team)) then
       frame = F_READY
       -- el portero se arma cuando el rival tiene el balón a tiro
-      if p.gk and b.owner and b.owner.team ~= p.team and (b.x - p.x)^2 + (b.y - p.y)^2 < 26*26 then frame = 89 end
+      if p.gk and b.owner and b.owner.team ~= p.team and (b.x - p.x)^2 + (b.y - p.y)^2 < 26*26 then frame = 88 end
     end
   end
   if p.slide <= 0 and p.dive <= 0 and p.down <= 0 then p.aFrom, p.aSl = nil, nil end
