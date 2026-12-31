@@ -108,6 +108,19 @@ def jog(ph):
     return pose(legs, arms, lean=.07, twist=-.12*math.cos(2*math.pi*(f - .78)),
                 pelz=.94 - .02*math.cos(4*math.pi*(f - .14)), stance=.075)
 
+# Andar: paso corto, rodilla que apenas sube y brazos sueltos.
+WALK_KEYS = [(0.00, .26, .04), (0.15, .08, .10), (0.35, -.18, .06), (0.50, -.28, .25),
+             (0.65, -.05, .70), (0.80, .22, .45), (0.92, .30, .12)]
+def walk(ph):
+    f = ph/(2*math.pi)
+    legs, arms = {}, {}
+    for side, off in (('R', 0.0), ('L', .5)):
+        q = f + off
+        legs[side] = (_cyc(WALK_KEYS, 1, q), max(.03, _cyc(WALK_KEYS, 2, q)))
+        sw = -math.cos(2*math.pi*(q - .8))
+        arms[side] = (.03 + .2*sw, .35, .1)
+    return pose(legs, arms, lean=.03, twist=-.07*math.cos(2*math.pi*(f - .8)), pelz=.94 - .012*math.cos(4*math.pi*(f - .15)), stance=.08)
+
 def idle():
     return pose({'L': (.04, .12), 'R': (-.04, .12)}, {'L': (.08, .4, .28), 'R': (.08, .4, .28)}, lean=.04, stance=.13)
 
@@ -260,17 +273,61 @@ def frameJoints(kind, ph=0.0):
     if kind == 'highcatch':  # atrapa por alto: salta con una rodilla arriba y las dos manos sobre la cabeza
         return pose({'L': (-.1, .3), 'R': (.75, 1.0)}, None, lean=-.05, pelz=1.0, stance=.09,
                     armsAbs={'L': (v(-.07, .06, .27), v(.04, .04, .25)), 'R': (v(.07, .06, .27), v(-.04, .04, .25))})
+    # ---- 3.23: andar, parado con vida y gestos intermedios
+    if kind == 'walk': return walk(ph)
+    if kind == 'passfollow': # final del pase: la pierna sigue al balón, cuerpo encima
+        return pose({'R': (.85, .1), 'L': (-.22, .2)}, {'L': (-.35, .6, .5), 'R': (.35, .6, .5)}, lean=.02, twist=-.38, pelz=.93)
+    if kind == 'cross':      # centro o balón largo: cuerpo echado atrás y de lado, pierna barriendo
+        J = pose({'R': (1.2, .1), 'L': (-.3, .3)}, {'L': (-.6, .4, .95), 'R': (.4, .5, .6)}, lean=-.22, twist=-.5, pelz=.93)
+        return tilt(J, lambda p: roty(p, -.22), .93)
+    if kind == 'plant':      # frenazo: pierna de delante clavada y cuerpo atrás
+        return pose({'L': (.78, .22), 'R': (-.1, .78)}, {'L': (-.5, .6, .7), 'R': (-.3, .7, .7)}, lean=-.22, pelz=.84, stance=.1)
+    if kind == 'startlean':  # arrancada: cuerpo muy vencido, rodilla arriba y braceo fuerte
+        return pose({'R': (.78, 1.1), 'L': (-.45, .15)}, {'L': (.7, 1.2, .1), 'R': (-.7, 1.1, .1)}, lean=.42, pelz=.88, stance=.06)
+    if kind == 'headprep':   # antes del salto: se agacha con los brazos atrás
+        return pose({'L': (.36, .78), 'R': (.36, .78)}, {'L': (-.7, .6, .3), 'R': (-.7, .6, .3)}, lean=.22, pelz=.8, stance=.12)
+    if kind == 'trip':       # tropiezo: cae hacia delante con los brazos por delante
+        J = pose({'L': (-.5, .6), 'R': (.3, .9)}, {'L': (1.6, .3, .4), 'R': (1.3, .5, .5)}, lean=.3)
+        return tilt(J, lambda p: rotx(p, -.6), .74)
+    if kind == 'idleB':      # parado, el peso en una pierna
+        return pose({'L': (.02, .05), 'R': (.12, .32)}, {'L': (.05, .35, .25), 'R': (.12, .5, .3)}, lean=.03, twist=.1, pelz=.935, stance=.14)
+    if kind == 'idleC':      # parado, manos a la cintura
+        return pose({'L': (.05, .1), 'R': (-.03, .1)}, None, lean=.0, pelz=.94, stance=.14,
+                    armsAbs={'L': (v(-.18, -.05, -.2), v(.1, .06, -.1)), 'R': (v(.18, -.05, -.2), v(-.1, .06, -.1))})
+    if kind == 'readyB':     # en guardia, botando sobre las puntas
+        return pose({'L': (.24, .5), 'R': (.24, .5)}, {'L': (.25, .85, .45), 'R': (.25, .85, .45)}, lean=.17, pelz=.885, stance=.19)
+    if kind == 'celebB':     # celebración: un puño arriba y el otro abajo, saltando
+        return pose({'L': (.1, .2), 'R': (.5, .9)}, None, lean=-.08, pelz=1.02, stance=.12,
+                    armsAbs={'L': (v(-.12, .05, -.2), v(.05, .15, .12)), 'R': (v(.1, .03, .27), v(.0, .03, .26))})
+    if kind == 'gkbowl':     # el portero saca con la mano: brazo adelante, paso largo
+        return pose({'R': (.5, .2), 'L': (-.4, .4)}, None, lean=.3, twist=-.4, pelz=.9,
+                    armsAbs={'L': (v(-.12, -.1, -.2), v(-.02, -.1, -.2)), 'R': (v(.08, .24, .05), v(.02, .24, -.02))})
+    if kind == 'fist':       # puño al aire
+        return pose({'L': (.05, .1), 'R': (-.05, .12)}, None, lean=-.06, pelz=.95, stance=.14,
+                    armsAbs={'L': (v(-.1, .04, -.24), v(.03, .08, -.2)), 'R': (v(.12, .02, .26), v(-.02, .02, .26))})
+    if kind == 'pokefollow': # tras meter la pierna, recupera el apoyo
+        return pose({'R': (.6, .5), 'L': (-.2, .35)}, {'L': (.2, .6, .6), 'R': (-.2, .5, .6)}, lean=.12, pelz=.88)
+    if kind == 'situp':      # sentado en el suelo, apoyado en las manos
+        return pose({'L': (1.35, .0), 'R': (1.2, .3)}, None, lean=-.22, pelz=.3, stance=.12,
+                    armsAbs={'L': (v(-.14, -.14, -.2), v(-.02, -.1, -.2)), 'R': (v(.14, -.14, -.2), v(.02, -.1, -.2))})
     if kind.endswith('+'): return frameJoints(kind[:-1], ph)     # la misma pose, girada media dirección (ver players)
     raise ValueError(kind)
 
-FRAMES = [('idle', 0)] + [('run', i/12*2*math.pi) for i in range(12)] + [('jog', i/8*2*math.pi) for i in range(8)] + \
+FRAMES = [('idle', 0)] + [('run', i/16*2*math.pi) for i in range(12)] + [('jog', i/12*2*math.pi) for i in range(8)] + \
          [('windup', 0), ('strike', 0), ('slide', 0), ('down', 0), ('dive', 0), ('celebrate', 0), ('throw', 0),
           ('ready', 0), ('jump', 0), ('pass', 0), ('rue', 0), ('trap', 0), ('kneel', 0), ('hold', 0), ('shield', 0), ('poke', 0), ('punch', 0), ('tussle', 0), ('card', 0),
           ('volley', 0), ('bicycle', 0), ('divehead', 0), ('divehigh', 0), ('smother', 0), ('catch', 0), ('kneeslide', 0), ('plane', 0),
           ('sad', 0), ('stepover', 0), ('tumble', 0), ('protest', 0), ('chest', 0), ('thigh', 0), ('ask', 0),
           ('follow', 0), ('lunge', 0), ('divestart', 0), ('diveland', 0), ('throwrel', 0), ('cut', 0), ('headstrike', 0), ('jockeyA', 0), ('jockeyB', 0)] + \
-         [('idle+', 0)] + [('run+', i/12*2*math.pi) for i in range(12)] + [('jog+', i/8*2*math.pi) for i in range(8)] + \
-         [('divemid', 0), ('divehighup', 0), ('getupside', 0), ('gkset', 0), ('highcatch', 0)]
+         [('idle+', 0)] + [('run+', i/16*2*math.pi) for i in range(12)] + [('jog+', i/12*2*math.pi) for i in range(8)] + \
+         [('divemid', 0), ('divehighup', 0), ('getupside', 0), ('gkset', 0), ('highcatch', 0),
+          ('passfollow', 0), ('cross', 0), ('plant', 0), ('startlean', 0), ('headprep', 0), ('trip', 0)] + \
+         [('run', i/16*2*math.pi) for i in range(12, 16)] + [('jog', i/12*2*math.pi) for i in range(8, 12)] + \
+         [('run+', i/16*2*math.pi) for i in range(12, 16)] + [('jog+', i/12*2*math.pi) for i in range(8, 12)] + \
+         [('walk', i/8*2*math.pi) for i in range(8)] + \
+         [('idleB', 0), ('idleC', 0), ('readyB', 0), ('celebB', 0), ('gkbowl', 0), ('fist', 0), ('pokefollow', 0), ('situp', 0)]
+# 3.23: cuarto bloque (96-127). La carrera tiene 16 fotogramas (1-12 y 96-99) y el trote 12 (13-20 y 100-103); sus medias direcciones, 65-76 + 104-107 y 77-84 + 108-111
+
 # 3.21: tercer bloque (64-95). 64-84 = parado, carrera y trote girados 22,5 grados: con ellos el desplazamiento tiene 16 direcciones
 
 def heading(J, ang):

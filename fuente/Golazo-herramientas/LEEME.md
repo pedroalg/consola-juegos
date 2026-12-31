@@ -71,3 +71,10 @@ Poses nuevas (55 a 63; la hoja queda llena, 64): 55 final del chut, 56 arranque 
 - Portero: 85 estirada a media altura, 86 despegue de la alta, 87 se incorpora de lado, 88 armado ante el tiro, 89 atrapa por alto (`p.catchHi`). Se mueve con pasos laterales (62-63) mirando al balón, y al encajar un gol termina la estirada y se queda en el suelo. Quedan libres 90-95.
 - En red la pose viaja con 7 bits (antes 6): las dos consolas tienen que tener la 3.21.
 - `cesped.py` hace la baldosa de césped por código, sin juntas (ruido periódico). `sprites_par.sh todo` (en /mnt/project-files/golazo/analisis/) dibuja todo con un proceso por dirección en unos 5 minutos.
+
+## 3.23: cuarto bloque de poses y media resolución en móviles
+
+- La hoja pasa a 4096x4096 (128 poses, todas ocupadas). A resolución entera son unos 670 MB de texturas; por eso `R.load` reduce las hojas a la mitad cuando el lado corto de la pantalla tiene menos de 1300 píxeles (`TEXK = 2`, unos 170 MB). `GZ_MEDIA=1` y `GZ_ENTERA=1` fuerzan una u otra para probar.
+- Carrera de 16 fotogramas (1-12 y 96-99; medias direcciones 65-76 y 104-107) y trote de 12 (13-20 y 100-103; 77-84 y 108-111). Andar 112-119 (solo 8 direcciones).
+- 90 final del pase, 91 centro o balón largo, 92 frenazo, 93 arrancada, 94 se agacha antes del cabezazo, 95 tropiezo, 120 y 121 parado (peso en una pierna, brazos en jarras), 122 en guardia botando, 123 y 125 celebraciones, 124 el portero saca con la mano, 126 recupera tras meter la pierna, 127 sentado antes de levantarse.
+- Ojo al añadir poses al final de `FRAMES`: comprobar el índice real con `enumerate(FRAMES)` (en la 3.21 tres poses del portero salieron cruzadas por contarlas a mano).
