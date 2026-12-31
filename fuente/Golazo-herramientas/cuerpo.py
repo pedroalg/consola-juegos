@@ -42,6 +42,9 @@ def frame(J):
     hf = _n(np.cross(up, slat*.5 + lat*.5)); hl = np.cross(hf, up)
     return dict(up=up, lat=lat, fwd=fwd, slat=slat, hf=hf, hl=hl, sfw=np.cross(up, slat))
 
+HEAD = 1.3     # tamaño de la cabeza: 1 realista, 1.15 intermedio, 1.3 cabezón (el que eligió Pedro)
+BULK = .013    # engorde de todo el cuerpo, en metros, para que el jugador no se vea más pequeño que el de antes
+
 def body(P, J, F):
     """Devuelve las distancias: cuerpo desnudo sin cabeza ni manos ni pies, cabeza, manos."""
     up, lat, fwd, slat, hf, hl, sfw = (F[k] for k in ('up', 'lat', 'fwd', 'slat', 'hf', 'hl', 'sfw'))
@@ -73,13 +76,18 @@ def body(P, J, F):
         B.add(cone(P, s, e, .056, .044), .035)
         B.add(cone(P, e, hd - _n(hd - e)*.03, .046, .033), .025)
     # cabeza: cráneo, mandíbula, nariz, cejas y orejas
-    h = J['head']
+    P0 = P
+    h = J['head'] + up*(HEAD - 1)*.1
+    P = h + (P - h)/HEAD                      # la cabeza se calcula en su tamaño y luego se agranda
     H = Field(P)
     H.add(ell(P, h + up*.02, hl*.128, hf*.142, up*.135), 0)
     H.add(ell(P, h - up*.06 + hf*.03, hl*.098, hf*.105, up*.085), .05)
     H.add(cone(P, h + hf*.13 - up*.0, h + hf*.155 - up*.05, .014, .022), .015)
     H.add(cone(P, h + hf*.118 + up*.035 - hl*.055, h + hf*.118 + up*.035 + hl*.055, .018, .018), .02)
     for sg in (-1, 1): H.add(ell(P, h + hl*.128*sg - up*.02 - hf*.005, hl*.014, hf*.028, up*.04), .008)
+    H.d = H.d*HEAD
+    P = P0
+    B.d = B.d - BULK
     # manos: palma, dedos juntos y pulgar
     Hd = Field(P)
     for sd, sg in (('L', -1), ('R', 1)):
@@ -107,8 +115,8 @@ def families(P, J, look=None):
     out['shirt'] = shirt
     legz = np.minimum(*[cone(P, J['hip'+sd], J['hip'+sd] + (J['knee'+sd] - J['hip'+sd])*.6, .16, .15) for sd in 'LR'])
     shz = np.minimum(legz, ell(P, pel + up*.01, lat*.3, fwd*.3, up*.14))
-    loose = np.minimum(*[cone(P, J['hip'+sd] + up*.02, J['hip'+sd] + (J['knee'+sd] - J['hip'+sd])*.6, .112, .118) for sd in 'LR'])
-    out['shorts'] = np.maximum(smin(B - .016, loose, .03), shz)
+    loose = np.minimum(*[cone(P, J['hip'+sd] + up*.02, J['hip'+sd] + (J['knee'+sd] - J['hip'+sd])*.6, .098, .104) for sd in 'LR'])
+    out['shorts'] = np.maximum(smin(B - .012, loose, .03), shz)
     sockz = np.minimum(*[cone(P, J['knee'+sd] + (J['ankle'+sd] - J['knee'+sd])*.16, J['ankle'+sd], .1, .1) for sd in 'LR'])
     out['socks'] = np.maximum(B - .008, sockz)
     bt = Field(P)
@@ -125,28 +133,70 @@ def families(P, J, look=None):
     out['hands'] = Hd
     out['skin'] = smin(np.minimum(B, 1e3), H, .02)
     # pelo: casquete sobre el cráneo con borde en frente, sienes y nuca
-    h = J['head']
+    P0 = P
+    h = J['head'] + up*(HEAD - 1)*.1
+    P = h + (P - h)/HEAD
     cap = ell(P, h + up*.035 - hf*.012, hl*.14, hf*.155, up*.14)
     rel = P - h
     u, f = rel @ up, rel @ hf
     line = .055 - .9*np.clip(.03 - f, 0, .15)          # por delante el pelo empieza sobre la frente; por detrás baja a la nuca
     hair = np.maximum(cap, line - u)
     fr = ell(P, h + up*.115 + hf*.09, hl*.1, hf*.06, up*.045)
-    out['hair'] = smin(hair, fr, .02)
+    out['hair'] = smin(hair, fr, .02)*HEAD
+    # peinados que se pintan encima (capas aparte): rizado, melena, coleta y moño, a la medida de la cabeza grande
+    P = P0
+    rel = P - h
+    u, f = rel @ up, rel @ hf
+    E = lambda c, rl, rf, ru: ell(P, c, hl*rl, hf*rf, up*ru)
+    out['afro'] = np.maximum(E(h + up*.03 - hf*.015, .222, .228, .21), np.minimum(f - .085, .05 - u))
+    lg = Field(P)
+    lg.add(E(h + up*.005 - hf*.022, .18, .19, .186), 0)
+    lg.add(cone(P, h - hf*.085 - up*.05, h - hf*.13 - up*.26, .128, .12), .03)
+    for sg in (-1, 1): lg.add(cone(P, h + hl*.11*sg - hf*.03 - up*.07, h + hl*.135*sg - hf*.07 - up*.26, .062, .055), .03)
+    out['long'] = np.maximum(lg.d, np.minimum(f - .065, .065 - u))
+    tl = Field(P)
+    tl.add(E(h - hf*.175 + up*.04, .05, .05, .05), 0)
+    tl.add(cone(P, h - hf*.18 + up*.04, h - hf*.28 - up*.03, .058, .052), .02)
+    tl.add(cone(P, h - hf*.28 - up*.03, h - hf*.3 - up*.27, .05, .03), .03)
+    out['tail'] = tl.d
+    out['bun'] = smin(E(h - hf*.09 + up*.165, .095, .095, .085), E(h - hf*.07 + up*.125, .11, .11, .05), .02)
     return out
 
-def meshes(J, res=.011, look=None, only=None):
-    """Mallas {material: (vértices, caras)} de la pose J."""
+EXTRA = ('afro', 'long', 'tail', 'bun')
+def tags(name, V, J):
+    """Marcas por vértice (0 o 1) que luego salen como capas: dibujos de la camiseta, barba y cinta."""
+    F = frame(J); up, lat, fwd, hf = F['up'], F['lat'], F['fwd'], F['hf']
+    z = np.zeros(len(V)); T = {}
+    if name == 'shirt':
+        rel = V - J['pelvis']; u, w, fz = rel @ lat, rel @ up, rel @ fwd
+        tor = cone(V, J['pelvis'], J['chest'] + up*.05, .215, .215) < 0
+        slv = np.minimum(*[cone(V, J['sh'+sd] + (J['elbow'+sd] - J['sh'+sd])*.25, J['elbow'+sd], .075, .075) for sd in 'LR']) < 0
+        tor = tor & ~slv
+        T['stripes'] = tor & (np.floor((u + .5)/.09).astype(int) % 2 == 1)
+        T['band'] = tor & (np.abs(w - .3) < .07)
+        T['sash'] = tor & (np.abs(u*np.sign(fz + 1e-6) + (w - .3)*.9) < .075)
+        T['solid'] = tor & (w > .47) & (np.abs(u) < .1)
+    if name in ('skin', 'hair'):
+        h = J['head'] + up*(HEAD - 1)*.1
+        rel = V - h; u, f = rel @ up, rel @ hf
+        near = np.linalg.norm(rel, axis=1) < .26
+        T['hband'] = near & (np.abs(u - .07) < .026)
+        if name == 'skin': T['beard'] = near & (u < -.02) & (u > -.17) & (f > -.02) & ~((u > -.07) & (f > .135))
+    return {k: v.astype(np.float32) for k, v in T.items()}
+
+def meshes(J, res=.012, look=None, only=None):
+    """Mallas {material: (vértices, caras, marcas)} de la pose J."""
     pts = np.array(list(J.values()))
-    lo, hi = pts.min(0) - .28, pts.max(0) + .3
+    lo, hi = pts.min(0) - .3, pts.max(0) + .34
     n = np.ceil((hi - lo)/res).astype(int)
     ax = [lo[i] + np.arange(n[i])*res for i in range(3)]
-    P = np.stack(np.meshgrid(*ax, indexing='ij'), axis=-1)
+    P = np.stack(np.meshgrid(*ax, indexing='ij'), axis=-1).astype(np.float32)
     D = families(P, J, look)
     out = {}
     for name, d in D.items():
         if only and name not in only: continue
         if d.min() >= 0 or d.max() <= 0: continue
         v, f, _, _ = measure.marching_cubes(d, 0.0, spacing=(res, res, res))
-        out[name] = (v + lo, f)
+        v = v + lo
+        out[name] = (v, f, tags(name, v, J))
     return out

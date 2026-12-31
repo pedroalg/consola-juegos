@@ -54,6 +54,7 @@ def main():
     out = sys.argv[1]; px = int(os.environ.get('PX', 384)); res = float(os.environ.get('RES', .011))
     poses = [(k, float(p)) for k, p in (x.split(':') for x in os.environ.get('POSES', 'idle:0,run:1.18,run:3.53,strike:0,ready:0,dive:0,slide:0,celebrate:0').split(','))]
     dirs = [int(x) for x in os.environ.get('DIRS', '0,1,3,5').split(',')]
+    C.HEAD = float(os.environ.get('HEAD', 1))
     mats = setup(px)
     from PIL import Image
     sheet = Image.new('RGBA', (px*len(poses), px*len(dirs)), (51, 128, 64, 255))
@@ -63,9 +64,9 @@ def main():
             J = SP.heading(SP.frameJoints(kind, ph), -di*2*math.pi/SP.NDIR)
             obs = figure(J, mats, res)
             t1 = time.time()
-            bpy.context.scene.render.filepath = '/tmp/bl/cell.png'
+            bpy.context.scene.render.filepath = '/tmp/bl/cell%d.png' % os.getpid()
             bpy.ops.render.render(write_still=True)
-            im = Image.open('/tmp/bl/cell.png').convert('RGBA')
+            im = Image.open('/tmp/bl/cell%d.png' % os.getpid()).convert('RGBA')
             sheet.alpha_composite(im, (c*px, r*px))
             for o in obs:
                 me = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(me)

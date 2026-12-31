@@ -78,3 +78,10 @@ Poses nuevas (55 a 63; la hoja queda llena, 64): 55 final del chut, 56 arranque 
 - Carrera de 16 fotogramas (1-12 y 96-99; medias direcciones 65-76 y 104-107) y trote de 12 (13-20 y 100-103; 77-84 y 108-111). Andar 112-119 (solo 8 direcciones).
 - 90 final del pase, 91 centro o balón largo, 92 frenazo, 93 arrancada, 94 se agacha antes del cabezazo, 95 tropiezo, 120 y 121 parado (peso en una pierna, brazos en jarras), 122 en guardia botando, 123 y 125 celebraciones, 124 el portero saca con la mano, 126 recupera tras meter la pierna, 127 sentado antes de levantarse.
 - Ojo al añadir poses al final de `FRAMES`: comprobar el índice real con `enumerate(FRAMES)` (en la 3.21 tres poses del portero salieron cruzadas por contarlas a mano).
+
+## 3.25: jugadores de cuerpo continuo dibujados con Blender
+
+- `cuerpo.py`: el cuerpo como campos de distancia fundidos (tronco, músculos, cabeza con nariz, cejas y orejas, manos con pulgar, botas) y malla por cubos en marcha. La ropa es el propio cuerpo engordado unos milímetros y recortado por zonas. Usa las articulaciones de `sprites.py`, así que las 128 poses son las mismas. `HEAD = 1.3` (cabezón, elegido por Pedro el 31-12) y `BULK` (grosor).
+- `blender_hojas.py celdas <dir> k n` dibuja con Cycles (bpy 5.3 por pip, más `scikit-image` y `OpenEXR`) y guarda una .npz por pose; `junta <dir> <sprites>` monta `jug0..9.png` y `dorsal.lua`. Cada dibujo es una tira de 5 celdas: el jugador solo y cuatro copias con cada peinado. Las capas salen de pases propios (AOV) con una marca por material, dibujo de camiseta, barba y cinta. Con 4 procesos de un hilo tarda unos 55 minutos.
+- `sprites.py` sigue valiendo para las poses, el balón y el dorsal, pero ya NO para dibujar los jugadores: si se añade una pose, se dibuja con `SOLO=<n> python3 blender_hojas.py celdas ...` y se vuelve a juntar (hay que conservar las .npz o redibujar todo).
+- `blender_prueba.py`: vista rápida en color de unas poses.
