@@ -19,14 +19,21 @@ local camX, camY = 0, 0
 local function P(x, y, z) return W/2 + (y - camY)*S, H/2 - (x - camX)*S*KY - (z or 0)*S*KZ end
 R.P = P
 
+-- deja ver las vallas y las primeras filas de la grada, nunca el vacío de detrás; si cabe todo, centra
+function R.camClamp(tx, ty)
+  local hx, hy = H/2/(S*KY), W/2/S
+  local lo, hi = -HL - 12 + hx, HL + 13 - hx
+  if lo > hi then tx = (lo + hi)/2 else tx = max(lo, min(hi, tx)) end
+  lo, hi = -HW - 11 + hy, HW + 11 - hy
+  if lo > hi then ty = (lo + hi)/2 else ty = max(lo, min(hi, ty)) end
+  return tx, ty
+end
+
 function R.cam(m, dt, snap)
   local b = m.ball
   local tx = b.x + b.vx*.35
   local ty = b.y*.7 + b.vy*.2
-  local hx, hy = H/2/(S*KY), W/2/S
-  -- deja ver las vallas y las primeras filas de la grada
-  tx = max(-HL - 12 + hx, min(HL + 13 - hx, tx))
-  ty = max(-HW - 11 + hy, min(HW + 11 - hy, ty))
+  tx, ty = R.camClamp(tx, ty)
   if snap then m.camX, m.camY = tx, ty end
   m.camX = m.camX or tx; m.camY = m.camY or ty
   local k = min(1, dt*3.4)
@@ -82,19 +89,26 @@ function R.load()
       local img = g.newImage('sprites/jug' .. i .. '.png')
       if TEXK == 2 then
         img:setFilter('linear', 'linear')
-        local cv = g.newCanvas(img:getWidth()/2, img:getHeight()/2)
+        -- dpiscale = 1: sin esto, en pantallas retina el lienzo sale 2 o 3 veces mayor y las celdas no cuadran (fallo de la 3.23)
+        local full = img
+        local hw, hh = img:getPixelWidth()/2, img:getPixelHeight()/2
+        local cv = g.newCanvas(hw, hh, {dpiscale = 1})
         g.push('all'); g.origin(); g.setCanvas(cv); g.clear(0, 0, 0, 0); g.setShader()
         g.setBlendMode('replace', 'premultiplied'); g.setColor(1, 1, 1, 1)
-        g.draw(img, 0, 0, 0, .5, .5)
+        g.draw(img, 0, 0, 0, hw/img:getWidth(), hh/img:getHeight())
         g.pop()
-        img:release()
         local idt = cv:newImageData(); cv:release()
-        img = g.newImage(idt); idt:release()
+        img = g.newImage(idt, {dpiscale = 1}); idt:release()
+        if img:getPixelWidth() ~= hw or img:getPixelHeight() ~= hh then
+          -- si algo no cuadra, se queda con la hoja entera (para todas: se vuelve a empezar)
+          img:release(); TEXK = 1; img = full
+          for j = 0, i - 1 do if JUG[j] then JUG[j]:release(); JUG[j] = g.newImage('sprites/jug' .. j .. '.png') end end
+        else full:release() end
       end
       JUG[i] = img
     end
   end
-  local iw, ih = JUG[0]:getDimensions()
+  local iw, ih = JUG[0]:getPixelDimensions()
   local c = CELL/TEXK
   for d = 0, ND - 1 do
     quads[d] = {}
@@ -773,7 +787,8 @@ function R.liftUnit() return S*KZ end
 function R.setZoom(z) S = 21*(z or 1); R.S = S end
 
 function R.drawMatch(m, fonts, ctrl1, ctrl2)
-  camX, camY = m.camX or 0, m.camY or 0
+  -- se vuelve a acotar al dibujar: la pantalla puede haber girado, o la repetición venir de otra forma de pantalla
+  camX, camY = R.camClamp(m.camX or 0, m.camY or 0)
   curFonts = fonts
   local shx, shy = 0, 0
   if m.shake > 0 then shx, shy = (love.math.random() - .5)*m.shake*16, (love.math.random() - .5)*m.shake*16 end

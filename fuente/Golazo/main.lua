@@ -2077,6 +2077,7 @@ local function drawMatchScreen()
     local sc = m.scorer
     local k = 1 + .08*sin(m.phaseT*10)
     local gy = H - 190 - (V.bottom or 0)
+    if V.on then gy = H*.4 end            -- de pie, la portería queda abajo o arriba: el cartel va al medio
     g.push(); g.translate(W/2, gy + 50); g.scale(k, k); g.translate(-W/2, -gy - 50)
     local gl = m.goalsList and m.goalsList[#m.goalsList]
     local who = gl and gl.name and (gl.name .. (gl.own and ' (p.p.)' or '') .. "  " .. gl.min .. "'  ·  " .. sc.def.name) or sc.def.name
