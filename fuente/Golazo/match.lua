@@ -64,7 +64,14 @@ local SKINS = {{.98, .82, .68}, {.93, .73, .57}, {.80, .58, .42}, {.60, .40, .28
 local LSKIN = {{.97, .80, .66}, {.85, .64, .46}, {.62, .42, .28}, {.40, .27, .19}}
 local LHAIR = {n={.08, .07, .07}, c={.30, .19, .11}, r={.86, .70, .36}, p={.72, .34, .16}, g={.62, .62, .62}, b={.93, .88, .68}, z={.25, .5, .85}}
 local ANIMT = {'volleyA', 'bikeA', 'planchaA', 'smotherA', 'catchA', 'tumbleA', 'protestT', 'askA'}
-local STYLE_LAYER = {a='afro', m='long', x='long', t='tail', o='bun'}
+local STYLE_LAYER = {a='afro', m='long', x='long', t='tail', o='bun', n='bun', u='quiff', v='quiff'}
+local FADE = {f=true, v=true, n=true}
+-- 3.26: el pelo corto se reparte entre corto, degradado, tupé y tupé con degradado; el moño, a veces con los lados rapados
+local function vary(st, h)
+  if st == 'c' then return ({'c', 'f', 'u', 'v', 'f', 'c', 'v', 'f', 'u', 'c', 'f'})[h % 11 + 1] end
+  if st == 'o' and h % 2 == 0 then return 'n' end
+  return st
+end
 local HAIRS = {{.14, .09, .06}, {.32, .2, .1}, {.07, .07, .08}, {.78, .6, .3}, {.5, .32, .16}}
 
 ---------------------------------------------------------------- creación
@@ -97,7 +104,13 @@ function M.new(o)
       local lk = def.looks and def.looks[j]
       if lk and LSKIN[lk.skin] then
         p.skin = LSKIN[lk.skin]
-        if lk.hair == 'k' then p.hair = {p.skin[1]*.72, p.skin[2]*.7, p.skin[3]*.7} else p.hair = LHAIR[lk.hair] or LHAIR.c end
+        if lk.hair == 'k' then p.hair = {p.skin[1]*.72, p.skin[2]*.7, p.skin[3]*.7} else
+          -- 3.26: cada uno con su tono (castaño oscuro, medio, claro...) para que no parezcan todos el mismo
+          local c = LHAIR[lk.hair] or LHAIR.c
+          local v = ({.6, .8, 1, 1.25, 1.5, .9, 1.12})[(i*17 + j*31) % 7 + 1]
+          if lk.hair ~= 'c' then v = 1 + (v - 1)*.3 end
+          p.hair = {min(1, c[1]*v), min(1, c[2]*v*(v > 1.2 and 1.06 or 1)), min(1, c[3]*v)}
+        end
       end
       -- ritmo propio (1..5): de liga.lua, o según el puesto con algo de variación
       p.pace = def.pace and def.pace[j] or clamp(({gk=2, cb=3, fb=4, cm=3, wing=4, st=4})[FORMS['4-4-2'][j][3]] + (h % 3 - 1), 1, 5)
@@ -114,8 +127,8 @@ function M.new(o)
         local tl = clamp(({gk=4, cb=4, fb=2, cm=3, wing=2, st=3})[rl] + (h2 % 3 - 1), 1, 5)
         code = st .. ((h2*7) % 5 < 2 and 'b' or '-') .. tl .. (1 + (h2*3) % 3)
       end
-      local st = code:sub(1, 1)
-      p.look = {style=STYLE_LAYER[st], beard=code:sub(2, 2) == 'b', band=(st == 'i' or st == 'x'), bald=(st == 'q')}
+      local st = vary(code:sub(1, 1), i*37 + j*13 + #(p.name or '')*5)
+      p.look = {style=STYLE_LAYER[st], fade=FADE[st] or (st == 'i' and j % 2 == 0), beard=code:sub(2, 2) == 'b', band=(st == 'i' or st == 'x'), bald=(st == 'q')}
       if st == 'k' then p.hair = {p.skin[1]*.72, p.skin[2]*.7, p.skin[3]*.7} end
       p.hs = ({.93, .965, 1.0, 1.035, 1.075})[tonumber(code:sub(3, 3)) or 3] or 1
       p.ws = ({.93, 1.0, 1.08})[tonumber(code:sub(4, 4)) or 2] or 1
@@ -195,8 +208,8 @@ function M.substitute(m, tm, idx, bi)
   p.speed, p.acc, p.sta, p.dist, p.tired = p.base, 34 + p.pace*7, 1, 0, 0
   M.setAttrs(p, s.attrs)
   local code = s.traits
-  local st = code:sub(1, 1)
-  p.look = {style=STYLE_LAYER[st], beard=code:sub(2, 2) == 'b', bald=(st == 'q')}
+  local st = vary(code:sub(1, 1), #(s.name or '')*7 + (s.num or 0))
+  p.look = {style=STYLE_LAYER[st], fade=FADE[st], beard=code:sub(2, 2) == 'b', bald=(st == 'q')}
   if st == 'k' then p.hair = {p.skin[1]*.72, p.skin[2]*.7, p.skin[3]*.7} end
   p.hs = ({.93, .965, 1.0, 1.035, 1.075})[tonumber(code:sub(3, 3)) or 3] or 1
   p.ws = ({.93, 1.0, 1.08})[tonumber(code:sub(4, 4)) or 2] or 1
@@ -1173,7 +1186,7 @@ local function keeperAI(m, p, dt)
   if b.owner == p then
     p.holdT = p.holdT + dt
     p.tvx, p.tvy = 0, 0
-    if p.holdT > .55 then p.decide = 0; carrierAI(m, p, dt) end
+    if p.holdT > .55 and p.down <= 0 and p.dive <= 0 then p.decide = 0; carrierAI(m, p, dt) end
     return
   end
   if p.dive > 0 then return end
@@ -1200,7 +1213,8 @@ local function keeperAI(m, p, dt)
           local reach = 2.7*tm.saveSkill
           local sp = min(d, reach)/.36
           p.dive, p.vx, p.vy = .55, dx*sp, dy*sp
-          p.diveKind = (b.z + b.vz*.22 > 1.25) and 'high' or nil
+          local zz = b.z + b.vz*.22
+          p.diveKind = zz > 1.25 and 'high' or (zz < .4 and 'low' or nil)
           p.diveDir = sgn(dy)
           ev(m, 'dive', tm.id)
           return
@@ -1489,6 +1503,7 @@ local function updatePlayers(m, dt)
     if p.shield then p.shield = p.shield - dt end
     if p.pokeA then p.pokeA = p.pokeA - dt end
     if p.punchA then p.punchA = p.punchA - dt end
+    if p.footA then p.footA = p.footA - dt end
     if p.rueT then p.rueT = p.rueT - dt end
     if p.slide > 0 then
       p.slide = p.slide - dt
@@ -1499,7 +1514,7 @@ local function updatePlayers(m, dt)
       p.dive = p.dive - dt
       local k = 1 - dt*1.5
       p.vx, p.vy = p.vx*k, p.vy*k
-      if p.dive <= 0 then p.down = .45 end
+      if p.dive <= 0 then p.down = (m.ball.owner == p) and .7 or .45 end      -- si la ha blocado, se queda un momento abrazado al balón
     elseif p.down > 0 then
       p.down = p.down - dt
       p.vx, p.vy = p.vx*(1 - dt*8), p.vy*(1 - dt*8)
@@ -1769,7 +1784,7 @@ local function contacts(m, dt)
     local catchP = clamp(1.25 - sp/34, .25, 1)*tm.saveSkill
     if hard and rnd() > catchP then
       -- despeje / parada a córner
-      if b.z > 1.1 then p.punchA = .32 end
+      if b.z > 1.1 then p.punchA = .32 elseif p.dive <= 0 then p.footA = .32; p.footS = sgn(b.y - p.y) end       -- por alto, de puños; por bajo, con el pie
       local out = -sgn(b.vx)
       b.vx = out*abs(b.vx)*.35 + (rnd() - .5)*3
       b.vy = sgn(b.y + (rnd() - .5))*(5 + rnd()*7)
@@ -1788,7 +1803,7 @@ local function contacts(m, dt)
     m.poss = tm
     clearPass(m)
     ev(m, 'catch', tm.id)
-    if p.dive <= 0 then p.catchA = .55; p.catchHi = catchZ > .75 end                  -- blocaje abrazando el balón
+    if p.dive <= 0 then p.catchA = .55; p.catchHi = catchZ > .75; p.catchLow = catchZ < .3 and sp < 14 end                  -- blocaje abrazando el balón
     if tm.human then tm.ctrl = tm.players[10] end
     return
   end

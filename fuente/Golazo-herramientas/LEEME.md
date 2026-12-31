@@ -85,3 +85,12 @@ Poses nuevas (55 a 63; la hoja queda llena, 64): 55 final del chut, 56 arranque 
 - `blender_hojas.py celdas <dir> k n` dibuja con Cycles (bpy 5.3 por pip, más `scikit-image` y `OpenEXR`) y guarda una .npz por pose; `junta <dir> <sprites>` monta `jug0..9.png` y `dorsal.lua`. Cada dibujo es una tira de 5 celdas: el jugador solo y cuatro copias con cada peinado. Las capas salen de pases propios (AOV) con una marca por material, dibujo de camiseta, barba y cinta. Con 4 procesos de un hilo tarda unos 55 minutos.
 - `sprites.py` sigue valiendo para las poses, el balón y el dorsal, pero ya NO para dibujar los jugadores: si se añade una pose, se dibuja con `SOLO=<n> python3 blender_hojas.py celdas ...` y se vuelve a juntar (hay que conservar las .npz o redibujar todo).
 - `blender_prueba.py`: vista rápida en color de unas poses.
+
+## 3.26: carrera con rival pegado, peinados y portero
+
+- Fallo: al conducir con un rival pegado los dos se quedaban en la pose fija 38 (carga) y parecían flotar; se ha quitado, siguen corriendo. El defensa perfilado (62-63) ya solo sale si se mueve de lado o hacia atrás, no cuando persigue de frente.
+- Quinto bloque de poses (128-159; hoja de 4096x5120): 128-131 paso lateral del portero, 132 estirada a ras de suelo, 133 a mano cambiada, 134 parada con el pie, 135 en el suelo con el balón, 136 se levanta con él, 137 recoge raso, 138 saque de volea, 139 ordena la defensa, 140 batido de rodillas, 141 manda subir. Libres 142-159.
+- Peinados: hoja nueva `jug10.png` con `quiff` (tupé) y `fade` (lados y nuca rapados, se pinta con el color de la piel). Códigos nuevos en `rasgos`: f corto degradado, u tupé, v tupé degradado, n moño degradado. El corto (c) se reparte solo entre c, f, u y v (`vary` en match.lua).
+- `blender_hojas.py`: `EXTRAS=quiff,fade SINBASE=1` dibuja solo esas copias de peinado y las añade a las .npz existentes (unos 20 minutos las 128 poses).
+- La red manda la pose con 9 bits (antes 7): las dos consolas deben tener la misma versión.
+- Memoria: 11 hojas de 4096x5120 (unos 900 MB enteras en iPad, 225 MB a media resolución en móvil). Sin probar en iPad.

@@ -160,9 +160,12 @@ def families(P, J, look=None):
     tl.add(cone(P, h - hf*.28 - up*.03, h - hf*.3 - up*.27, .05, .03), .03)
     out['tail'] = tl.d
     out['bun'] = smin(E(h - hf*.09 + up*.165, .095, .095, .085), E(h - hf*.07 + up*.125, .11, .11, .05), .02)
+    # 3.26: tupé (volumen arriba y delante, con cresta hacia atrás) y degradado (los lados y la nuca casi al cero: se pinta del color de la piel)
+    out['quiff'] = smin(E(h + up*.2 + hf*.1, .135, .12, .115), E(h + up*.225 - hf*.03, .09, .17, .07), .03)
+    out['fade'] = np.maximum(out['hair'] - .007, u - .14)
     return out
 
-EXTRA = ('afro', 'long', 'tail', 'bun')
+EXTRA = ('afro', 'long', 'tail', 'bun', 'quiff', 'fade')
 def tags(name, V, J):
     """Marcas por vértice (0 o 1) que luego salen como capas: dibujos de la camiseta, barba y cinta."""
     F = frame(J); up, lat, fwd, hf = F['up'], F['lat'], F['fwd'], F['hf']

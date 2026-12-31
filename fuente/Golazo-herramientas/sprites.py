@@ -128,6 +128,7 @@ def tilt(J, fn, z):
     pel = J['pelvis']
     return {k: fn(p - pel) + v(0, 0, z) for k, p in J.items()}
 
+FOOT_A = -1.0
 def frameJoints(kind, ph=0.0):
     if kind == 'idle': return idle()
     if kind == 'run': return run(ph)
@@ -310,6 +311,47 @@ def frameJoints(kind, ph=0.0):
     if kind == 'situp':      # sentado en el suelo, apoyado en las manos
         return pose({'L': (1.35, .0), 'R': (1.2, .3)}, None, lean=-.22, pelz=.3, stance=.12,
                     armsAbs={'L': (v(-.14, -.14, -.2), v(-.02, -.1, -.2)), 'R': (v(.14, -.14, -.2), v(.02, -.1, -.2))})
+    # ---- 3.26: más gestos para el portero
+    if kind == 'gkstep':     # paso lateral del portero en cuatro tiempos: abierto, cerrando, pies juntos con saltito, abriendo
+        i = int(ph)
+        st, pz, ln, op = [(.34, .8, .28, 0), (.2, .86, .24, .03), (.08, .91, .2, .06), (.22, .84, .26, .02)][i]
+        return pose({'L': (.42 - op, .78 - op*3), 'R': (.42 - op, .78 - op*3)}, None, lean=ln, pelz=pz, stance=st,
+                    armsAbs={'L': (v(-.16 - op, .1, -.18), v(-.05, .2, -.02 + op)), 'R': (v(.16 + op, .1, -.18), v(.05, .2, -.02 + op))})
+    if kind == 'divelow':    # estirada a ras de suelo: tendido del todo, manos abajo
+        J = pose({'L': (.45, .5), 'R': (-.35, .2)}, None,
+                 armsAbs={'L': (v(-.04, .08, .27), v(0, .06, .25)), 'R': (v(.08, .1, .26), v(.02, .06, .25))})
+        return tilt(J, lambda p: roty(p, 1.64), .3)
+    if kind == 'divetip':    # estirada alta a mano cambiada: un brazo estirado del todo, el otro abajo, cuerpo arqueado
+        J = pose({'L': (.2, .4), 'R': (-.4, .3)}, None, lean=-.1,
+                 armsAbs={'L': (v(-.05, .02, .28), v(-.02, .02, .27)), 'R': (v(.22, .0, -.12), v(.1, .02, -.2))})
+        return tilt(J, lambda p: roty(p, 1.0), 1.08)
+    if kind == 'footsave':   # parada con el pie: saca la pierna de lado, abajo
+        J = pose({'L': (.2, .7), 'R': (0, .05)}, None, lean=.1, pelz=.64, stance=.12,
+                 armsAbs={'L': (v(-.2, .05, -.16), v(-.1, .12, -.1)), 'R': (v(.22, .05, -.1), v(.14, .1, -.12))})
+        hp = J['hipR']
+        for k in ('kneeR', 'ankleR', 'toeR'): J[k] = hp + roty(J[k] - hp, FOOT_A)
+        return J
+    if kind == 'gkground':   # en el suelo, de costado, abrazado al balón
+        J = pose({'L': (.9, 1.1), 'R': (.6, .9)}, None, lean=.3,
+                 armsAbs={'L': (v(-.06, .16, -.16), v(.12, .12, .02)), 'R': (v(.06, .16, -.16), v(-.12, .12, .02))})
+        return tilt(J, lambda p: roty(p, 1.5), .22)
+    if kind == 'gkrise':     # se levanta con el balón al pecho, una rodilla aún en tierra
+        return pose({'L': (1.3, 1.5), 'R': (.1, 1.45)}, None, lean=.12, pelz=.55, stance=.13,
+                    armsAbs={'L': (v(-.08, .12, -.2), v(.16, .14, .06)), 'R': (v(.08, .12, -.2), v(-.16, .14, .06))})
+    if kind == 'gkscoop':    # recoge un balón raso: se dobla con las dos manos abajo
+        return pose({'L': (.75, .95), 'R': (.25, .95)}, None, lean=.85, pelz=.62, stance=.14,
+                    armsAbs={'L': (v(-.08, .12, -.24), v(.05, .1, -.22)), 'R': (v(.08, .12, -.24), v(-.05, .1, -.22))})
+    if kind == 'punt':       # saque de volea: la pierna arriba del todo, cuerpo atrás
+        return pose({'R': (1.6, .05), 'L': (-.2, .2)}, {'L': (-.6, .4, .9), 'R': (.5, .4, .7)}, lean=-.25, twist=-.3, pelz=1.0)
+    if kind == 'gkpoint':    # ordena a la defensa: un brazo señalando y la otra mano junto a la boca
+        return pose({'L': (.06, .15), 'R': (-.04, .15)}, None, lean=.05, pelz=.93, stance=.16,
+                    armsAbs={'L': (v(-.1, .1, .1), v(.08, .1, .14)), 'R': (v(.22, .12, .02), v(.2, .14, .03))})
+    if kind == 'gkbeaten':   # batido: de rodillas, sentado sobre los talones y cabizbajo
+        return pose({'L': (.2, 1.9), 'R': (.2, 1.9)}, None, lean=.38, pelz=.42, stance=.14,
+                    armsAbs={'L': (v(-.05, .1, -.24), v(.03, .14, -.14)), 'R': (v(.05, .1, -.24), v(-.03, .14, -.14))})
+    if kind == 'gkwave':     # con el balón bajo un brazo, manda subir al equipo con el otro
+        return pose({'L': (.05, .12), 'R': (-.05, .12)}, None, lean=.03, pelz=.94, stance=.14,
+                    armsAbs={'L': (v(-.08, .12, -.2), v(.16, .14, .06)), 'R': (v(.14, .12, .16), v(.04, .14, .2))})
     if kind.endswith('+'): return frameJoints(kind[:-1], ph)     # la misma pose, girada media dirección (ver players)
     raise ValueError(kind)
 
@@ -325,7 +367,11 @@ FRAMES = [('idle', 0)] + [('run', i/16*2*math.pi) for i in range(12)] + [('jog',
          [('run', i/16*2*math.pi) for i in range(12, 16)] + [('jog', i/12*2*math.pi) for i in range(8, 12)] + \
          [('run+', i/16*2*math.pi) for i in range(12, 16)] + [('jog+', i/12*2*math.pi) for i in range(8, 12)] + \
          [('walk', i/8*2*math.pi) for i in range(8)] + \
-         [('idleB', 0), ('idleC', 0), ('readyB', 0), ('celebB', 0), ('gkbowl', 0), ('fist', 0), ('pokefollow', 0), ('situp', 0)]
+         [('idleB', 0), ('idleC', 0), ('readyB', 0), ('celebB', 0), ('gkbowl', 0), ('fist', 0), ('pokefollow', 0), ('situp', 0)] + \
+         [('gkstep', i) for i in range(4)] + [('divelow', 0), ('divetip', 0), ('footsave', 0), ('gkground', 0), ('gkrise', 0), ('gkscoop', 0),
+          ('punt', 0), ('gkpoint', 0), ('gkbeaten', 0), ('gkwave', 0)]
+# 3.26: quinto bloque (128-159) con gestos del portero: 128-131 paso lateral, 132 ras de suelo, 133 mano cambiada, 134 pie, 135 en el suelo con balón,
+# 136 se levanta con balón, 137 recoge raso, 138 volea, 139 ordena, 140 batido, 141 manda subir
 # 3.23: cuarto bloque (96-127). La carrera tiene 16 fotogramas (1-12 y 96-99) y el trote 12 (13-20 y 100-103); sus medias direcciones, 65-76 + 104-107 y 77-84 + 108-111
 
 # 3.21: tercer bloque (64-95). 64-84 = parado, carrera y trote girados 22,5 grados: con ellos el desplazamiento tiene 16 direcciones
@@ -509,7 +555,7 @@ def common(geo):
 
 # ---------------------------------------------------------------- peinados, barba y cinta (capas que se pintan encima)
 EXTRAS = ['afro', 'long', 'tail', 'bun', 'beard', 'band']
-PACK2 = [('afro', 'long'), ('tail', 'bun'), ('beard', 'band')]
+PACK2 = [('afro', 'long'), ('tail', 'bun'), ('beard', 'band'), ('quiff', 'fade')]
 def extras(P, F, geo):
     h, up, hf = F['head'], F['up'], F['hf']
     hl = np.cross(hf, up)

@@ -16,7 +16,11 @@ CH = dict(skin=(1, 0), hands=(1, 1), shirt=(1, 2), shorts=(2, 0), socks=(2, 1), 
           sash=(4, 0), solid=(4, 1), beard=(4, 2), hband=(5, 0), extra=(5, 1))
 GAIN = float(os.environ.get('GAIN', .62))
 # de una vez se dibuja una tira de 5 celdas: el jugador solo y, al lado, cuatro copias con cada peinado añadido
-NS = 5
+# EXTRAS=quiff,fade SINBASE=1 dibuja solo esas copias y las añade a las .npz que ya existen
+LIST = [x for x in os.environ.get('EXTRAS', '').split(',') if x] or list(C.EXTRA)
+SINBASE = bool(os.environ.get('SINBASE'))
+CELLS = ([] if SINBASE else [None]) + LIST
+NS = len(CELLS)
 STEP = CELL/SP.PXM
 
 def setup():
@@ -45,7 +49,7 @@ def setup():
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
     w.node_tree.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1)
     w.node_tree.nodes['Background'].inputs[1].default_value = .75
-    bpy.ops.mesh.primitive_plane_add(size=30)
+    bpy.ops.mesh.primitive_plane_add(size=90)
     bpy.context.object.is_shadow_catcher = True
     m = bpy.data.materials.new('cuerpo'); m.use_nodes = True
     nt = m.node_tree; b = nt.nodes['Principled BSDF']
@@ -74,7 +78,7 @@ def add_mesh(bpy, sc, mat, roots, name, v, f, tg):
         cols[i][:, 3] = 1; ca.data.foreach_set('color', cols[i].ravel())
     me.materials.append(mat)
     obs = []
-    where = [1 + C.EXTRA.index(name)] if name in C.EXTRA else range(NS)
+    where = [i for i, c in enumerate(CELLS) if c == name] if name in C.EXTRA else range(NS)
     for i in where:
         o = bpy.data.objects.new('%s%d' % (name, i), me); sc.collection.objects.link(o); o.parent = roots[i]; obs.append(o)
     return obs
@@ -108,21 +112,23 @@ def cell_layers(bpy, sc, tmp):
     gloss = np.clip(lum(g('Glossy Direct')), 0, None)
     allc = np.clip(sum(covs[k] for k in BASE) + covs['extra'], 0, 1)
     shade_all = np.clip(np.where(allc > .02, diff/np.maximum(allc, .02), 0), 0, 1)      # los pases vienen premultiplicados por la cobertura
-    cov = {k: cut(v, 0) for k, v in covs.items()}; shade = cut(shade_all, 0)
-    alpha = np.clip(cut(comb, 0)[..., 3], 0, 1)
-    body = np.clip(sum(cov[k] for k in BASE), 0, 1)
-    for k in BASE: out[k] = lay(shade, cov[k])
-    for k in ('stripes', 'band', 'sash', 'solid'): out['shirt2_' + k] = lay(shade, cov[k]*cov['shirt'])
-    out['beard'] = lay(shade, cov['beard']*cov['skin']); out['band'] = lay(shade, cov['hband'])
-    tot = down(body)
-    out['spec'] = np.stack([np.ones_like(tot), np.clip(down(cut(gloss, 0))*.5, 0, 1)], axis=-1)
-    sil = Image.fromarray((tot*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(.6))
-    out['outline'] = np.stack([np.zeros_like(tot), np.asarray(sil)/255.0], axis=-1)
-    shd = np.clip((alpha - body)/SHK, 0, 1)*(body < .5)
-    shd = Image.fromarray((down(shd)*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.8))
-    out['shadow'] = np.stack([np.zeros_like(tot), np.asarray(shd)/255.0], axis=-1)
-    for i, ex in enumerate(C.EXTRA): out[ex] = lay(cut(shade_all, i + 1), cut(covs['extra'], i + 1))
-    if os.environ.get('VER'): print('luz sin ganancia p50/p90/p99', np.round(np.percentile((diff/GAIN/np.maximum(allc, .02))[allc > .9], [50, 90, 99]), 3), 'sombra max', float((alpha - body).max()))
+    if not SINBASE:
+        cov = {k: cut(v, 0) for k, v in covs.items()}; shade = cut(shade_all, 0)
+        alpha = np.clip(cut(comb, 0)[..., 3], 0, 1)
+        body = np.clip(sum(cov[k] for k in BASE), 0, 1)
+        for k in BASE: out[k] = lay(shade, cov[k])
+        for k in ('stripes', 'band', 'sash', 'solid'): out['shirt2_' + k] = lay(shade, cov[k]*cov['shirt'])
+        out['beard'] = lay(shade, cov['beard']*cov['skin']); out['band'] = lay(shade, cov['hband'])
+        tot = down(body)
+        out['spec'] = np.stack([np.ones_like(tot), np.clip(down(cut(gloss, 0))*.5, 0, 1)], axis=-1)
+        sil = Image.fromarray((tot*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(.6))
+        out['outline'] = np.stack([np.zeros_like(tot), np.asarray(sil)/255.0], axis=-1)
+        shd = np.clip((alpha - body)/SHK, 0, 1)*(body < .5)
+        shd = Image.fromarray((down(shd)*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.8))
+        out['shadow'] = np.stack([np.zeros_like(tot), np.asarray(shd)/255.0], axis=-1)
+    for i, ex in enumerate(CELLS):
+        if ex: out[ex] = lay(cut(shade_all, i), cut(covs['extra'], i))
+    if os.environ.get('VER') and not SINBASE: print('luz sin ganancia p50/p90/p99', np.round(np.percentile((diff/GAIN/np.maximum(allc, .02))[allc > .9], [50, 90, 99]), 3), 'sombra max', float((alpha - body).max()))
     return out, (comb if os.environ.get('VER') else None)
 
 SHK = float(os.environ.get('SHK', .8))
@@ -136,7 +142,8 @@ def celdas(outdir, k=0, n=1):
     for fi, (kind, ph) in enumerate(SP.FRAMES):
         if fi % n != k or (solo and fi not in solo): continue
         dst = os.path.join(outdir, 'pose%03d.npz' % fi)
-        if os.path.exists(dst) and not solo: continue
+        if os.path.exists(dst) and not solo and not SINBASE: continue
+        if SINBASE and (not os.path.exists(dst) or (LIST[0] in np.load(dst) and not os.environ.get('FORZAR'))): continue
         t = time.time()
         base = kind.rstrip('+')
         J = SP.frameJoints(base, ph)
@@ -154,6 +161,8 @@ def celdas(outdir, k=0, n=1):
                 res.setdefault(name, np.zeros((SP.NDIR, CELL, CELL, 2), dtype=np.uint8))[di] = (np.clip(a, 0, 1)*255 + .5).astype(np.uint8)
             if view is not None:
                 Image.fromarray((np.clip(view, 0, 1)**(1/2.2)*255).astype(np.uint8), 'RGBA').save('/tmp/bl/ver_%03d_%d.png' % (fi, di))
+        if SINBASE:
+            z = np.load(dst); old = {k: z[k] for k in z.files}; old.update(res); res = old; meta = res.pop('meta')
         np.savez_compressed(dst, meta=meta, **res)
         mes = set(o.data for o in obs)
         for o in obs: bpy.data.objects.remove(o)
