@@ -65,6 +65,12 @@
       "archivo": "juegos/Acequia.love",
       "dobles": ["consolas", "aqui"],
       "descripcion": "Puzle de agua: gira canales y abre compuertas para regar los huertos antes de que se sequen. Niveles de un minuto, solo, en equipo o en duelo."
+    },
+    {
+      "nombre": "Escuadrón Canal",
+      "archivo": "juegos/EscuadronCanal.love",
+      "dobles": ["consolas", "aqui"],
+      "descripcion": "Aviones de hélice sobre el Canal: formaciones de cazas, un convoy, un puerto a ras de agua y un bombardero gigante. Solo o con otro piloto."
     }
   ]
 }

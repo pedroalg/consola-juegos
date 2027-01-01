@@ -1,0 +1,235 @@
+-- Dibujo del campo (1280x720): cielo, mar, barcos, aviones con hélice, explosiones. Lo que se sale por los lados también se ve en pantallas anchas.
+local J = require 'juego'
+local D = { img = {}, t = 0, sacude = 0, fogonazo = 0 }
+local g = love.graphics
+local sin, cos, min, max, pi, floor, abs = math.sin, math.cos, math.min, math.max, math.pi, math.floor, math.abs
+local rnd = love.math.random
+local humos, chispas, anillos, textos, restos, senales, nubes = {}, {}, {}, {}, {}, {}, {}
+D.textos = textos
+D.COLOR = { { .55, .85, 1 }, { 1, .72, .35 } }
+
+local function pinta(w, h, f) local d = love.image.newImageData(w, h); d:mapPixel(function(x, y) return f(x, y) end); local i = g.newImage(d, { mipmaps = true }); return i end
+local function radial(n, f) local c = (n-1)/2; return pinta(n, n, function(x, y) return 1, 1, 1, max(0, min(1, f(math.sqrt((x-c)^2+(y-c)^2)/(n/2), x, y))) end) end
+function D.carga()
+  D.luz = radial(96, function(r) return r < 1 and (1-r)^2 or 0 end)
+  D.disco = radial(64, function(r) return (1-r)*16 end)
+  D.anillo = radial(256, function(r) return r < .97 and math.exp(-((r-.88)/.05)^2)+.12*r^4 or 0 end)
+  local ruido = love.math.noise
+  D.humo = pinta(128, 128, function(x, y) local dx, dy = (x-63.5)/64, (y-63.5)/64; local r = math.sqrt(dx*dx+dy*dy); local q = ruido(x/21, y/21, 3)*.55+ruido(x/9, y/9, 8)*.25
+    local a = max(0, min(1, (1-r-q*.42)*4)); local l = .72+.28*max(-1, min(1, (-dx*.5-dy)*.9+(q-.4)*.9)); return l, l, l, a end)
+  D.olas = pinta(512, 128, function(x, y) local a = x/512*2*pi; local q = ruido(cos(a)*2.2+9, sin(a)*2.2+9, y/3.2)*.6+ruido(cos(a)*6+30, sin(a)*6+30, y/2)*.4; return 1, 1, 1, max(0, min(1, (q-.56)*5)) end)
+  D.olas:setWrap('repeat', 'repeat')
+  for _, n in ipairs{ 'spit1', 'spit2', 'spit3', 'p381', 'p382', 'p383', 'escolta', 'caza', 'cazag', 'picado', 'bombardero', 'lancha', 'canonero', 'globo', 'mina', 'torreta', 'jefe', 'acantilado', 'puerto', 'viga', 'nube1', 'nube2', 'nube3', 'nube4', 'pila', 'grua', 'fuerte', 'mastil', 'm_balas', 'm_cohete', 'm_bomba', 'm_vida', 'm_escolta', 'm_paracaidas' } do D.img[n] = g.newImage('img/'..n..'.png', { mipmaps = true }) end
+  D.cielo = g.newImage('img/cielo.jpg', { mipmaps = true })
+  local r = love.math.newRandomGenerator(7)
+  for i = 1, 22 do local z = .12+.55*(i/22)^1.5; nubes[i] = { n = 'nube'..r:random(4), x = r:random()*2600, y = r:random(), z = z, s = r:random() < .5 and 1 or -1 } end
+  D.mar = g.newMesh({ { 0, 0, 0, 0, .86, .84, .72 }, { 1, 0, 0, 0, .86, .84, .72 }, { 1, .12, 0, 0, .34, .66, .72 }, { 0, .12, 0, 0, .34, .66, .72 }, { 1, 1, 0, 0, .05, .26, .42 }, { 0, 1, 0, 0, .05, .26, .42 } }, 'triangles')
+  D.mar:setVertexMap(1, 2, 3, 1, 3, 4, 4, 3, 5, 4, 5, 6)
+end
+function D.limpia() humos, chispas, anillos, restos, senales = {}, {}, {}, {}, {}; for i = #textos, 1, -1 do textos[i] = nil end; D.sacude, D.fogonazo = 0, 0; D.letrero = nil end
+local function pon(im, x, y, ancho, ang, sx, sy, oy) local k = ancho/im:getWidth(); g.draw(im, x, y, ang or 0, k*(sx or 1), k*(sy or 1), im:getWidth()/2, im:getHeight()*(oy or .5)) end
+D.pon = pon
+local function luz(x, y, r, c, a) g.setColor(c[1], c[2], c[3], a or 1); g.draw(D.luz, x, y, 0, r/48, r/48, 48, 48) end
+D.luzEn = luz
+
+---------------------------------------------------------------- humo, fuego y avisos
+local BLANCO, FUEGO, ORO = { 1, 1, 1 }, { 1, .55, .15 }, { 1, .85, .35 }
+local function humo(x, y, r0, r1, vida, c, vx, vy, a, sube) if #humos > 260 then table.remove(humos, 1) end; humos[#humos+1] = { x = x, y = y, r0 = r0, r1 = r1, t = 0, vida = vida, c = c, vx = vx or 0, vy = vy or 0, a = a or 1, ang = rnd()*6.28, sube = sube or 0 } end
+local function chispa(x, y, c, n, v, vida, tam, caen) for _ = 1, n do if #chispas > 320 then return end; local a, q = rnd()*2*pi, (.25+rnd()*.75)*v; chispas[#chispas+1] = { x = x, y = y, vx = cos(a)*q, vy = sin(a)*q, t = 0, vida = vida*(.5+rnd()*.7), c = c, tam = tam*(.5+rnd()), g = caen or 120 } end end
+local function anillo(x, y, r, vida, c) anillos[#anillos+1] = { x = x, y = y, r = r, t = 0, vida = vida, c = c } end
+local function texto(s, x, y, tam, c, vida) if #textos > 20 then table.remove(textos, 1) end; textos[#textos+1] = { s = s, x = max(70, min(1210, x)), y = max(60, y), tam = tam, c = c, t = 0, vida = vida or .8 } end
+D.texto = texto
+local function explota(x, y, r)
+  for i = 1, 4+floor(r/22) do local a, q = rnd()*6.28, rnd()*r*.5; humo(x+cos(a)*q, y+sin(a)*q, r*.25, r*(.5+rnd()*.35), .8+rnd()*.5, { .27, .24, .25 }, cos(a)*r*.7-60, sin(a)*r*.6, .9, 26) end
+  for i = 1, 4+floor(r/18) do local a, q = rnd()*6.28, rnd()*r*.35; humo(x+cos(a)*q, y+sin(a)*q, r*.18, r*(.4+rnd()*.25), .34+rnd()*.25, i%3 == 0 and { 1, .93, .55 } or i%3 == 1 and { 1, .62, .16 } or { .95, .33, .1 }, cos(a)*r*.9, sin(a)*r*.9) end
+  chispa(x, y, ORO, 5+floor(r/9), r*5, .55, 5, 420)
+end
+local function salpica(x, y, f) for i = 1, 9 do humo(x+(rnd()-.5)*26*f, y-4, 6*f, (15+rnd()*12)*f, .55+rnd()*.35, { .9, .97, 1 }, (rnd()-.5)*90*f, -(90+rnd()*230)*f, .85, -420) end end
+local NOMBRES = { balas = 'Más balas', cohete = 'Cohetes', bomba = '+1 bomba', vida = 'Reparación', escolta = '¡Escolta!', rescate = '¡Rescate!' }
+function D.aviso(a)
+  local t, x, y = a.t, a.x, a.y
+  if t == 'muere' then
+    explota(x, y, a.a == 'f' and 46 or a.a == 'm' and 62 or a.a == 'l' and 92 or 64); D.sacude = max(D.sacude, 3)
+    if (a.a == 'f' or a.a == 's') and rnd() < .6 then restos[#restos+1] = { n = a.a == 'f' and 'caza' or 'picado', w = a.a == 'f' and 122 or 142, x = x, y = y, vx = -120-rnd()*130, vy = -60, ang = 0, va = (rnd()-.5)*5, t = 0 } end
+  elseif t == 'granmuere' then for i = 1, 5 do explota(x+(rnd()-.5)*190, y+(rnd()-.5)*60, 70+rnd()*40) end; anillo(x, y, 300, .5, ORO); D.sacude = max(D.sacude, 13)
+  elseif t == 'toque' then chispa(x, y, ORO, 3, 190, .2, 4); humo(x, y, 5, 15, .12, { 1, .95, .7 })
+  elseif t == 'rebote' then chispa(x, y, { 1, .95, .8 }, 3, 260, .22, 3.5)
+  elseif t == 'chispazo' then explota(x, y, 26)
+  elseif t == 'revienta' then explota(x, y, a.a*.8); anillo(x, y, a.a*1.15, .4, FUEGO); D.sacude = max(D.sacude, 9)
+  elseif t == 'borra' then chispa(x, y, ORO, 2, 90, .3, 5, 0)
+  elseif t == 'fogon' then humo(x, y, 5, 17, .14, { 1, .85, .4 }); humo(x, y, 6, 20, .5, { .8, .78, .75 }, -40, -20, .5)
+  elseif t == 'canonazo' then humo(x, y, 9, 32, .16, { 1, .85, .4 }); for i = 1, 3 do humo(x, y, 9, 34, .7, { .7, .68, .66 }, -60+rnd()*40, -50+rnd()*40, .6) end
+  elseif t == 'canon' then humo(x-10, y, 18, 60, .18, { 1, .95, .7 }); anillo(x, y, 110, .3, a.a == 1 and { .6, .9, 1 } or FUEGO); D.sacude = max(D.sacude, 6)
+  elseif t == 'cohete' then humo(x, y, 5, 18, .5, { .9, .9, .9 }, -80, 0, .6)
+  elseif t == 'agua' then salpica(x, y, 1)
+  elseif t == 'puntos' then texto(tostring(a.a), x, y-16, a.a >= 500 and 38 or 20, { 1, .95, .6 }, a.a >= 500 and 1.3 or .7)
+  elseif t == 'formacion' then texto('¡Formación! +500', x, y, 30, { .7, 1, .75 }, 1.4)
+  elseif t == 'medalla' then chispa(x, y, ORO, 5, 150, .35, 5, 0)
+  elseif t == 'mejora' then anillo(x, y, 110, .4, ORO); chispa(x, y, ORO, 12, 240, .5, 6, 0); texto(NOMBRES[a.a] or '', x, y-50, 28, BLANCO, 1.1)
+  elseif t == 'cargado' then anillo(x+50, y, 46, .25, BLANCO)
+  elseif t == 'herido' then explota(x, y, 40); D.sacude = 14; if not J.eligio or a.a == J.nave.i then D.fogonazo, D.rojo = .4, true end
+  elseif t == 'derribado' then explota(x, y, 90); anillo(x, y, 260, .5, FUEGO); D.sacude = 20; local n = J.naves[a.a]; if n then restos[#restos+1] = { n = n.tipo..'1', w = 134, x = x, y = y, vx = 90, vy = -40, ang = 0, va = 1.3, t = 0, mio = true } end
+    if not J.eligio or a.a == J.nave.i then D.fogonazo, D.rojo = .6, true end
+  elseif t == 'vuelve' then anillo(x+100, y, 200, .5, D.COLOR[a.a] or BLANCO)
+  elseif t == 'bomba' then D.sacude = 22; D.fogonazo, D.rojo = .9, false; anillo(x+150, y, 1100, .8, ORO); anillo(x+150, y, 700, .6, BLANCO); for i = 1, 14 do explota(x+60+rnd()*900, 90+rnd()*480, 60+rnd()*50) end
+  elseif t == 'jefemuere' then D.sacude = 26; D.fogonazo, D.rojo = .8, false
+  elseif t == 'abre' then D.sacude = 14; anillo(x, y, 420, .6, FUEGO); for i = 1, 4 do explota(x+(rnd()-.5)*160, y+(rnd()-.5)*140, 60) end
+  elseif t == 'rugido' then D.sacude = 16; anillo(x, y, 700, .7, FUEGO)
+  elseif t == 'hueco' then senales[#senales+1] = { k = 'hueco', x = x, y = y, t = 0, vida = .95 }
+  elseif t == 'detras' then senales[#senales+1] = { k = 'detras', x = x, y = y, t = 0, vida = 1.6 }
+  elseif t == 'peligro' then senales[#senales+1] = { k = 'peligro', x = 640, y = 300, t = 0, vida = 2.2 }
+  elseif t == 'tramo' then D.letrero = { i = a.a, t = 0 }; if a.a == 1 then D.d1 = J.dist end; if a.a == 3 then D.d3 = J.dist end
+  elseif t == 'ganado' then D.fogonazo, D.rojo = .8, false; for i = 1, 5 do explota(250+i*150, 200+rnd()*300, 90) end end
+end
+local function pasa(l, dt, f) for i = #l, 1, -1 do local p = l[i]; p.t = p.t+dt; if p.t > p.vida then table.remove(l, i) elseif f then f(p) end end end
+function D.pasa(dt, jugando)
+  D.t = D.t+dt; D.sacude = max(0, D.sacude-dt*34); D.fogonazo = max(0, D.fogonazo-dt*1.7)
+  local av = jugando and J.vel*42 or 0
+  pasa(humos, dt, function(p) local f = 1-2.2*dt; p.vx, p.vy = p.vx*f, p.vy*f-p.sube*dt; p.x, p.y = p.x+(p.vx-av)*dt, p.y+p.vy*dt end)
+  pasa(chispas, dt, function(p) p.vy = p.vy+p.g*dt; p.x, p.y = p.x+(p.vx-av)*dt, p.y+p.vy*dt end)
+  pasa(anillos, dt); pasa(textos, dt); pasa(senales, dt); if D.letrero then D.letrero.t = D.letrero.t+dt end
+  for i = #restos, 1, -1 do local r = restos[i]; r.t = r.t+dt; r.vy = r.vy+430*dt; r.x, r.y, r.ang = r.x+r.vx*dt, r.y+r.vy*dt, r.ang+r.va*dt
+    r.h = (r.h or 0)-dt; if r.h <= 0 then r.h = .045; humo(r.x, r.y, 9, 26, .8, { .22, .2, .2 }, 0, 0, .8, 20); humo(r.x, r.y, 7, 15, .2, FUEGO) end
+    if r.y > J.mar()+5 and J.hor < 800 then salpica(r.x, J.mar()+5, 1.5); table.remove(restos, i) elseif r.y > 950 then table.remove(restos, i) end end
+  if not jugando then return end
+  for _, n in ipairs(J.naves) do if not n.caida then
+    local poca = n.vida <= 1 or n.vida == 2 and J.AVION[n.tipo].vida > 4; n.th = (n.th or 0)-dt
+    if poca and n.th <= 0 then n.th = .07; humo(n.x-20, n.y, 7, 22, .7, { .25, .23, .23 }, -200, 0, .7, 20) end
+    if J.ntramo == 3 and J.vel > 2 and n.y > J.suelo()-120 and rnd() < .5 then humo(n.x-50, J.mar()+4, 5, 20, .5, { .9, .97, 1 }, -420, -60-rnd()*90, .7, -200) end end end
+  for _, s in ipairs(J.tiros) do if s.tipo == 'c' and rnd() < .6 then humo(s.x-10, s.y, 4, 13, .4, { .85, .85, .85 }, -40, 0, .6) elseif s.tipo == 'g' and rnd() < .8 then humo(s.x-20, s.y, 9, 24, .35, FUEGO, 0, 0, .7) end end
+  for _, e in ipairs(J.enemigos) do if e.tp.mar and rnd() < .25 then humo(e.x-e.tp.w*.44+rnd()*20, J.mar()+6, 4, 15, .5, { .92, .98, 1 }, -30, -30, .7, -60) end
+    if e.tp.grande and e.vida < e.max*.45 and rnd() < .25 then humo(e.x+(rnd()-.3)*e.tp.rx, e.y-10, 8, 30, .9, { .2, .18, .18 }, 60, -30, .75, 40) end end
+  local b = J.jefe; if b and not b.llega then
+    for i, p in ipairs(b.tor) do if p.vida <= 0 and rnd() < .22 then local z = J.JEFE.tor[i]; humo(b.x+z[1], b.y+z[2], 8, 34, 1, { .2, .18, .18 }, 90, -40, .7, 40) end end
+    if (b.fase == 3 or b.muere) and rnd() < .5 then local z = J.JEFE.mot[rnd(4)]; humo(b.x+z[1]+50, b.y+z[2], 10, 36, .9, rnd() < .4 and FUEGO or { .2, .18, .18 }, 150, -20, .8, 30) end end
+end
+
+---------------------------------------------------------------- cielo y mar. x0..x1, y0..y1: lo que se ve de la pantalla, en medidas del campo
+local function repite(im, d, y, k, ky, x0, x1, hueco)
+  local w = im:getWidth()*k+(hueco or 0); local i = floor((x0+d)/w); while i*w-d < x1 do local s = i%2 == 0 and 1 or -1; g.draw(im, i*w-d+w/2, y, 0, k*s, ky or k, im:getWidth()/2, im:getHeight()); i = i+1 end end
+function D.fondo(x0, x1, y0, y1)
+  local hor, dist = J.hor or 560, J.dist or 0; local alto = max(0, min(1, (hor-600)/260))
+  g.setColor(.085, .32, .70); g.rectangle('fill', x0, y0, x1-x0, max(0, hor-y0)); local hs = hor+190
+  g.setColor(1, 1-.06*alto, 1-.1*alto); repite(D.cielo, dist*.012, hor+14, 1, hs/D.cielo:getHeight(), x0, x1)
+  local cima = hor+14-hs; if y0 < cima then                -- pantalla de pie: el cielo pintado se funde con el azul de arriba
+    D.funde = D.funde or g.newMesh({ { 0, 0, 0, 0, .085, .32, .70, 1 }, { 1, 0, 0, 0, .085, .32, .70, 1 }, { 1, 1, 0, 0, .085, .32, .70, 0 }, { 0, 1, 0, 0, .085, .32, .70, 0 } }, 'fan', 'static')
+    g.setColor(1, 1, 1); g.draw(D.funde, x0, cima-1, 0, x1-x0, 210) end
+  local function pasanubes(a, b) for i = a, b do local c = nubes[i]; local w = 300+c.z*620; local span = 2600+w; local x = (c.x-dist*c.z*.5)%span-w*.5-360; local y = c.y*(hor-250)*.8+60
+    if alto > 0 and i%2 == 0 then y = y+(560+c.y*240-y)*alto end
+    g.setColor(1, 1, 1, .62+.35*c.z); pon(D.img[c.n], x, y, w*(1+alto*.35), 0, c.s) end end
+  pasanubes(1, 13)
+  if hor < y1 then
+    if D.d1 and J.ntramo <= 2 and D.d1+30000 > dist then local x = 560-(dist-D.d1)*.085; if x > x0-1100 then g.setColor(1, 1, 1); local im = D.img.acantilado; g.draw(im, x, hor+5, 0, .98, .98, im:getWidth()/2, im:getHeight()) end end
+    if J.ntramo >= 3 and D.d3 then g.setColor(1, 1, 1); local im, d = D.img.puerto, (dist-D.d3)*.13; for i = 0, 5 do local x = 2350+i*2120-d; if x > x0-1100 and x < x1+1100 then g.draw(im, x, hor+5, 0, (i%2 == 0 and 1 or -1)*1.1, 1.1, im:getWidth()/2, im:getHeight()) end end end
+    local H = 420; g.setColor(1, 1, 1); g.draw(D.mar, x0, hor, 0, x1-x0, H); if hor+H < y1 then g.setColor(.05, .26, .42); g.rectangle('fill', x0, hor+H-1, x1-x0, y1-hor-H+1) end
+    D.q = D.q or g.newQuad(0, 0, 512, 7, 512, 128)
+    for i = 1, 20 do local q = i/20; local y = hor+3+q^1.75*H; local al = 3+q*17; local k = .5+q*2.1; local d = dist*(.14+q*1.05)+D.t*14*(i%2 == 0 and 1 or -1)+i*137
+      D.q:setViewport((d/k)%512, (i*23)%120, (x1-x0)/k, 7, 512, 128); g.setColor(1, .98, .92, .5-.24*q); g.draw(D.olas, D.q, x0, y, 0, k, al/7) end
+  end
+  pasanubes(14, 19)
+end
+function D.delante(x0, x1)                              -- nubes cercanas y rayas de velocidad, por encima de todo
+  local alto = max(0, min(1, ((J.hor or 560)-600)/260))
+  if alto > .1 then for i = 20, 22 do local c = nubes[i]; local w = 1100; local x = (c.x*1.6-J.dist*1.15)%4200-900; g.setColor(1, 1, 1, .55*alto); pon(D.img[c.n], x, 745+c.y*50, w, 0, c.s) end end
+  local v = max(0, min(1, (J.vel-1.7)/1.3)); if v > 0 then g.setColor(1, 1, 1, .2*v); for i = 1, 16 do local y = (i*97.3)%690+10; local L = 150+(i*53)%220; local x = x1+300-((J.dist*(1.5+(i%5)*.2)+i*411)%(x1-x0+700)); g.rectangle('fill', x, y, L, 1.6, 1) end end
+end
+
+---------------------------------------------------------------- aviones
+local function helice(x, y, r) local f = .75+.25*sin(D.t*90)
+  g.setColor(.93, .95, 1, .3); g.ellipse('fill', x, y, r*.17, r); g.setColor(.12, .12, .15, .55); local q = r*(.4+.6*abs(sin(D.t*71+r))); g.setLineWidth(2.2); g.line(x, y-q, x, y+q); g.setColor(1, 1, 1, .35*f); g.ellipse('line', x, y, r*.17, r) end
+function D.avion(tipo, x, y, ancho, vy, golpe)
+  local im = vy < -130 and 3 or vy > 130 and 2 or 1; local k = ancho/130
+  g.push(); g.translate(x, y); g.rotate(max(-.3, min(.3, vy*.0006))); g.scale(k)
+  if tipo == 'p38' and im == 2 then helice(37, -9.5, 15) end
+  g.setColor(1, golpe and .5 or 1, golpe and .45 or 1); pon(D.img[tipo..im], 0, 0, 130)
+  if tipo == 'spit' then helice(54.5, -.5, 21) else helice(im == 3 and 45.5 or 43, im == 1 and 3 or im == 2 and 5.5 or -3, 17) end
+  g.pop()
+end
+local PINTA = {
+  f = function(e) local w = e.tp.w; if abs(e.w or 0) > 1.6 then pon(D.img.cazag, 0, 0, w*.9); helice(-w*.385, 1, 13) else pon(D.img.caza, 0, 0, w); helice(-w*.43, w*.04, 15) end end,
+  s = function(e) local w = e.tp.w; pon(D.img.picado, 0, 0, w); helice(-w*.43, -1, 20) end,
+  b = function(e) local w = e.tp.w; pon(D.img.bombardero, 0, 0, w); helice(-w*.309, w*.038, 27); helice(-w*.23, w*.07, 27) end }
+local function enemigo(e)
+  local k, w = e.k, e.tp.w; g.push()
+  if e.golpe > 0 then g.setShader(D.sh); D.sh:send('golpe', e.golpe*.7) end
+  g.setColor(1, 1, 1)
+  if PINTA[k] then g.translate(e.x, e.y); g.rotate(k == 'b' and sin(D.t*.9+e.fase)*.03 or e.ang-pi); if k ~= 'b' and cos(e.ang) > 0 then g.scale(1, -1) end; PINTA[k](e)
+  elseif e.tp.mar then pon(D.img[e.tp.n], e.x, J.mar()+9+sin(D.t*2+e.fase)*2, w, sin(D.t*1.4+e.fase)*.012, 1, 1, 1)
+  elseif k == 'o' then g.setShader(); g.setColor(.2, .2, .22, .8); g.setLineWidth(2); local p = {}; for i = 0, 8 do local q = i/8; p[#p+1] = e.x-w*.16+q*q*90; p[#p+1] = e.y+36+q*(J.mar()+20-e.y-36) end; g.line(p); if e.golpe > 0 then g.setShader(D.sh) end; g.setColor(1, 1, 1); pon(D.img.globo, e.x, e.y, w, sin(D.t*.8+e.fase)*.04)
+  else pon(D.img.mina, e.x, e.y, w, sin(D.t*1.5+e.fase)*.3) end
+  g.setShader(); g.pop()
+end
+local quads = {}
+local function obstaculo(o)
+  local t = J.OBST[o.k]; local im = D.img[t.n]; local iw, ih = im:getDimensions(); g.setColor(1, 1, 1)
+  if o.k == 'V' then g.draw(im, o.x, o.y, 0, t.w/iw, t.w/iw, iw/2, ih) return end
+  local k = t.w/iw
+  if o.k == 'U' then                                    -- torre que baja desde arriba y el puente que la corta
+    local h = 620; quads.U = quads.U or g.newQuad(0, 130, iw, ih-330, iw, ih); local y = o.y-44; local q = (ih-330)*k; while y > -500 do g.draw(im, quads.U, o.x, y, 0, k, -k*1.0, iw/2, 0); y = y-q end
+    local v = D.img.viga; quads.v = quads.v or g.newQuad(0, 0, 428, v:getHeight(), v:getDimensions()); g.draw(v, quads.v, o.x, o.y, 0, .5, .5, 214, v:getHeight()); return end
+  local alto = J.BASE-o.y; if alto > ih*k then g.draw(im, o.x, o.y, 0, k, alto/ih, iw/2, 0) else local q = quads[o.k] or g.newQuad(0, 0, 1, 1, iw, ih); quads[o.k] = q; q:setViewport(0, 0, iw, alto/k); g.draw(im, q, o.x, o.y, 0, k, k, iw/2, 0) end
+  for s = -1, 1 do local r = t.w*.34*(1+.1*sin(D.t*9+s)); g.setColor(.95, 1, 1, .5); g.draw(D.humo, o.x+s*t.w*.26, J.BASE-2, s, r/64, r/64*.28, 64, 64) end
+end
+local function torreta(x, y, ang, abajo, golpe)
+  local d = (ang-pi+pi)%(2*pi)-pi; d = max(-.5, min(.5, d)); g.push(); g.translate(x, y); if abajo then g.scale(1, -1); d = -d end
+  if golpe > 0 then g.setShader(D.sh); D.sh:send('golpe', golpe*.7) end
+  g.setColor(.82, .74, .7); pon(D.img.torreta, -12, 2, 118, (d-.12)*.55); g.setShader(); g.pop()
+end
+local function jefe()
+  local b = J.jefe; if not b then return end; local Z = J.JEFE; local q = b.muere and 5 or b.avisa and 3 or 0
+  local x, y = b.x+(rnd()-.5)*q*2, b.y+(rnd()-.5)*q*2
+  if b.avisa then g.setColor(1, .15, .1, .16+.1*sin(D.t*18)); g.rectangle('fill', -400, b.y-112, 2100, 224); g.setColor(1, .9, .5, .5+.4*sin(D.t*18)); for i = 0, 5 do local cx = 900-i*170-(D.t*400)%170; g.polygon('fill', cx, b.y, cx+40, b.y-40, cx+70, b.y-40, cx+30, b.y, cx+70, b.y+40, cx+40, b.y+40) end end
+  g.push(); g.translate(x, y); g.rotate(b.muere and -min(.3, b.muere*.07) or sin(D.t*.7)*.012)
+  for i = 1, 2 do local p = b.tor[i]; if p.vida > 0 then torreta(Z.tor[i][1], Z.tor[i][2], p.ang, false, p.golpe) end end
+  if b.golpe > 0 then g.setShader(D.sh); D.sh:send('golpe', b.golpe*.16) end
+  g.setColor(1, 1, 1); pon(D.img.jefe, 0, 0, Z.w); g.setShader()
+  if b.fase == 1 then                                   -- persiana de acero que tapa el núcleo
+    g.setColor(.19, .18, .2); g.circle('fill', Z.nucleo[1], Z.nucleo[2]-20, 42, 32); g.setColor(.36, .34, .36); g.setLineWidth(3); for i = -2, 2 do g.line(Z.nucleo[1]-36, Z.nucleo[2]-20+i*14, Z.nucleo[1]+36, Z.nucleo[2]-20+i*14) end; g.setColor(.5, .42, .2); g.circle('line', Z.nucleo[1], Z.nucleo[2]-20, 42, 32)
+  else g.setBlendMode('add'); luz(Z.nucleo[1], Z.nucleo[2]-18, 105+14*sin(D.t*8), { 1, .55, .15 }, .6+.4*b.golpe); g.setBlendMode('alpha') end
+  for _, m in ipairs(Z.mot) do helice(m[1], m[2], 46) end
+  local p = b.tor[3]; if p.vida > 0 then torreta(Z.tor[3][1], Z.tor[3][2], p.ang, true, p.golpe) end
+  g.pop()
+end
+
+---------------------------------------------------------------- todo el campo
+local function bola(x, y, r, c, c2) g.setColor(.25, .05, .05, .9); g.draw(D.disco, x, y, 0, (r+3)/30, (r+3)/30, 32, 32); g.setColor(c); g.draw(D.disco, x, y, 0, r/30, r/30, 32, 32); g.setColor(c2); g.draw(D.disco, x, y, 0, r*.5/30, r*.5/30, 32, 32) end
+function D.medalla(x, y, t) local s = abs(cos(t*3.4)); s = max(.25, s); g.setColor(.5, .28, .05); g.ellipse('fill', x, y, 17*s+1.5, 18.5); g.setColor(1, .78, .22); g.ellipse('fill', x, y, 16*s, 17); g.setColor(1, .93, .6); local p = {}; for i = 0, 9 do local q = i%2 == 0 and 11 or 4.8; local a = -pi/2+i*pi/5; p[#p+1] = x+cos(a)*q*s; p[#p+1] = y+sin(a)*q end; for _, v in ipairs(love.math.triangulate(p)) do g.polygon('fill', v) end end
+local function mejora(m)
+  if m.q == 'medalla' then return D.medalla(m.x, m.y, m.t+m.x*.01) end
+  luz(m.x, m.y, 70, { 1, .95, .7 }, .75)
+  if m.q == 'rescate' then local q = 1; for _, n in ipairs(J.naves) do if n.caida then q = n.i end end; local c = D.COLOR[q]; g.setColor(1, 1, 1); pon(D.img.m_paracaidas, m.x, m.y, 76+4*sin(D.t*6)); g.setColor(c[1], c[2], c[3]); g.setLineWidth(4); g.circle('line', m.x, m.y, 44+3*sin(D.t*6))
+  else g.setColor(1, 1, 1); pon(D.img['m_'..m.q], m.x, m.y, 60+3*sin(D.t*5), sin(D.t*2)*.08) end
+end
+function D.campo()
+  for _, o in ipairs(J.obst) do if o.k ~= 'U' and o.k ~= 'V' then obstaculo(o) end end
+  for _, o in ipairs(J.obst) do if o.k == 'U' or o.k == 'V' then obstaculo(o) end end
+  for _, e in ipairs(J.enemigos) do if e.tp.mar then enemigo(e) end end
+  jefe()
+  for _, e in ipairs(J.enemigos) do if not e.tp.mar then enemigo(e) end end
+  for _, r in ipairs(restos) do g.setColor(.6, .55, .55); pon(D.img[r.n], r.x, r.y, r.w, r.ang) end
+  for _, p in ipairs(humos) do local q = p.t/p.vida; local r = p.r0+(p.r1-p.r0)*(1-(1-q)^2); g.setColor(p.c[1], p.c[2], p.c[3], p.a*(1-q^2)); g.draw(D.humo, p.x, p.y, p.ang, r/50, r/50, 64, 64) end
+  for _, m in ipairs(J.mejoras) do mejora(m) end
+  for _, s in ipairs(J.tiros) do local o = s.n.tipo == 'p38'
+    if s.tipo == 'b' then local a = math.atan2(s.vy, s.vx); g.setColor(o and .75 or .7, o and .1 or .3, .05, .9); g.draw(D.disco, s.x, s.y, a, 21/32, 4.6/32, 32, 32); g.setColor(1, o and .75 or .95, o and .5 or .55); g.draw(D.disco, s.x, s.y, a, 18/32, 2.9/32, 32, 32)
+    elseif s.tipo == 'c' then local a = math.atan2(s.vy, s.vx); luz(s.x-cos(a)*13, s.y-sin(a)*13, 15, { 1, .7, .2 }); g.push(); g.translate(s.x, s.y); g.rotate(a); g.setColor(.2, .1, .1); g.ellipse('fill', 0, 0, 13, 5); g.setColor(.9, .25, .2); g.ellipse('fill', 0, 0, 11.5, 3.6); g.setColor(.95, .95, .95); g.ellipse('fill', 8, 0, 4, 2.8); g.pop()
+    elseif s.tipo == 'o' then g.push(); g.translate(s.x, s.y); for i = 1, 5 do local q = i/5; g.setColor(q < .6 and .2 or 1, .65+.35*q, 1, .25+.5*q); g.setLineWidth(22-q*18); g.arc('line', 'open', -74, 0, 104, -1.02, 1.02, 22) end; g.pop(); luz(s.x, s.y, 60, { .7, .95, 1 }, .7)
+    else luz(s.x, s.y, 62, { 1, .6, .15 }, .9); bola(s.x, s.y, 21+2*sin(D.t*40), { 1, .5, .1 }, { 1, .97, .7 }) end end
+  for _, n in ipairs(J.naves) do
+    local e = n.escolta; if e then g.setColor(1, 1, 1); pon(D.img.escolta, e.x, e.y, 74, n.vy*.0005); helice(e.x+31, e.y, 12) end
+    if not n.caida and not (n.inv > 0 and n.golpes > 0 and floor(n.inv*13)%2 == 0) then
+      D.avion(n.tipo, n.x, n.y, 134, n.vy)
+      if n.cg > 0 then local q = n.cg; luz(n.x+74, n.y, 20+46*q, q >= 1 and { 1, 1, .8 } or D.COLOR[n.i], .5+.5*q); g.setColor(1, 1, 1, .95); g.draw(D.disco, n.x+74, n.y, 0, (3+10*q+(q >= 1 and 3*sin(D.t*40) or 0))/30, (3+10*q)/30, 32, 32)
+        for i = 1, 5 do local a = D.t*9+i*1.257; local r = 48*(1-(D.t*2.2+i*.2)%1); g.setColor(1, .95, .6, .9); g.circle('fill', n.x+74+cos(a)*r, n.y+sin(a)*r, 2.4, 8) end end end end
+  for _, b in ipairs(J.balas) do
+    if b.tipo == 'bomba' then g.push(); g.translate(b.x, b.y); g.rotate(math.atan2(b.vy, b.vx)); g.setColor(.55, .1, .05); g.ellipse('fill', 0, 0, 20, 10); g.setColor(.16, .17, .15); g.ellipse('fill', 0, 0, 17, 7.5); g.polygon('fill', -12, 0, -23, -9, -19, 0, -23, 9); g.setColor(.95, .75, .2); g.rectangle('fill', 5, -7, 4, 14); g.pop()
+    elseif b.tipo == 'obus' then bola(b.x, b.y, b.r*(1+.1*sin(b.t*20)), { .95, .18, .12 }, { 1, .9, .75 })
+    else bola(b.x, b.y, b.r*(1+.12*sin(b.t*18)), { 1, .45, .1 }, { 1, 1, .85 }) end end
+  for _, a in ipairs(anillos) do local q = a.t/a.vida; local r = a.r*(1-(1-q)^2.4)/112; g.setColor(a.c[1], a.c[2], a.c[3], (1-q)*.9); g.draw(D.anillo, a.x, a.y, 0, r, r, 128, 128) end
+  for _, c in ipairs(chispas) do local q = 1-c.t/c.vida; g.setColor(c.c[1], c.c[2], c.c[3], q); g.draw(D.disco, c.x, c.y, math.atan2(c.vy, c.vx), c.tam*1.6/30, c.tam*.6/30, 32, 32) end
+  for _, s in ipairs(senales) do local a = .55+.45*sin(s.t*22)
+    if s.k == 'hueco' then for i = 0, 2 do g.setColor(.1, .35, .15, a); local x = s.x-30+i*26; g.polygon('fill', x-2, s.y-27, x+24, s.y, x-2, s.y+27, x+10, s.y); g.setColor(.55, 1, .55, a); g.polygon('fill', x, s.y-22, x+20, s.y, x, s.y+22, x+9, s.y) end
+    elseif s.k == 'detras' then for i = 0, 2 do g.setColor(1, .25, .15, a); local x = 40+i*26; g.polygon('fill', x, s.y-24, x+22, s.y, x, s.y+24, x+10, s.y) end end end
+  D.senales = senales
+end
+function D.cargaSombra() D.sh = g.newShader[[extern number golpe; vec4 effect(vec4 c, Image tex, vec2 uv, vec2 sc) { vec4 q = Texel(tex, uv); q.rgb = mix(q.rgb, vec3(1.0, 0.95, 0.8), golpe); return q*c; }]] end
+return D
