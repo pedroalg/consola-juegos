@@ -10,7 +10,7 @@
       "nombre": "Invasores",
       "archivo": "juegos/Invasores.love",
       "dobles": ["consolas", "aqui"],
-      "descripcion": "Naves contra criaturas marinas del espacio. Niveles cortos en un mapa de mundos, con estrellas y mejoras para la nave."
+      "descripcion": "Naves contra criaturas marinas del espacio. Cinco mundos de niveles cortos, cada uno con su jefe, estrellas, mejoras para la nave y un final."
     },
     {
       "nombre": "Golazo",

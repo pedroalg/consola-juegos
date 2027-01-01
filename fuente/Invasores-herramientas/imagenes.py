@@ -24,6 +24,16 @@ def zona(im, x0, y0):                               # deja solo la pieza más ce
     a[..., 3] = np.where(m, a[..., 3], 0); return Image.fromarray(a)
 def abre(n): return Image.open(f'{O}/{n}.png').convert('RGBA')
 
+# hojas de los mundos 2 a 5: tres piezas arriba y tres abajo; el nombre de cada pieza es su letra en niveles.lua
+for mundo, letras in (('cementerio', 'mrcxf'), ('luna', 'mrcek'), ('colmena', 'mrsqn'), ('estrella', 'mrlxn')):
+    D = f'{S}/img/{mundo}'; os.makedirs(D, exist_ok=True); c = abre(mundo+'-criaturas')
+    for i, n in enumerate(list(letras)+['escudo']):
+        p = corta(zona(c, 170+341*(i%3), (280 if i < 3 else 740)), (0, 0, 1024, 1024), .02 if n == 'escudo' else .10); p.save(f'{D}/{n}.png'); print(mundo, n, p.size)
+    j = abre(mundo+'-jefe')
+    for n, x, y in (('jefe', 512, 300), ('pinza', 110, 830)): p = corta(zona(j, x, y), (0, 0, 1024, 1024), .06); p.save(f'{D}/{n}.png'); print(mundo, n, p.size)
+    abre(mundo+'-fondo').convert('RGB').save(f'{D}/fondo.jpg', quality=90)
+abre('final').convert('RGB').save(f'{S}/img/final.jpg', quality=90)
+
 mundo = 'arrecife'
 D = f'{S}/img/{mundo}'
 c = abre('criaturas')

@@ -1,6 +1,6 @@
 -- Dibujo del campo: fondo, criaturas animadas por sombreador, balas, chispas. Las medidas son las del campo (1280x720).
 local J = require 'juego'
-local D = { img = {}, t = 0, sacude = 0, fogonazo = 0 }
+local D = { img = {}, comun = {}, mundos = {}, t = 0, sacude = 0, fogonazo = 0 }
 local g = love.graphics
 local sin, cos, min, max, pi, floor, abs = math.sin, math.cos, math.min, math.max, math.pi, math.floor, math.abs
 local rnd = love.math.random
@@ -18,7 +18,6 @@ vec4 effect(vec4 c, Image tex, vec2 uv, vec2 sc) {
   else if (modo > 0.5) { number k = smoothstep(0.52, 1.0, p.y); p.x += sin(p.y*14.0-t*5.0)*0.032*k*fuerza; p.y += sin(t*5.0)*0.02*k; } // tentáculos
   vec4 q = Texel(tex, p); q.rgb = mix(q.rgb, vec3(1.0), golpe); return q*c;
 }]]
-local MODO = { m = 1, n = 1, r = 2, p = 2 }
 
 local function pinta(n, f) local d = love.image.newImageData(n, n); local c = (n-1)/2
   d:mapPixel(function(x, y) local r = math.sqrt((x-c)^2+(y-c)^2)/(n/2); return 1, 1, 1, max(0, min(1, f(r))) end); return g.newImage(d) end
@@ -28,14 +27,18 @@ function D.carga()
   D.anillo = pinta(256, function(r) return r < .97 and math.exp(-((r-.88)/.045)^2)+.16*r^4 or 0 end)
   D.burbuja = pinta(256, function(r) return r < .985 and .1+.85*r^9 or max(0, (1-r)*60) end)
   D.sh = g.newShader(SOMBRA)
-  for _, n in ipairs{ 'nave', 'nave2', 'misil', 'm_doble', 'm_laser', 'm_misil', 'm_escudo', 'm_bomba', 'm_vida' } do D.img[n] = g.newImage('img/'..n..'.png', { mipmaps = true }) end
-  D.coral = love.image.newImageData('img/coral.png')
+  for _, n in ipairs{ 'nave', 'nave2', 'misil', 'm_doble', 'm_laser', 'm_misil', 'm_escudo', 'm_bomba', 'm_vida' } do D.comun[n] = g.newImage('img/'..n..'.png', { mipmaps = true }) end
+  D.comun.pez = g.newImage('img/arrecife/pez.png', { mipmaps = true })
+  D.mundo('arrecife'); D.tit = D.img
   for i = 1, 70 do polvo[i] = { x = rnd()*1500, y = rnd()*900, z = .25+rnd()*.75, f = rnd()*6.28 } end
 end
-function D.mundo(id)
-  if D.id == id then return end; D.id = id
-  for _, n in ipairs{ 'medusa', 'raya', 'cangrejo', 'erizo', 'nautilus', 'pez', 'jefe', 'pinza' } do D.img[n] = g.newImage('img/'..id..'/'..n..'.png', { mipmaps = true }) end
-  D.fondo = g.newImage('img/'..id..'/fondo.jpg', { mipmaps = true })
+local LETRAS = { arrecife = { 'medusa', 'raya', 'cangrejo', 'erizo', 'nautilus' }, cementerio = { 'm', 'r', 'c', 'x', 'f' }, luna = { 'm', 'r', 'c', 'e', 'k' }, colmena = { 'm', 'r', 's', 'q', 'n' }, estrella = { 'm', 'r', 'l', 'x', 'n' } }
+function D.mundo(id)                                 -- las imágenes de cada mundo se cargan al entrar en él por primera vez
+  local q = D.mundos[id]
+  if not q then local function im(n) return g.newImage('img/'..id..'/'..n, { mipmaps = true }) end
+    q = { img = setmetatable({}, { __index = D.comun }), fondo = im'fondo.jpg', coral = love.image.newImageData(id == 'arrecife' and 'img/coral.png' or 'img/'..id..'/escudo.png') }; D.mundos[id] = q
+    for _, n in ipairs(LETRAS[id]) do q.img[n] = im(n..'.png') end; q.img.jefe, q.img.pinza = im'jefe.png', im'pinza.png' end
+  D.id, D.img, D.fondo, D.coral = id, q.img, q.fondo, q.coral
 end
 function D.limpia() chispas, anillos = {}, {}; for i = #textos, 1, -1 do textos[i] = nil end; D.sacude, D.fogonazo, D.frena = 0, 0, 0 end
 
@@ -60,11 +63,13 @@ function D.aviso(a)
   elseif t == 'toque' then chispa(x, y, a.a, 4, 200, .3, 6)
   elseif t == 'coraza' then chispa(x, y, { .6, .9, 1 }, 4, 240, .25, 6)
   elseif t == 'rompe' then chispa(x, y, { .6, .9, 1 }, 18, 380, .5, 8); anillo(x, y, 90, .35, { .6, .9, 1 })
-  elseif t == 'coral' then chispa(x, y, { 1, .45, .65 }, 6, 170, .45, 7)
+  elseif t == 'coral' then chispa(x, y, J.M.roca, 6, 170, .45, 7)
   elseif t == 'puntos' then texto(tostring(a.a), x, y-26, a.a >= 500 and 40 or 20, { 1, .92, .55 }, a.a >= 500 and 1.4 or .7)
   elseif t == 'mult' then texto('Puntos x'..a.a, x, y-54, 32, { .5, 1, .85 }, 1.1)
   elseif t == 'mejora' then anillo(x, y, 120, .4, AGUA); chispa(x, y, AGUA, 14, 260, .5, 8); texto(NOMBRES[a.a], x, y-50, 28, BLANCO, 1.1)
   elseif t == 'herido' or t == 'perdido' then chispa(x, y, FUEGO, 34, 460, .8, 12); chispa(x, y, BLANCO, 10, 260, .5, 9); anillo(x, y, 260, .5, FUEGO); D.sacude = 16; if not (a.a and J.naves[2] and J.eligio) or a.a == J.nave.i then D.fogonazo = .45; D.rojo = true end
+  elseif t == 'apunta' then anillo(x, y, 60, .5, { .4, 1, .45 }); anillo(x, y, 30, .55, BLANCO)
+  elseif t == 'hielo' then chispa(x, y, { .5, 1, .95 }, 5, 130, .4, 6)
   elseif t == 'sinescudo' then chispa(x, y, { .5, 1, .7 }, 22, 380, .6, 9); anillo(x, y, 170, .4, { .5, 1, .7 }); D.sacude = 8
   elseif t == 'vuelve' then anillo(x, y, 240, .5, D.COLOR[a.a] or AGUA); chispa(x, y, D.COLOR[a.a] or AGUA, 26, 380, .7, 10)
   elseif t == 'estalla' then chispa(x, y, FUEGO, 20, 420, .7, 14); chispa(x, y, { 1, .4, .75 }, 10, 300, .7, 10); anillo(x, y, 170, .4, FUEGO); D.sacude = max(D.sacude, 9)
@@ -97,48 +102,57 @@ function D.dibujaFondo(w, h, desvio, tinte, espejo, oscuro)
 end
 
 ---------------------------------------------------------------- criaturas
-function D.criatura(k, n, x, y, ancho, fase, golpe, ang, fuerza)
+function D.criatura(modo, im, x, y, ancho, fase, golpe, ang, fuerza, alfa)
   local s = D.sh; g.setShader(s)
-  s:send('t', (D.t+(fase or 0))%(2*pi)); s:send('modo', MODO[k] or 0); s:send('golpe', min(1, golpe or 0)*.75); s:send('fuerza', fuerza or 1)
+  s:send('t', (D.t+(fase or 0))%(2*pi)); s:send('modo', modo or 0); s:send('golpe', min(1, golpe or 0)*.75); s:send('fuerza', fuerza or 1)
   local p = sin(D.t*5+(fase or 0))*.035
-  g.setColor(1, 1, 1); pon(D.img[n], x, y, ancho*1.2, ang or 0, 1+p, 1-p); g.setShader()
+  g.setColor(1, 1, 1, alfa or 1); pon(im, x, y, ancho*1.2, ang or 0, 1+p, 1-p); g.setShader()
 end
 local function dibujaEnemigos()
   g.setBlendMode('add')
-  for _, e in ipairs(J.enemigos) do luz(e.x, e.y, e.tp.ancho*.85, e.tp.color, .3) end
+  for _, e in ipairs(J.enemigos) do luz(e.x, e.y, e.tp.ancho*.85, e.tp.color, J.espectro(e) and .1 or .3); local q = J.rayoDe(e); if q then luz(e.x, e.y+20, q == 'fuego' and 110 or 80, { 1, .8, .4 }, .8) end end
   g.setBlendMode('alpha')
   for _, e in ipairs(J.enemigos) do
-    local ang = e.incl or 0; if e.k == 'e' then ang = ang+sin(D.t*1.6+e.fase)*.35 elseif e.k == 'i' then ang = e.ang elseif e.k == 'c' then ang = ang+sin(D.t*4+e.fase)*.05 end
-    D.criatura(e.k, e.tp.n, e.x, e.y, e.tp.ancho, e.fase, e.golpe, ang, e.st == 'pica' and 1.7 or 1)
+    local ang = e.incl or 0; if e.tp.gira and e.k ~= 'i' then ang = ang+sin(D.t*1.6+e.fase)*.35 elseif e.k == 'i' then ang = e.ang elseif e.k == 'c' then ang = ang+sin(D.t*4+e.fase)*.05 end
+    D.criatura(e.tp.anim, D.img[e.tp.n], e.x, e.y, e.tp.ancho, e.fase, e.golpe, ang, e.st == 'pica' and 1.7 or 1, J.espectro(e) and .22+.06*sin(D.t*9) or 1)
     if e.esc > 0 then local q = e.esc/e.escMax
       g.setBlendMode('add'); g.setColor(.45, .85, 1, .35+.4*q+.4*e.golpe); local r = (e.tp.ancho*.66+sin(D.t*3+e.fase)*2)/128; g.draw(D.burbuja, e.x, e.y, 0, r, r, 128, 128); g.setBlendMode('alpha') end
   end
 end
-local function dibujaReina()
+local function dibujaJefe()
   local b = J.jefe; if not b then return end
-  local a = b.at; local tiembla = b.muere and 5 or a and a.q == 'rayo' and a.t < 1.3 and 2 or 0
+  local a = b.at; local tiembla = b.muere and 5 or a and ((a.q == 'rayo' or a.q == 'barrido') and a.t < 1.3 or a.q == 'embestida' and a.t < 1) and 2 or 0; local lz = J.M.jefe.luz
   local x, y = b.x+(rnd()-.5)*tiembla*2, b.y+(rnd()-.5)*tiembla*2
-  g.setBlendMode('add'); luz(x, y, 430, { .75, .2, .7 }, .32); g.setBlendMode('alpha')
+  g.setBlendMode('add'); luz(x, y, 430, D.id == 'arrecife' and { .75, .2, .7 } or lz, D.id == 'arrecife' and .32 or .2); g.setBlendMode('alpha')
+  if a and a.q == 'embestida' and a.t < 1.2 and a.x then g.setBlendMode('add'); g.setColor(1, .25, .3, .14+.1*sin(D.t*22)); g.rectangle('fill', a.x-180, 250, 360, 470); g.setBlendMode('alpha') end
   local s = D.sh; g.setShader(s); s:send('t', D.t%(2*pi)); s:send('modo', 3); s:send('golpe', b.golpe*.1); s:send('fuerza', 1)
   local f = b.fase == 3 and .72+.12*sin(D.t*7) or 1; local p = sin(D.t*2)*.012
   if b.muere then g.setColor(1, 1, 1, max(0, 1-(b.muere-2)/1)) else g.setColor(1, f, f) end
   pon(D.img.jefe, x, y, 664, sin(D.t*.9)*.02, 1+p, 1-p); g.setShader()
-  g.setBlendMode('add'); luz(x, y+J.OJO, 95+8*sin(D.t*4), { 1, .6, .2 }, .35+.6*b.golpe)
-  if a and (a.q == 'abanico' or a.q == 'cria') then luz(x, y+60, 150, { 1, .25, .8 }, .5+.3*sin(a.t*14)) end
-  if a and a.q == 'rayo' then luz(x, y+J.OJO, 130+min(1.3, a.t)*90, { 1, .75, .35 }, .9) end
+  g.setBlendMode('add'); luz(x, y+J.OJO, 95+8*sin(D.t*4), lz, .35+.6*b.golpe)
+  if a and (a.q == 'abanico' or a.q == 'cria' or a.q == 'minas') then luz(x, y+60, 150, { 1, .25, .8 }, .5+.3*sin(a.t*14)) end
+  if a and (a.q == 'rayo' or a.q == 'barrido' or a.q == 'anillo') then luz(x, y+J.OJO, 130+min(1.3, a.t)*90, D.id == 'arrecife' and { 1, .75, .35 } or lz, .9) end
   g.setBlendMode('alpha')
   for _, p in ipairs(b.pinzas) do if p.vida > 0 and not b.muere then
     if p.st == 'apunta' then g.setBlendMode('add'); g.setColor(1, .25, .35, .16+.12*sin(D.t*22)); g.rectangle('fill', p.dx-70, 300, 140, 420); g.setBlendMode('alpha') end
     g.setShader(s); s:send('modo', 0); s:send('golpe', p.golpe*.5); g.setColor(1, 1, 1)
     local abre = p.st == 'baja' and 0 or sin(D.t*2.4+p.s)*.07; pon(D.img.pinza, p.x, p.y, 205, p.s*abre, -p.s, 1); g.setShader() end end
 end
+local function haz(x0, y0, x1, y1, medio, c, on, t)    -- de aviso, una línea que parpadea; encendido, un chorro de luz
+  local ang, L = math.atan2(y1-y0, x1-x0), math.sqrt((x1-x0)^2+(y1-y0)^2)
+  g.push(); g.translate(x0, y0); g.rotate(ang)
+  if not on then g.setColor(c[1], c[2], c[3], .35+.3*sin(t*34)); g.rectangle('fill', 0, -2, L, 4)
+  else for i = 1, 14 do local q = medio*(1-i*.0656)*(1+.05*sin(D.t*40+i*.4)); local b = i/14; g.setColor(c[1]+(1-c[1])*b, c[2]+(1-c[2])*b, c[3]+(1-c[3])*b, .05+i*.018); g.rectangle('fill', 0, -q, L, q*2) end end
+  g.pop()
+end
 local function rayo()
-  local b = J.jefe; local a = b and not b.muere and b.at; if not a or a.q ~= 'rayo' or not a.x then return end
-  local x0, y0, x1, y1 = b.x, b.y+J.OJO, a.x, 740; local ang = math.atan2(y1-y0, x1-x0); local L = math.sqrt((x1-x0)^2+(y1-y0)^2)
-  g.setBlendMode('add'); g.push(); g.translate(x0, y0); g.rotate(ang)
-  if not a.on then g.setColor(1, .5, .25, .35+.3*sin(a.t*34)); g.rectangle('fill', 0, -2, L, 4)
-  else for i = 1, 14 do local q = (64-i*4.2)*(1+.05*sin(D.t*40+i*.4)); g.setColor(1, .3+i*.05, .1+i*.055, .05+i*.018); g.rectangle('fill', 0, -q, L, q*2) end end
-  g.pop(); if a.on then luz(x1, J.YNAVE+30, 150, { 1, .6, .3 }, .9) end; g.setBlendMode('alpha')
+  g.setBlendMode('add')
+  for _, e in ipairs(J.enemigos) do local q = J.rayoDe(e); if q then haz(e.x, e.y+34, e.x, 740, 22, { 1, .6, .2 }, q == 'fuego', D.t); if q == 'fuego' then luz(e.x, J.YNAVE+40, 70, { 1, .7, .3 }, .8) end end end
+  local b = J.jefe; local a = b and not b.muere and b.at
+  if a and (a.q == 'rayo' or a.q == 'barrido') and a.x then
+    local c = D.id == 'arrecife' and { 1, .35, .15 } or J.M.jefe.luz
+    haz(b.x, b.y+J.OJO, a.x, 740, 64, c, a.on, a.t); if a.on then luz(a.x, J.YNAVE+30, 150, c, .9) end end
+  g.setBlendMode('alpha')
 end
 
 ---------------------------------------------------------------- mi nave
@@ -153,13 +167,13 @@ function D.nave(x, y, ancho, vx, escudo, cual)
 end
 
 ---------------------------------------------------------------- todo el campo
-local COLBALA = { gota = { 1, .3, .6 }, tinta = { .72, .4, 1 }, espina = { .4, 1, .6 } }
+local COLBALA = { gota = { 1, .3, .6 }, tinta = { .72, .4, 1 }, espina = { .4, 1, .6 }, hielo = { .35, .9, 1 }, aguijon = { .35, 1, .3 }, brasa = { 1, .5, .15 }, plasma = { .45, .6, 1 } }
 function D.campo()
   for _, c in ipairs(J.corales) do
     if not c.img then c.img = g.newImage(c.datos); c.sucio = false elseif c.sucio then c.img:replacePixels(c.datos); c.sucio = false end
     g.setColor(1, 1, 1); g.draw(c.img, c.x, c.y, 0, c.w/c.iw, c.h/c.ih)
   end
-  dibujaReina()
+  dibujaJefe()
   -- mis disparos
   g.setBlendMode('add')
   for _, s in ipairs(J.tiros) do
