@@ -4,8 +4,8 @@
 set -e
 here=$(cd "$(dirname "$0")" && pwd); tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 cp -r "$here/../EscuadronCanal/." "$tmp/"
-if [ "$1" = sim ]; then
-  cp "$here/sim.lua" "$tmp/main.lua"; cp "$here/piloto.lua" "$tmp/"
+if [ "$1" = sim ] || [ "$1" = jefe ]; then
+  cp "$here/$1.lua" "$tmp/main.lua"; cp "$here/piloto.lua" "$tmp/"
   echo 'function love.conf(t) for _, m in ipairs{"window","graphics","audio","sound","joystick","touch","mouse","keyboard"} do t.modules[m] = false end end' > "$tmp/conf.lua"
   love "$tmp"; exit
 fi

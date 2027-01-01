@@ -188,6 +188,9 @@ local function jefe()
   else g.setBlendMode('add'); luz(Z.nucleo[1], Z.nucleo[2]-18, 105+14*sin(D.t*8), { 1, .55, .15 }, .6+.4*b.golpe); g.setBlendMode('alpha') end
   for _, m in ipairs(Z.mot) do helice(m[1], m[2], 46) end
   local p = b.tor[3]; if p.vida > 0 then torreta(Z.tor[3][1], Z.tor[3][2], p.ang, true, p.golpe) end
+  local function mira(px, py, r) local k = r*(1.12+.1*sin(D.t*6)); g.setLineWidth(4); g.setColor(1, .9, .3, .9); for i = 0, 3 do local a = i*pi/2+pi/4+D.t*.8; g.arc('line', 'open', px, py, k, a-.45, a+.45, 10) end end
+  if not b.muere and not b.llega then                   -- dónde hay que disparar
+    if b.fase == 1 then for i, p in ipairs(b.tor) do if p.vida > 0 then mira(Z.tor[i][1]-10, Z.tor[i][2], 54) end end elseif b.vida > b.max*.6 then mira(Z.nucleo[1], Z.nucleo[2]-18, 78) end end
   g.pop()
 end
 

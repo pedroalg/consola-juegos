@@ -299,8 +299,9 @@ local function marcador()
   if nota then letra(nota, 640, 152, 28, AM, 'c', min(1, notaT)) end
   local b = J.jefe
   if b and not b.muere and not b.llega then
-    letra('El Coloso', 640, 2, 24, BL, 'c'); g.setColor(.05, .05, .12, .8); g.rectangle('fill', 400, 36, 480, 16, 7); g.setColor(1, .35+.4*b.golpe, .2); g.rectangle('fill', 402, 38, max(0, 476*b.vida/b.max), 12, 5)
-    if b.fase == 1 then letra(J.ttramo < 40 and 'Derriba las tres torretas' or '', 640, 54, 22, AM, 'c') elseif b.fase == 2 and b.vida > b.max*.7 then letra('¡El núcleo está abierto! Dispara al centro', 640, 54, 22, AM, 'c') end
+    local tm = b.max*90/800; local resto = b.vida; for _, p in ipairs(b.tor) do resto = resto+max(0, p.vida) end; resto = max(0, resto/(b.max+3*tm))   -- las torretas también cuentan en la barra
+    letra('El Coloso', 640, 2, 24, BL, 'c'); g.setColor(.05, .05, .12, .8); g.rectangle('fill', 400, 36, 480, 16, 7); g.setColor(1, .35+.4*b.golpe, .2); g.rectangle('fill', 402, 38, 476*resto, 12, 5)
+    if b.fase == 1 then local v = 0; for _, p in ipairs(b.tor) do if p.vida > 0 then v = v+1 end end; letra(v == 3 and 'Derriba las tres torretas' or v == 2 and 'Quedan dos torretas' or 'Queda una torreta', 640, 54, 22, AM, 'c') elseif b.fase == 2 and b.vida > b.max*.7 then letra('¡El núcleo está abierto! Dispara al centro', 640, 54, 22, AM, 'c') end
   end
   local l = D.letrero; if l and J.mision[l.i] then local a = min(1, l.t*2.5)*min(1, max(0, 3.4-l.t)); if a > 0 then letra(J.mision[l.i].nombre, 640, 232, 72, BL, 'c', a); letra(J.mision[l.i].sub, 640, 320, 32, AM, 'c', a) end end
   for _, s in ipairs(D.senales or {}) do if s.k == 'peligro' then letra('¡PELIGRO!', 640, 250, 92, RO, 'c', .5+.5*sin(s.t*16)) elseif s.k == 'detras' then letra('¡Por detrás!', 118, s.y-20, 32, RO, nil, .6+.4*sin(s.t*20)) end end

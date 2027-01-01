@@ -101,11 +101,13 @@ local function muere(e, n)
 end
 local function danaJefe(d, parte, n, x, y)              -- parte: nil casco, 1..3 torreta, 'nucleo'
   local b = J.jefe; if b.muere or b.llega then return end
+  if not parte and b.fase == 1 then                     -- la chapa no es inmune: lo que le das se lo lleva la torreta viva más cercana
+    local m; for i, p in ipairs(b.tor) do local q = abs(b.y+J.JEFE.tor[i][2]-y); if p.vida > 0 and (not m or q < m) then m, parte = q, i end end; d = d*.5; if not parte then return end end
   if J.eco then if type(parte) == 'number' then b.tor[parte].golpe = 1 else b.golpe = parte == 'nucleo' and 1 or .25 end return end
   if type(parte) == 'number' then local p = b.tor[parte]; p.vida = p.vida-d; p.golpe = 1
     if p.vida <= 0 then aviso('granmuere', b.x+J.JEFE.tor[parte][1], b.y+J.JEFE.tor[parte][2], 'b'); if n then n.puntos = n.puntos+800; aviso('puntos', x, y, 800) end; suelta(({ 'cohete', 'vida', 'balas' })[parte], b.x-200, b.y) end
   else
-    d = d*(parte == 'nucleo' and 1 or b.fase == 1 and .06 or .15); b.vida = max(b.fase == 1 and b.max*.8 or 0, b.vida-d); b.golpe = parte == 'nucleo' and 1 or max(b.golpe, .25)
+    d = d*(parte == 'nucleo' and 1 or .7); b.vida = max(0, b.vida-d); b.golpe = parte == 'nucleo' and 1 or max(b.golpe, .25)
     if b.vida <= 0 and not b.muere then b.muere = 0; b.at = nil; J.balas = {}; for _, e in ipairs(J.enemigos) do muere(e) end; if n then n.puntos = n.puntos+10000 end; aviso('jefemuere', b.x, b.y) end
   end
 end
@@ -117,6 +119,7 @@ local function parteJefe(x, y, r)                       -- qué parte del jefe t
   local b = J.jefe; if not b or b.muere then return end; local dx, dy = x-b.x, y-b.y
   for i, p in ipairs(b.tor) do local q = J.JEFE.tor[i]; if p.vida > 0 and abs(dx-q[1]) < 52+r and abs(dy-q[2]) < 34+r then return i end end
   if b.fase > 1 and abs(dy-J.JEFE.nucleo[2]) < 62+r*.5 then if dx > -40 and dx < 120 then return 'nucleo' end; return end   -- a la altura del núcleo, el tiro lo alcanza
+  if b.tor[2].vida > 0 and b.tor[1].vida <= 0 and dx < 250 and abs(dy-J.JEFE.tor[2][2]) < 42 then return end   -- camino libre hasta la torreta de atrás
   if (dx/400)^2+(dy/108)^2 < 1 and dx > -385+abs(dy)*.9 then return 'casco' end
 end
 local function revienta(x, y, r, d, n)
@@ -220,8 +223,9 @@ function J.golpes()                                 -- mis tiros contra todo lo 
       elseif dentro(e, s.x, s.y, rx) then fin = true; if s.tipo == 'g' then revienta(s.x, s.y, 160, s.d, s.n) else dana(e, s.d, s.n); aviso('toque', s.x, s.y); if s.tipo == 'c' then aviso('chispazo', s.x, s.y) end end; break end end end
     if not fin and J.jefe then local p = parteJefe(s.x, s.y, s.tipo == 'o' and 60 or rx)
       if p then
-        if s.tipo == 'o' then for k = 1, 3 do local z = J.JEFE.tor[k]; local b = J.jefe; if b.tor[k].vida > 0 and not s.dio[k-10] and abs(b.x+z[1]-s.x) < 60 and abs(b.y+z[2]-s.y) < 110 then s.dio[k-10] = true; danaJefe(s.d, k, s.n, s.x, s.y) end end
+        if s.tipo == 'o' then local b = J.jefe; for k = 1, 3 do local z = J.JEFE.tor[k]; if b.tor[k].vida > 0 and not s.dio[k-10] and abs(b.x+z[1]-s.x) < 60 and abs(b.y+z[2]-s.y) < 110 then s.dio[k-10] = true; danaJefe(s.d, k, s.n, s.x, s.y) end end
           if p == 'nucleo' and not s.dio.n then s.dio.n = true; danaJefe(s.d, p, s.n, s.x, s.y); aviso('chispazo', s.x, s.y) end
+          if p == 'casco' and b.fase > 1 and not s.dio.c then s.dio.c = true; danaJefe(s.d, nil, s.n, s.x, s.y) end
         elseif s.tipo == 'g' then fin = true; revienta(s.x, s.y, 160, s.d, s.n)
         else fin = true; danaJefe(s.d, p ~= 'casco' and p or nil, s.n, s.x, s.y); aviso(p == 'casco' and 'rebote' or 'toque', s.x, s.y) end
       end end
@@ -273,8 +277,8 @@ end
 ---------------------------------------------------------------- el Coloso
 function J.nuevoJefe()
   local k = J.duo and 1.6 or 1
-  J.jefe = { x = 1900, y = 330, vida = 1150*k, max = 1150*k, fase = 1, golpe = 0, t = 0, llega = true, ta = 3, na = 0, tor = {} }
-  for i = 1, 3 do J.jefe.tor[i] = { vida = 120*k, max = 120*k, golpe = 0, tt = 1+i*.7, ang = i == 3 and pi*.9 or pi } end
+  J.jefe = { x = 1900, y = 330, vida = 800*k, max = 800*k, fase = 1, golpe = 0, t = 0, llega = true, ta = 3, na = 0, tor = {} }
+  for i = 1, 3 do J.jefe.tor[i] = { vida = 90*k, max = 90*k, golpe = 0, tt = 1+i*.7, ang = i == 3 and pi*.9 or pi } end
   aviso('jefe', 1000, 330)
 end
 local ATAQUES = {
