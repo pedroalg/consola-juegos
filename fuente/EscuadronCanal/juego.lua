@@ -4,8 +4,8 @@ local sin, cos, atan2, sqrt, abs, min, max, pi, floor = math.sin, math.cos, math
 local function rnd(a, b) return a+(b-a)*love.math.random() end
 local PASO = 1/60
 J.AVION = {                                           -- los dos aviones: ágil y fino, o duro y pegador
-  spit = { nombre = 'Halcón', vel = 470, vida = 4, r = 12, cada = .1 },
-  p38 = { nombre = 'Toro', vel = 375, vida = 6, r = 16, cada = .125 } }
+  spit = { nombre = 'Spitfire', vel = 470, vida = 4, r = 12, cada = .1 },
+  p38 = { nombre = 'P-38', vel = 375, vida = 6, r = 16, cada = .125 } }
 J.TIPOS = {                                           -- rx, ry: elipse que recibe tiros y choca
   f = { n = 'caza', w = 122, rx = 52, ry = 17, vida = 2, pts = 50 },
   s = { n = 'picado', w = 142, rx = 58, ry = 22, vida = 4, pts = 90 },

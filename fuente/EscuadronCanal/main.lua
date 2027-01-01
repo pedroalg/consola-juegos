@@ -25,14 +25,16 @@ local function pr() return prog[modo == 'solo' and 'solo' or 'doble'] end
 
 ---------------------------------------------------------------- letras (se crean al tamaño exacto de la pantalla)
 local fuentes = {}
-local function fuente(tam) local p = max(8, floor(tam*esc+.5)); if not fuentes[p] then fuentes[p] = g.newFont('font/baloo2-bold.ttf', p) end; return fuentes[p], p end
+local function fuente(tam)                              -- rótulos grandes, letra de plantilla militar; lo demás, una estrecha que se lee bien
+  local p = max(8, floor(tam*esc+.5)); local q = tam >= 60 and 's' or 'b'; if not fuentes[q..p] then fuentes[q..p] = q == 's' and g.newFont('font/saira-stencil.ttf', floor(p*.9+.5)) or g.newFont('font/barlow-condensed.ttf', floor(p*1.08+.5)) end
+  return fuentes[q..p], p, q == 's' and .065 or .075 end
 local function letra(s, x, y, tam, c, al, a)
-  local f, p = fuente(tam); local k = tam/p; local w = f:getWidth(s)*k; g.setFont(f)
+  local f, p, baja = fuente(tam); y = y+tam*baja; local k = tam/p; local w = f:getWidth(s)*k; g.setFont(f)
   if al == 'c' then x = x-w/2 elseif al == 'd' then x = x-w end; a = a or 1
-  g.setColor(.03, .07, .16, .8*a); local b = max(1.2, tam*.045); g.print(s, x-b, y, 0, k); g.print(s, x+b, y, 0, k); g.print(s, x, y-b, 0, k); g.print(s, x, y+b*1.6, 0, k); g.setColor(c[1], c[2], c[3], a); g.print(s, x, y, 0, k); return w
+  g.setColor(.05, .055, .05, .85*a); local b = max(1.2, tam*.045); g.print(s, x-b, y, 0, k); g.print(s, x+b, y, 0, k); g.print(s, x, y-b, 0, k); g.print(s, x, y+b*1.6, 0, k); g.setColor(c[1], c[2], c[3], a); g.print(s, x, y, 0, k); return w
 end
 local function parrafo(s, x, y, ancho, tam, c) local f, p = fuente(tam); local k = tam/p; local _, l = f:getWrap(s, ancho/k); for i, t in ipairs(l) do letra(t, x, y+(i-1)*tam*1.18, tam, c, 'c') end; return #l end
-local BL, AM, VE, RO, GR = { 1, 1, 1 }, { 1, .86, .42 }, { .6, 1, .65 }, { 1, .42, .36 }, { .82, .88, .95 }
+local BL, AM, VE, RO, GR = { 1, 1, 1 }, { .93, .84, .56 }, { .74, .86, .6 }, { .9, .36, .28 }, { .8, .82, .78 }
 
 ---------------------------------------------------------------- guardado y sonido
 local function guarda()
@@ -258,18 +260,18 @@ local function coloca()                                -- los botones, en su sit
 end
 local function estrella(x, y, r, llena, a)
   local p = {}; for i = 0, 9 do local q = i%2 == 0 and r or r*.46; local an = -math.pi/2+i*math.pi/5; p[#p+1] = x+cos(an)*q; p[#p+1] = y+sin(an)*q end
-  if llena then g.setColor(1, .8, .22, a or 1) else g.setColor(.1, .16, .28, .8*(a or 1)) end
+  if llena then g.setColor(.9, .76, .4, a or 1) else g.setColor(.16, .17, .15, .8*(a or 1)) end
   for _, t in ipairs(love.math.triangulate(p)) do g.polygon('fill', t) end
   g.setColor(1, 1, 1, (llena and .9 or .4)*(a or 1)); g.setLineWidth(max(1.5, r*.09)); g.polygon('line', p)
 end
-local function caja(b, f, r) g.setColor(f and .13 or .05, f and .36 or .13, f and .6 or .27, .9); g.rectangle('fill', b.x-b.w/2, b.y-b.h/2, b.w, b.h, r); g.setColor(1, .84, .42, f and 1 or .45); g.setLineWidth(f and 4 or 2); g.rectangle('line', b.x-b.w/2, b.y-b.h/2, b.w, b.h, r) end
+local function caja(b, f, r) g.setColor(f and .33 or .13, f and .36 or .15, f and .24 or .12, .92); g.rectangle('fill', b.x-b.w/2, b.y-b.h/2, b.w, b.h, r); g.setColor(.9, .84, .6, f and 1 or .4); g.setLineWidth(f and 4 or 2); g.rectangle('line', b.x-b.w/2, b.y-b.h/2, b.w, b.h, r) end
 local FICHA = { spit = { 5, 2, 3, 'Ráfaga que lo atraviesa todo' }, p38 = { 3, 4, 5, 'Cañonazo que revienta' } }
 local function carta(b, f)
   local a = b.carta; local A, F = J.AVION[a], FICHA[a]; local mio = av1 == a; local x, y = b.x, b.y-b.h/2
   caja(b, f, 22); if mio or modo ~= 'solo' then g.setColor(1, .84, .42, .14); g.rectangle('fill', b.x-b.w/2, y, b.w, b.h, 22) end
   if V.on then D.avion(a, x-130, y+118, 240, sin(D.t*1.6)*60); letra(A.nombre, x-130, y+12, 40, BL, 'c') else D.avion(a, x, y+130, 300, sin(D.t*1.6+(mio and 0 or 2))*60); letra(A.nombre, x-b.w/2+24, y+10, 42, BL) end
   for i, t in ipairs{ 'Velocidad', 'Coraza', 'Fuego' } do local yy = V.on and y+48+(i-1)*44 or y+214+(i-1)*36; local xx = V.on and x+12 or x-190
-    letra(t, xx, yy, 25, GR); for k = 1, 5 do g.setColor(k <= F[i] and 1 or .2, k <= F[i] and .8 or .28, k <= F[i] and .3 or .4); g.rectangle('fill', xx+(V.on and 130 or 150)+(k-1)*(V.on and 26 or 42), yy+10, V.on and 20 or 34, 16, 4) end end
+    letra(t, xx, yy, 25, GR); for k = 1, 5 do g.setColor(k <= F[i] and .86 or .24, k <= F[i] and .76 or .26, k <= F[i] and .46 or .22); g.rectangle('fill', xx+(V.on and 130 or 150)+(k-1)*(V.on and 26 or 42), yy+10, V.on and 20 or 34, 16, 4) end end
   letra(F[4], x, y+b.h-(V.on and 56 or 46), V.on and 27 or 24, VE, 'c')
   local quien; if modo == 'solo' then quien = mio and 'ELEGIDO' or nil else quien = modo == 'red' and ((mio == not invitada()) and 'TÚ' or R.nombre()) or (mio and 'PILOTO 1' or 'PILOTO 2') end
   if quien then letra(quien, x+b.w/2-22, y+(V.on and 6 or 14), 28, D.COLOR[(mio or modo == 'solo') and 1 or 2], 'd') end
@@ -280,7 +282,7 @@ local function dibujaBotones()
       caja(b, f, b.h/2.6); local t = b.t; if b.inicio then t = inicio == 1 and 'Salir desde el principio' or 'Salir desde «'..J.mision[inicio].nombre..'»' end
       local s = b.h*.43; local fw, p = fuente(s); s = min(s, s*(b.w-36)/(fw:getWidth(t)*s/p)); letra(t, b.x, b.y-s*.84, s, b.fuerte and AM or BL, 'c') end end
 end
-local function velo(a) g.origin(); g.setColor(.02, .05, .13, a); g.rectangle('fill', 0, 0, g.getDimensions()); g.translate(ox, oy); g.scale(esc) end
+local function velo(a) g.origin(); g.setColor(.05, .055, .05, a); g.rectangle('fill', 0, 0, g.getDimensions()); g.translate(ox, oy); g.scale(esc) end
 local function corazon(x, y, k, a) g.setColor(.2, .03, .05, a); g.circle('fill', x-5*k, y-3*k, 7.6*k, 20); g.circle('fill', x+5*k, y-3*k, 7.6*k, 20); g.polygon('fill', x-12.4*k, y-.6*k, x+12.4*k, y-.6*k, x, y+13.4*k)
   g.setColor(1, .28, .3, a); g.circle('fill', x-5*k, y-3*k, 6*k, 20); g.circle('fill', x+5*k, y-3*k, 6*k, 20); g.polygon('fill', x-10.4*k, y-.6*k, x+10.4*k, y-.6*k, x, y+11*k) end
 local function quien(i) if J.eligio then return i == J.nave.i and 'Tú' or R.nombre() end; return 'Piloto '..i end
@@ -289,7 +291,7 @@ local function marcador()
     local s = i == 1 and 1 or -1; local x = i == 1 and 106 or 1168; local al = i == 2 and 'd' or nil; local a = n.caida and .5 or 1; local y = 8
     if J.duo then letra(quien(i), x, 4, 20, D.COLOR[i], al, a); y = 24 end
     letra(tostring(n.puntos), x, y, 34, BL, al, a)
-    if n.caida then if J.duo then letra('Derribado', x, 64, 26, RO, al) end else for k = 1, J.AVION[n.tipo].vida do if k <= n.vida then corazon(x+s*(13+(k-1)*29), y+56, 1.05, 1) else g.setColor(.04, .08, .18, .45); g.circle('fill', x+s*(13+(k-1)*29), y+56, 7, 16) end end end
+    if n.caida then if J.duo then letra('Derribado', x, 64, 26, RO, al) end else for k = 1, J.AVION[n.tipo].vida do if k <= n.vida then corazon(x+s*(13+(k-1)*29), y+56, 1.05, 1) else g.setColor(.06, .065, .06, .5); g.circle('fill', x+s*(13+(k-1)*29), y+56, 7, 16) end end end
     local xi = x+s*18; for _, q in ipairs{ { 'balas', n.armas }, { 'cohete', n.cohetes }, { 'bomba', n.bombas } } do if q[2] > 0 or q[1] == 'bomba' then g.setColor(1, 1, 1, q[2] > 0 and a or .4); D.pon(D.img['m_'..q[1]], xi, y+97, 36); letra(tostring(q[2]), xi+(s > 0 and 23 or -23), y+80, 24, BL, al, a); xi = xi+s*68 end end
   end
   if not J.duo then for i = 1, J.reservas do g.setColor(1, 1, 1); D.pon(D.img[J.nave.tipo..'1'], 1150-(i-1)*76, 34, 66) end end
@@ -313,7 +315,7 @@ local function dibujaMandos()
   g.origin(); local n = J.nave
   for _, b in ipairs(mandos()) do
     local on = false; for _, a in pairs(toques) do on = on or a == b.a end; local q = b.r*.42
-    g.setColor(.05, .12, .26, on and .65 or .36); g.circle('fill', b.x, b.y, b.r, 48); g.setColor(1, .86, .5, on and 1 or .6); g.setLineWidth(max(1.5, b.r*.05)); g.circle('line', b.x, b.y, b.r, 48)
+    g.setColor(.12, .14, .1, on and .7 or .42); g.circle('fill', b.x, b.y, b.r, 48); g.setColor(.9, .86, .68, on and 1 or .6); g.setLineWidth(max(1.5, b.r*.05)); g.circle('line', b.x, b.y, b.r, 48)
     if b.a == 'pausa' then g.rectangle('fill', b.x-q*.8, b.y-q, q*.55, q*2); g.rectangle('fill', b.x+q*.25, b.y-q, q*.55, q*2)
     elseif b.a == 'carga' then
       if n.cg > 0 then g.setColor(1, 1, n.cg >= 1 and .5 or 1, 1); g.setLineWidth(b.r*.13); g.arc('line', 'open', b.x, b.y, b.r*.9, -math.pi/2, -math.pi/2+n.cg*2*math.pi, 40) end
@@ -385,8 +387,9 @@ function love.draw()
   lienzo(false); local q = (st == 'pausa' and 0 or D.sacude)*esc; local sx, sy = (love.math.random()-.5)*q, (love.math.random()-.5)*q
   g.origin(); g.translate(ox+sx, oy+sy); g.scale(esc); local x0, y0 = -ox/esc, -oy/esc
   D.fondo(x0-20, x0+w/esc+20, y0-20, y0+h/esc+20)
+  if enjuego then D.campo(); D.delante(x0, x0+w/esc) end
+  g.origin(); D.grano(w, h); g.translate(ox+sx, oy+sy); g.scale(esc)   -- el grano va sobre la escena, no sobre las letras
   if enjuego then
-    D.campo(); D.delante(x0, x0+w/esc)
     for _, a in ipairs(D.textos) do local k = a.t/a.vida; letra(a.s, a.x, a.y-a.tam*.6-40*k, a.tam, a.c, 'c', min(1, (1-k)*2.5)) end
     g.origin(); g.translate(ox, oy); g.scale(esc); if st == 'juego' then marcador(); if J.eco and sinSenal > 1 then letra('Esperando a '..R.nombre()..'…', 640, 400, 40, AM, 'c') end end
     if D.fogonazo > 0 then g.origin(); if D.rojo then g.setColor(1, .1, .1, D.fogonazo*.6) else g.setColor(1, .97, .85, D.fogonazo) end; g.rectangle('fill', 0, 0, w, h); g.translate(ox, oy); g.scale(esc) end

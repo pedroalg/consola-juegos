@@ -1,10 +1,10 @@
 # Escuadrón Canal: cómo está hecho
 
-Avión de desplazamiento lateral, Segunda Guerra Mundial, uno o dos pilotos. Todo original; sin esvásticas ni sangre.
+Avión de desplazamiento lateral, Segunda Guerra Mundial, uno o dos pilotos. Estética (desde la 0.3, a petición de Pedro): guerra en Europa, gris y sucia, cine bélico. RAF y USAAF contra Luftwaffe y Kriegsmarine, con cruces Balkenkreuz; sin esvásticas ni sangre.
 
 - `juego.lua` simulación a 60 pasos por segundo (no dibuja, deja `avisos`). `mision.lua` guion de la misión: un tramo = una corrutina. `dibujo.lua` cielo, mar, aviones y partículas. `main.lua` pantallas, controles y sonido. `red.lua` dos consolas.
 - Aviones: `spit` (Halcón, ágil, 4 corazones, ráfaga que atraviesa) y `p38` (Toro, 6 corazones, cañonazo que revienta). Solo: dos aviones de reserva. A dobles: cae un paracaídas para rescatar al compañero.
-- `imagenes.py <originales>` recorta las hojas y monta la carátula; `sonidos.py <originales>` corta los bucles. Los originales están en los archivos del proyecto, `escuadron-canal/originales/`.
+- `imagenes.py <originales>` recorta las hojas y monta la carátula; `sonidos.py <originales>` corta los bucles. Los originales están en los archivos del proyecto, `escuadron-canal/originales-guerra/` (los de colores de la 0.1, en `originales/`).
 - Añadir una misión: otro guion como `mision.lua`, su fila en `J.ENTORNO` y, para el jefe, `J.JEFE` y `ATAQUES`.
 
 Pruebas (ninguna sale del ordenador):

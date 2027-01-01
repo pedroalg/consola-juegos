@@ -70,5 +70,5 @@ local function coloso()
   J.aviso('peligro', 1000, 330); espera(2.2); J.nuevoJefe()
   while true do coroutine.yield() end
 end
-J.mision = { { nombre = 'Los acantilados', sub = 'Dover, seis de la mañana', f = acantilados }, { nombre = 'El convoy', sub = 'En mitad del Canal', f = convoy }, { nombre = 'El puerto', sub = '¡A todo gas y a ras de agua!', f = puerto }, { nombre = 'El Coloso', sub = 'Por encima de las nubes', f = coloso } }
+J.mision = { { nombre = 'Los acantilados', sub = 'Normandía, 6 de junio de 1944', f = acantilados }, { nombre = 'El convoy', sub = 'Lanchas y escoltas alemanas en el Canal', f = convoy }, { nombre = 'El puerto', sub = 'Cherburgo en llamas. ¡A ras de agua!', f = puerto }, { nombre = 'El Coloso', sub = 'El arma secreta de la Luftwaffe', f = coloso } }
 return J.mision
