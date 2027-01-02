@@ -1,6 +1,6 @@
 #!/bin/sh
 # Dobles: dos copias con una consola.red de mentira. Uso: SAL=/tmp/r PERDIDA=.1 RETARDO=.03 sh probar_red.sh
-# Otras: CORTE=20 corta a los 20 s, TRAMO=1..4, T=40 segundos, FOTOS=5,12 (segundos en que las dos capturan), SALE=15 (la invitada lo deja), GANA=9 (la anfitriona gana), PAUSA=6 (la invitada pierde el foco y la anfitriona sigue), PUERTO.
+# Otras: CORTE=20 corta a los 20 s, MISION=1..6, TRAMO=1..4, T=40 segundos, FOTOS=5,12 (segundos en que las dos capturan), SALE=15 (la invitada lo deja), GANA=9 (la anfitriona gana), PAUSA=6 (la invitada pierde el foco y la anfitriona sigue), PUERTO.
 here=$(cd "$(dirname "$0")" && pwd); mkdir -p "${SAL:-/tmp}"
 for rol in host guest; do
   tmp=$(mktemp -d)

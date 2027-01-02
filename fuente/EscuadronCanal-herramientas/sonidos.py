@@ -12,6 +12,9 @@ def bucle(n, L, nivel, c, q):                       # bucle exacto de L segundos
     x = lee(n, c); L = int(round(L*R)); cola = x[L:L+int(.6*R)]; x = x[:L].copy(); k = len(cola)
     if k: x[:k] += cola*np.linspace(1, 0, k)[:, None]**1.5
     guarda(n, np.tanh(x/np.sqrt((x**2).mean())*nivel/.95)*.95, q)
-for n, d, v in (('ametralladora', .3, .2), ('sirena', 1.7, .24), ('canon', .8, .4), ('agua', 1.1, .26), ('pasada', 1.3, .3)): efecto(n, d, v)
-bucle('motor', 4, .16, 1, 4); bucle('mus_mision', 32, .19, 2, 4); bucle('mus_jefe', 24, .19, 2, 4)
+for n, d, v in (('ametralladora', .3, .2), ('sirena', 1.7, .24), ('canon', .8, .4), ('agua', 1.1, .26), ('pasada', 1.3, .3), ('v1', 1.6, .24), ('salva', 1.1, .4), ('bocina', 2.2, .26)): efecto(n, d, v)
+bucle('motor', 4, .16, 1, 4); 
+from concurrent.futures import ThreadPoolExecutor
+M = [(f'mus{i}', 48) for i in range(1, 7)]+[('jefeA', 32), ('jefeB', 32), ('jefeC', 40), ('mus_portada', 32), ('mus_final', 48)]
+list(ThreadPoolExecutor(4).map(lambda m: bucle(m[0], m[1], .19, 2, 3), M))
 for n in 'explosion coraza muere mejora bomba misil victoria rugido'.split(): shutil.copy(os.path.join(AQ, '..', 'Invasores', 'snd', n+'.ogg'), S)
