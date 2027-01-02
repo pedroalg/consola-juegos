@@ -1,10 +1,10 @@
--- Partidas sin pantalla con piloto automático. N partidas, TORPE 0..1, DUO=1, AV=spit|p38, TRAMO=1..4
-local J = require 'juego'; require 'mision'; local P = require 'piloto'
+-- Partidas sin pantalla con piloto automático. N partidas, TORPE 0..1, DUO=1, AV=spit|p38, TRAMO=1..4, MISION=1..6
+local J = require 'juego'; require 'mision'; require 'misiones'; local MI = tonumber(os.getenv 'MISION' or 1); local P = require 'piloto'
 local N, T, duo, av, tr = tonumber(os.getenv 'N' or 6), tonumber(os.getenv 'TORPE' or .3), os.getenv 'DUO', os.getenv 'AV' or 'spit', tonumber(os.getenv 'TRAMO' or 1)
 function love.load()
-  local gana, maxb, maxe = 0, 0, 0
+  J.ponMision(MI); local gana, maxb, maxe = 0, 0, 0
   for k = 1, N do
-    J.empieza(tr, av, duo and (av == 'spit' and 'p38' or 'spit')); local p1, p2 = P.nuevo(T), P.nuevo(T); local cuando, golpes, ult, mt = {}, {}, tr, {}
+    J.empieza(tr, av, duo and (av == 'spit' and 'p38' or 'spit'), nil, nil, nil, nil, MI); local p1, p2 = P.nuevo(T), P.nuevo(T); local cuando, golpes, ult, mt = {}, {}, tr, {}
     for i = 1, 60*600 do
       local c1, c2 = p1(J.naves[1]), p2(J.naves[2]); if c1.bomba then J.bomba(J.naves[1]) end; if c2.bomba then J.bomba(J.naves[2]) end
       J.paso(c1, c2); maxb, maxe = math.max(maxb, #J.balas), math.max(maxe, #J.enemigos)
