@@ -1,3 +1,2 @@
--- rutas del autómata para el capítulo 11 (marea): el hueco entre los dos castillos del barco varado
-local L, G = ...
-return {}, {{9581, 9780, -175, 405}}
+-- La marea por salas (2.82): el autómata sigue los puntos de paso de capmarea.lua (RUTA=molino o RUTA=torre)
+return {}, {}

@@ -13,7 +13,8 @@ local lg = love.graphics
 function M.peek(G, id)
   local gs = {}
   for _, s in ipairs(G.L.solids) do if s.kind == 'gate' and s.lever == id and not s.open then gs[#gs+1] = s end end
-  if gs[1] then G.peek = {x=gs[1].x + 20, y=gs[1].y + 120, gates=gs, t=0} end
+  if gs[1] then for _, n in ipairs(require('escena').npcs or {}) do if n.state == 'walk' then n.state = 'idle'; n.vx = 0 end end      -- mientras mira la cámara no corre C.update: nadie se queda andando en el sitio
+    G.peek = {x=gs[1].x + 20, y=gs[1].y + 120, gates=gs, t=0} end
 end
 -- se vuelve al último sitio seguro que se ha pisado, en cualquier orden (L.cps = {{x, pies}}; L.checkpoints tiene uno solo)
 function M.setup(C, G)
@@ -98,7 +99,7 @@ function M.moveCrowds(G, qs, dt)
       local lag = sin(G.t*0.7 + i*2.1)*9
       local nx = q.x + f.off + lag - f.w/2
       if abs(v) > 22 then
-        f.state = 'walk'; f.face = v > 0 and 1 or -1; f.vx = v; f.runPh = f.runPh + abs(v)*dt/24
+        f.state = 'walk'; f.face = v > 0 and 1 or -1; f.vx = v; f.runPh = f.runPh + abs(v)*dt/min(27, 8 + abs(v)*0.0442)
       else
         f.state = 'idle'; f.vx = 0; f.face = f.mate
         if (floor(G.t/2.3) + i) % #q.ppl == 0 then f.talkT = 0.25 end                                   -- hablan por turnos

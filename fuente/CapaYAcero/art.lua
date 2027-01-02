@@ -470,7 +470,7 @@ local function enemyPose(e, P, t)
       runLegs(P, e.runPh, 22, 16)
       set(P, {lean=0.28, armA=1.0, armL=18, swA=0.6, ox=-10 + cos(e.runPh)*10, oy=-56, rate=30, tw=sin(e.runPh)*0.7})
     elseif st == 'walk' then                                     -- gente que pasea (2.83): paso corto, balanceo y algún vistazo
-      gait(P, e.runPh, 62)
+      gait(P, e.runPh, max(45, abs(e.vx or 0)))
       set(P, {lean=0.05, head=sin(t*0.8)*0.1, armA=1.15 + sin(e.runPh)*0.2, armL=21, ox=-4 + cos(e.runPh)*9, oy=-52, tw=sin(e.runPh)*0.6, rate=22})
       if talk then P.ox = 18 + sin(t*8)*6; P.oy = -62 + cos(t*6.3)*8; P.rate = 24 end
     elseif st == 'air' then
@@ -2132,7 +2132,7 @@ function A.drawWorld(G, ui, t)
       lg.line(f.x, f.y, f.x-f.vx*0.035, f.y-f.vy*0.035)
     end
   end
-  if L.water then K.water(x0, x1, L.water, t) end
+  if L.water and not L.waterRooms then K.water(x0, x1, L.water, t) end      -- waterRooms: el agua la pinta el capítulo, sala por sala (11)
   if E.story and E.story.drawFront then E.story.drawFront(G, E, t, A, x0, x1) end      -- lo que el capítulo pinta por delante de los personajes (gentío del 12)
   lg.pop()
 

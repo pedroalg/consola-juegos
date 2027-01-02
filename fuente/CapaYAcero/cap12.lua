@@ -199,7 +199,7 @@ local function ally(G, E, dt)
   end
   b.vx = b.vx + max(-900*dt, min(900*dt, want - b.vx))
   b.x = max(9040, min(10840, b.x + b.vx*dt))
-  if abs(b.vx) > 40 then b.state = 'walk'; b.runPh = b.runPh + abs(b.vx)*dt/26 else b.state = 'idle' end
+  if abs(b.vx) > 40 then b.state = 'walk'; b.runPh = b.runPh + abs(b.vx)*dt/min(27, 8 + abs(b.vx)*0.0442)*(b.vx*b.face < 0 and -1 or 1) else b.state = 'idle' end
 end
 
 function C.update(G, E, dt)
@@ -249,8 +249,8 @@ function C.update(G, E, dt)
         end
       end
     end
-    ally(G, E, dt)
   end
+  if C.ally and not C.fin then ally(G, E, dt) end                    -- también si te alejas: se para, no se queda a medio paso
 
   -- el duelo a oscuras: cada tercio de la pelea apaga un candelero
   local f = C.fad

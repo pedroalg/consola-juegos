@@ -755,3 +755,34 @@ Encargo de Pedro (2-1-2027): estilo laberinto en todos los niveles donde tenga s
 - Nueve fondos (ElevenLabs, gpt-image-2.5-sunburst, 1.135 créditos): `fondo_sbcocina`, `fondo_sbceldas`, `fondo_sbbodega`, `fondo_nevero`, `fondo_escritorio`, `fondo_capitular`, `fondo_osario`, `fondo_torresb` (1:3) y `fondo_sbpatio`. OJO: `fondo_celdas` es de la cárcel y `fondo_patio` de Toledo; mirar `img/` antes de poner nombre a una lámina.
 - Pasos y huecos en piedra clara, con jambas y dintel, para que no se confundan con los macizos.
 - Autómata: `RUTA=oeste|este|vuelta`. `oeste` y `este` terminan en unos 210 y 190 s (antes 150). `vuelta` sube y baja por los huecos de las celdas, la bodega y el nevero y se para al final (fin=false a propósito). `rutas/monasterio.lua` está vacío a propósito. Visto en LÖVE real: 19 sitios, los portillos, el asalto, el duelo y el final.
+
+## 2.83: La marea y El acueducto, terminados
+
+(Los guiones y originales llevan «282» en el nombre porque se empezó con ese número.)
+
+- **Capítulo 11, La marea** (`marea.lua`, `capmarea.lua`): rehecho como laberinto por salas con `salas.lua`. Molino de mareas, galeón varado y torre de almenara, unidos por el canal y las salinas. El agua sube y baja por salas enteras y abre o cierra el paso; hay tres compuertas en el orden que se quiera. El pilote de arriba a la derecha marca la marea. Autómata: `RUTA=molino|torre`, 170 a 190 s (la versión de pasillo está en el historial, 2.81).
+- **Capítulo 15, El acueducto** (`acueducto.lua`, `capacueducto.lua`): sigue siendo de acción, a propósito, porque es un paso por lo alto entre dos laberintos (14 y 16). El arrabal tiene dos caminos, por los tejados o por dentro del campanario, y el torno de arriba abre la reja del barrio (`G.peek`); bajo las losas sueltas hay andamios; fuera cuatro rejas de matar. Autómata: `RUTA=dentro|tejados`, 95 a 110 s.
+- Los dos pierden el «(borrador)». Siguen sin nombres escondidos (43 en total).
+- Los macizos son `kind='none'` y los pinta el guion del capítulo; ningún rectángulo de código a la vista. Fondos sin personas.
+- Arte (`nuevas282.py`): fondos pajar, granero, muelas, engranajes, carcavos, darsena, peciobat, peciobod, peciocam, salinas, almenara, pozo y arrabal; hojas `molino`, `arcos` y `acueducto`. Ojo: `bpostM` y `strawbed` se llaman así porque `bpost` y `cot` ya existían.
+- Voces (`voces282.py` y después `voces282b.py`): bancos zm Montiel (IsQj2Jrbl2mVwgldjWJo), zu Urraca (aKuy0f95jWuGqO5w92vP), ze Esperanza (bIxAp26IRo2XeKYVbKwX), zx matones y guardias (D7I2HwFziMijSEmGmxxN), zb Bracamonte (Bc5XlbDodgyq0gU3krLW), zc capitán de la guardia (xDBQcgkcIkVTnR4ef6Cy). Música `marea` y ambiente `molino`. Nadie las ha oído.
+- Unos 5.900 créditos: 2.575 en imágenes, 2.500 en voces y 830 en música y ambiente.
+- `art.lua`: el agua general no se dibuja si el nivel lleva `L.waterRooms` (la pinta el guion por salas).
+- `foto_love.sh <capítulo> <carpeta> "x,y[,marea,espera]" …`: capturas en LÖVE real en los sitios pedidos.
+- `empaquetar.py` adelgaza ahora también la música y los ambientes: el `.love` se acercaba a los 100 MB que admite GitHub por archivo.
+- `AUDITA=1 python3 run.py . ../CapaYAcero <n>` (`audita.lua`): mide, de lo que se ve, quién está quieto más de 5 s, corre sin avanzar, resbala, gira como una veleta o pisa el aire.
+
+## 2.85: El Ingenio (14) y La cuenta de don Fadrique (16) por salas
+
+- Misma historia y mismas frases (comprobado comparando los textos con la 2.81: las voces se emparejan por texto). El plano de cada nivel está en la cabecera de `ingenio.lua` y `valdehierro.lua`.
+- `casa.lua` (nuevo, compartido por los dos): `peek`, sitios seguros en cualquier orden, `guards`, `enter` (refuerzos que entran andando por una puerta, no del cielo), `crowds` (gente viva), fondos por sala recortados a su hueco (`rooms`), macizos (`masses`), marcas, avisos por planta, nombre de la sala y, para el autómata, `leap` (pasarelas que se mueven) y `recover` (si lleva 13 s sin llegar, retoma la ruta por el punto más cercano de esa planta).
+- Guardias: en `L.enemies`, `room={x0, x1}` es lo que defienden cuando te ven y lo que limita su vista (no ven a través de las paredes); `minX/maxX`, su ronda; `work='torno'|'mazo'|'carga'|'charla'`, su faena. Si te pierden, vuelven andando a lo suyo. En `art.lua` solo se han añadido esas poses, el paso de paseo de los `E.npc` (`state='walk'`) y el martillo del taller.
+- Los paseantes llevan la zancada del motor (`runPh` con `min(27, 8+v*0.0442)` y `gait` con su velocidad real): con otra cuenta, resbalan. Comprobado con `AUDITA=1`.
+- El Ingenio: tres cerrojos en cualquier orden (taller, fondo del túnel, desván). La rueda grande (`L.wheels`, `big`) sube del pozo al taller; la compuerta del túnel corta el agua 8 s y para también la rueda. Después del duelo, huida con fuego que sigue el recorrido (`prog`), no la x.
+- Don Fadrique: la gente de la plaza son figuras del juego en corros que andan, también en el patio y entre los invitados del salón; dentro no te ven. Dos llaves (bodega y alcoba) en cualquier orden, pelea con Bracamonte, tres retratos (uno abre el paso, los otros dos llaman a la guardia; la pista está en la biblioteca) y el patio cruzado por los faroles colgados. `L.dark` y `L.indoor` los mueve `C.update` según la planta.
+- Once fondos nuevos (gpt-image-2.5-sunburst, 1.682 créditos: nueve a 112 y dos 1:1 a 337): `fondo_cunos`, `fondo_pozorueda`, `fondo_plata`, `fondo_fuelles`, `fondo_sacos`, `fondo_desague`, `fondo_bodegamarques`, `fondo_patiomarques`, `fondo_salon`, `fondo_alcoba`, `fondo_cochera`. Sin personas pintadas. Originales en `imagenes-originales`.
+- Ojo: si `elevenlabsusercontent.com` está cortado, `creative_get_flow_run_status` da una `fallback_download_url` que sí baja.
+- Ojo: las piezas de una lámina que no está en `sheets` del tema se ven bien si antes se cargó otro capítulo y mal si no. Comprobar siempre arrancando de cero (`capturas.sh` lo hace).
+- `empaquetar.py`: JPG a calidad 78 (84 hasta la 2.83), además de la música aligerada. Medir el `.love` antes de publicar: GitHub no admite más de 100 MB.
+- `capturas.sh` y `capturas_main.lua` (nuevos): capturas y tiras de fotogramas con LÖVE real en los puntos que se pidan.
+- Autómata: `RUTA=tunel|desvan` en el 14 (137 y 145 s) y `RUTA=bodega|alcoba|campana` en el 16 (unos 131 s), sin muertes. Los 17 capítulos terminan. Sin probar en aparato.
