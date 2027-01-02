@@ -142,7 +142,7 @@ T.monasterio.lightning = false
 T.ingenio = {}
 for k, v in pairs(T.toledo) do T.ingenio[k] = v end
 T.ingenio.painting = 'fondo_segovia'
-T.ingenio.sheets = {'forja', 'minas', 'fuego', 'carcel', 'puerto', 'ingenio'}
+T.ingenio.sheets = {'forja', 'minas', 'fuego', 'carcel', 'puerto', 'ingenio', 'cocinas', 'carcel2', 'franjas2'}
 T.ingenio.shade, T.ingenio.music, T.ingenio.ambient = 0.86, 'ingenio', 'ingenio'
 T.ingenio.front = {fog={0.2, 0.2, 0.26, 0.05}, silhouettes=false}
 T.ingenio.colors = {stone={0.5, 0.47, 0.44}, trim={0.6, 0.56, 0.5}, damask={0.26, 0.2, 0.17}, panel={0.2, 0.14, 0.1}}
@@ -150,7 +150,7 @@ T.ingenio.colors = {stone={0.5, 0.47, 0.44}, trim={0.6, 0.56, 0.5}, damask={0.26
 T.valdehierro = {}
 for k, v in pairs(T.alcazar) do T.valdehierro[k] = v end
 T.valdehierro.painting = 'fondo_navidad'
-T.valdehierro.sheets = {'obrador', 'cocinas', 'minas', 'toldos', 'taberna', 'navidad', 'despacho', 'nevadas'}
+T.valdehierro.sheets = {'obrador', 'cocinas', 'minas', 'toldos', 'taberna', 'navidad', 'despacho', 'nevadas', 'forja', 'carcel2', 'franjas2'}
 T.valdehierro.sky = T.taberna.sky
 T.valdehierro.layers = {}
 T.valdehierro.particles, T.valdehierro.shade = 'snow', 0.78
