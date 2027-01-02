@@ -1,5 +1,5 @@
--- El guion de la misión del Canal. Cada tramo es una corrutina: espera(s) deja pasar el tiempo, limpio(s) espera a que no queden enemigos.
--- Añadir un tramo: una entrada más aquí y su horizonte y velocidad en J.ENTORNO (juego.lua).
+-- El guion de la misión 1, el Canal (las demás, en misiones.lua). Cada tramo es una corrutina: espera(s) deja pasar el tiempo, limpio(s) espera a que no queden enemigos.
+-- Cada misión es una entrada de J.campana: tramos, entorno (horizonte y velocidad de cada tramo), jefe y nombres.
 local J = require 'juego'
 local pi = math.pi
 local function espera(s) local t = 0; while t < s do coroutine.yield(); t = t+1/60 end end
@@ -49,26 +49,34 @@ local PASOS = {
   { k = 'P', yb = 420, w = 1.05 }, { yt = 300, w = 1.15 }, { k = 'G', yb = 350, w = 1.0 }, { k = 'P', yb = 300, w = 1.15 }, { yt = 380, k = 'P', yb = 585, w = 1.35 },
   { puente = 400, w = 1.55 }, { k = 'F', yb = 330, w = 1.1 }, { yt = 330, k = 'M', yb = 545, w = 1.2 }, { k = 'M', yb = 250, w = .95 }, { yt = 250, k = 'P', yb = 470, w = 1.2 }, { yt = 410, w = 1.1 },
   { k = 'G', yb = 290, w = 1.0 }, { yt = 210, k = 'F', yb = 440, w = 1.3 }, { puente = 330, w = 1.5 }, { yt = 390, k = 'P', yb = 595, w = 1.25 }, { k = 'M', yb = 260, w = .9 }, { yt = 330, k = 'G', yb = 540, w = 1.1 }, { yt = 200, k = 'P', yb = 405, w = 1.3 } }
-local function puerto()
-  J.freno = nil; espera(3.4); local yant = 350
+-- vuelo rasante: t (pieza que cuelga, 'U' si no se dice) con la punta en yt; puente: viga a esa altura sobre la pieza 'base'
+local function rapida(L, o) return function()
+  o = o or {}; J.freno = nil; espera(3.4); local yant = 350
   local X = 1620
-  for i, p in ipairs(PASOS) do
+  for i, p in ipairs(L) do
     local arriba, abajo = p.yt or 40, p.yb or 640; local y = (arriba+abajo)/2
-    if p.puente then y = i%4 == 2 and p.puente+110 or p.puente-150; J.obstaculo('V', X+300, p.puente); J.obstaculo('P', X+300, p.puente-4) ; y = p.puente-150; arriba, abajo = 40, p.puente end
-    if p.yt then J.obstaculo('U', X, p.yt); end
+    if p.puente then J.obstaculo('V', X+300, p.puente); J.obstaculo(o.base or 'P', X+300, p.puente-4); y = p.puente-150 end
+    if p.yt then J.obstaculo(p.t or 'U', X, p.yt) end
     if p.k then J.obstaculo(p.k, X, p.yb) end
     J.aviso('hueco', 1200, y, 0, i)
     for k = 0, p.puente and 5 or 2 do local q = math.min(1, (k+1)/3); J.mejora('medalla', X-170+k*85+(p.puente and 60 or 0), yant+(y-yant)*(.5-.5*math.cos(q*pi)), 300) end
-    if i == 7 then J.mejora('vida', X+180, y, 300); if J.duo then J.mejora('vida', X+270, y, 300) end elseif i == 13 then J.mejora('balas', X+190, y, 300) end
-    if i%5 == 4 then pon('m', X+190, y > 340 and 180 or 520, { v = 300 }) end
+    if i == 7 then J.mejora('vida', X+180, y, 300); if J.duo then J.mejora('vida', X+270, y, 300) end elseif i == 13 then J.mejora(o.premio or 'balas', X+190, y, 300) end
+    if i%5 == 4 then pon(o.suelto or 'm', X+190, y > 340 and 180 or 520, { v = o.suelto and 380 or 300 }) end
     yant = y; espera(p.w)
   end
   espera(2); J.freno = true; espera(2)
-end
-local function coloso()
-  espera(2); ola{ n = 5, y = 200, dy = 70, cada = .15, v = 330, suelta = 'bomba' }; espera(2.5); J.mejora('vida', 1450, 330); if J.duo then J.mejora('vida', 1540, 420) end; limpio(6); espera(.5)
+end end
+local puerto = rapida(PASOS)
+local function final(escolta) return function()
+  espera(2); ola{ k = escolta, n = 5, y = 200, dy = 70, cada = .15, v = 330, suelta = 'bomba' }; espera(2.5); J.mejora('vida', 1450, 330); if J.duo then J.mejora('vida', 1540, 420) end; limpio(6); espera(.5)
   J.aviso('peligro', 1000, 330); espera(2.2); J.nuevoJefe()
   while true do coroutine.yield() end
-end
-J.mision = { { nombre = 'Los acantilados', sub = 'Normandía, 6 de junio de 1944', f = acantilados }, { nombre = 'El convoy', sub = 'Lanchas y escoltas alemanas en el Canal', f = convoy }, { nombre = 'El puerto', sub = 'Cherburgo en llamas. ¡A ras de agua!', f = puerto }, { nombre = 'El Coloso', sub = 'El arma secreta de la Luftwaffe', f = coloso } }
-return J.mision
+end end
+local coloso = final()
+J.campana = { { nombre = 'El Canal', lugar = 'Normandía, junio de 1944', texto = 'Cubre el desembarco y abre el puerto de Cherburgo.', 
+  tramos = { { nombre = 'Los acantilados', sub = 'Normandía, 6 de junio de 1944', f = acantilados }, { nombre = 'El convoy', sub = 'Lanchas y escoltas alemanas en el Canal', f = convoy }, { nombre = 'El puerto', sub = 'Cherburgo en llamas. ¡A ras de agua!', f = puerto }, { nombre = 'El Coloso', sub = 'El arma secreta de la Luftwaffe', f = coloso } },
+  mus = 'mus1', musj = 'jefeA',
+  entorno = { { hor = 560, vel = 1 }, { hor = 505, vel = 1.15 }, { hor = 530, vel = 3.3, rapido = true }, { hor = 905, vel = 1.5 } },
+  jefe = { nombre = 'El Coloso', img = 'jefe', w = 880, tor = { { -250, -112 }, { 192, -76 }, { -265, 116, ab = true } }, nucleo = { 12, -2, 42, 42, -20 }, morro = { -412, -4 }, bodega = { -25, 150 }, mot = { { -261, 15 }, { -152, 23 }, { 121, 23 }, { 270, 25 } }, helice = true,
+    ciclo = { false, { 'barrido', 'bombas', 'anillo', 'cazas' }, { 'embestida', 'anillo', 'barrido', 'bombas', 'embestida', 'cazas' } } } } }
+return { rapida = rapida, final = final, espera = espera, limpio = limpio, mas = mas, detras = detras, BUCLE = BUCLE, BUCLEB = BUCLEB, BAJA = BAJA, SUBE = SUBE, VUELTA = VUELTA, VUELTAB = VUELTAB, DETRAS = DETRAS, DETRASB = DETRASB }
