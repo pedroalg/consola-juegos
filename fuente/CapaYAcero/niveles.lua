@@ -9,7 +9,7 @@ N.list = {
   {file='corral', name='El corral de comedias'},
   {file='toledo', name='La tarasca'},
   {file='camino', name='El camino real'},
-  {file='brigida', name='Santa Brígida', borrador=true},
+  {file='brigida', name='Santa Brígida'},
   {file='arenal', name='El Arenal'},
   {file='carcel', name='La casa de los olvidados'},
   {file='galeon', name='Tres meses tarde'},

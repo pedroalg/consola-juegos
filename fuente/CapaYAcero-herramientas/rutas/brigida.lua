@@ -1,3 +1,2 @@
--- rutas del autómata para el capítulo 7 (brigida): las dos chimeneas de roca
-local L, G = ...
-return {}, {{8681, 8880, -35, 565}, {19681, 19880, -215, 385}}
+-- el capítulo 7 (brigida) va por salas desde la 2.82: su autómata está en capbrigida.lua (RUTA=sogas|cueva)
+return {}, {}
