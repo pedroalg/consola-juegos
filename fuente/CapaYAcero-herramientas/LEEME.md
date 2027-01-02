@@ -786,3 +786,16 @@ Encargo de Pedro (2-1-2027): estilo laberinto en todos los niveles donde tenga s
 - `empaquetar.py`: JPG a calidad 78 (84 hasta la 2.83), además de la música aligerada. Medir el `.love` antes de publicar: GitHub no admite más de 100 MB.
 - `capturas.sh` y `capturas_main.lua` (nuevos): capturas y tiras de fotogramas con LÖVE real en los puntos que se pidan.
 - Autómata: `RUTA=tunel|desvan` en el 14 (137 y 145 s) y `RUTA=bodega|alcoba|campana` en el 16 (unos 131 s), sin muertes. Los 17 capítulos terminan. Sin probar en aparato.
+
+## 2.86: Santa Brígida por salas
+
+Pedro (2-1): «aplica el estilo laberinto a todos los niveles donde esto tenga sentido… dótalos de la estética final… decide solo». Esta versión junta además la 2.82 (San Blas), la 2.83 (la marea y el acueducto) y la 2.85 (el Ingenio y don Fadrique).
+
+- `brigida.lua` rehecho con `salas.lua`: 12.100 por 3.000. El paso es el centro y los tres días se aguantan en el mismo sitio. De noche se sale al este a por la pólvora: por las sogas del barranco o bajando al arroyo helado y la cueva del hielo (púas entre el hielo, se trepa entre dos muros hasta la trasera). El polvorín tiene un cerrojo que se abre con la palanca de la atalaya del campamento (`G.peek` lo enseña). Se vuelve por la maroma de la atalaya (entra al paso por el portillo alto) o por donde se vino. El segundo día se sale al oeste: la senda helada y luego el despeñadero (repisas, cornisa, viento) o la ermita (se trepa entre el muro y el pilar del campanario).
+- Mismas frases que la 2.72 (voces por texto). Avisos nuevos solo con `E.note` (sin voz).
+- `capbrigida.lua`: los puestos de tiro son dos y valen los tres días (`dirs` por día). Un solo punto de vuelta que se mueve (`L.cps`), como el Alcázar. Nombre de la sala arriba cuando no hay asedio. `L.indoor` cambia según la sala para que no nieve bajo techo.
+- Suelos de losa (`slab`): la sala acaba 20 más abajo y el suelo son losas; así hay tramos de hielo y de roca en el mismo suelo. Repisas (`shelf`) y cornisa pintadas con la pieza `snowbridge`. Los macizos se pintan con la textura de roca y nieve en los filos a cielo abierto.
+- Ojo con trepar entre dos muros: uno de los dos tiene que llegar hasta el suelo (la pared de la sala); el otro puede empezar 300 más arriba o ser un pilar colgado. Un hueco en mitad de un techo no sirve.
+- Ojo con el autómata general (`prueba.lua`): si hay una palanca sin usar a menos de 700 a su izquierda, va a por ella antes de pelear. En los asedios el guion pelea por su cuenta.
+- Tres fondos nuevos (336 créditos): `fondo_cuevahielo`, `fondo_ermita`, `fondo_polvorin`.
+- Autómata: `RUTA=sogas|cueva`, 204 y 213 s, sin muertes. Los 17 capítulos y El laberinto terminan. Sin probar en aparato.
