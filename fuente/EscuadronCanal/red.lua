@@ -29,7 +29,6 @@ local function d2(s, i) return (s:byte(i)-35)*57+s:byte(i+1)-35 end
 local function ent(v, k) return floor(v*(k or 1)+.5) end
 
 ---------------------------------------------------------------- anfitriona
-local AT = { 'barrido', 'bombas', 'anillo', 'cazas', 'embestida' }
 local QS = { 'balas', 'cohete', 'bomba', 'vida', 'escolta', 'medalla', 'rescate' }
 local TB = { 'bala', 'obus', 'bomba' }
 local function indice(l, v) for i, q in ipairs(l) do if q == v then return i end end; return 0 end
@@ -51,7 +50,7 @@ local function foto()
   local j; local b = J.jefe
   if b then
     j = { ent(b.x), ent(b.y), ent(b.vida), ent(b.max), b.fase, b.muere and ent(b.muere, 100) or -1, (b.avisa and 1 or 0)+(b.llega and 2 or 0) }
-    for _, p in ipairs(b.tor) do j[#j+1] = ent(max(0, p.vida)); j[#j+1] = ent(p.ang, 100) end end
+    for _, p in ipairs(b.tor) do j[#j+1] = ent(max(0, p.vida)); j[#j+1] = ent(p.ang, 100) end; j[14] = ent(b.ya or b.y) end
   return { t = 's', p = R.partida, h = ent(J.t, 1000), f = J.fin == 'ganado' and 1 or J.fin and 2 or 0, g = J.freno and 1 or 0, n = n, e = table.concat(e), o = table.concat(o), m = m, j = j }
 end
 local function hechos()                               -- balas nuevas, balas quitadas y avisos desde la última vez
@@ -77,7 +76,7 @@ local function lista(l, n) if type(l) ~= 'table' or #l > (n or 400) then return 
 H.s = function(m)
   local G = R.G; if not G or R.anfitrion() or m.p ~= R.partida or not num(m.h, 0, 1e8) or not lista(m.n, 28) or #m.n ~= 28 or not lista(m.m) then return end
   if type(m.e) ~= 'string' or #m.e > 2000 or #m.e%PASO ~= 0 or type(m.o) ~= 'string' or #m.o > 700 or #m.o%PASOO ~= 0 then return end
-  if m.j and not (lista(m.j) and #m.j == 13) then return end
+  if m.j and not (lista(m.j) and #m.j == 14) then return end
   local f = { h = m.h/1000, f = m.f, g = m.g == 1, n = m.n, m = {}, j = m.j, e = {}, o = {} }
   for i = 1, #m.m-3, 4 do f.m[m.m[i]] = { m.m[i+1], m.m[i+2], m.m[i+3] } end
   for i = 1, #m.e, PASO do local s = m.e:sub(i, i+PASO-1); local k = s:sub(3, 3); if J.TIPOS[k] then local w = d1(s, 9); f.e[d2(s, 1)] = { k, d2(s, 4)/1.4-400, d2(s, 6)/2.7-300, d1(s, 8)/9, w%20/10, w >= 20 } end end
@@ -124,7 +123,7 @@ function R.sigue(dt, ct)                              -- invitada: un paso de 1/
   J.mejoras = {}; for id, m in pairs(a.m) do local s = b.m[id] or m; if QS[m[1]] then J.mejoras[#J.mejoras+1] = { id = id, q = QS[m[1]], x = mez(m[2], s[2], q), y = mez(m[3], s[3], q), t = rt } end end
   local j = a.j; if not j then J.jefe = nil else
     local s = b.j or j; local o = J.jefe or { golpe = 0, tor = { { golpe = 0 }, { golpe = 0 }, { golpe = 0 } } }; J.jefe = o
-    o.x, o.y, o.vida, o.max, o.fase, o.golpe = mez(j[1], s[1], q), mez(j[2], s[2], q), j[3], max(1, j[4]), j[5], max(0, o.golpe-d*7); o.muere = j[6] >= 0 and j[6]/100 or nil; o.avisa = j[7]%2 == 1 or nil; o.llega = j[7] >= 2 or nil
+    o.x, o.y, o.vida, o.max, o.fase, o.golpe = mez(j[1], s[1], q), mez(j[2], s[2], q), j[3], max(1, j[4]), j[5], max(0, o.golpe-d*7); o.muere = j[6] >= 0 and j[6]/100 or nil; o.avisa = j[7]%2 == 1 or nil; o.llega = j[7] >= 2 or nil; o.ya = j[14]
     for i, p in ipairs(o.tor) do p.vida, p.ang, p.golpe = j[6+i*2], j[7+i*2]/100, max(0, p.golpe-d*7) end end
   for i, n in ipairs(J.naves) do local z = (i-1)*CAMPOS; local v = a.n   -- la otra se copia; la mía la muevo yo y solo copio lo que lleva
     local cayo = n.caida; local fl = v[z+4]; n.caida = fl%2 == 1 or nil; local entra = floor(fl/2)%2 == 1
