@@ -168,7 +168,7 @@ local function soldier(G, E, n, dt, fight)
     end
     local dx = tx - cx
     if abs(dx) > 6 then
-      n.vx = (dx > 0 and 1 or -1)*sp; n.x = n.x + n.vx*dt; n.runPh = (n.runPh or 0) + sp*dt/27
+      n.vx = (dx > 0 and 1 or -1)*sp; n.x = n.x + n.vx*dt; n.runPh = (n.runPh or 0) + n.vx*n.face*dt/G.stride(sp)
       if not e then n.face = dx > 0 and 1 or -1 end
       n.state = 'chase'
     else

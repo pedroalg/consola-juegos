@@ -27,6 +27,7 @@ G.PARRY_T = PARRY_T
 
 -- píxeles que avanza el cuerpo por cada radián de zancada; la misma cuenta que A.stride en art.lua, para que los pies no patinen
 local function stride(v) return min(27, 8 + abs(v)*0.0442) end
+G.stride = stride
 
 ---------------------------------------------------------------- efectos
 local function fx(t) G.fx[#G.fx+1] = t; return t end
@@ -231,6 +232,14 @@ local function newEnemy(d)
     if s.y == d.y and not s.oneway and d.x >= s.x and d.x <= s.x+s.w then e.minX = s.x+12; e.maxX = s.x+s.w-12-e.w end
   end
   if e.bounds then e.minX, e.maxX = e.bounds[1], e.bounds[2] end
+  if d.kind == 'archer' or d.kind == 'sailor' then
+    -- lo que pisa un tirador: si es firme y hay sitio, puede pasearlo
+    for _, s in ipairs(L.solids) do
+      if s.y == d.y and not s.move and not s.crumble and s.kind ~= 'gate' and d.x >= s.x and d.x <= s.x+s.w and s.w > 130 then
+        e.post = true; e.minX = max(e.minX, s.x+14); e.maxX = min(e.maxX, s.x+s.w-14-e.w)
+      end
+    end
+  end
   e.steps = (d.kind == 'guard' or d.kind == 'monk' or elite) and not e.boss and not d.nokill and d.sub ~= 'twin' or nil     -- tiene juego de pies (los jefes no: su pelea queda como estaba)
   return e
 end
@@ -502,7 +511,7 @@ local function hitEnemy(e, dmg, dir, heavy)
     end
   end
   -- soltura: al que está al borde del tejado, el golpe lo tira abajo (no a los jefes ni a quien aguanta el tajo)
-  if L.soltura and e.hp > 0 and e.support and e.ground and not e.boss and e.kind ~= 'elite' and (heavy or e.kind ~= 'halberd') then
+  if L.soltura and e.hp > 0 and e.support and e.ground and not e.boss and not e.nokill and e.sub ~= 'twin' and e.kind ~= 'elite' and (heavy or e.kind ~= 'halberd') then
     local sup = e.support
     local edge = dir > 0 and (sup.x+sup.w - (e.x+e.w)) or (e.x - sup.x)
     if edge < (heavy and 150 or 64) then
@@ -1257,11 +1266,38 @@ local function twinChase(e, dt, dx, dy, cx, pcx)
   end
 end
 
+-- ronda de quien no ha visto a nadie (2.87): va y viene cerca de su puesto, se para en los extremos (y alguna vez a medio camino),
+-- mira y da la vuelta; nunca empuja contra el borde de su terreno
+local function strollStep(e, dt, cx, r, v)
+  local lo, hi = max(e.minX + e.w/2 + 6, e.home - r), min(e.maxX + e.w/2 - 6, e.home + r)
+  if hi - lo < 30 then
+    -- sin sitio para rondar (o lejos de su puesto): vuelve o se queda
+    local to = e.home < lo and hi or e.home > hi and lo or (lo+hi)/2
+    if hi > lo and abs(to-cx) > 24 then e.face = sign(to-cx); e.vx = approach(e.vx, e.face*v, 600*dt) else e.vx = approach(e.vx, 0, 600*dt) end
+    return
+  end
+  if (e.rest or 0) > 0 then
+    e.rest = e.rest - dt
+    e.vx = approach(e.vx, 0, 600*dt)
+    if e.restTo and e.rest <= 0.35 then e.face = e.restTo; e.restTo = nil end
+    return
+  end
+  local out = (cx > hi and 1) or (cx < lo and -1) or 0
+  if out ~= 0 and e.face == out then e.rest = 0.9 + rnd()*1.1; e.restTo = -out
+  elseif rnd() < dt*0.1 then e.rest = 0.8 + rnd()*1.2; if rnd() < 0.35 then e.restTo = -e.face end
+  else e.vx = approach(e.vx, e.face*v, 600*dt) end
+end
+
 local function updateEnemy(e, dt)
   local p = G.p
   local elite = e.kind == 'elite'
   e.animT = e.animT + dt; e.t = e.t + dt
   e.flash = max(0, e.flash-dt); e.cool = max(0, e.cool-dt); e.alert = max(0, e.alert-dt)
+  -- si lo han empujado, los pies acompañan (2.87); lo que lo mueve el suelo que pisa no cuenta
+  local mov = e.lastX and e.ground and (e.x - e.lastX) - ((e.support and e.support == e.lastS) and e.support.x - e.lastSX or 0) or 0
+  if abs(mov) > 60 then mov = 0 end
+  e.shove = (e.shove or 0) + (abs(mov)/max(dt, 1e-4) - (e.shove or 0))*min(1, dt*14)
+  if mov ~= 0 then e.runPh = e.runPh + mov*e.face/stride(abs(mov)/max(dt, 1e-4)) end
   local cx, pcx = e.x+e.w/2, p.x+p.w/2
   local dx, dy = pcx-cx, (p.y+p.h)-(e.y+e.h)
   local sees = not p.dead and abs(dx) < (e.hunt and 2400 or 560) and abs(dy) < (e.seeY or 150)   -- hunt: viene a por ti desde lejos
@@ -1279,6 +1315,7 @@ local function updateEnemy(e, dt)
   local sailor = e.kind == 'sailor'
   if (e.kind == 'archer' or sailor) and st ~= 'dead' and st ~= 'hurt' and st ~= 'stun' then
     -- ballestero: apunta (avisa con una línea), dispara y recarga
+    e.vx0 = e.vx
     e.vx = approach(e.vx, 0, 2000*dt)
     local seesA = not p.dead and abs(dx) < (sailor and 560 or 780) and abs(dy) < (e.seeY or 300)
     if st == 'aim' then
@@ -1312,6 +1349,10 @@ local function updateEnemy(e, dt)
       if seesA then
         if dx ~= 0 then e.face = sign(dx) end
         if e.cool <= 0 then setState(e, 'aim'); e.alert = 0.5 end
+      elseif e.post and not e.still and not e.crane and not e.work then
+        -- sin nadie a tiro pasea su puesto (2.87), sin salirse de lo que pisa
+        e.vx = e.vx0 or 0
+        strollStep(e, dt, cx, 60, 42)
       end
     end
   elseif st == 'lock' then
@@ -1392,8 +1433,7 @@ local function updateEnemy(e, dt)
     if seen and e.pause <= 0 then e.vx = approach(e.vx, 0, 900*dt) end
     if e.sus >= 1 then e.sus = 0; setState(e, 'chase'); e.alert = 0.8; e.hunt = true; bark(e, 'alert', true); E.event('alarm', e) end
   elseif st == 'patrol' then
-    if abs(cx-e.home) > 130 then e.face = sign(e.home-cx) end
-    e.vx = approach(e.vx, e.face*55, 600*dt)
+    strollStep(e, dt, cx, 130, 55)
     if sees then setState(e, 'chase'); e.alert = 0.6; bark(e, 'alert') end
   elseif st == 'chase' and e.sub == 'twin' then
     twinChase(e, dt, dx, dy, cx, pcx)
@@ -1417,7 +1457,7 @@ local function updateEnemy(e, dt)
     end
     if e.t >= 0.62 then e.threw = nil; setState(e, 'windup'); e.wind = 0.42; e.feint = false end
   elseif st == 'chase' then
-    if dx ~= 0 then e.face = sign(dx) end
+    if abs(dx) > 8 then e.face = sign(dx) end
     local hal, monk = e.kind == 'halberd', e.kind == 'monk'
     local range = elite and 128 or (hal and (e.sub == 'club' and 112 or 168) or 108)
     if e.boss and e.phase == 3 and e.cool <= 0 and not G.busy and abs(dy) < 60 and abs(dx) > 170 and abs(dx) < 520
@@ -1559,12 +1599,16 @@ local function updateEnemy(e, dt)
   end
 
   e.vy = min(e.vy + GRAV_DOWN*dt, MAXFALL)
+  local wantX = e.vx
   moveX(e, e.vx*dt)
   if e.state ~= 'dead' then
-    if e.x < e.minX then e.x = e.minX; if e.state == 'patrol' then e.face = 1 end end
-    if e.x > e.maxX then e.x = e.maxX; if e.state == 'patrol' then e.face = -1 end end
+    -- en el tope de su terreno se planta (2.87): antes seguía corriendo sin avanzar
+    if e.x < e.minX then e.x = e.minX; e.vx = max(0, e.vx) end
+    if e.x > e.maxX then e.x = e.maxX; e.vx = min(0, e.vx) end
+    if e.state == 'patrol' and not e.watch and wantX*e.face > 0 and e.vx == 0 and (e.rest or 0) <= 0 then e.rest = 0.9 + rnd()*0.9; e.restTo = -e.face end
   end
   moveY(e, e.vy*dt)
+  e.lastX, e.lastS, e.lastSX = e.x, e.support, e.support and e.support.x
   if e.ground then e.runPh = e.runPh + e.vx*e.face*dt/stride(e.vx) end            -- hacia atrás, las piernas andan hacia atrás
 end
 
@@ -1584,6 +1628,12 @@ function G.step(dt, I)
   if G.peek then
     local k, c, q = G.peek, G.cam, G.p
     k.t = (k.t or 0) + dt
+    -- nadie se queda congelado a medio paso (2.87): respiran de pie, y los que iban andando siguen al acabar
+    for _, e in ipairs(G.enemies) do e.animT = e.animT + dt; if e.ground and e.state ~= 'dead' then e.vx = 0 end end
+    if not k.was then
+      k.was = {}
+      for _, n in ipairs(E.npcs) do if n.state == 'walk' or n.state == 'run' or (n.soldier and (n.vx or 0) ~= 0) then k.was[n] = {n.state, n.vx}; if not n.soldier then n.state = 'idle' end; n.vx = 0 end end
+    end
     local back = k.t > (k.T or 1.8)
     local tx = (back and q.x+q.w/2 or k.x) - G.W/2
     local ty = (back and q.y+q.h or k.y) - (L.camFeet or 440)
@@ -1593,7 +1643,10 @@ function G.step(dt, I)
       if k.t > 0.7 and not s.open then s.open = true; s.gone = true; s.openT = 0; S.play('gate', 0.8) end
       if s.open then s.openT = min(1, (s.openT or 0) + dt*1.5) end
     end
-    if k.t > (k.T or 1.8) + 0.45 then G.peek = nil end
+    if k.t > (k.T or 1.8) + 0.45 then
+      for n, w in pairs(k.was) do if n.state == 'idle' or n.soldier then n.state, n.vx = w[1], w[2] end end
+      G.peek = nil
+    end
     return
   end
   local p = G.p

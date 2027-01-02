@@ -799,3 +799,11 @@ Pedro (2-1): «aplica el estilo laberinto a todos los niveles donde esto tenga s
 - Ojo con el autómata general (`prueba.lua`): si hay una palanca sin usar a menos de 700 a su izquierda, va a por ella antes de pelear. En los asedios el guion pelea por su cuenta.
 - Tres fondos nuevos (336 créditos): `fondo_cuevahielo`, `fondo_ermita`, `fondo_polvorin`.
 - Autómata: `RUTA=sogas|cueva`, 204 y 213 s, sin muertes. Los 17 capítulos y El laberinto terminan. Sin probar en aparato.
+
+## 2.87: repaso de cómo se mueven enemigos y figuras
+
+- `game.lua`: quien llega al tope de su terreno se planta (antes corría sin avanzar); la ronda se para en los extremos y a veces a medio camino (`strollStep`); ballesteros y marineros pasean su puesto si pisan suelo firme de más de 130 (`e.post`); el empujado mueve los pies (`e.shove`); con el rival encima no giran como veletas; durante `G.peek` nadie se queda congelado a medio paso.
+- `escena.lua`: en `E.walk`, hasta 270 px/s la figura anda (`walk`) con la zancada de `G.stride`; más deprisa, corre. `art.lua`: las figuras que esperan de pie alternan gestos (`n.seed`).
+- Atasco arreglado: la patada o el golpe fuerte junto a un hueco podía matar a un jefe `nokill` (Vogel, en el Alcázar) sin que el guion se enterase, y el capítulo no se podía acabar. Ni los `nokill` ni los Cordero se tiran ya por el borde.
+- `./auditatodo.sh <carpeta> [capítulos…]` pasa la medición a todos a la vez. Lo que sigue saliendo: gente quieta porque apunta, habla o recarga; los carros del 6 y la barca del 11, que se mueven ellos; y el rebobinado.
+- No se han tocado a propósito el corral, la cárcel ni Bracamonte; les llegan solo los arreglos comunes.
