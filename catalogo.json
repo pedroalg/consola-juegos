@@ -10,7 +10,7 @@
       "nombre": "Invasores",
       "archivo": "juegos/Invasores.love",
       "dobles": ["consolas", "aqui"],
-      "descripcion": "Naves contra criaturas marinas del espacio. Niveles cortos en un mapa de mundos, con estrellas y mejoras para la nave."
+      "descripcion": "Naves contra criaturas marinas del espacio. Cinco mundos de niveles cortos, cada uno con su jefe, estrellas, mejoras para la nave y un final."
     },
     {
       "nombre": "Golazo",
@@ -65,6 +65,12 @@
       "archivo": "juegos/Acequia.love",
       "dobles": ["consolas", "aqui"],
       "descripcion": "Puzle de agua: gira canales y abre compuertas para regar los huertos antes de que se sequen. Niveles de un minuto, solo, en equipo o en duelo."
+    },
+    {
+      "nombre": "Escuadrón Canal",
+      "archivo": "juegos/EscuadronCanal.love",
+      "dobles": ["consolas", "aqui"],
+      "descripcion": "De Normandía a la última base secreta: seis misiones con Spitfire y P-38, vuelos rasantes y seis jefes gigantes. Solo o con otro piloto."
     }
   ]
 }

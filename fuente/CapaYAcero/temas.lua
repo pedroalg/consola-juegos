@@ -142,7 +142,7 @@ T.monasterio.lightning = false
 T.ingenio = {}
 for k, v in pairs(T.toledo) do T.ingenio[k] = v end
 T.ingenio.painting = 'fondo_segovia'
-T.ingenio.sheets = {'forja', 'minas', 'fuego', 'carcel', 'puerto', 'ingenio'}
+T.ingenio.sheets = {'forja', 'minas', 'fuego', 'carcel', 'puerto', 'ingenio', 'cocinas', 'carcel2', 'franjas2'}
 T.ingenio.shade, T.ingenio.music, T.ingenio.ambient = 0.86, 'ingenio', 'ingenio'
 T.ingenio.front = {fog={0.2, 0.2, 0.26, 0.05}, silhouettes=false}
 T.ingenio.colors = {stone={0.5, 0.47, 0.44}, trim={0.6, 0.56, 0.5}, damask={0.26, 0.2, 0.17}, panel={0.2, 0.14, 0.1}}
@@ -150,7 +150,7 @@ T.ingenio.colors = {stone={0.5, 0.47, 0.44}, trim={0.6, 0.56, 0.5}, damask={0.26
 T.valdehierro = {}
 for k, v in pairs(T.alcazar) do T.valdehierro[k] = v end
 T.valdehierro.painting = 'fondo_navidad'
-T.valdehierro.sheets = {'obrador', 'cocinas', 'minas', 'toldos', 'taberna', 'navidad', 'despacho', 'nevadas'}
+T.valdehierro.sheets = {'obrador', 'cocinas', 'minas', 'toldos', 'taberna', 'navidad', 'despacho', 'nevadas', 'forja', 'carcel2', 'franjas2'}
 T.valdehierro.sky = T.taberna.sky
 T.valdehierro.layers = {}
 T.valdehierro.particles, T.valdehierro.shade = 'snow', 0.78
@@ -159,8 +159,8 @@ T.valdehierro.colors = {stone={0.42, 0.38, 0.4}, trim={0.6, 0.54, 0.5}, damask={
 local function como(base, t) local n = {}; for k, v in pairs(T[base]) do n[k] = v end; for k, v in pairs(t) do n[k] = v end; return n end
 T.corral = como('villa', {sheets={'taberna', 'toldos', 'minas', 'obrador', 'cocinas', 'carros', 'arenal2', 'corral', 'franjas2'}, music='taberna', ambient='fiesta', shade=0.75, layers={}})
 T.brigida = como('sierra', {sheets={'nevadas', 'fuego', 'camino', 'arenal2', 'galeon', 'galeon2', 'minas', 'carros'}, music='brigida', ambient='ventisca'})
-T.marea = como('cadiz', {sheets={'puerto', 'casco', 'arenal2', 'galeon', 'galeon2', 'minas', 'taberna', 'fuego', 'toldos'}, shade=0.95, ambient='waves'})
-T.acueducto = como('ingenio', {sheets={'ingenio', 'forja', 'minas', 'nevadas', 'navidad', 'taberna', 'toldos', 'fuego', 'puerto', 'arenal2', 'galeon'}, ambient='wind'})
+T.marea = como('cadiz', {sheets={'puerto', 'casco', 'arenal2', 'galeon', 'galeon2', 'minas', 'taberna', 'fuego', 'toldos', 'tejados', 'soltura', 'franjas2', 'molino', 'acueducto'}, painting='fondo_salinas', shade=0.95, ambient='waves'})
+T.acueducto = como('ingenio', {sheets={'ingenio', 'forja', 'minas', 'nevadas', 'taberna', 'toldos', 'fuego', 'puerto', 'galeon', 'soltura', 'franjas2', 'tejados', 'arcos', 'acueducto', 'molino', 'galeon2', 'carros', 'roble', 'camino'}, ambient='wind'})
 -- El laberinto (nivel de prueba de la 2.76): sin lámina ni planos de fondo; lo pinta capL.lua en gris
 T.gris = {sky={{0, 0.10, 0.10, 0.11}, {1, 0.16, 0.16, 0.18}}, stars=false, birds=false, cloud=false, rim={0.8, 0.8, 0.85}, shade=0.9, music='carcel', ambient='carcel',
   front={fog={0.2, 0.2, 0.22, 0}, silhouettes=false}, particles='mist', layers={}}

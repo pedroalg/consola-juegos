@@ -469,6 +469,10 @@ local function enemyPose(e, P, t)
     elseif st == 'run' then
       runLegs(P, e.runPh, 22, 16)
       set(P, {lean=0.28, armA=1.0, armL=18, swA=0.6, ox=-10 + cos(e.runPh)*10, oy=-56, rate=30, tw=sin(e.runPh)*0.7})
+    elseif st == 'walk' then                                     -- gente que pasea (2.83): paso corto, balanceo y algún vistazo
+      gait(P, e.runPh, max(45, abs(e.vx or 0)))
+      set(P, {lean=0.05, head=sin(t*0.8)*0.1, armA=1.15 + sin(e.runPh)*0.2, armL=21, ox=-4 + cos(e.runPh)*9, oy=-52, tw=sin(e.runPh)*0.6, rate=22})
+      if talk then P.ox = 18 + sin(t*8)*6; P.oy = -62 + cos(t*6.3)*8; P.rate = 24 end
     elseif st == 'air' then
       -- salto: sube recogida y con los brazos arriba; baja estirando las piernas para caer
       local k = clamp01(((e.vy or 0) + 420)/840)
@@ -490,6 +494,23 @@ local function enemyPose(e, P, t)
       -- la Urraca del segundo jugador lleva la daga en la mano; al pinchar, estira el brazo
       P.noW = false; P.armA = P.armA or 1.0; P.swA = 0.5
       if (e.stab or 0) > 0 then local k = sin(min(1, (0.2 - e.stab)/0.2)*pi); P.armA = 0.05; P.swA = 0; P.armL = 16 + 13*k; P.lean = (P.lean or 0) + 0.2*k; P.rate = 60 end
+    end
+  elseif st == 'patrol' and e.work and abs(e.vx) < 20 and (e.sus or 0) < 0.25 and (e.alert or 0) <= 0 then
+    -- guardias con faena (2.83): manejan una máquina, cargan el fuego o charlan, hasta que algo les llama la atención
+    local u = t*3.1 + (e.home or 0)*0.01
+    if e.work == 'torno' then           -- gira el manubrio con las dos manos, echando el cuerpo
+      set(P, {noW=true, hy=-45 + sin(u)*2.5, hx=cos(u)*3, lean=0.24 + sin(u)*0.1, bend=0.16, head=0.12, f1x=18, f2x=-17, f2a=0.3, armA=0.75 + sin(u)*0.35, armL=24, ox=24 + cos(u)*8, oy=-58 + sin(u)*11, rate=26, tw=0.5 + sin(u)*0.3})
+    elseif e.work == 'mazo' then        -- levanta y descarga sobre la mesa
+      local q = (t*0.9 + (e.home or 0)*0.013) % 1
+      local k = q < 0.55 and q/0.55 or max(0, 1 - (q - 0.55)/0.09)
+      set(P, {noW=true, hy=-47 + 4*(1 - k), lean=0.26 - 0.34*k, bend=0.22 - 0.4*k, head=0.14 - 0.1*k, f1x=17, f2x=-16, armA=0.2 - 1.95*k, swA=-0.1 - 1.95*k, armL=24, ox=16, oy=-48, rate=q < 0.55 and 18 or 60, tw=0.4 - 0.9*k})
+    elseif e.work == 'carga' then       -- agachado al fuego, echa y se aparta del calor
+      local k = 0.5 + 0.5*sin(u*0.55)
+      set(P, {noW=true, hy=-34 - 13*k, lean=0.5 - 0.42*k, bend=0.3 - 0.25*k, head=0.3 - 0.4*k, f1x=17, f2x=-18, f2a=0.5*(1 - k), armA=0.7, armL=26 - 5*k, ox=27 - 16*k, oy=-34 - 34*k, rate=16, tw=0.6 - 0.8*k})
+    else                                -- charla: gesticula por turnos y cambia el peso de pierna
+      local mine = sin(t*0.9 + (e.workFace or 1)*1.57) > 0
+      set(P, {hy=-HIP + sin(t*2.1)*1.1, hx=sin(t*0.8 + (e.home or 0))*3, lean=sin(t*0.8)*0.04, head=mine and -0.08 + sin(t*6)*0.06 or 0.1 + sin(t*1.1)*0.05, f1x=10, f2x=-10, armA=0.8, swA=-1.4, armL=17,
+        ox=mine and 16 + sin(t*7)*8 or -7, oy=mine and -64 + cos(t*5.6)*10 or -50, rate=mine and 22 or 12})
     end
   elseif st == 'kneel' then
     set(P, {hy=-33, lean=0.16, head=0.5, f1x=14, f1y=0, f2x=-20, f2y=0, armA=1.5, armL=18, ox=10, oy=-22, noW=true, rate=14})
@@ -1382,6 +1403,11 @@ local function body(e, P, pal, mode, flat)
   end
   local function paint(m) if mode then lg.setColor(flat) else lg.setColor(m or 1, m or 1, m or 1) end end
 
+  if e.work == 'mazo' and P.noW and mode ~= 'rim' then            -- el mazo del taller, en la mano (2.83)
+    lg.push(); lg.translate(hxx, hyy); lg.rotate(P.swA)
+    lg.setColor(0.36, 0.23, 0.12); lg.rectangle('fill', -6, -2, 34, 4); lg.setColor(0.2, 0.2, 0.23); lg.rectangle('fill', 24, -8, 10, 16, 2, 2); lg.setColor(0.5, 0.5, 0.54); lg.rectangle('fill', 24, -8, 10, 2.5)
+    lg.pop(); lg.setColor(1, 1, 1)
+  end
   if P.hide or P.noW then
     -- sin arma en la mano: envainada o soltada
   elseif (e.skin == 'club' or e.skin == 'hachero') and sk then
@@ -2106,7 +2132,7 @@ function A.drawWorld(G, ui, t)
       lg.line(f.x, f.y, f.x-f.vx*0.035, f.y-f.vy*0.035)
     end
   end
-  if L.water then K.water(x0, x1, L.water, t) end
+  if L.water and not L.waterRooms then K.water(x0, x1, L.water, t) end      -- waterRooms: el agua la pinta el capítulo, sala por sala (11)
   if E.story and E.story.drawFront then E.story.drawFront(G, E, t, A, x0, x1) end      -- lo que el capítulo pinta por delante de los personajes (gentío del 12)
   lg.pop()
 

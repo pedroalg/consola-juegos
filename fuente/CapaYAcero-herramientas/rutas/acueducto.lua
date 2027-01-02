@@ -1,3 +1,3 @@
--- rutas del autómata para el capítulo 15 (acueducto): el hueco entre los dos pilares
+-- rutas del autómata para el capítulo 15 (acueducto): el hueco entre los dos pilares; el campanario, en capacueducto.lua (C.routes)
 local L, G = ...
 return {}, {{6031, 6230, -695, -275}}

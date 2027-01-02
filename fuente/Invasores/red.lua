@@ -32,9 +32,9 @@ local function ent(v, k) return floor(v*(k or 1)+.5) end
 ---------------------------------------------------------------- anfitriona
 local ARMAS = { 'doble', 'laser' }
 local ST = { 'quieta', 'apunta', 'baja', 'sube' }
-local AT = { 'abanico', 'zarpazo', 'cria', 'espiral', 'rayo' }
+local AT = { 'abanico', 'zarpazo', 'cria', 'espiral', 'rayo', 'cortina', 'anillo', 'embestida', 'minas', 'barrido', 'granizo', 'enjambre' }
 local QS = { 'doble', 'laser', 'misil', 'escudo', 'bomba', 'vida', 'rescate' }
-local TB = { 'gota', 'tinta', 'espina' }
+local TB = { 'gota', 'tinta', 'espina', 'hielo', 'aguijon', 'brasa', 'plasma' }
 local function indice(l, v) for i, q in ipairs(l) do if q == v then return i end end; return 0 end
 local vistas, cola, fuego1 = {}, {}, false
 function R.empieza(p) R.partida = p; vistas, cola, espera = {}, {}, 0; R.mando = { x = 800, fuego = false }; R.G = { rt = nil, fotos = {}, ev = {}, en = {}, inv = 0 } end
@@ -49,7 +49,7 @@ local function foto()
   for _, q in ipairs(J.naves) do for _, v in ipairs{ ent(q.x), ent(q.vx), (q.escudo and 1 or 0)+(q.caida and 2 or 0)+(q.i == 1 and fuego1 and 4 or 0), ent(q.inv, 100), indice(ARMAS, q.arma), q.nivel, q.misiles, q.bombas, q.vidas, q.puntos, q.mult, q.golpes } do n[#n+1] = v end end
   local e = {}
   for i, q in ipairs(J.enemigos) do if i > 90 then break end
-    e[i] = c2(q.id)..q.k..c2((q.x+200)*1.9)..c2((q.y+200)*3)..c1(((q.k == 'i' and (q.ang+math.pi)%(2*math.pi)-math.pi or q.incl or 0)+3.2)*8.5)..c1(min(27, q.esc*4)+(q.st == 'pica' and 28 or 0)) end
+    e[i] = c2(q.id)..q.k..c2((q.x+200)*1.9)..c2((q.y+200)*3)..c1(((q.k == 'i' and (q.ang+math.pi)%(2*math.pi)-math.pi or q.incl or 0)+3.2)*8.5)..c1(min(27, q.esc*4)+((q.tp.rayo and q.act or not q.tp.rayo and q.st == 'pica') and 28 or 0)) end
   local m = {}; for _, q in ipairs(J.mejoras) do for _, v in ipairs{ q.id, indice(QS, q.q), ent(q.x), ent(q.y) } do m[#m+1] = v end end
   local j; local b = J.jefe
   if b then
@@ -120,19 +120,19 @@ function R.sigue(dt, ct)                              -- invitada: un paso de 1/
   local l = {}
   for id, e in pairs(a.e) do local s = b.e[id] or e; local o = G.en[id]
     if not o or o.k ~= e[1] then o = { id = id, k = e[1], tp = J.TIPOS[e[1]], golpe = 0, fase = id*1.7%6.28, x = e[2], escMax = max(3, e[5]) } end
-    o.x, o.y, o.incl, o.ang = mez(e[2], s[2], q), mez(e[3], s[3], q), mez(e[4], s[4], q, 2), mez(e[4], s[4], q, 2); o.esc = e[5]; o.escMax = max(o.escMax, o.esc); o.st = e[6] and 'pica' or 'forma'; o.golpe = max(0, o.golpe-d*7)
+    o.x, o.y, o.incl, o.ang = mez(e[2], s[2], q), mez(e[3], s[3], q), mez(e[4], s[4], q, 2), mez(e[4], s[4], q, 2); o.esc = e[5]; o.escMax = max(o.escMax, o.esc); o.act = e[6]; o.st = e[6] and not o.tp.rayo and 'pica' or 'forma'; o.golpe = max(0, o.golpe-d*7)
     l[#l+1] = o end
   J.enemigos = {}; G.en = {}; for i = 1, #l do J.enemigos[i] = l[i]; G.en[l[i].id] = l[i] end
   -- burbujas y jefa
   J.mejoras = {}; for id, m in pairs(a.m) do local s = b.m[id] or m; if QS[m[1]] then J.mejoras[#J.mejoras+1] = { id = id, q = QS[m[1]], x = mez(m[2], s[2], q), y = mez(m[3], s[3], q), t = rt } end end
   local j = a.j; if not j then J.jefe = nil else
-    local s = b.j or j; local o = J.jefe or { golpe = 0, max = 300, pinzas = { { s = -1, golpe = 0 }, { s = 1, golpe = 0 } } }; J.jefe = o
+    local s = b.j or j; local o = J.jefe or { golpe = 0, max = J.vidaJefe(), pinzas = { { s = -1, golpe = 0 }, { s = 1, golpe = 0 } } }; J.jefe = o
     o.x, o.y, o.vida, o.fase, o.golpe = mez(j[1], s[1], q), mez(j[2], s[2], q), j[3]/10, j[4], max(0, o.golpe-d*8); o.muere = j[5] >= 0 and j[5]/100 or nil
     o.at = AT[j[6]] and { q = AT[j[6]], t = j[7]/100, x = j[8] >= 0 and mez(j[8], s[8], q) or nil, on = j[9] == 1 } or nil; if o.at and o.at.on and not o.at.x then o.at.on = false end
     for i, p in ipairs(o.pinzas) do local z = 5+i*5; p.x, p.y, p.st, p.vida, p.dx, p.golpe = mez(j[z], s[z], q, 400), mez(j[z+1], s[z+1], q, 400), ST[j[z+2]] or 'quieta', j[z+3]/10, j[z+4], max(0, p.golpe-d*8) end end
   -- naves: la otra se copia; la mía la muevo yo y solo copio lo que lleva
   for i, n in ipairs(J.naves) do local z = (i-1)*CAMPOS; local v = a.n
-    local cayo = n.caida; local fl = v[z+3]; n.escudo = fl%2 == 1; n.caida = floor(fl/2)%2 == 1; n.arma = ARMAS[v[z+5]] or 'doble'; n.nivel = num(v[z+6], 1, 3); n.misiles, n.bombas = num(v[z+7], 0, 2), num(v[z+8], 0, 3); n.vidas, n.puntos, n.mult, n.golpes = num(v[z+9], 0, 5), v[z+10], v[z+11], v[z+12]
+    local cayo = n.caida; local fl = v[z+3]; n.escudo = fl%2 == 1; n.caida = floor(fl/2)%2 == 1; n.arma = ARMAS[v[z+5]] or 'doble'; n.nivel = num(v[z+6], 1, 5); n.misiles, n.bombas = num(v[z+7], 0, 2), num(v[z+8], 0, 3); n.vidas, n.puntos, n.mult, n.golpes = num(v[z+9], 0, 5), v[z+10], v[z+11], v[z+12]
     if n ~= J.nave then n.x, n.vx, n.inv = mez(v[z+1], b.n[z+1], q, 400), v[z+2], v[z+4]/100; if not n.caida then J.dispara(n, fl >= 4) end
     else if cayo and not n.caida then G.inv = 0 end; n.inv = max(G.inv, v[z+4]/100); G.inv = max(0, G.inv-dt); J.mueveNave(n, ct) end end
   if a.f ~= 0 and not J.fin then J.fin = a.f == 1 and 'ganado' or 'perdido'; J.tfin = 0; J.balas = {} end; if J.fin then J.tfin = J.tfin+dt end

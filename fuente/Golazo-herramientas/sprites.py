@@ -108,6 +108,19 @@ def jog(ph):
     return pose(legs, arms, lean=.07, twist=-.12*math.cos(2*math.pi*(f - .78)),
                 pelz=.94 - .02*math.cos(4*math.pi*(f - .14)), stance=.075)
 
+# Andar: paso corto, rodilla que apenas sube y brazos sueltos.
+WALK_KEYS = [(0.00, .26, .04), (0.15, .08, .10), (0.35, -.18, .06), (0.50, -.28, .25),
+             (0.65, -.05, .70), (0.80, .22, .45), (0.92, .30, .12)]
+def walk(ph):
+    f = ph/(2*math.pi)
+    legs, arms = {}, {}
+    for side, off in (('R', 0.0), ('L', .5)):
+        q = f + off
+        legs[side] = (_cyc(WALK_KEYS, 1, q), max(.03, _cyc(WALK_KEYS, 2, q)))
+        sw = -math.cos(2*math.pi*(q - .8))
+        arms[side] = (.03 + .2*sw, .35, .1)
+    return pose(legs, arms, lean=.03, twist=-.07*math.cos(2*math.pi*(f - .8)), pelz=.94 - .012*math.cos(4*math.pi*(f - .15)), stance=.08)
+
 def idle():
     return pose({'L': (.04, .12), 'R': (-.04, .12)}, {'L': (.08, .4, .28), 'R': (.08, .4, .28)}, lean=.04, stance=.13)
 
@@ -115,6 +128,7 @@ def tilt(J, fn, z):
     pel = J['pelvis']
     return {k: fn(p - pel) + v(0, 0, z) for k, p in J.items()}
 
+FOOT_A = -1.0
 def frameJoints(kind, ph=0.0):
     if kind == 'idle': return idle()
     if kind == 'run': return run(ph)
@@ -158,8 +172,9 @@ def frameJoints(kind, ph=0.0):
         return pose({'L': (.2, .15), 'R': (-.25, .2)}, None, lean=-.14, pelz=.94,
                     armsAbs={'L': (v(-.04, -.05, .27), v(.05, -.1, .2)), 'R': (v(.04, -.05, .27), v(-.05, -.1, .2))})
     if kind == 'slide':
-        J = pose({'R': (.35, .0), 'L': (1.0, 1.5)}, {'L': (-.9, .5, .5), 'R': (-.7, .4, .6)}, lean=.25)
-        return tilt(J, lambda p: rotx(p, 1.2), .2)
+        # sentado sobre la cadera: una pierna estirada al balón, la otra recogida, tronco medio incorporado y un brazo de apoyo
+        J = pose({'R': (.75, .0), 'L': (1.25, 1.7)}, {'L': (-1.3, .3, .6), 'R': (-.5, .6, .8)}, lean=.55, twist=-.25)
+        return tilt(J, lambda p: roty(rotx(p, 1.25), .18), .24)
     if kind == 'down':
         J = pose({'L': (.1, .3), 'R': (-.15, .1)}, {'L': (2.4, .6, .5), 'R': (2.0, .9, .6)})
         return tilt(J, lambda p: rotx(p, -1.5), .15)
@@ -213,13 +228,153 @@ def frameJoints(kind, ph=0.0):
     if kind == 'ask':        # pide el balón con el brazo en alto
         return pose({'L': (.3, .3), 'R': (-.25, .5)}, None, lean=.08, pelz=.94, stance=.09,
                     armsAbs={'L': (v(-.05, .1, -.24), v(0, .16, -.08)), 'R': (v(.1, .04, .27), v(.03, .03, .27))})
+    # ---- 3.19: fotogramas intermedios para que los gestos tengan principio y final
+    if kind == 'follow':     # final del chut: la pierna sube cruzada, el cuerpo se va atrás y el brazo contrario adelante
+        J = pose({'R': (1.5, .3), 'L': (-.35, .15)}, {'L': (.9, .5, .45), 'R': (-.8, .4, .7)}, lean=-.2, twist=-.6, pelz=.99)
+        return tilt(J, lambda p: roty(p, -.12), 1.02)
+    if kind == 'lunge':      # arranque de la entrada: se deja caer con una pierna por delante
+        J = pose({'R': (.95, .1), 'L': (.35, 1.25)}, {'L': (-.5, .5, .75), 'R': (-.9, .4, .7)}, lean=.05)
+        return tilt(J, lambda p: rotx(p, .62), .5)
+    if kind == 'divestart':  # el portero se impulsa de lado: piernas flexionadas y brazos buscando el balón
+        J = pose({'L': (.35, .9), 'R': (-.1, .35)}, None, pelz=.8,
+                 armsAbs={'L': (v(-.1, .1, .2), v(.02, .08, .24)), 'R': (v(.18, .1, .16), v(.08, .08, .24))})
+        return tilt(J, lambda p: roty(p, .7), .82)
+    if kind == 'diveland':   # cae de costado y se queda tendido con los brazos estirados
+        J = pose({'L': (.55, .9), 'R': (.1, .35)}, None,
+                 armsAbs={'L': (v(-.05, .1, .26), v(.02, .08, .24)), 'R': (v(.1, .14, .24), v(.03, .1, .22))})
+        return tilt(J, lambda p: roty(p, 1.52), .22)
+    if kind == 'throwrel':   # saque de banda, soltando: brazos adelante y el cuerpo vencido
+        return pose({'L': (.45, .2), 'R': (-.4, .45)}, None, lean=.34, pelz=.92,
+                    armsAbs={'L': (v(-.06, .2, .16), v(.02, .22, .04)), 'R': (v(.06, .2, .16), v(-.02, .22, .04))})
+    if kind == 'cut':        # recorte: muy bajo, apoyado en la pierna de fuera y el cuerpo ya girado hacia el otro lado
+        J = pose({'L': (.6, .8), 'R': (-.45, .55)}, {'L': (-.4, .6, .85), 'R': (.5, .7, .75)}, lean=.2, twist=-.55, pelz=.83, stance=.16)
+        return tilt(J, lambda p: roty(p, .3), .83)
+    if kind == 'headstrike': # cabezazo: latigazo de cuello, brazos atrás y piernas recogidas
+        return pose({'L': (-.45, .9), 'R': (-.25, .7)}, {'L': (-.9, .3, .6), 'R': (-.9, .3, .6)}, lean=.36, pelz=1.0, stance=.09)
+    if kind == 'jockeyA':    # defensa perfilado, paso lateral abierto
+        return pose({'L': (.42, .7), 'R': (.2, .55)}, {'L': (.1, .8, .7), 'R': (.25, .8, .55)}, lean=.24, twist=.18, pelz=.82, stance=.3)
+    if kind == 'jockeyB':    # defensa perfilado, pies juntos entre paso y paso
+        return pose({'L': (.22, .5), 'R': (.36, .62)}, {'L': (.25, .8, .5), 'R': (.1, .8, .65)}, lean=.2, twist=-.12, pelz=.87, stance=.12)
+    # ---- 3.21: más fotogramas para el portero
+    if kind == 'divemid':    # estirada a media altura: ya ladeado, empujando con la pierna de abajo
+        J = pose({'L': (.3, .55), 'R': (-.3, .15)}, None,
+                 armsAbs={'L': (v(-.08, .08, .26), v(0, .05, .25)), 'R': (v(.14, .08, .22), v(.05, .05, .25))})
+        return tilt(J, lambda p: roty(p, 1.05), .66)
+    if kind == 'divehighup': # despegue de la estirada alta: cuerpo aún vertical, los dos brazos arriba
+        J = pose({'L': (.25, .65), 'R': (-.2, .1)}, None,
+                 armsAbs={'L': (v(-.08, .04, .27), v(.02, .03, .25)), 'R': (v(.14, .05, .22), v(.06, .04, .24))})
+        return tilt(J, lambda p: roty(p, .45), .98)
+    if kind == 'getupside':  # se incorpora de lado, apoyado en un brazo
+        J = pose({'L': (1.15, 1.35), 'R': (.7, 1.25)}, None, lean=.25,
+                 armsAbs={'L': (v(-.12, .12, -.1), v(.02, .16, -.06)), 'R': (v(.16, .0, -.24), v(.04, .0, -.25))})
+        return tilt(J, lambda p: roty(p, .7), .44)
+    if kind == 'gkset':      # portero armado ante el tiro: muy flexionado, de puntillas y manos abiertas abajo
+        return pose({'L': (.45, .85), 'R': (.45, .85)}, None, lean=.32, pelz=.79, stance=.27,
+                    armsAbs={'L': (v(-.2, .08, -.14), v(-.08, .17, -.13)), 'R': (v(.2, .08, -.14), v(.08, .17, -.13))})
+    if kind == 'highcatch':  # atrapa por alto: salta con una rodilla arriba y las dos manos sobre la cabeza
+        return pose({'L': (-.1, .3), 'R': (.75, 1.0)}, None, lean=-.05, pelz=1.0, stance=.09,
+                    armsAbs={'L': (v(-.07, .06, .27), v(.04, .04, .25)), 'R': (v(.07, .06, .27), v(-.04, .04, .25))})
+    # ---- 3.23: andar, parado con vida y gestos intermedios
+    if kind == 'walk': return walk(ph)
+    if kind == 'passfollow': # final del pase: la pierna sigue al balón, cuerpo encima
+        return pose({'R': (.85, .1), 'L': (-.22, .2)}, {'L': (-.35, .6, .5), 'R': (.35, .6, .5)}, lean=.02, twist=-.38, pelz=.93)
+    if kind == 'cross':      # centro o balón largo: cuerpo echado atrás y de lado, pierna barriendo
+        J = pose({'R': (1.2, .1), 'L': (-.3, .3)}, {'L': (-.6, .4, .95), 'R': (.4, .5, .6)}, lean=-.22, twist=-.5, pelz=.93)
+        return tilt(J, lambda p: roty(p, -.22), .93)
+    if kind == 'plant':      # frenazo: pierna de delante clavada y cuerpo atrás
+        return pose({'L': (.78, .22), 'R': (-.1, .78)}, {'L': (-.5, .6, .7), 'R': (-.3, .7, .7)}, lean=-.22, pelz=.84, stance=.1)
+    if kind == 'startlean':  # arrancada: cuerpo muy vencido, rodilla arriba y braceo fuerte
+        return pose({'R': (.78, 1.1), 'L': (-.45, .15)}, {'L': (.7, 1.2, .1), 'R': (-.7, 1.1, .1)}, lean=.42, pelz=.88, stance=.06)
+    if kind == 'headprep':   # antes del salto: se agacha con los brazos atrás
+        return pose({'L': (.36, .78), 'R': (.36, .78)}, {'L': (-.7, .6, .3), 'R': (-.7, .6, .3)}, lean=.22, pelz=.8, stance=.12)
+    if kind == 'trip':       # tropiezo: cae hacia delante con los brazos por delante
+        J = pose({'L': (-.5, .6), 'R': (.3, .9)}, {'L': (1.6, .3, .4), 'R': (1.3, .5, .5)}, lean=.3)
+        return tilt(J, lambda p: rotx(p, -.6), .74)
+    if kind == 'idleB':      # parado, el peso en una pierna
+        return pose({'L': (.02, .05), 'R': (.12, .32)}, {'L': (.05, .35, .25), 'R': (.12, .5, .3)}, lean=.03, twist=.1, pelz=.935, stance=.14)
+    if kind == 'idleC':      # parado, manos a la cintura
+        return pose({'L': (.05, .1), 'R': (-.03, .1)}, None, lean=.0, pelz=.94, stance=.14,
+                    armsAbs={'L': (v(-.18, -.05, -.2), v(.1, .06, -.1)), 'R': (v(.18, -.05, -.2), v(-.1, .06, -.1))})
+    if kind == 'readyB':     # en guardia, botando sobre las puntas
+        return pose({'L': (.24, .5), 'R': (.24, .5)}, {'L': (.25, .85, .45), 'R': (.25, .85, .45)}, lean=.17, pelz=.885, stance=.19)
+    if kind == 'celebB':     # celebración: un puño arriba y el otro abajo, saltando
+        return pose({'L': (.1, .2), 'R': (.5, .9)}, None, lean=-.08, pelz=1.02, stance=.12,
+                    armsAbs={'L': (v(-.12, .05, -.2), v(.05, .15, .12)), 'R': (v(.1, .03, .27), v(.0, .03, .26))})
+    if kind == 'gkbowl':     # el portero saca con la mano: brazo adelante, paso largo
+        return pose({'R': (.5, .2), 'L': (-.4, .4)}, None, lean=.3, twist=-.4, pelz=.9,
+                    armsAbs={'L': (v(-.12, -.1, -.2), v(-.02, -.1, -.2)), 'R': (v(.08, .24, .05), v(.02, .24, -.02))})
+    if kind == 'fist':       # puño al aire
+        return pose({'L': (.05, .1), 'R': (-.05, .12)}, None, lean=-.06, pelz=.95, stance=.14,
+                    armsAbs={'L': (v(-.1, .04, -.24), v(.03, .08, -.2)), 'R': (v(.12, .02, .26), v(-.02, .02, .26))})
+    if kind == 'pokefollow': # tras meter la pierna, recupera el apoyo
+        return pose({'R': (.6, .5), 'L': (-.2, .35)}, {'L': (.2, .6, .6), 'R': (-.2, .5, .6)}, lean=.12, pelz=.88)
+    if kind == 'situp':      # sentado en el suelo, apoyado en las manos
+        return pose({'L': (1.35, .0), 'R': (1.2, .3)}, None, lean=-.22, pelz=.3, stance=.12,
+                    armsAbs={'L': (v(-.14, -.14, -.2), v(-.02, -.1, -.2)), 'R': (v(.14, -.14, -.2), v(.02, -.1, -.2))})
+    # ---- 3.26: más gestos para el portero
+    if kind == 'gkstep':     # paso lateral del portero en cuatro tiempos: abierto, cerrando, pies juntos con saltito, abriendo
+        i = int(ph)
+        st, pz, ln, op = [(.34, .8, .28, 0), (.2, .86, .24, .03), (.08, .91, .2, .06), (.22, .84, .26, .02)][i]
+        return pose({'L': (.42 - op, .78 - op*3), 'R': (.42 - op, .78 - op*3)}, None, lean=ln, pelz=pz, stance=st,
+                    armsAbs={'L': (v(-.16 - op, .1, -.18), v(-.05, .2, -.02 + op)), 'R': (v(.16 + op, .1, -.18), v(.05, .2, -.02 + op))})
+    if kind == 'divelow':    # estirada a ras de suelo: tendido del todo, manos abajo
+        J = pose({'L': (.45, .5), 'R': (-.35, .2)}, None,
+                 armsAbs={'L': (v(-.04, .08, .27), v(0, .06, .25)), 'R': (v(.08, .1, .26), v(.02, .06, .25))})
+        return tilt(J, lambda p: roty(p, 1.64), .3)
+    if kind == 'divetip':    # estirada alta a mano cambiada: un brazo estirado del todo, el otro abajo, cuerpo arqueado
+        J = pose({'L': (.2, .4), 'R': (-.4, .3)}, None, lean=-.1,
+                 armsAbs={'L': (v(-.05, .02, .28), v(-.02, .02, .27)), 'R': (v(.22, .0, -.12), v(.1, .02, -.2))})
+        return tilt(J, lambda p: roty(p, 1.0), 1.08)
+    if kind == 'footsave':   # parada con el pie: saca la pierna de lado, abajo
+        J = pose({'L': (.2, .7), 'R': (0, .05)}, None, lean=.1, pelz=.64, stance=.12,
+                 armsAbs={'L': (v(-.2, .05, -.16), v(-.1, .12, -.1)), 'R': (v(.22, .05, -.1), v(.14, .1, -.12))})
+        hp = J['hipR']
+        for k in ('kneeR', 'ankleR', 'toeR'): J[k] = hp + roty(J[k] - hp, FOOT_A)
+        return J
+    if kind == 'gkground':   # en el suelo, de costado, abrazado al balón
+        J = pose({'L': (.9, 1.1), 'R': (.6, .9)}, None, lean=.3,
+                 armsAbs={'L': (v(-.06, .16, -.16), v(.12, .12, .02)), 'R': (v(.06, .16, -.16), v(-.12, .12, .02))})
+        return tilt(J, lambda p: roty(p, 1.5), .22)
+    if kind == 'gkrise':     # se levanta con el balón al pecho, una rodilla aún en tierra
+        return pose({'L': (1.3, 1.5), 'R': (.1, 1.45)}, None, lean=.12, pelz=.55, stance=.13,
+                    armsAbs={'L': (v(-.08, .12, -.2), v(.16, .14, .06)), 'R': (v(.08, .12, -.2), v(-.16, .14, .06))})
+    if kind == 'gkscoop':    # recoge un balón raso: se dobla con las dos manos abajo
+        return pose({'L': (.75, .95), 'R': (.25, .95)}, None, lean=.85, pelz=.62, stance=.14,
+                    armsAbs={'L': (v(-.08, .12, -.24), v(.05, .1, -.22)), 'R': (v(.08, .12, -.24), v(-.05, .1, -.22))})
+    if kind == 'punt':       # saque de volea: la pierna arriba del todo, cuerpo atrás
+        return pose({'R': (1.6, .05), 'L': (-.2, .2)}, {'L': (-.6, .4, .9), 'R': (.5, .4, .7)}, lean=-.25, twist=-.3, pelz=1.0)
+    if kind == 'gkpoint':    # ordena a la defensa: un brazo señalando y la otra mano junto a la boca
+        return pose({'L': (.06, .15), 'R': (-.04, .15)}, None, lean=.05, pelz=.93, stance=.16,
+                    armsAbs={'L': (v(-.1, .1, .1), v(.08, .1, .14)), 'R': (v(.22, .12, .02), v(.2, .14, .03))})
+    if kind == 'gkbeaten':   # batido: de rodillas, sentado sobre los talones y cabizbajo
+        return pose({'L': (.2, 1.9), 'R': (.2, 1.9)}, None, lean=.38, pelz=.42, stance=.14,
+                    armsAbs={'L': (v(-.05, .1, -.24), v(.03, .14, -.14)), 'R': (v(.05, .1, -.24), v(-.03, .14, -.14))})
+    if kind == 'gkwave':     # con el balón bajo un brazo, manda subir al equipo con el otro
+        return pose({'L': (.05, .12), 'R': (-.05, .12)}, None, lean=.03, pelz=.94, stance=.14,
+                    armsAbs={'L': (v(-.08, .12, -.2), v(.16, .14, .06)), 'R': (v(.14, .12, .16), v(.04, .14, .2))})
+    if kind.endswith('+'): return frameJoints(kind[:-1], ph)     # la misma pose, girada media dirección (ver players)
     raise ValueError(kind)
 
-FRAMES = [('idle', 0)] + [('run', i/12*2*math.pi) for i in range(12)] + [('jog', i/8*2*math.pi) for i in range(8)] + \
+FRAMES = [('idle', 0)] + [('run', i/16*2*math.pi) for i in range(12)] + [('jog', i/12*2*math.pi) for i in range(8)] + \
          [('windup', 0), ('strike', 0), ('slide', 0), ('down', 0), ('dive', 0), ('celebrate', 0), ('throw', 0),
           ('ready', 0), ('jump', 0), ('pass', 0), ('rue', 0), ('trap', 0), ('kneel', 0), ('hold', 0), ('shield', 0), ('poke', 0), ('punch', 0), ('tussle', 0), ('card', 0),
           ('volley', 0), ('bicycle', 0), ('divehead', 0), ('divehigh', 0), ('smother', 0), ('catch', 0), ('kneeslide', 0), ('plane', 0),
-          ('sad', 0), ('stepover', 0), ('tumble', 0), ('protest', 0), ('chest', 0), ('thigh', 0), ('ask', 0)]
+          ('sad', 0), ('stepover', 0), ('tumble', 0), ('protest', 0), ('chest', 0), ('thigh', 0), ('ask', 0),
+          ('follow', 0), ('lunge', 0), ('divestart', 0), ('diveland', 0), ('throwrel', 0), ('cut', 0), ('headstrike', 0), ('jockeyA', 0), ('jockeyB', 0)] + \
+         [('idle+', 0)] + [('run+', i/16*2*math.pi) for i in range(12)] + [('jog+', i/12*2*math.pi) for i in range(8)] + \
+         [('divemid', 0), ('divehighup', 0), ('getupside', 0), ('gkset', 0), ('highcatch', 0),
+          ('passfollow', 0), ('cross', 0), ('plant', 0), ('startlean', 0), ('headprep', 0), ('trip', 0)] + \
+         [('run', i/16*2*math.pi) for i in range(12, 16)] + [('jog', i/12*2*math.pi) for i in range(8, 12)] + \
+         [('run+', i/16*2*math.pi) for i in range(12, 16)] + [('jog+', i/12*2*math.pi) for i in range(8, 12)] + \
+         [('walk', i/8*2*math.pi) for i in range(8)] + \
+         [('idleB', 0), ('idleC', 0), ('readyB', 0), ('celebB', 0), ('gkbowl', 0), ('fist', 0), ('pokefollow', 0), ('situp', 0)] + \
+         [('gkstep', i) for i in range(4)] + [('divelow', 0), ('divetip', 0), ('footsave', 0), ('gkground', 0), ('gkrise', 0), ('gkscoop', 0),
+          ('punt', 0), ('gkpoint', 0), ('gkbeaten', 0), ('gkwave', 0)]
+# 3.26: quinto bloque (128-159) con gestos del portero: 128-131 paso lateral, 132 ras de suelo, 133 mano cambiada, 134 pie, 135 en el suelo con balón,
+# 136 se levanta con balón, 137 recoge raso, 138 volea, 139 ordena, 140 batido, 141 manda subir
+# 3.23: cuarto bloque (96-127). La carrera tiene 16 fotogramas (1-12 y 96-99) y el trote 12 (13-20 y 100-103); sus medias direcciones, 65-76 + 104-107 y 77-84 + 108-111
+
+# 3.21: tercer bloque (64-95). 64-84 = parado, carrera y trote girados 22,5 grados: con ellos el desplazamiento tiene 16 direcciones
 
 def heading(J, ang):
     return {k: rotz(p, ang) for k, p in J.items()}
@@ -255,9 +410,12 @@ def build(J):
     h = J['head']
     hf = np.cross(up, slat*.5 + lat*.5); hf /= np.linalg.norm(hf)
     hl = np.cross(hf, up)
-    ell(h, hl*.15, hf*.162, up*.168, 'skin', 2)
-    cap(h + hf*.13 - up*.02, h + hf*.155 - up*.04, .024, 'skin')
-    for sg in (-1, 1): cap(h + hl*.142*sg - up*.01, h + hl*.148*sg - up*.03, .028, 'skin')
+    # 3.21: cabeza un 6 % mayor y pelo con volumen (casquete que sobresale por arriba y por detrás, y flequillo)
+    ell(h, hl*.159, hf*.171, up*.177, 'skin', 2)
+    cap(h + hf*.138 - up*.02, h + hf*.164 - up*.04, .025, 'skin')
+    for sg in (-1, 1): cap(h + hl*.15*sg - up*.01, h + hl*.157*sg - up*.03, .029, 'skin')
+    ell(h + up*.036 - hf*.03, hl*.168, hf*.174, up*.17, 'hair', 0)
+    ell(h + up*.125 + hf*.085, hl*.118, hf*.075, up*.058, 'hair', 0)
     return P, dict(pelvis=pel, up=up, lat=lat, head=h, fwd=fwd, hf=hf)
 
 # ---------------------------------------------------------------- trazado de rayos
@@ -332,6 +490,11 @@ def render(P, F, full=True):
     ao = .72 + .28*np.clip(pos[..., 2]/1.7, 0, 1)
     shade = np.clip((.46 + .74*wrap*lit)*ao + rim, 0, 1)
     spec = np.clip(nrm @ HALF, 0, 1)**30*.5*lit
+    # mechones: vetas finas a lo largo de la cabeza sobre todo lo que sea pelo
+    hm = np.array([pr[-2] == 'hair' for pr in P] + [False])[pid]
+    rel = pos - F['head']
+    strand = 1 + .16*np.sin((rel @ np.cross(F['hf'], F['up']))*150 + np.sin((rel @ F['hf'])*40)*1.5)
+    shade = np.where(hm, np.clip(shade*strand, 0, 1), shade)
     # sombra proyectada en el suelo
     G = O + DIR*(O[..., 2:3]/-DIR[2])
     tg, _, pg = trace(P, G, LIGHT, normals=False)
@@ -392,13 +555,13 @@ def common(geo):
 
 # ---------------------------------------------------------------- peinados, barba y cinta (capas que se pintan encima)
 EXTRAS = ['afro', 'long', 'tail', 'bun', 'beard', 'band']
-PACK2 = [('afro', 'long'), ('tail', 'bun'), ('beard', 'band')]
+PACK2 = [('afro', 'long'), ('tail', 'bun'), ('beard', 'band'), ('quiff', 'fade')]
 def extras(P, F, geo):
     h, up, hf = F['head'], F['up'], F['hf']
     hl = np.cross(hf, up)
     O, tb = geo['O'], geo['t']
     out = {}
-    def addon(prims, keep=None, curl=False):
+    def addon(prims, keep=None, curl=False, strands=False):
         t, nrm, pid = trace(prims, O, DIR)
         vis = (pid >= 0) & (t < tb + 1e-4)
         pos = O + np.where(vis, t, 0)[..., None]*DIR
@@ -412,6 +575,9 @@ def extras(P, F, geo):
         if curl:
             rel = pos - h
             shade = np.clip(shade*(1 + .2*np.sin((rel @ hl)*95)*np.sin((rel @ up)*95 + (rel @ hf)*70)), 0, 1)
+        if strands:
+            rel = pos - h
+            shade = np.clip(shade*(1 + .17*np.sin((rel @ hl)*150 + np.sin((rel @ up)*45)*1.5)), 0, 1)
         c = down(vis.astype(float))
         sh = down(np.where(vis, shade, 0))
         sh = np.where(c > 0, sh/np.maximum(c, 1e-6), 0)
@@ -419,19 +585,25 @@ def extras(P, F, geo):
     def E(c, rl, rf, ru): return ('ell', c, np.stack([hl*rl, hf*rf, up*ru], axis=1), 'hair', 0)
     def C(a, b, r): return ('cap', a, b, r, 'hair', 0)
     face = lambda u, f, l: ~((f > .07) & (u < .075))
-    out['afro'] = addon([E(h + up*.055 - hf*.012, .215, .22, .2)], face, curl=True)
-    out['long'] = addon([E(h + up*.03 - hf*.02, .172, .182, .178), C(h - hf*.075 - up*.02, h - hf*.115 - up*.2, .125),
-                         C(h + hl*.1 - hf*.03 - up*.05, h + hl*.12 - hf*.06 - up*.2, .06), C(h - hl*.1 - hf*.03 - up*.05, h - hl*.12 - hf*.06 - up*.2, .06)],
-                        lambda u, f, l: ~((f > .05) & (u < .09)))
-    out['tail'] = addon([C(h - hf*.14 + up*.06, h - hf*.25 - up*.02, .055), C(h - hf*.25 - up*.02, h - hf*.27 - up*.17, .045)])
-    out['bun'] = addon([E(h - hf*.085 + up*.17, .082, .082, .075)])
+    out['afro'] = addon([E(h + up*.06 - hf*.015, .228, .232, .212)], lambda u, f, l: ~((f > .08) & (u < .08)), curl=True)
+    # melena: casco con raya, caída por la nuca hasta los hombros y mechones a los lados de la cara
+    out['long'] = addon([E(h + up*.035 - hf*.022, .183, .192, .188), C(h - hf*.085 - up*.02, h - hf*.13 - up*.23, .128),
+                         C(h + hl*.11 - hf*.03 - up*.04, h + hl*.135 - hf*.07 - up*.23, .062), C(h - hl*.11 - hf*.03 - up*.04, h - hl*.135 - hf*.07 - up*.23, .062),
+                         C(h - hf*.13 - up*.2, h - hf*.12 - up*.27, .1)],
+                        lambda u, f, l: ~((f > .06) & (u < .095)), strands=True)
+    # coleta: goma, arranque grueso y cola que cae afinándose
+    out['tail'] = addon([E(h - hf*.165 + up*.07, .05, .05, .05), C(h - hf*.17 + up*.07, h - hf*.27 - up*.0, .058),
+                         C(h - hf*.27 - up*.0, h - hf*.3 - up*.14, .05), C(h - hf*.3 - up*.14, h - hf*.29 - up*.24, .034)], strands=True)
+    # moño alto, con su base
+    out['bun'] = addon([E(h - hf*.09 + up*.19, .095, .095, .085), E(h - hf*.07 + up*.15, .11, .11, .05)], curl=True)
     # barba y cinta: zonas de la propia cabeza
     pos, pid = geo['pos'], geo['pid']
     kinds = np.array([pr[-1] for pr in P] + [0])
     rel = pos - h
     u, f = rel @ up, rel @ hf
     head = (kinds[pid] == 2) & geo['hit']
-    for name, mask in (('beard', head & (u < -.005) & (f > -.03) & ~((u > -.05) & (f > .11))), ('band', head & (np.abs(u - .062) < .024))):
+    hairp = np.array([pr[-2] == 'hair' for pr in P] + [False])[pid] & geo['hit']
+    for name, mask in (('beard', head & (u < -.005) & (f > -.03) & ~((u > -.05) & (f > .116))), ('band', (head | hairp) & (np.abs(u - .066) < .025))):
         c = down(mask.astype(float))
         sh = down(np.where(mask, geo['shade'], 0))
         sh = np.where(c > 0, sh/np.maximum(c, 1e-6), 0)
@@ -447,6 +619,9 @@ def dorsal(F):
     return cx, cy, ex[0], ex[1], ey[0], ey[1], float(F['fwd'] @ DIR)
 
 WRAP = 32
+# SOLO=57,60 dibuja solo esas poses; DIRS=0,1 solo esas direcciones (para repartir el trabajo en varios procesos)
+SOLO = set(int(x) for x in os.environ.get('SOLO', '').split(',') if x)
+DIRS = set(int(x) for x in os.environ.get('DIRS', '').split(',') if x)
 def players(OUT, only_extras=False, start=0):
     nF = len(FRAMES)
     sheets = {}
@@ -460,9 +635,9 @@ def players(OUT, only_extras=False, start=0):
     meta = {}
     for di in range(NDIR):
         for fi, (kind, ph) in enumerate(FRAMES):
-            J = heading(frameJoints(kind, ph), -di*2*math.pi/NDIR)
+            J = heading(frameJoints(kind, ph), -(di + (.5 if kind.endswith('+') else 0))*2*math.pi/NDIR)
             P, F = build(J)
-            if fi < start:
+            if fi < start or (SOLO and fi not in SOLO) or (DIRS and di not in DIRS):
                 meta.setdefault(di, []).append(dorsal(F)); continue
             geo = render(P, F, full=not only_extras)
             for name, (sh, a) in extras(P, F, geo).items(): put(name, di, fi, sh, a)
@@ -481,15 +656,17 @@ def players(OUT, only_extras=False, start=0):
                     put('shirt', di, fi, np.where(tot > 0, (s1*a1 + s2*a2)/np.maximum(tot, 1e-6), np.maximum(s1, s2)), tot)
                 put('shirt2_' + pat, di, fi, *L['shirt2'])
         print('dir', di, flush=True)
-    if start > 0:
+    if start > 0 or SOLO or DIRS:
         # solo las poses nuevas: se pegan sobre las hojas que ya había (misma anchura; la hoja crece hacia abajo por bloques)
         for i, (a, b) in enumerate(list(PACK) + list(PACK2)):
             old = np.asarray(Image.open(os.path.join(OUT, 'jug%d.png' % i)).convert('RGBA'))
             for k, name in enumerate((a, b)):
                 keep = np.zeros(sheets[name].shape[:2], dtype=bool)
-                for fi in range(start):
-                    r0, c0 = NDIR*(fi//WRAP), fi % WRAP
-                    keep[r0*CELL:(r0 + NDIR)*CELL, c0*CELL:(c0 + 1)*CELL] = True
+                for fi in range(nF):
+                    for di in range(NDIR):
+                        if fi < start or (SOLO and fi not in SOLO) or (DIRS and di not in DIRS):
+                            r0, c0 = di + NDIR*(fi//WRAP), fi % WRAP
+                            keep[r0*CELL:(r0 + 1)*CELL, c0*CELL:(c0 + 1)*CELL] = True
                 hh, ww = min(old.shape[0], keep.shape[0]), min(old.shape[1], keep.shape[1])
                 sub = sheets[name][:hh, :ww]
                 sub[keep[:hh, :ww]] = old[:hh, :ww, k*2:k*2 + 2][keep[:hh, :ww]]

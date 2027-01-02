@@ -19,14 +19,21 @@ local camX, camY = 0, 0
 local function P(x, y, z) return W/2 + (y - camY)*S, H/2 - (x - camX)*S*KY - (z or 0)*S*KZ end
 R.P = P
 
+-- deja ver las vallas y las primeras filas de la grada, nunca el vacío de detrás; si cabe todo, centra
+function R.camClamp(tx, ty)
+  local hx, hy = H/2/(S*KY), W/2/S
+  local lo, hi = -HL - 12 + hx, HL + 13 - hx
+  if lo > hi then tx = (lo + hi)/2 else tx = max(lo, min(hi, tx)) end
+  lo, hi = -HW - 11 + hy, HW + 11 - hy
+  if lo > hi then ty = (lo + hi)/2 else ty = max(lo, min(hi, ty)) end
+  return tx, ty
+end
+
 function R.cam(m, dt, snap)
   local b = m.ball
   local tx = b.x + b.vx*.35
   local ty = b.y*.7 + b.vy*.2
-  local hx, hy = H/2/(S*KY), W/2/S
-  -- deja ver las vallas y las primeras filas de la grada
-  tx = max(-HL - 12 + hx, min(HL + 13 - hx, tx))
-  ty = max(-HW - 11 + hy, min(HW + 11 - hy, ty))
+  tx, ty = R.camClamp(tx, ty)
   if snap then m.camX, m.camY = tx, ty end
   m.camX = m.camX or tx; m.camY = m.camY or ty
   local k = min(1, dt*3.4)
@@ -40,12 +47,13 @@ local standImg, adsImg, adQ, benchImg
 local JUG = {}            -- texturas de los jugadores: dos capas por imagen
 local LAYER = {shadow={0, 0}, outline={0, 1}, boots={1, 0}, socks={1, 1}, skin={2, 0}, shorts={2, 1}, shirt={3, 0},
   shirt2_solid={3, 1}, shirt2_stripes={4, 0}, shirt2_band={4, 1}, shirt2_sash={5, 0}, hands={5, 1}, hair={6, 0}, spec={6, 1},
-  afro={7, 0}, long={7, 1}, tail={8, 0}, bun={8, 1}, beard={9, 0}, band={9, 1}}
+  afro={7, 0}, long={7, 1}, tail={8, 0}, bun={8, 1}, beard={9, 0}, band={9, 1}, quiff={10, 0}, fade={10, 1}}
 local okD, DORSAL = pcall(require, 'sprites.dorsal')
 local numT = love.math.newTransform()
 local shader
 local quads = {}          -- quads[dir][frame]
-local CELL, NF, ND = 128, 55, 8
+local CELL, NF, ND = 128, 160, 8
+local TEXK = 1            -- 2 si las hojas se cargan a media resolución (pantallas pequeñas)
 local PXM = 48
 local ANCX, ANCY = 64, 64 + .22*PXM
 local F_IDLE, F_RUN, F_JOG, F_WINDUP, F_STRIKE, F_SLIDE, F_DOWN, F_DIVE, F_CELEB, F_THROW, F_READY, F_JUMP = 0, 1, 13, 21, 22, 23, 24, 25, 26, 27, 28, 29
@@ -71,11 +79,40 @@ function R.load()
       return vec4(la.x, la.x, la.x, la.y)*color;
     }
   ]]
-  for i = 0, 9 do if love.filesystem.getInfo('sprites/jug' .. i .. '.png') then JUG[i] = g.newImage('sprites/jug' .. i .. '.png') end end
-  local iw, ih = JUG[0]:getDimensions()
+  -- 3.23: en pantallas pequeñas (móviles) los jugadores se dibujan a menos de la mitad de su tamaño: allí las hojas
+  -- se reducen a la mitad al cargarlas y ocupan la cuarta parte de memoria (unos 170 MB en vez de 670)
+  local pw, ph = g.getPixelDimensions()
+  TEXK = (os.getenv('GZ_MEDIA') or min(pw, ph) < 1300) and 2 or 1
+  if os.getenv('GZ_ENTERA') then TEXK = 1 end
+  for i = 0, 10 do
+    if love.filesystem.getInfo('sprites/jug' .. i .. '.png') then
+      local img = g.newImage('sprites/jug' .. i .. '.png')
+      if TEXK == 2 then
+        img:setFilter('linear', 'linear')
+        -- dpiscale = 1: sin esto, en pantallas retina el lienzo sale 2 o 3 veces mayor y las celdas no cuadran (fallo de la 3.23)
+        local full = img
+        local hw, hh = img:getPixelWidth()/2, img:getPixelHeight()/2
+        local cv = g.newCanvas(hw, hh, {dpiscale = 1})
+        g.push('all'); g.origin(); g.setCanvas(cv); g.clear(0, 0, 0, 0); g.setShader()
+        g.setBlendMode('replace', 'premultiplied'); g.setColor(1, 1, 1, 1)
+        g.draw(img, 0, 0, 0, hw/img:getWidth(), hh/img:getHeight())
+        g.pop()
+        local idt = cv:newImageData(); cv:release()
+        img = g.newImage(idt, {dpiscale = 1}); idt:release()
+        if img:getPixelWidth() ~= hw or img:getPixelHeight() ~= hh then
+          -- si algo no cuadra, se queda con la hoja entera (para todas: se vuelve a empezar)
+          img:release(); TEXK = 1; img = full
+          for j = 0, i - 1 do if JUG[j] then JUG[j]:release(); JUG[j] = g.newImage('sprites/jug' .. j .. '.png') end end
+        else full:release() end
+      end
+      JUG[i] = img
+    end
+  end
+  local iw, ih = JUG[0]:getPixelDimensions()
+  local c = CELL/TEXK
   for d = 0, ND - 1 do
     quads[d] = {}
-    for f = 0, NF - 1 do quads[d][f] = g.newQuad((f % 32)*CELL, (d + ND*floor(f/32))*CELL, CELL, CELL, iw, ih) end
+    for f = 0, NF - 1 do quads[d][f] = g.newQuad((f % 32)*c, (d + ND*floor(f/32))*c, c, c, iw, ih) end
   end
   ballImg = g.newImage('sprites/balon.png')
   ballLight = g.newImage('sprites/balon_luz.png')
@@ -138,6 +175,12 @@ function R.load()
     end
   end
   crowd:setColor(1, 1, 1, 1)
+  R.setView(W, H, true)
+end
+-- tamaño del lienzo del partido (lo fija main.lua según la forma de la pantalla)
+function R.setView(w, h, force)
+  if not force and abs(w - W) < .5 and abs(h - H) < .5 then return end
+  W, H = w, h
   local verts = {{W/2, H/2, 0, 0, 1, 1, 1, 0}}
   for i = 0, 48 do
     local a = i/48*math.pi*2
@@ -353,7 +396,7 @@ local GLOVES = {.96, .96, .9}
 local function layer(name, q, x, y, sx, sc)
   local l = LAYER[name]
   shader:send('sel', l[2])
-  g.draw(JUG[l[1]], q, x, y, 0, sx, sc, ANCX, ANCY)
+  g.draw(JUG[l[1]], q, x, y, 0, sx*TEXK, sc*TEXK, ANCX/TEXK, ANCY/TEXK)
 end
 
 function R.spriteShadow(x, y, k, dir, frame, flip, alpha, kw)
@@ -379,7 +422,8 @@ function R.sprite(x, y, k, kit, dir, frame, skin, hair, gk, flip, alpha, kw, loo
   if look and JUG[9] then
     put('hair', look.bald and {skin[1]*.97, skin[2]*.95, skin[3]*.94} or hair)
     if look.beard then local c = look.bald and {.2, .15, .12} or hair; put('beard', {c[1]*.55 + skin[1]*.3, c[2]*.55 + skin[2]*.3, c[3]*.55 + skin[3]*.3}) end
-    if look.style then put(look.style, hair) end
+    if look.fade and JUG[10] and not look.bald then put('fade', {skin[1]*.86 + hair[1]*.1, skin[2]*.84 + hair[2]*.1, skin[3]*.83 + hair[3]*.1}) end
+    if look.style and JUG[LAYER[look.style][1]] then put(look.style, hair) end
     if look.band then put('band', look.bandCol or WHITE3) end
   else put('hair', hair) end
   -- dorsal en la espalda, con la perspectiva de la pose
@@ -434,11 +478,25 @@ local function poseOf(m, p)
   local frame, flip, lift = F_IDLE, false, 0
   local b = m.ball
   local sp2 = p.vx*p.vx + p.vy*p.vy
-  if p.slide > 0 then frame = F_SLIDE
+  -- los gestos van en varios tiempos: arranque, golpe y final (3.19)
+  if p.slide > 0 then
+    p.aSl = p.aSl or p.slide                                   -- lo que dura esta entrada
+    frame = (p.aSl - p.slide < .07) and 56 or F_SLIDE          -- se deja caer y luego resbala
+    p.aFrom = 'slide'
   elseif p.dive > 0 then
-    frame = p.diveKind == 'high' and 43 or F_DIVE
+    local t = .55 - p.dive
+    local hi = p.diveKind == 'high'
+    local lo = p.diveKind == 'low'
+    if t < .08 then frame = 57                                 -- impulso
+    elseif t < .17 then frame = hi and 86 or 85                -- despega: a media altura o hacia arriba
+    elseif p.dive < .1 then frame = (b.owner == p) and 135 or 58      -- cae de costado (abrazado al balón si la ha blocado)
+    elseif hi and p.dive < .2 then frame = F_DIVE              -- de la estirada alta baja ya tendido
+    elseif hi then frame = t < .3 and 133 or 43                -- arriba del todo, a mano cambiada
+    else frame = lo and 132 or F_DIVE end                      -- a ras de suelo o a media altura
     if p.team.dir > 0 then d = 0; flip = p.vy < 0 else d = 4; flip = p.vy > 0 end
-    lift = sin(min(1, (.55 - p.dive)/.55)*math.pi)*(p.diveKind == 'high' and .75 or .5)*S*KZ
+    p.aD, p.aFl = d, flip
+    lift = sin(min(1, t/.55)*math.pi)*(hi and .75 or (lo and .16 or .5))*S*KZ
+    p.aFrom = 'dive'
   elseif (p.bikeA or 0) > 0 then
     frame = 41; lift = sin(min(1, (.6 - p.bikeA)/.6)*math.pi)*.55*S*KZ
   elseif (p.planchaA or 0) > 0 then
@@ -446,56 +504,129 @@ local function poseOf(m, p)
   elseif (p.volleyA or 0) > 0 then
     frame = 40; lift = sin(min(1, (.4 - p.volleyA)/.4)*math.pi)*.25*S*KZ
   elseif (p.smotherA or 0) > 0 then frame = 44
-  elseif p.down > 0 then frame = (p.tumbleA or 0) > 0 and 50 or (p.down < .16 and 33 or F_DOWN)
+  elseif p.down > 0 then
+    p.aSl = nil
+    if (p.tumbleA or 0) > 0 then frame = p.tumbleA > .22 and 95 or 50          -- tropieza y rueda
+    elseif p.aFrom == 'dive' then
+      -- tras la estirada sigue tendido de costado y luego se incorpora
+      if b.owner == p then                                     -- la tiene: abrazado en el suelo y se levanta con ella
+        if p.down > .3 then frame = 135; d, flip = p.aD or d, p.aFl else frame = 136 end
+      elseif p.down > .27 then frame = 58; d, flip = p.aD or d, p.aFl
+      elseif p.down > .13 then frame = 33                      -- rodilla en tierra
+      else frame = 87; d, flip = p.aD or d, p.aFl end          -- y se incorpora apoyado en un brazo
+    elseif p.aFrom == 'slide' then frame = p.down > .2 and F_SLIDE or 33
+    else frame = p.down < .16 and 33 or (p.down < .36 and 127 or F_DOWN) end    -- tendido, se sienta y rodilla en tierra
   elseif m.phase == 'goal' and p.celebK then
     frame = p.celebK == 'knees' and 46 or 47
     if p.celebK == 'plane' then lift = abs(sin(m.phaseT*11))*.12*S*KZ end
-  elseif (p.catchA or 0) > 0 and b.owner == p then frame = 45
+  elseif (p.catchA or 0) > 0 and b.owner == p then
+    if p.catchHi then
+      frame = p.catchA > .2 and 89 or 34                       -- atrapa por alto y baja con el balón al pecho
+      lift = p.catchA > .2 and sin((.55 - p.catchA)/.35*math.pi)*.4*S*KZ or 0
+    elseif p.catchLow then frame = p.catchA > .3 and 137 or 136      -- raso: se dobla a recogerlo y se incorpora
+    else frame = 45 end
   elseif (p.protestT or 0) > 0 and m.phase == 'foul' and m.phaseT > .5 then frame = 51
   elseif (p.feintA or 0) > 0 and p.feintK and b.owner == p then
-    if p.feintK == 'step' then frame = 49
-    else d = (d + floor((.28 - p.feintA)/.28*8)) % 8; frame = F_JOG + 2 end
+    if p.feintK == 'step' then frame = p.feintA > .1 and 49 or 60
+    elseif p.feintK == 'spin' then d = (d + floor((.28 - p.feintA)/.28*8)) % 8; frame = F_JOG + 2
+    else frame = 60 end                                        -- recorte seco: se clava y sale hacia el otro lado
   elseif p.cardA then frame = 39
   elseif p.gk and (p.punchA or 0) > 0 then
     frame = 37
     lift = sin(min(1, (.32 - p.punchA)/.32)*math.pi)*.5*S*KZ
-  elseif (p.pokeA or 0) > 0 then frame = 36
+  elseif p.gk and (p.footA or 0) > 0 then
+    frame = 134                                                -- parada con el pie
+    if p.team.dir > 0 then d = 0; flip = (p.footS or 1) < 0 else d = 4; flip = (p.footS or 1) > 0 end
+  elseif (p.pokeA or 0) > 0 then frame = p.pokeA > .1 and 36 or 126
   elseif (p.headA or 0) > 0 then
-    frame = F_JUMP
+    frame = p.headA > .33 and 94 or (p.headA > .2 and F_JUMP or 61)      -- se agacha, sube y da el latigazo
     lift = sin(min(1, (.4 - p.headA)/.4)*math.pi)*.55*S*KZ
-  elseif (p.kickA or 0) > 0 then frame = (p.passA or 0) > 0 and 30 or F_STRIKE
-  elseif p.gk and b.owner == p and b.hold and not (m.rs and m.rs.kind == 'throw') and sp2 < 9 then frame = 34
+  elseif (p.kickA or 0) > 0 and b.thrown and b.lastP == p then frame = 59      -- saque de banda: suelta el balón
+  elseif (p.kickA or 0) > 0 then
+    if p.kickA > .3 then p.aCross = b.lastP == p and b.vz > 6 end           -- centro o balón largo
+    if p.gk and p.aHeld and m.t - p.aHeld < 1 and (p.passA or 0) > 0 then frame = 124             -- el portero saca con la mano
+    elseif p.gk and p.aHeld and m.t - p.aHeld < 1 then frame = p.kickA > .12 and 138 or 55          -- saque de volea
+    elseif (p.passA or 0) > 0 then frame = p.kickA > .1 and 30 or 90
+    elseif p.kickA > .2 and p.aCross then frame = 91
+    elseif p.kickA > .2 then frame = F_STRIKE
+    else
+      frame = 55                                               -- final del chut: la pierna sigue arriba y da un saltito
+      lift = sin((.2 - p.kickA)/.2*math.pi)*.1*S*KZ
+    end
+  elseif p.gk and b.owner == p and b.hold and not (m.rs and m.rs.kind == 'throw') and sp2 < 9 then
+    p.aHold0 = (p.aHeld and m.t - p.aHeld < .2) and p.aHold0 or m.t
+    frame = (m.phase == 'play' and m.t - p.aHold0 > .3) and 141 or 34; p.aHeld = m.t      -- con el balón, manda subir al equipo
   elseif (p.shield or 0) > 0 and b.owner == p then frame = 35
   elseif (p.trapA or 0) > 0 and b.owner == p and (sp2 < 30 or p.trapK) then frame = p.trapK == 'chest' and 52 or (p.trapK == 'thigh' and 53 or 32)
   elseif p.team.charge and p.team.charge > .26 and p.team.ctrl == p then frame = F_WINDUP
   elseif m.phase == 'restart' and m.rs and m.rs.ready and m.rs.kind == 'throw' and m.rs.taker == p then frame = F_THROW
+  elseif p.gk and m.phase == 'goal' and p.team ~= m.scorer and sp2 < 3 then frame = 140       -- batido, de rodillas
+  elseif p.gk and m.phase == 'restart' and m.rs and m.rs.taker and m.rs.taker.team ~= p.team and (m.rs.kind == 'freekick' or m.rs.kind == 'corner') and sp2 < 3
+    and floor(love.timer.getTime()*.9) % 3 ~= 0 then frame = 139                 -- ordena la barrera y los marcajes
   elseif ((p.rueT or 0) > 0 or (m.phase == 'goal' and p.team ~= m.scorer and p.idx % 3 == 1 and m.phaseT > .5)) and sp2 < 3 then frame = 31
   elseif m.phase == 'goal' and p.team ~= m.scorer and not p.ref and m.phaseT > .7 and sp2 < 3 then frame = 48       -- cabizbajos
   elseif (p.askA or 0) > 0 and m.phase == 'play' then frame = 54
   elseif m.phase == 'goal' and p.team == m.scorer and not p.gk and sp2 < 4 then
-    frame = F_CELEB
+    -- celebran saltando: brazos arriba, un puño y otro, o puño al aire los que están lejos
+    local k = floor(m.phaseT*3 + p.idx*.5) % 2
+    frame = p.idx % 3 == 0 and (k == 0 and 125 or F_CELEB) or (k == 0 and F_CELEB or 123)
     lift = abs(sin(m.phaseT*9 + p.idx))*.35*S*KZ
   elseif sp2 > .6 then
     -- trote o carrera según lo rápido que vaya para lo que él da
     local r = sqrt(sp2)/(p.base or 9)
     if p.sprint then if r < .5 then p.sprint = false end elseif r > .64 then p.sprint = true end
     local cyc = (p.anim*2.2/12) % 1
-    if p.sprint then frame = F_RUN + floor(cyc*12) % 12 else frame = F_JOG + floor(cyc*8) % 8 end
-    -- hombro con hombro: dos rivales corriendo pegados en la misma dirección se cargan
-    if sp2 > 12 and m.phase == 'play' and not p.gk then
-      for _, o in ipairs(p.team.opp.players) do
-        local ox, oy = o.x - p.x, o.y - p.y
-        if ox*ox + oy*oy < 1.25 and o.vx*p.vx + o.vy*p.vy > 9 and not o.gk then
-          frame = 38
-          break
-        end
+    -- defensa perfilado: cerca del que lleva el balón y sin correr, pasos laterales mirándole
+    local jk = false
+    if not p.sprint and sp2 < (p.jd and 27 or 18) and m.phase == 'play' and not p.ref and ((b.owner and b.owner.team ~= p.team) or (p.gk and b.owner ~= p)) then
+      local bx, by = b.x - p.x, b.y - p.y
+      local bd2 = bx*bx + by*by
+      -- solo si se mueve de lado o hacia atrás; si va de frente a por el balón, corre (3.26: antes patinaba al perseguir)
+      local toward = (bx*p.vx + by*p.vy) > .6*sqrt(bd2*sp2)
+      if (bd2 < (p.jd and 72 or 46) or (p.gk and bd2 < 40*40)) and bd2 > .5 and not (toward and not p.gk) then
+        jk = true
+        local ba = atan2(by, bx)
+        local jd = p.jd or floor(ba/(math.pi/4) + .5) % 8
+        local df = (ba - jd*math.pi/4 + math.pi) % (2*math.pi) - math.pi
+        if abs(df) > math.pi/8*1.35 then jd = floor(ba/(math.pi/4) + .5) % 8 end
+        p.jd = jd; d = jd
       end
     end
+    if not jk then p.jd = nil end
+    local tv2 = (p.tvx or 0)^2 + (p.tvy or 0)^2
+    local dot = (p.tvx or 0)*p.vx + (p.tvy or 0)*p.vy
+    if jk and p.gk then frame = 128 + floor(cyc*6) % 4            -- el portero, paso lateral en cuatro tiempos
+    elseif jk then frame = 62 + floor(cyc*4) % 2
+    elseif sp2 > 22 and tv2 > 9 and dot < -.35*sqrt(sp2*tv2) and b.owner ~= p then frame = 92        -- frenazo: quiere ir hacia atrás
+    elseif sp2 < 11 and tv2 > 42 and dot > 0 and not p.sprint and b.owner ~= p then frame = 93         -- arrancada
+    elseif p.sprint then local i = floor(cyc*16) % 16; frame = i < 12 and F_RUN + i or 84 + i          -- 16 fotogramas: 1-12 y 96-99
+    elseif r < .3 and b.owner ~= p then frame = 112 + floor(cyc*1.5*8) % 8                             -- andando
+    else local i = floor(cyc*12) % 12; frame = i < 8 and F_JOG + i or 92 + i end                       -- 12 fotogramas: 13-20 y 100-103
   else
     -- parado: en guardia si el balón anda cerca (y siempre el portero); si no, de pie
     local near = (b.x - p.x)^2 + (b.y - p.y)^2 < 18*18
-    if m.phase == 'play' and not p.ref and (p.gk or (near and m.poss ~= p.team)) then frame = F_READY end
+    local far = (b.x - p.x)^2 + (b.y - p.y)^2 > 48*48        -- con el balón en el otro campo el portero se relaja
+    if m.phase == 'play' and not p.ref and ((p.gk and not far) or (near and m.poss ~= p.team)) then
+      frame = floor(love.timer.getTime()*2.6 + p.idx*.7) % 2 == 0 and F_READY or 122      -- en guardia, botando sobre las puntas
+      -- el portero se arma cuando el rival tiene el balón a tiro
+      if p.gk and b.owner and b.owner.team ~= p.team and (b.x - p.x)^2 + (b.y - p.y)^2 < 26*26 then frame = 88 end
+    elseif not p.ref then
+      -- parado sin más: cambia el peso de pierna de vez en cuando, y con el juego parado alguno pone los brazos en jarras
+      local t = (love.timer.getTime()*.22 + p.idx*.37) % 1
+      if t > .82 and m.phase ~= 'play' then frame = 121 elseif t > .55 then frame = 120 end
+    end
   end
+  if p.slide <= 0 and p.dive <= 0 and p.down <= 0 then p.aFrom, p.aSl = nil, nil end
+  if (frame <= 20 or (frame >= 96 and frame <= 103)) and d == p.dd then
+    -- parado, carrera y trote tienen también las medias direcciones (poses 64-84): el giro va en 16 pasos
+    local q = math.pi/8
+    local d16 = p.d16 or floor(a/q + .5) % 16
+    local df = (a - d16*q + math.pi) % (2*math.pi) - math.pi
+    if abs(df) > q/2*1.3 then d16 = floor(a/q + .5) % 16 end
+    p.d16 = d16
+    d = floor(d16/2)
+    if d16 % 2 == 1 then frame = frame + (frame <= 20 and 64 or 8) end
+  else p.d16 = nil end
   return d, frame, flip, lift
 end
 
@@ -665,7 +796,8 @@ function R.liftUnit() return S*KZ end
 function R.setZoom(z) S = 21*(z or 1); R.S = S end
 
 function R.drawMatch(m, fonts, ctrl1, ctrl2)
-  camX, camY = m.camX or 0, m.camY or 0
+  -- se vuelve a acotar al dibujar: la pantalla puede haber girado, o la repetición venir de otra forma de pantalla
+  camX, camY = R.camClamp(m.camX or 0, m.camY or 0)
   curFonts = fonts
   local shx, shy = 0, 0
   if m.shake > 0 then shx, shy = (love.math.random() - .5)*m.shake*16, (love.math.random() - .5)*m.shake*16 end
@@ -683,12 +815,28 @@ function R.drawMatch(m, fonts, ctrl1, ctrl2)
     if x > -90 and x < W + 90 and y > -90 and y < H + 90 and not p.off then
       if cond.night then
         -- de noche, los focos dan varias sombras más tenues
-        R.spriteShadow(x + lift*.5, y - lift*.2, p.hs or 1, d, f, fl, .6, p.ws)
-        R.spriteShadow(x - lift*.5, y - lift*.2, p.hs or 1, d, f, not fl, .45, p.ws)
+        R.spriteShadow(x + lift*.5, y - lift*.2, p.hs or 1, d, f, fl, 1.25, p.ws)
+        R.spriteShadow(x - lift*.5, y - lift*.2, p.hs or 1, d, f, not fl, 1.0, p.ws)
       else R.spriteShadow(x + lift*.5, y - lift*.2, p.hs or 1, d, f, fl, cond.rain and .6 or nil, p.ws) end
     end
   end
   drawBallShadow(m.ball)
+  if cond.night then
+    -- noche (3.20): se oscurece el campo con sus sombras, pero no a los jugadores, que quedan iluminados por los focos
+    g.setBlendMode('multiply', 'premultiplied')
+    g.setColor(.4, .5, .66)
+    g.rectangle('fill', -40, -40, W + 80, H + 80)
+    -- focos: grandes charcos de luz cálida sobre el césped
+    g.setBlendMode('add')
+    for _, s in ipairs{-1, 0, 1} do
+      for _, t in ipairs{-1, 1} do
+        local x, y = P(s*HL*.62, t*HW*.5, 0)
+        g.setColor(1, .95, .78, .13)
+        g.draw(glowImg, x, y, 0, S*1.9, S*1.3, 32, 32)
+      end
+    end
+    g.setBlendMode('alpha')
+  end
   for i = #items, 1, -1 do items[i] = nil end
   for _, p in ipairs(m.everyone or m.all) do if not p.off then items[#items+1] = {-p.x, 'p', p} end end
   items[#items+1] = {-m.ball.x + .05, 'b'}
@@ -718,21 +866,10 @@ function R.drawMatch(m, fonts, ctrl1, ctrl2)
   if cond.night or cond.rain then
     -- luz del ambiente: se oscurece y enfría todo lo del campo
     g.setBlendMode('multiply', 'premultiplied')
-    if cond.night then g.setColor(.46, .53, .78) else g.setColor(.78, .83, .88) end
+    -- de noche el césped ya se oscureció antes de dibujar a los jugadores: aquí solo un velo frío para unirlo todo
+    if cond.night then g.setColor(.84, .88, 1) else g.setColor(.78, .83, .88) end
     g.rectangle('fill', 0, 0, W, H)
     g.setBlendMode('alpha')
-    if cond.night then
-      -- focos: charcos de luz sobre el césped
-      g.setBlendMode('add')
-      for _, s in ipairs{-1, 1} do
-        for _, t in ipairs{-1, 1} do
-          local x, y = P(s*HL*.5, t*HW*.45, 0)
-          g.setColor(1, .97, .85, .2)
-          g.draw(glowImg, x, y, 0, S*1.5, S*1.05, 32, 32)
-        end
-      end
-      g.setBlendMode('alpha')
-    end
   end
   if cond.rain then
     -- lluvia: salpicaduras en el suelo y trazos que caen (sin estado, según el reloj)
