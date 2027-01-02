@@ -160,6 +160,7 @@ local function runAct(n)
     end
   end
 
+  local AU = os.getenv('AUDITA') and dofile((HERE or '.')..'/audita.lua')(G, ES, L)
   local done = false
   for f = 1, 120*420 do
     bot()
@@ -167,6 +168,7 @@ local function runAct(n)
     if os.getenv('LOCKTEST') then for _, e in ipairs(G.enemies) do if (e.nokill or e.sub == 'twin') and e.kind == 'elite' and e.hp > 0 and e.state ~= 'dead' and e.state ~= 'stun' and math.abs(e.x - G.p.x) < 200 and math.abs(e.y + e.h - G.p.y - G.p.h) < 8 and not G.p.lock and (G.p.lockCD or 0) <= 0 then I.parry = true; I.parryP = false; I.atkP = false; I.atk = false; I.mx = 0; I.jumpP = false; I.jump = false; I.dashP = false; G.p.face = e.x > G.p.x and 1 or -1 end end end   -- prueba de las espadas trabadas: aguanta en guardia ante un jefe
     if G.p.lock then local p = G.p; local lk = p.lock; I.atkP = math.abs(lk.t - lk.at) < lk.win*0.5 and not (os.getenv('LOCKFAIL') and true); if os.getenv('LOCKFAIL') and lk.t > 0.3 and lk.t < 0.32 then I.atkP = true end; if not LK then LK = 0 end; if lk ~= LKL then LKL = lk; LK = LK + 1; print(string.format('  LOCK t=%.1f con %s x=%d y=%d', G.t, tostring(lk.e.sub), p.x, p.y)) end end
     G.step(1/120, I)
+    if AU and f % 4 == 0 and G.st == 'play' then AU.paso(1/30) end
     if G.st == 'scene' then nScenes = (nScenes or 0) + 1; ES.skip() end
     local p = G.p
     if p.hp < lastHp then log[#log+1] = string.format('  t=%.1f daño en x=%d y=%d (vida %d)', G.t, p.x, p.y, p.hp) end
@@ -182,6 +184,7 @@ local function runAct(n)
   end
   if VERBOSE or not done then for _, l in ipairs(log) do print(l) end end
   if not done then for _, e in ipairs(G.enemies) do if math.abs(e.x-G.p.x) < 1200 then print('  ENEM', e.kind, e.sub, e.zone, e.state, math.floor(e.x), math.floor(e.y), e.hp, e.hunt, math.floor(e.minX), math.floor(e.maxX), math.floor(G.p.x), math.floor(G.p.y)) end end end
+  if AU then AU.fin() end
   if G.st ~= 'end' then local p = G.p; print(string.format('  atascado: x=%d y=%d vida=%d estado=%s', p.x, p.y, p.hp, tostring(G.st))); for _, e in ipairs(G.enemies) do if e.state ~= 'dead' and math.abs(e.x-p.x) < 2600 then print(string.format('   %s %s zona=%s x=%d y=%d estado=%s vida=%d', e.kind, tostring(e.sub), tostring(e.zone), e.x, e.y, e.state, e.hp)) end end end
   print(string.format('Acto %s: fin=%s  t=%.1fs  x máx=%d (y=%d)  doblones=%d/%d  faroles=%d/%d  muertes=%d  enemigos vivos=%d',
     L.num, tostring(done), G.t, maxX, G.p.y, G.gold, G.goldMax, G.cp, #L.checkpoints, deaths, #G.enemies))

@@ -760,3 +760,4 @@ Arreglo del Alcázar por salas. Pedro (30-12, en el iPad): «Si subo al nivel 2,
 - `art.lua`: el agua general no se dibuja si el nivel lleva `L.waterRooms` (la pinta el guion por salas).
 - `foto_love.sh <capítulo> <carpeta> "x,y[,marea,espera]" …`: capturas en LÖVE real en los sitios pedidos.
 - `empaquetar.py` adelgaza ahora también la música y los ambientes: el `.love` se acercaba a los 100 MB que admite GitHub por archivo.
+- `AUDITA=1 python3 run.py . ../CapaYAcero <n>` (`audita.lua`): mide, de lo que se ve, quién está quieto más de 5 s, corre sin avanzar, resbala, gira como una veleta o pisa el aire.
