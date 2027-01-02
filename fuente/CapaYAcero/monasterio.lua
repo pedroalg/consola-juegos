@@ -1,7 +1,13 @@
--- Capítulo 10: San Blas de la Nieve (guion y dibujo propio en cap10.lua). Versión final desde la 2.68.
--- Recorrido: el claustro, con tres portillos por donde entran (0..3600) -> el refectorio (3680..5600) -> la biblioteca, hacia
--- arriba (5680..7900) -> la cripta, a oscuras (8040..10700, suelo 1160) -> la iglesia: defensa del portón (10640..13200) ->
--- el campanario (13280..13860) -> la terraza: la campana y el duelo con Lesage (13860..16300, suelo -260).
+-- Capítulo 13: San Blas de la Nieve (guion y dibujo propio en cap10.lua). Desde la 2.82 es un nivel por salas (salas.lua): un corte del
+-- monasterio que se recorre en cualquier dirección, con el claustro nevado en medio. La versión de pasillo quedó en la 2.81.
+--   abajo (suelos 2200 y 2300): bodega · nevero · cripta (a oscuras) y, debajo, el osario (suelo 2680)
+--   planta baja (1600):  cocina · refectorio · CLAUSTRO (inicio, los tres portillos) · sala capitular · iglesia (el portón)
+--   planta alta (1000):  celdas · biblioteca (tres pisos de estantes) · galería del claustro · escritorio
+--   arriba (400):        torre de la campana y la azotea de la iglesia (Lesage)
+-- Primera parte: las sogas de los tres portillos están repartidas por la casa (I celdas, II bodega, III escritorio) y se cortan en
+-- cualquier orden. Con los tres cerrados, fray Bernabé abre la biblioteca; los papeles abren la losa de la cripta; en la cripta la reja
+-- del fondo (C) se abre desde el osario. De la iglesia se sube a la torre, y de la torre a la azotea.
+local SA = require 'salas'
 local L = {}
 L.theme = 'monasterio'
 L.story = 'cap10'
@@ -9,107 +15,163 @@ L.soltura = true
 L.heavy = true
 L.outro = 'Continuará en el capítulo 11: El Ingenio'
 L.bossName = 'ADRIEN LESAGE, EL VALÓN'
-L.width = 16400
-L.killY = 1700
-L.camMaxY = 90             -- cap10.lua lo baja en la cripta
+L.width = 9960
+L.height = 2860
+L.top = -900
+L.killY = 3300
+L.camMinX = 0
 L.camMinY = -900
-L.camFeet = 470
+L.camMaxY = 2160
+L.camFeet = 500
 L.waveDrop = 260
-L.dark = {{x0=8060, x1=10640}}
-L.darkAmb = 0.34
-local function wall(x, y0, y1) return {x=x, y=y0, w=80, h=y1-y0, kind='pwall'} end
-local function gate(x, feet, t) t.x, t.y, t.w, t.h, t.kind = x+20, feet-120, 40, 120, 'gate'; return t end
-local function led(x, y, w, name) return {x=x, y=y, w=w, h=18, kind='ledge', oneway=true, name=name} end
-local function plk(x, y, w, name) return {x=x, y=y, w=w, h=16, kind='plank', oneway=true, name=name} end
+L.indoor = {}                                                         -- cap10.lua lo cambia según la sala (en el claustro y la azotea nieva)
 
-L.solids = {
-  {x=-300, y=-900, w=300, h=2600, kind='tower'},
-  {x=0, y=520, w=8040, h=700, kind='floor', name='f1'},
-  -- 1. el claustro: balcones para llegar a las sogas de los portillos
-  led(1980, 370, 190, 'k2'), led(2700, 370, 180, 'k3a'), led(2960, 230, 210, 'k3b'),
-  {x=3600, y=-420, w=80, h=820, kind='tower'}, gate(3600, 520, {lever='c10_claustro', name='g_cl'}),
-  -- 2. el refectorio
-  {x=3680, y=-700, w=1920, h=620, kind='ceil'},
-  led(4540, 360, 200, 'm1'), led(4800, 220, 200, 'm2'),
-  wall(5600, -1200, 400), gate(5600, 520, {zone='re', name='g_re',
-    wave={{x=5000, y=520, kind='guard'}, {x=5300, y=520, kind='halberd'}}, wave2={{x=4900, y=520, kind='guard'}, {x=5150, y=520, kind='archer'}, {x=5400, y=520, kind='guard'}}}),
-  -- 3. la biblioteca: de estante en estante hasta la mesa de arriba
-  {x=5680, y=-1140, w=2220, h=620, kind='ceil'},
-  led(5940, 370, 230, 'b1'), led(6260, 230, 230, 'b2'), led(6600, 100, 250, 'b3'), led(6960, -30, 250, 'b4'), led(7320, -160, 400, 'b5'),
-  wall(7900, -1200, 400), gate(7900, 520, {lever='c10_libro', name='g_bib'}),
-  wall(8240, -1200, 880),
-  -- 4. la cripta: dos fosas en el suelo
-  {x=8040, y=1160, w=960, h=500, kind='floor', name='q1'},
-  {x=9170, y=1160, w=500, h=500, kind='floor', name='q2'},
-  {x=9840, y=1160, w=1060, h=500, kind='floor', name='q3'},
-  {x=9000, y=1460, w=170, h=200, kind='floor'}, {x=9670, y=1460, w=170, h=200, kind='floor'},
-  {x=8320, y=520, w=2240, h=360, kind='ceil'},
-  led(9330, 1015, 190, 'nicho'),
-  wall(10560, -1200, 880),
-  led(10640, 1030, 130, 'z1'), led(10770, 900, 130, 'z2'), led(10640, 770, 130, 'z3'), led(10770, 640, 130, 'z4'),
-  -- 5. la iglesia
-  {x=10900, y=520, w=2960, h=1180, kind='floor', name='igl'},
-  {x=10640, y=-1140, w=2560, h=620, kind='ceil'},
-  {x=13200, y=-1100, w=80, h=1500, kind='tower'}, gate(13200, 520, {lever='c10_torre', name='g_to'}),
-  -- 6. el campanario
-  plk(13640, 390, 200, 't1'), plk(13300, 260, 190, 't2'), plk(13640, 130, 200, 't3'), plk(13300, 0, 190, 't4'), plk(13640, -130, 200, 't5'), plk(13290, -260, 170, 't6'),
-  -- 7. la terraza
-  {x=13860, y=-260, w=2540, h=780, kind='roof', wall='stone', ivy=false, name='ter'},
-  {x=16300, y=-1400, w=300, h=2400, kind='tower'},
+-- {nombre, x0, y0, x1, y1, fondo}
+L.rooms = {
+  -- planta baja
+  {'La cocina', 300, 1280, 1300, 1600, 'cocina'},
+  {'', 1300, 1480, 1380, 1600},
+  {'El refectorio', 1380, 1240, 3000, 1600, 'refectorio'},
+  {'', 3000, 1480, 3080, 1600},
+  {'El claustro', 3080, 60, 5680, 1600, 'claustro'},
+  {'', 5680, 1480, 5760, 1600},
+  {'La sala capitular', 5760, 1280, 6700, 1600, 'capitular'},
+  {'', 6700, 1480, 6900, 1600},
+  {'La iglesia', 6900, 640, 9300, 1600, 'iglesia'},
+  {'', 9300, 1480, 9380, 1600},
+  -- planta alta
+  {'Las celdas', 300, 740, 1700, 1000, 'celdas'},
+  {'', 760, 1000, 920, 1280},                           -- suelo podrido de las celdas: cae a la cocina
+  {'', 1120, 1000, 1280, 1280},                         -- de la cocina a las celdas
+  {'', 1700, 880, 1780, 1000},
+  {'La biblioteca', 1780, -100, 3000, 1000, 'biblioteca'},
+  {'', 3000, 880, 3080, 1000},
+  {'', 5680, 880, 5760, 1000},
+  {'El escritorio', 5760, 700, 6700, 1000, 'escritorio'},
+  {'', 6510, 1000, 6700, 1280},                         -- de la sala capitular al escritorio, trepando
+  -- abajo
+  {'', 500, 1600, 680, 1840},
+  {'La bodega', 300, 1840, 2100, 2200, 'bodega'},
+  {'', 2100, 2080, 2180, 2200},
+  {'El nevero', 2180, 1840, 3000, 2300, 'nevero'},
+  {'', 2720, 1600, 2880, 1840},                         -- del refectorio al nevero
+  {'', 3000, 2080, 3700, 2200, 'paso'},
+  {'', 5860, 1600, 6020, 1860},                         -- la losa de la sala capitular
+  {'La cripta', 3700, 1860, 7300, 2200, 'cripta'},
+  {'', 4000, 2200, 4160, 2340}, {'', 4920, 2200, 5080, 2340}, {'', 6110, 2200, 6300, 2340},
+  {'El osario', 3700, 2340, 6300, 2680, 'osario'},
+  {'', 7000, 1600, 7160, 1860},                         -- de la cripta a la iglesia
+  -- arriba
+  {'La torre de la campana', 9380, 60, 9840, 1600, 'torre'},
+  {'', 9300, 270, 9380, 400},
+  {'La terraza', 6900, -900, 9300, 400, 'azotea'},
 }
-L.indoor = {{3640, 13860}}
-L.back = {
-  {kind='tower', x=3200, top=-560, w=150, h=1080, wall='stone'},
-  {kind='interior', x=7900, top=-1200, w=420, h=2360},
-  {kind='interior', x=5600, top=-1200, w=80, h=1720}, {kind='interior', x=13200, top=-1200, w=80, h=1720}, {kind='interior', x=8980, top=1240, w=900, h=420}, {kind='interior', x=10560, top=-1200, w=90, h=2300},
-  {kind='interior', x=10640, top=520, w=260, h=640},
-  {kind='interior', x=13280, top=-1100, w=580, h=1620},
-  {kind='church', x=14700, top=-820, w=520, h=560},
+local function gate(x, feet, t) t.x, t.y, t.w, t.h, t.kind = x, feet - 120, 40, 120, 'gate'; return t end
+local function ledge(x0, x1, y, name) return {x=x0, y=y, w=x1 - x0, h=18, kind='ledge', oneway=true, name=name} end
+local function rep(x0, x1, y, name) return {x=x0, y=y, w=x1 - x0, h=16, kind='none', rep=true, oneway=true, name=name} end   -- repisa: la pinta cap10
+local function plk(x0, x1, y, name) return {x=x0, y=y, w=x1 - x0, h=16, kind='plank', oneway=true, name=name} end
+local function ice(x0, x1, y, h) return {x=x0, y=y, w=x1 - x0, h=h, kind='none', ice=true, hielo=true} end
+L.extra = {
+  gate(3020, 1000, {lever='c10_claustro', name='g_bib'}), gate(1720, 1000, {lever='c10_claustro', name='g_bib2'}),
+  gate(6400, 2200, {lever='c10_osario', name='g_cri'}),
+  gate(3600, 2200, {lever='c10_atajo', name='g_ata'}),                -- solo se abre desde la cripta
+  gate(6820, 1600, {lever='c10_torre', name='g_cap'}), gate(9320, 1600, {lever='c10_torre', name='g_to'}),
+  {x=5860, y=1600, w=160, h=36, kind='none', name='losa'},             -- la losa de la cripta (la quita el guion)
+  {x=7000, y=1600, w=160, h=36, kind='none', name='tapa'},             -- la trampilla de la iglesia, cerrada durante el asalto
+  -- el claustro: repisas de la galería del oeste y el tejadillo del pozo, entre palo y palo
+  plk(3120, 3270, 1450), plk(3330, 3480, 1310), plk(3120, 3270, 1160),
+  ledge(3080, 3700, 1000, 'galO'), ledge(5060, 5680, 1000, 'galE'), {x=4230, y=1000, w=300, h=18, kind='plank', oneway=true, name='puente'},
+  -- el refectorio: el púlpito del lector y la viga de las lámparas (primer nombre)
+  ledge(2080, 2290, 1440, 'pulpito'), {x=1760, y=1400, w=140, h=14, kind='chandelier', oneway=true},
+  -- de la cocina a las celdas (las repisas de un hueco nunca lo tapan entero)
+  rep(1120, 1200, 1460), rep(1200, 1280, 1330), rep(1120, 1200, 1180),
+  {x=760, y=1000, w=160, h=16, kind='crumble', oneway=true, crumble=true, name='podrido'},
+  -- de la cocina a la bodega
+  rep(500, 590, 2070), rep(590, 680, 1940), rep(500, 590, 1790),
+  -- el nevero: bloques de hielo y repisas hasta el refectorio
+  ice(2300, 2460, 2230, 70), ice(2460, 2640, 2160, 140),
+  rep(2720, 2800, 2070), rep(2800, 2880, 1940), rep(2720, 2800, 1790),
+  -- la biblioteca, de estante en estante
+  rep(2700, 2920, 860), rep(2400, 2600, 720), rep(1780, 2240, 640, 'estante1'), rep(1790, 1980, 490),
+  rep(2540, 3000, 490, 'estante2'), rep(2840, 3000, 350), rep(2560, 2760, 210), rep(1870, 2080, 150, 'mesa'),
+  -- la sala capitular: machón que cuelga del techo (entre él y el muro se trepa) y poyos
+  {x=6450, y=1280, w=60, h=200, kind='none', machon=true, name='machon'},
+  -- la cripta
+  rep(5860, 5940, 2070), rep(5940, 6020, 1965), rep(5860, 5940, 1810),
+  rep(4330, 4520, 2050, 'nicho'),                                     -- segundo nombre
+  {x=6110, y=2200, w=190, h=16, kind='plank', oneway=true, name='trampilla'},   -- solo se pasa hacia arriba
+  rep(7000, 7080, 2070), rep(7080, 7160, 1965), rep(7000, 7080, 1810),
+  -- el osario
+  {x=6050, y=2340, w=60, h=220, kind='none', machon=true, name='machon2'},
+  rep(4000, 4080, 2540), rep(4080, 4160, 2400),
+  -- la iglesia: dos tribunas
+  ledge(7360, 7620, 1430, 'trib1'), ledge(8900, 9160, 1430, 'trib2'),
+  -- la torre
+  plk(9660, 9840, 1460), plk(9380, 9540, 1320), plk(9660, 9840, 1190), {x=9590, y=850, w=60, h=250, kind='none', machon=true, name='machon3'},
+  plk(9380, 9590, 850, 'descanso'), plk(9660, 9840, 700), plk(9380, 9550, 560), plk(9680, 9840, 430), plk(9470, 9640, 290),
 }
--- sogas que sostienen el rastrillo de cada portillo (candle: las dibuja cap10.lua) y la soga de la campana
+L.bars = {{x=3970, y=750, rigid=true}, {x=4795, y=750, rigid=true}, {x=2270, y=240, rigid=true}}
+L.cornisas = {{1120, 1700, 2010, stone=true}, {2040, 2560, 20, stone=true}, {4290, 4840, 2490, stone=true}}
+L.hazards = {{x=1150, y=2176, w=500, h=24}, {x=4320, y=2656, w=480, h=24}}
+L.traps = {
+  {kind='pendulum', x=5330, y=2450, len=200, T=2.8}, {kind='pendulum', x=5640, y=2450, len=200, T=2.8, ph=0.4},
+}
+-- las sogas que sostienen los rastrillos (candle: las dibuja cap10.lua; port: el portillo que cierran) y la de la campana
 L.levers = {
-  {id='p1', x=1090, y=470, candle=true, port=900}, {id='p2', x=2090, y=310, candle=true, port=1900}, {id='p3', x=3090, y=170, candle=true, port=2900},
-  {id='campana', x=14130, y=-320, candle=true},
+  {id='p1', x=400, y=930, candle=true, port=3550}, {id='p2', x=2000, y=2130, candle=true, port=4380}, {id='p3', x=6400, y=930, candle=true, port=5200},
+  {id='campana', x=8900, y=340, candle=true},
+  {id='c10_osario', x=5960, y=2630}, {id='c10_atajo', x=3800, y=2150},
 }
 L.props = {
-  {kind='cross', x=420, y=520}, {kind='brazier', x=640, y=520}, {kind='brazier', x=1500, y=520}, {kind='brazier', x=2480, y=520}, {kind='brazier', x=3450, y=520},
-  {kind='pine', x=1650, y=520, back=true, h=240}, {kind='pine', x=60, y=520, back=true, h=260},
-  {kind='candelabra', x=4350, y=520}, {kind='candelabra', x=5480, y=520}, {kind='torch', x=5686, y=300},
-  {kind='candelabra', x=5800, y=520}, {kind='candelabra', x=6900, y=520}, {kind='candelabra', x=7680, y=-160},
-  {kind='torch', x=8330, y=1030}, {kind='torch', x=9240, y=1030}, {kind='torch', x=10100, y=1030}, {kind='torch', x=10700, y=560},
-  {kind='candelabra', x=11080, y=520}, {kind='candelabra', x=11700, y=520}, {kind='candelabra', x=12420, y=520}, {kind='candelabra', x=13020, y=520},
-  {kind='banner', x=11450, y=60, cloth='cloth2', w=80, h=230}, {kind='banner', x=12720, y=60, cloth='cloth2', w=80, h=230},
-  {kind='torch', x=13300, y=320}, {kind='torch', x=13820, y=60}, {kind='torch', x=13300, y=-120},
-  {kind='brazier', x=14420, y=-260}, {kind='brazier', x=16120, y=-260}, {kind='cross', x=15480, y=-260},
+  {kind='brazier', x=4080, y=1600}, {kind='brazier', x=4980, y=1600}, {kind='cross', x=4620, y=1600}, {kind='brazier', x=5560, y=1600}, {kind='brazier', x=5420, y=1000},
+  {kind='candelabra', x=1480, y=1600}, {kind='candelabra', x=2560, y=1600},
+  {kind='candelabra', x=1860, y=1000}, {kind='candelabra', x=2960, y=490}, {kind='candelabra', x=2040, y=150},
+  {kind='candelabra', x=5800, y=1000}, {kind='candelabra', x=6150, y=1600},
+  {kind='torch', x=360, y=2040}, {kind='torch', x=980, y=2040}, {kind='torch', x=1880, y=2040}, {kind='torch', x=3200, y=2120}, {kind='torch', x=2240, y=2060},
+  {kind='torch', x=4700, y=2060}, {kind='torch', x=5800, y=2060}, {kind='torch', x=6560, y=2060}, {kind='torch', x=7240, y=2060},
+  {kind='torch', x=3780, y=2540}, {kind='torch', x=5150, y=2540}, {kind='torch', x=5900, y=2540},
+  {kind='candelabra', x=7240, y=1600}, {kind='candelabra', x=7920, y=1600}, {kind='candelabra', x=8620, y=1600}, {kind='candelabra', x=9230, y=1600},
+  {kind='banner', x=7500, y=1000, cloth='cloth2', w=80, h=230}, {kind='banner', x=9020, y=1000, cloth='cloth2', w=80, h=230},
+  {kind='torch', x=9400, y=1480}, {kind='torch', x=9820, y=1040}, {kind='torch', x=9400, y=740}, {kind='torch', x=9820, y=320},
+  {kind='brazier', x=8620, y=400}, {kind='brazier', x=7020, y=400},
 }
-L.lights = {{x=8330, y=1040, r=260}, {x=9240, y=1040, r=260}, {x=10100, y=1040, r=300}, {x=10700, y=600, r=320}}
-L.start = {x=180, y=520}
-L.checkpoints = {
-  {x=180, y=520}, {x=1320, y=520}, {x=2330, y=520}, {x=3760, y=520}, {x=5760, y=520}, {x=8120, y=1160, near=60}, {x=10020, y=1160, near=60},
-  {x=11000, y=520, near=60}, {x=13420, y=520, near=60}, {x=13980, y=-260, near=60}, {x=14560, y=-260, near=60},
-}
+L.lights = {{x=4700, y=2080, r=280}, {x=5800, y=2080, r=300}, {x=6560, y=2080, r=280}, {x=7240, y=2080, r=300}, {x=3780, y=2560, r=260}, {x=5150, y=2560, r=280}, {x=5900, y=2560, r=300}}
+L.start = {x=4720, y=1600}
+L.checkpoints = {{x=4720, y=1600, ride='-'}}                          -- solo el primero; cap10 lo va moviendo (L.cps)
+L.cps = {{4720, 1600}, {1560, 1600}, {1230, 1600}, {1400, 1000}, {800, 2200}, {2250, 2300}, {3300, 1000}, {5350, 1000}, {6250, 1600}, {2640, 1000}, {2640, 490},
+  {5740, 2200}, {3880, 2680}, {5800, 2680}, {6640, 2200}, {7300, 1600}, {9460, 1600}, {9460, 850}, {9200, 400}, {8640, 400}}
 L.enemies = {
-  {x=1240, y=520, kind='guard', zone='p1'}, {x=1800, y=520, kind='halberd', zone='p2'}, {x=2280, y=520, kind='guard', zone='p2'}, {x=2560, y=520, kind='archer', zone='p2'}, {x=2850, y=520, kind='guard', zone='p3'}, {x=3260, y=520, kind='halberd', zone='p3'}, {x=3420, y=520, kind='guard', zone='p3'},
-  {x=4500, y=520, kind='guard', zone='re'}, {x=5100, y=520, kind='halberd', zone='re'}, {x=5420, y=520, kind='guard', zone='re'},
-  {x=6500, y=520, kind='guard'}, {x=7300, y=520, kind='halberd'}, {x=6760, y=100, kind='guard'}, {x=7120, y=-30, kind='archer'},
-  {x=8700, y=1160, kind='guard', watch=true, lamp=true, face=-1, minX=8480, maxX=8940},
-  {x=9420, y=1160, kind='halberd', watch=true, lamp=true, face=1, minX=9240, maxX=9620},
-  {x=14300, y=-260, kind='guard'},
-  {x=15900, y=-260, kind='elite', sub='lesage', skin='lesage', hp=15, gmax=6, sc=1.06, nokill=true, minX=14780, maxX=16230},
+  -- saqueadores repartidos por la casa; cada uno guarda su trozo de suelo
+  {x=1750, y=1600, kind='guard', minX=1420, maxX=2660}, {x=2350, y=1600, kind='halberd', minX=1420, maxX=2660}, {x=2190, y=1440, kind='archer', minX=2090, maxX=2260},
+  {x=900, y=1600, kind='halberd', minX=720, maxX=1230},
+  {x=560, y=1000, kind='guard', minX=330, maxX=720}, {x=1000, y=1000, kind='guard', minX=940, maxX=1080}, {x=1560, y=1000, kind='halberd', minX=1300, maxX=1660},
+  {x=900, y=2200, kind='guard', minX=720, maxX=1100}, {x=1850, y=2200, kind='halberd', minX=1700, maxX=2060}, {x=1980, y=2200, kind='guard', minX=1700, maxX=2060},
+  {x=4380, y=1000, kind='archer', minX=4240, maxX=4490},
+  {x=5600, y=1000, kind='guard', minX=5240, maxX=5660},
+  {x=6100, y=1600, kind='guard', minX=5800, maxX=6400}, {x=6300, y=1600, kind='halberd', minX=5800, maxX=6400},
+  {x=6000, y=1000, kind='guard', minX=5800, maxX=6460}, {x=6250, y=1000, kind='archer', minX=5800, maxX=6460},
+  {x=2200, y=1000, kind='guard', minX=1820, maxX=2940}, {x=2450, y=1000, kind='halberd', minX=1820, maxX=2940}, {x=2000, y=640, kind='guard', minX=1800, maxX=2200}, {x=2760, y=490, kind='archer', minX=2560, maxX=2960},
+  -- la cripta: centinelas con farol
+  {x=5420, y=2200, kind='guard', watch=true, lamp=true, face=-1, minX=5110, maxX=5780},
+  {x=4500, y=2200, kind='halberd', watch=true, lamp=true, face=1, minX=4190, maxX=4880},
+  {x=5860, y=2680, kind='halberd', watch=true, lamp=true, face=-1, minX=5700, maxX=5990},
+  {x=6600, y=2200, kind='guard', watch=true, lamp=true, face=1, minX=6460, maxX=6700},
+  {x=9500, y=850, kind='guard', minX=9390, maxX=9560}, {x=9460, y=560, kind='archer', minX=9390, maxX=9520},
+  {x=7300, y=400, kind='elite', sub='lesage', skin='lesage', hp=15, gmax=6, sc=1.06, nokill=true, minX=7000, maxX=8480},
 }
-L.door = {x=16350, y=3000}          -- no hay puerta: el final lo pone el guion
+L.door = {x=100, y=3600}          -- no hay puerta: el final lo pone el guion
+L.back, L.hints, L.plates = {}, {}, {}
 
 L.coins = {}
 local function row(x, y, n, dx, dy) for i = 0, n-1 do L.coins[#L.coins+1] = {x=x+i*dx, y=y+i*(dy or 0)} end end
-row(500, 480, 3, 60); row(1250, 480, 4, 70); row(2020, 330, 2, 60); row(2240, 480, 3, 70); row(2740, 330, 2, 60); row(3000, 190, 2, 60); row(3300, 480, 3, 60)
-row(3900, 480, 4, 70); row(4580, 320, 2, 60); row(4840, 180, 2, 60); row(5980, 330, 3, 60); row(6300, 190, 3, 60); row(6640, 60, 3, 60); row(7000, -70, 3, 60); row(7360, -200, 4, 70)
-row(8140, 640, 5, 0, 90); row(8500, 1120, 4, 70); row(9250, 1120, 4, 70); row(9380, 975, 2, 60); row(9900, 1120, 4, 70); row(10700, 990, 1, 0); row(10830, 860, 1, 0); row(10700, 730, 1, 0)
-row(11200, 480, 4, 70); row(12800, 480, 4, 70); row(13700, 350, 2, 60); row(13350, 220, 2, 60); row(13700, 90, 2, 60); row(13350, -40, 2, 60); row(13700, -170, 2, 60); row(14250, -300, 4, 60)
-
-L.hints = {
-  {x=1960, y=300, txt='Sube al balcón: la soga del portillo cuelga más arriba'},
-  {x=5860, y=300, txt='De estante en estante, hasta la mesa de arriba'},
-  {x=8900, y=1060, txt='Fosas abiertas: salta'},
-  {x=11560, y=400, txt='El mosquete de la horquilla se dispara con ESPADA. Tarda en cargarse'},
-}
+row(3160, 1410, 2, 60); row(3370, 1270, 2, 60); row(3160, 1120, 2, 60); row(3970, 830, 1, 0); row(4290, 960, 3, 80); row(4795, 830, 1, 0); row(5140, 960, 4, 70)
+row(1800, 1360, 2, 60); row(1480, 1560, 4, 80); row(2130, 1400, 2, 90); row(360, 1560, 2, 60); row(1160, 1420, 1, 0); row(1240, 1290, 1, 0); row(1160, 1140, 1, 0)
+row(480, 960, 4, 70); row(1420, 960, 3, 80); row(840, 1100, 2, 0, 90)
+row(545, 2030, 1, 0); row(635, 1900, 1, 0); row(1180, 2080, 6, 90); row(2380, 2180, 1, 0); row(2520, 2110, 2, 60); row(2760, 2030, 1, 0); row(2840, 1900, 1, 0); row(3200, 2160, 4, 90)
+row(2760, 820, 2, 80); row(2450, 680, 2, 80); row(1880, 600, 4, 80); row(1840, 450, 2, 70); row(2270, 320, 1, 0); row(2600, 450, 4, 80); row(2890, 310, 2, 60); row(2610, 170, 2, 80); row(2120, 90, 5, 90)
+row(5900, 1240 + 320, 1, 0); row(6605, 1200, 3, 0, -90); row(5940, 1740, 3, 0, 130)
+row(4220, 2160, 4, 80); row(5160, 2160, 4, 90); row(4380, 2010, 1, 0); row(4360, 2570, 5, 90); row(5330, 2600, 2, 310); row(6205, 2560, 3, 0, -90); row(6700, 2160, 4, 70)
+row(7400, 1390, 3, 80); row(8940, 1390, 3, 80); row(7700, 1560, 4, 90)
+row(9720, 1420, 2, 60); row(9430, 1280, 2, 60); row(9720, 1150, 2, 60); row(9745, 1050, 3, 0, -80); row(9720, 660, 2, 60); row(9430, 520, 2, 60); row(9730, 390, 2, 60); row(8450, 360, 4, -90)
+SA.carve(L)
 return L

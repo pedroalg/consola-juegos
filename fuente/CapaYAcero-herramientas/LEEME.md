@@ -745,3 +745,13 @@ Arreglo del Alcázar por salas. Pedro (30-12, en el iPad): «Si subo al nivel 2,
 - No hizo falta la hoja de piezas presupuestada: muebles, armaduras, balaustres y lámparas ya eran piezas pintadas.
 - `mock.lua` admite `transformPoint` y las funciones de recorte.
 - Comprobado: rutas `pintor` y `zaguan` fin=true; diez capturas en LÖVE real.
+
+## 2.82: San Blas de la Nieve por salas (capítulo 13)
+Encargo de Pedro (2-1-2027): estilo laberinto en todos los niveles donde tenga sentido, arte final y enemigos cuidados.
+- `monasterio.lua`: 9960 por 2860 (`L.top = -900`), 16 salas alrededor del claustro: cocina, refectorio, sala capitular e iglesia (suelo 1600); celdas, biblioteca y escritorio (1000); bodega, nevero, cripta (2200 y 2300) y osario (2680); torre y terraza (400). La versión de pasillo está en el historial (2.81).
+- Misma historia y mismas frases. Las sogas de los tres portillos están repartidas (I celdas, II bodega, III escritorio), en cualquier orden; cortadas, se abre la biblioteca; la cuenta abre la losa de la cripta; la reja C se abre desde el osario; A es un atajo desde la cripta al nevero. Iglesia, torre, campana y Lesage, como antes.
+- `cap10.lua`: la cámara enseña cada cosa que se abre con una cola (`C.pk`), porque durante `G.peek` no corre `C.update`. Se vuelve al último farol pisado (`L.cps`); al empezar el asalto de la iglesia se fija el farol de dentro, porque la trampilla se cierra (si no, morir allí dejaba fuera).
+- Enemigos: cada uno solo ve en su sala (`e.rid`, `e.seeY`), con su trozo de suelo (`minX`, `maxX`); los de los portillos salen de la sombra (`e.ghost`) y son dos como mucho; los de la iglesia bajan a pulso por una soga que se ve (`abseil`); los hacheros aceleran y frenan; Vela pelea al lado de la tranca sin matar.
+- Nueve fondos (ElevenLabs, gpt-image-2.5-sunburst, 1.135 créditos): `fondo_sbcocina`, `fondo_sbceldas`, `fondo_sbbodega`, `fondo_nevero`, `fondo_escritorio`, `fondo_capitular`, `fondo_osario`, `fondo_torresb` (1:3) y `fondo_sbpatio`. OJO: `fondo_celdas` es de la cárcel y `fondo_patio` de Toledo; mirar `img/` antes de poner nombre a una lámina.
+- Pasos y huecos en piedra clara, con jambas y dintel, para que no se confundan con los macizos.
+- Autómata: `RUTA=oeste|este|vuelta`. `oeste` y `este` terminan en unos 210 y 190 s (antes 150). `vuelta` sube y baja por los huecos de las celdas, la bodega y el nevero y se para al final (fin=false a propósito). `rutas/monasterio.lua` está vacío a propósito. Visto en LÖVE real: 19 sitios, los portillos, el asalto, el duelo y el final.
