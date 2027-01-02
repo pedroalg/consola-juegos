@@ -63,6 +63,7 @@ end
 function E.npc(kind, x, y, state, face)
   local n = {kind=kind, npc=true, w=28, h=90, x=x-14, y=y-90, vx=0, vy=0, face=face or -1, ground=true, state=state or 'idle',
     animT=math.random()*3, runPh=0, flash=0, alert=0, t=0}
+  n.seed = (x*0.37 + #E.npcs*4.1) % 15                                        -- cada uno con sus gestos
   E.npcs[#E.npcs+1] = n
   return n
 end
@@ -110,8 +111,9 @@ local function npcStep(n, dt)
   if abs(dx) > 4 then n.face = dx > 0 and 1 or -1 end
   n.ground = h == 0
   n.vx = n.face*pa.speed; n.vy = slope
-  if n.ground then n.runPh = n.runPh + (pa.v or pa.speed)*dt/27 end
-  n.state = h > 0 and 'air' or 'run'
+  local paso = pa.speed <= 270                                               -- despacio se anda, no se corre (2.87)
+  if n.ground then n.runPh = n.runPh + (pa.v or pa.speed)*dt/(paso and G.stride(pa.speed) or 27) end
+  n.state = h > 0 and 'air' or (paso and 'walk' or 'run')
   if u >= 1 then
     pa.i = pa.i + 1; pa.u = 0
     if h > 0 then n.landT = 0.14; pa.v = pa.speed*0.6 end

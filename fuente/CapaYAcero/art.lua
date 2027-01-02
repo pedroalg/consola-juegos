@@ -483,6 +483,14 @@ local function enemyPose(e, P, t)
       -- de pie: cambia el peso de pierna, mira, y gesticula al hablar
       P.hy = -HIP + sin(t*2.2)*1.1
       set(P, {hx=sin(t*0.9)*2, lean=sin(t*0.9)*0.03, head=sin(t*0.7)*0.12, f1x=8, f2x=-8, armA=1.2, armL=22, ox=-8 + sin(t*1.8)*2, oy=-50 + sin(t*2.2)*1.5, rate=14})
+      if not talk and (e.cheer or 0) <= 0.05 then
+        -- nadie espera como una estatua (2.87): por turnos mira atrás, se pone en jarras, se estira o cruza el peso, cada cual a su ritmo
+        local q = (t + (e.seed or 0)) % 15
+        if q < 1.7 then local k = sin(q/1.7*pi); set(P, {hx=-4*k, lean=-0.05*k, head=-0.3*k, f1x=8 + 6*k, tw=-0.5*k, rate=10})                                -- se vuelve a mirar
+        elseif q > 4 and q < 7.2 then set(P, {ox=-13, oy=-45, hx=3 + sin(t*1.1), lean=0.02, f1x=13, f1a=-0.15 - max(0, sin(t*7))*0.3, head=0.05, rate=9})            -- en jarras, da con el pie
+        elseif q > 9 and q < 10.6 then local k = sin((q-9)/1.6*pi); set(P, {ox=10 + 4*k, oy=-60 - 24*k, head=-0.12*k, lean=-0.03*k, rate=10})                  -- se lleva la mano a la frente
+        elseif q > 12 and q < 14 then local w = (q-12)*pi; set(P, {hx=sin(w)*5, f1x=8 + 5*sin(w), f1y=-max(0, sin(w))*5, f2x=-8 + 4*sin(w), f2y=-max(0, -sin(w))*5, rate=14}) end   -- cambia de pie
+      end
       if talk then P.ox = 18 + sin(t*8)*7; P.oy = -62 + cos(t*6.3)*9; P.armL = 20; P.head = -0.1 + sin(t*5)*0.06; P.rate = 24 end
       if (e.cheer or 0) > 0.05 then                             -- público que jalea (el corral, 2.75): brazo en alto y saltitos
         local c = e.cheer
@@ -797,6 +805,12 @@ local function enemyPose(e, P, t)
     elseif who == 'vogel' then
       if c < 1.2 then P.hy = P.hy - max(0, sin(c*10.5))*4; P.armA = 0.75 - max(0, sin(c*10.5))*0.5; P.swA = -1.5; P.rate = 32 end  -- golpea el suelo con la contera
     end
+  end
+  if (e.shove or 0) > 30 and abs(e.vx) <= 20 and e.ground ~= false and st ~= 'dead' and st ~= 'kneel' and st ~= 'hurt' then
+    -- empujado en pleno gesto: los pies dan pasitos en vez de resbalar (2.87)
+    local ph, k = e.runPh*1.6, min(1, e.shove/90)
+    P.f1x = P.f1x + sin(ph)*7*k; P.f1y = (P.f1y or 0) - max(0, cos(ph))*6*k
+    P.f2x = P.f2x + sin(ph-1.9)*7*k; P.f2y = (P.f2y or 0) - max(0, cos(ph-1.9))*6*k
   end
   if startle and st ~= 'stun' then P.lean = P.lean - 0.22; P.head = P.head - 0.25; P.hy = P.hy - 3; P.rate = 50; P.bend = (P.bend or 0) - 0.15; P.sq = 0.05 end
   if P.two then
