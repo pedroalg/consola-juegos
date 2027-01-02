@@ -2,8 +2,11 @@
 #   python3 empaquetar.py            (necesita: pip install imagequant pillow)
 # - PNG con color y transparencia: paleta de 256 colores con tramado (libimagequant); a la vista no cambia y pesa un tercio.
 # - JPG de los fondos: calidad 84 con color a media resolución.
+# - Música (mus_*) y ambientes (amb_*): Vorbis de calidad 3 (unos 110 kb/s). GitHub no admite archivos de más de 100 MB
+#   y el .love rondaba los 97: si se acerca otra vez, hay que adelgazar más aquí. Necesita ffmpeg.
 # - cover.png y las texturas en gris (tex_*.png) no se tocan.
-import os, shutil, sys, tempfile, zipfile
+import os, shutil, subprocess, sys, tempfile, zipfile
+from concurrent.futures import ThreadPoolExecutor
 import imagequant
 from PIL import Image
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -24,6 +27,12 @@ for f in sorted(os.listdir(os.path.join(T, 'img'))):
         Image.open(p).convert('RGB').save(p, quality=84, subsampling=2)
     if os.path.getsize(p) > a: shutil.copyfile(os.path.join(SRC, 'img', f), p)
     antes += a; despues += os.path.getsize(p)
+def suena(f):
+    p = os.path.join(T, 'snd', f); q = p+'.tmp.ogg'
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', p, '-c:a', 'libvorbis', '-q:a', '3', q], check=True)
+    if os.path.getsize(q) < os.path.getsize(p): os.replace(q, p)
+    else: os.remove(q)
+with ThreadPoolExecutor(4) as ex: list(ex.map(suena, [f for f in os.listdir(os.path.join(T, 'snd')) if f.startswith(('mus_', 'amb_'))]))
 if os.path.exists(DST): os.remove(DST)
 with zipfile.ZipFile(DST, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for d, ds, fs in os.walk(T):

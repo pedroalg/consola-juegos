@@ -2106,7 +2106,7 @@ function A.drawWorld(G, ui, t)
       lg.line(f.x, f.y, f.x-f.vx*0.035, f.y-f.vy*0.035)
     end
   end
-  if L.water then K.water(x0, x1, L.water, t) end
+  if L.water and not L.waterRooms then K.water(x0, x1, L.water, t) end      -- waterRooms: el agua la pinta el capítulo, sala por sala (11)
   if E.story and E.story.drawFront then E.story.drawFront(G, E, t, A, x0, x1) end      -- lo que el capítulo pinta por delante de los personajes (gentío del 12)
   lg.pop()
 

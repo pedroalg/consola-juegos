@@ -745,3 +745,18 @@ Arreglo del Alcázar por salas. Pedro (30-12, en el iPad): «Si subo al nivel 2,
 - No hizo falta la hoja de piezas presupuestada: muebles, armaduras, balaustres y lámparas ya eran piezas pintadas.
 - `mock.lua` admite `transformPoint` y las funciones de recorte.
 - Comprobado: rutas `pintor` y `zaguan` fin=true; diez capturas en LÖVE real.
+
+## 2.83: La marea y El acueducto, terminados
+
+(Los guiones y originales llevan «282» en el nombre porque se empezó con ese número.)
+
+- **Capítulo 11, La marea** (`marea.lua`, `capmarea.lua`): rehecho como laberinto por salas con `salas.lua`. Molino de mareas, galeón varado y torre de almenara, unidos por el canal y las salinas. El agua sube y baja por salas enteras y abre o cierra el paso; hay tres compuertas en el orden que se quiera. El pilote de arriba a la derecha marca la marea. Autómata: `RUTA=molino|torre`, 170 a 190 s (la versión de pasillo está en el historial, 2.81).
+- **Capítulo 15, El acueducto** (`acueducto.lua`, `capacueducto.lua`): sigue siendo de acción, a propósito, porque es un paso por lo alto entre dos laberintos (14 y 16). El arrabal tiene dos caminos, por los tejados o por dentro del campanario, y el torno de arriba abre la reja del barrio (`G.peek`); bajo las losas sueltas hay andamios; fuera cuatro rejas de matar. Autómata: `RUTA=dentro|tejados`, 95 a 110 s.
+- Los dos pierden el «(borrador)». Siguen sin nombres escondidos (43 en total).
+- Los macizos son `kind='none'` y los pinta el guion del capítulo; ningún rectángulo de código a la vista. Fondos sin personas.
+- Arte (`nuevas282.py`): fondos pajar, granero, muelas, engranajes, carcavos, darsena, peciobat, peciobod, peciocam, salinas, almenara, pozo y arrabal; hojas `molino`, `arcos` y `acueducto`. Ojo: `bpostM` y `strawbed` se llaman así porque `bpost` y `cot` ya existían.
+- Voces (`voces282.py` y después `voces282b.py`): bancos zm Montiel (IsQj2Jrbl2mVwgldjWJo), zu Urraca (aKuy0f95jWuGqO5w92vP), ze Esperanza (bIxAp26IRo2XeKYVbKwX), zx matones y guardias (D7I2HwFziMijSEmGmxxN), zb Bracamonte (Bc5XlbDodgyq0gU3krLW), zc capitán de la guardia (xDBQcgkcIkVTnR4ef6Cy). Música `marea` y ambiente `molino`. Nadie las ha oído.
+- Unos 5.900 créditos: 2.575 en imágenes, 2.500 en voces y 830 en música y ambiente.
+- `art.lua`: el agua general no se dibuja si el nivel lleva `L.waterRooms` (la pinta el guion por salas).
+- `foto_love.sh <capítulo> <carpeta> "x,y[,marea,espera]" …`: capturas en LÖVE real en los sitios pedidos.
+- `empaquetar.py` adelgaza ahora también la música y los ambientes: el `.love` se acercaba a los 100 MB que admite GitHub por archivo.
